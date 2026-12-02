@@ -296,7 +296,7 @@
   // g.runStat 의 버퍼(Uint16Array, Uint8Array)를 서버 형식의 일반 배열로 바꾼다. 판이 끝난 뒤라 할당해도 된다.
   function buildSummary(g) {
     var run = g.runStat, won = !!g.won;
-    // 승리 판의 timeMs 는 정확히 900000 이어야 한다(승리 프레임의 g.time 은 900 을 조금 넘을 수 있다, 리뷰 B6)
+    // 승리 판의 timeMs 는 정확히 승리 시각(LW.WIN_TIME * 1000)이어야 한다(승리 프레임의 g.time 은 승리 시각을 조금 넘을 수 있다, 리뷰 B6)
     var timeMs = won ? LW.WIN_TIME * 1000 : Math.max(1, Math.min(LW.WIN_TIME * 1000 - 1, Math.round(g.time * 1000)));
     var len = Math.max(1, Math.min(15, Math.ceil(timeMs / 60000)));
     var kpm = [], lvm = [], i;

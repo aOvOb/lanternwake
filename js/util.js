@@ -74,9 +74,13 @@
 
   // 경험치 요구량: 레벨 n에서 n+1로
   LW.xpReq = function (n) {
-    if (n < 20) return 5 + 10 * (n - 1);
-    var r19 = 5 + 10 * 18;
-    if (n < 40) return r19 + 13 * (n - 19);
-    return r19 + 13 * 20 + 16 * (n - 39);
+    var base;
+    if (n < 20) base = 5 + 10 * (n - 1);
+    else {
+      var r19 = 5 + 10 * 18;
+      if (n < 40) base = r19 + 13 * (n - 19);
+      else base = r19 + 13 * 20 + 16 * (n - 39);
+    }
+    return Math.round(base * LW.PACE.xpScale);
   };
 })();

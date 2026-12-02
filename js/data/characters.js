@@ -29,7 +29,7 @@
         freeze: 3, freezeElite: 1.5, dmgBase: 10, dmgPerLv: 2, bossSlow: 0.5, bossSlowDur: 3,
         auto: { radius: 120, count: 10 }
       },
-      unlock: { bestTime: 300 }, cond: '5분 생존'
+      unlock: { bestTime: 200 }, cond: '3분 20초 생존'
     },
     {
       id: 'sol', name: '솔', species: '소쩍새', weapon: 'seed',
@@ -39,7 +39,7 @@
         dashDur: 0.3, dashSpeed: 380, invulnAfter: 0.2, dmgBase: 20, dmgPerLv: 3, kb: 8,
         auto: { radius: 60, count: 4 }
       },
-      unlock: { bestTime: 600 }, cond: '10분 생존'
+      unlock: { bestTime: 400 }, cond: '6분 40초 생존'
     },
     {
       id: 'miru', name: '미루', species: '가면올빼미', weapon: 'bell',

@@ -91,7 +91,7 @@
   // 상자를 받는다. 실제로 여는 것은 갱신 11단계다.
   g.giveChest = function (boss) { if (boss) g.chestB++; else g.chestN++; };
 
-  // 15:00 승리 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
+  // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
     var v = LW.view, P = LW.player, items = LW.enemies.items, n = LW.enemies.n;
     for (var i = 0; i < n; i++) {
@@ -102,7 +102,7 @@
     LW.enemies.reset(); LW.ebullets.reset(); LW.areas.reset(); LW.projectiles.reset();
   }
 
-  // 판 종료. 승리는 15:00 생존이고, 14:00 보스를 처치했으면 "완전한 새벽"이다.
+  // 판 종료. 승리는 승리 시각까지 생존이고, 마지막 보스를 처치했으면 "완전한 새벽"이다.
   g.end = function (won) {
     g.won = !!won;
     g.full = g.won && g.lastBossKilled;

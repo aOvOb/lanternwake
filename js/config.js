@@ -6,7 +6,7 @@ window.LW = window.LW || {};
   LW.VERSION = '1.0.3';
   LW.DT = 1 / 60;
   LW.MAX_STEPS = 4;
-  LW.WIN_TIME = 900;
+  LW.WIN_TIME = 600;
 
   // 주소 매개변수
   LW.params = {
@@ -14,7 +14,7 @@ window.LW = window.LW || {};
     stress: q.get('stress') === '1',
     nosw: q.get('nosw') === '1',
     // bench=초: 실시간 성능 측정(헤드리스 가상 시간에서는 performance.now가 멈춘다).
-    // 자동 검사 장치를 쓰되 rAF로 돌리고, 따로 지정하지 않으면 13:00(start=780) 무적 전체 빌드로 시작한다.
+    // 자동 검사 장치를 쓰되 rAF로 돌리고, 따로 지정하지 않으면 후반 구간(start=WIN_TIME * 13 / 15) 무적 전체 빌드로 시작한다.
     // burn=ms는 프레임마다 그만큼 바쁜 루프를 돌려 부하를 주고, ql=0|1|2는 화질 단계를 고정한다(측정 전용).
     bench: Math.max(0, Number(q.get('bench')) || 0),
     burn: Math.max(0, Number(q.get('burn')) || 0),
@@ -33,7 +33,7 @@ window.LW = window.LW || {};
     dieAt: Math.max(0, Number(q.get('dieat')) || 0),
     snapState: q.get('snapstate') || '',
     build: q.get('build') || (Number(q.get('bench')) > 0 ? 'all' : ''),
-    start: Math.max(0, q.get('start') === null && Number(q.get('bench')) > 0 ? 780 : Number(q.get('start')) || 0),
+    start: Math.max(0, q.get('start') === null && Number(q.get('bench')) > 0 ? Math.round(LW.WIN_TIME * 13 / 15) : Number(q.get('start')) || 0),
     snap: (q.get('snap') || '').split(',').map(Number).filter(function (v) { return v > 0; }),
     // 계정: noacct=1 계정 기능 끄기. 자동 검사는 기본으로 끄고 acct=1이면 켠다. devlogin=이름은 개발 서버의 가짜 로그인(자동 검사용),
     // rt=1은 자동 검사를 실제 시간(rAF)으로 돌리고(서버의 경과 시간 검사 때문), sink=1은 결과를 /__sink/ 로 보낸다(tools/devserver.py --sink),

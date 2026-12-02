@@ -119,10 +119,10 @@
     var d = LW.ENEMIES[defId];
     e.def = d; e.uid = ++uidSeq;
     e.x = x; e.y = y; e.vx = 0; e.vy = 0; e.r = d.r;
-    e.maxHp = d.hp * (1 + 0.15 * minutes);
+    e.maxHp = d.hp * (1 + LW.PACE.hpPerMin * minutes);
     e.hp = e.maxHp;
     e.speed = d.speed;
-    e.dmg = d.dmg * (1 + 0.05 * minutes);
+    e.dmg = d.dmg * (1 + LW.PACE.dmgPerMin * minutes);
     e.xp = d.xp;
     e.elite = false; e.boss = false; e.special = false;
     e.kbRes = d.kbRes; e.kbX = 0; e.kbY = 0;

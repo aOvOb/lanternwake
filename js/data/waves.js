@@ -1,6 +1,11 @@
 // 시간대별 스폰 표와 이벤트(초 단위). 마지막 구간을 넘어가면 마지막 구간을 계속 쓴다.
+// 진행 속도 조정 값. tools/gen-bounds.js가 waves.js를 읽으므로 xpScale 변경은 bounds.json에 자동 반영된다.
+// xpScale은 경험치 요구량 배율, hpPerMin과 dmgPerMin은 적 HP와 접촉 피해의 분당 시간 보정이다.
+LW.PACE = { xpScale: 2 / 3, hpPerMin: 0.225, dmgPerMin: 0.075 };
 (function () {
-  function W(from, to, weights, rate, minAlive) { return { from: from * 60, to: to * 60, weights: weights, rate: rate, minAlive: minAlive }; }
+  // 표의 시각은 15분 판 기준 분 단위로 적고, K로 승리 시각에 맞춰 줄인다
+  var K = LW.WIN_TIME / 900;
+  function W(from, to, weights, rate, minAlive) { return { from: from * 60 * K, to: to * 60 * K, weights: weights, rate: rate, minAlive: minAlive }; }
   LW.WAVES = [
     W(0, 1, { mite: 100 }, 0.8, 6),
     W(1, 2, { mite: 70, moth: 30 }, 1, 8),
@@ -20,7 +25,7 @@
   ];
 
   // type: elite(enemy, n), swarm(n, 까마귀 떼), ring(n, 진드기 포위), boss(id)
-  function E(m, s, ev) { ev.t = m * 60 + s; return ev; }
+  function E(m, s, ev) { ev.t = Math.round((m * 60 + s) * K); return ev; }
   LW.EVENTS = [
     E(2, 0, { type: 'elite', enemy: 'mudling', n: 1 }),
     E(2, 30, { type: 'swarm', n: 16 }),
