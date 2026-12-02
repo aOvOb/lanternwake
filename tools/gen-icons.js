@@ -1,3 +1,4 @@
+// 이제 tools/render-appicons.js를 쓴다.
 // 앱 아이콘 생성: 올빼미 얼굴 실루엣과 등불 불꽃 (DESIGN.md 6.2)
 // 사용법: node tools/gen-icons.js   (Node 기본 모듈만 쓴다. 결과 PNG는 icons/ 에 쓰고 저장소에 커밋한다)
 'use strict';
