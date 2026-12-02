@@ -612,7 +612,7 @@
       updateMs: p.updN ? round(p.updSum / p.updN, 4) : 0,
       renderMs: p.rndN ? round(p.rndSum / p.rndN, 4) : 0,
       renderP95Ms: rn ? round(rsorted[Math.min(rn - 1, Math.floor(rn * 0.95))], 3) : 0,
-      fx: { partsMax: fxs.partsMax, glowMax: fxs.glowMax, ringsMax: fxs.ringsMax, dropped: fxs.dropped, areaMax: round(fxs.areaMax, 3) },
+      fx: { partsMax: fxs.partsMax, glowMax: fxs.glowMax, ringsMax: fxs.ringsMax, dropped: fxs.dropped, areaMax: round(fxs.areaMax, 3), areaSkip: fxs.areaSkip },
       fxStart: LW.quality.fxStartName, fxEnd: LW.quality.fxName, fxDrops: LW.quality.fxDrops,
       qualityStart: LW.quality.startName,
       qualityEnd: LW.quality.name, qualityDrops: LW.quality.drops, dpr: LW.view.dprUsed,
@@ -640,6 +640,7 @@
       maxEnemies: p.maxEnemies || 0,
       avgUpdateMs: p.updN ? round(p.updSum / p.updN, 4) : 0,
       avgRenderMs: p.rndN ? round(p.rndSum / p.rndN, 4) : 0,
+      fx: { partsMax: LW.effects.stats.partsMax, glowMax: LW.effects.stats.glowMax, ringsMax: LW.effects.stats.ringsMax, dropped: LW.effects.stats.dropped, areaMax: round(LW.effects.stats.areaMax, 3), areaSkip: LW.effects.stats.areaSkip },
       state: g.state || '',
       start: START,
       weapons: (g.weapons || []).map(function (w) {

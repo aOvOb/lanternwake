@@ -409,6 +409,7 @@
   function drawArt(ctx, id, v, x, y, w, h, rot, a) {
     var s = fxSprite(id, v);
     if (!s) return false;
+    if (fxCount) fxArea += w * h;
     ctx.globalAlpha = a;
     if (rot !== 0) {
       ctx.save();
@@ -1187,11 +1188,13 @@
   // 바닥 빛(적 밑): 무장한 씨앗, 탐식의 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
   function drawGround(ctx, g, l, r, t, b) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, on = false, i;
+    fxCount = true;
     for (i = 0; i < n; i++) {
       var a = items[i];
       if (a.x + a.r < l || a.x - a.r > r || a.y + a.r < t || a.y - a.r > b) continue;
       var armed = a.kind === K.SEED && a.tickT >= 0.5, swamp = a.kind === K.POISON && a.flag === 1, bcn = a.kind === K.BEACON;
       if (!armed && !swamp && !bcn) continue;
+      if (swamp && fxArea > fxBudget * CAP_PART0) { LW.effects.stats.areaSkip++; continue; }
       if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
       if (bcn) {
         // 심은 등불 밑 빛 번짐(크기 120, 깜빡임). 켜질 때와 꺼질 때는 장판과 같은 비율로 변한다
@@ -1203,20 +1206,24 @@
     }
     // 보스 밑 늪 보라 빛 번짐 한 장
     var bs = LW.enemies.boss;
-    if (bs && bs.active && bs.boss) {
+    if (bs && bs.active && bs.boss && fxArea <= fxBudget * CAP_PART0) {
       if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
       var bgs = bs.r * 3.4;
       drawArt(ctx, 'glow', 3, bs.x, bs.y + bs.r * 0.2, bgs, bgs, 0, 0.7 + 0.15 * Math.sin(R.time * 3));
     }
     if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    fxCount = false;
   }
 
   // 투사체와 무기 밑 빛(투사체 밑 빛 번짐, 속도 방향 줄기, 등롱 빛과 잔상, 궤도 고리, 성역 고리). 화질 단계가 겹 수를 정한다.
   function drawBlooms(ctx, g, l, r, t, b) {
     var q = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = g.weapons, P = LW.player, i, j, k;
+    var capB = fxBudget * CAP_BLOOM, capO = fxBudget * CAP_ORBIT;
     ctx.globalCompositeOperation = 'lighter';
+    fxCount = true;
     if (q.bloom > 0) {
       for (i = 0; i < n; i++) {
+        if (fxArea > capB) { LW.effects.stats.areaSkip += n - i; break; }       // 예산을 넘으면 남은 빛 번짐을 건너뛴다
         var p = items[i];
         if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
         var wp = list[p.slot], ev = wp && wp.evolved;
@@ -1241,10 +1248,12 @@
     }
     for (i = 0; i < list.length; i++) {
       var w = list[i], bh = w.def.behavior;
+      if (fxArea > capO) { if (bh === 'orbit' || bh === 'halo') LW.effects.stats.areaSkip++; continue; }
       if (bh === 'orbit' && w.on) {
         var cnt = w.pn, rr = w.curR, tn = q.trail > 0 ? (w.evolved ? q.trail + 1 : q.trail) : 0;
         for (k = 0; k < cnt; k++) {
           ctx.globalAlpha = 0.5;
+          fxArea += 52 * 52;
           ctx.drawImage(R.glow, w.px[k] - 26, w.py[k] - 26, 52, 52);
           // 궤도 각을 거슬러 잔상(w.ang에서 계산): 같은 등롱 그림을 가산으로 옅게
           for (j = 1; j <= tn; j++) {
@@ -1253,15 +1262,21 @@
           }
         }
         // 영원의 등롱환: 궤도 반경을 따라 옅은 빛 띠 한 장
-        if (w.evolved) drawArt(ctx, 'ring_soft', 0, P.x, P.y, 128 * rr / 53, 128 * rr / 53, 0, 0.25);
+        if (w.evolved) {
+          var bs = 128 * rr / 53;
+          if (fxArea + bs * bs <= capO) drawArt(ctx, 'ring_soft', 0, P.x, P.y, bs, bs, 0, 0.25);
+          else LW.effects.stats.areaSkip++;
+        }
       } else if (bh === 'halo' && w.evolved && q.fxLevel <= 1) {
         // 정화의 성역: 반경 가장자리에 옅은 금빛 띠(HIGH, MID만)
         var hs = w.curR * 2 * 64 / 60;
-        drawArt(ctx, 'ring_soft', 0, P.x, P.y, hs, hs, 0, 0.38 + 0.1 * Math.sin(R.time * 4));
+        if (fxArea + hs * hs <= capO) drawArt(ctx, 'ring_soft', 0, P.x, P.y, hs, hs, 0, 0.38 + 0.1 * Math.sin(R.time * 4));
+        else LW.effects.stats.areaSkip++;
       }
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    fxCount = false;
   }
 
   // 4번 층 가산 묶음 안에서 그리는 월드 빛: 서리 낫의 겹친 휘두름, 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
@@ -1331,7 +1346,16 @@
   // ===== 파티클, 고리, 데미지 숫자 =====
   // 월드 변환을 화면 픽셀로 옮기는 값. drawWorld가 매 프레임 정한다(회전 파티클이 setTransform으로 직접 그린다).
   var wmK = 1, wmX = 0, wmY = 0;
-  var fxArea = 0;                    // 이번 프레임의 가산 그리기 면적(논리 단위 제곱)
+  var fxCount = false;               // drawArt가 그린 면적을 fxArea에 더하는가(가산 묶음 안에서만 켠다)
+  var fxArea = 0;                    // 이번 프레임의 가산 그리기 면적(논리 단위 제곱). drawWorld가 프레임 처음에 0으로 되돌린다
+  var fxBudget = 0;                  // 이번 프레임의 면적 예산(quality.areaBudget x 화면 넓이)
+  // 우선순위가 낮은 것부터 건너뛴다(F.2). 값은 예산에 대한 비율이고, 누적 면적이 이 값을 넘으면 그 종류를 건너뛴다.
+  // 투사체 밑 빛 번짐이 가장 먼저 그려지므로 낮은 비율로 막아 뒤에 오는 스킬과 고리가 쓸 여유를 남긴다.
+  var CAP_BLOOM = 0.6;               // 투사체 밑 빛 번짐, 줄기
+  var CAP_ORBIT = 0.75;              // 등롱 빛과 잔상, 궤도와 성역의 빛 띠
+  var CAP_PART0 = 1;                 // 우선순위 0 가산 파티클, 바닥 장식 빛(늪, 보스 밑)
+  var CAP_PART1 = 1.6;               // 우선순위 1 가산 파티클(처치, 무기 폭발). 우선순위 2(보스, 스킬, 레벨업)는 건너뛰지 않는다
+  var CAP_RING = 1.3;                // 충격파 고리(스킬, 보스, 레벨업)는 가장 늦게 건너뛴다. 스킬 그림과 무장한 씨앗은 건너뛰지 않는다
 
   // 파티클 한 풀을 그린다. add면 가산 합성이 이미 켜져 있고 면적 예산을 센다.
   // 그림이 없으면 col 색의 사각형으로 대신한다. mode 0은 회전 없음, 1은 분출 방향 고정(저장한 cos, sin), 2는 도는 파티클.
@@ -1340,7 +1364,7 @@
     for (i = 0; i < n; i++) {
       var p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
-      if (add && p.pri === 0 && fxArea > budget) continue;      // 예산을 넘으면 우선순위 0을 건너뛴다
+      if (add && p.pri < 2 && fxArea > (p.pri === 0 ? budget : budget * CAP_PART1 / CAP_PART0)) { LW.effects.stats.areaSkip++; continue; }      // 예산을 넘으면 우선순위 0, 그보다 크게 넘으면 1을 건너뛴다. 2는 건너뛰지 않는다
       var u = p.life / p.maxLife, sc = p.s1 + (p.s0 - p.s1) * u;
       ctx.globalAlpha = p.al * (u > 0.3 ? 1 : u / 0.3);
       var s = p.spr ? fxSprite(p.spr, p.v) : null;
@@ -1372,14 +1396,17 @@
   // 4번 층: 가산 묶음(충격파 고리, 가산 파티클). 합성 모드는 한 번만 바꾼다.
   function drawAdditive(ctx, l, r, t, b) {
     var rg = LW.rings, gp = LW.glowParts;
-    var v = LW.view, area = v.w * v.h, budget = LW.quality.areaBudget * area, i;
-    fxArea = 0;
+    var v = LW.view, area = v.w * v.h, capR = fxBudget * CAP_RING, i;
     ctx.globalCompositeOperation = 'lighter';
+    fxCount = true;
     drawAddWorld(ctx, LW.game, l, r, t, b);
+    fxCount = false;
     for (i = 0; i < rg.n; i++) {
       var q = rg.items[i], p = 1 - q.life / q.maxLife;
       if (q.x + q.r1 < l || q.x - q.r1 > r || q.y + q.r1 < t || q.y - q.r1 > b) continue;
       var rad = q.r0 + (q.r1 - q.r0) * (1 - (1 - p) * (1 - p));
+      // 큰 고리 하나가 예산을 크게 넘기지 않게, 예산의 절반을 넘긴 뒤에는 이 고리를 더한 면적으로 판단한다
+      if (fxArea > capR || (fxArea > fxBudget * 0.5 && fxArea + rad * rad * 4.55 > capR)) { LW.effects.stats.areaSkip++; continue; }
       var rs = q.v >= LW.FX.SOFT ? fxSprite('ring_soft', q.v - LW.FX.SOFT) : fxSprite('ring', q.v);
       ctx.globalAlpha = 1 - p;
       if (rs) {
@@ -1393,7 +1420,7 @@
       }
     }
     ctx.globalAlpha = 1;
-    if (gp.n > 0) drawParts(ctx, gp, l, r, t, b, true, budget);
+    if (gp.n > 0) drawParts(ctx, gp, l, r, t, b, true, fxBudget * CAP_PART0);
     ctx.globalCompositeOperation = 'source-over';
     var ar = fxArea / area;
     if (ar > LW.effects.stats.areaMax) LW.effects.stats.areaMax = ar;
@@ -1430,6 +1457,7 @@
     var tx = v.w / 2 - cam.x + fx.shX, ty = v.h / 2 - cam.y + fx.shY;
     var k = v.scale * v.dprUsed;
     wmK = k; wmX = k * tx + v.offX * v.dprUsed; wmY = k * ty + v.offY * v.dprUsed;
+    fxArea = 0; fxBudget = LW.quality.areaBudget * v.w * v.h;       // 가산 면적 예산은 프레임 처음부터 센다(바닥 빛, 투사체 빛, 줄기, 고리 모두)
     ctx.save();
     ctx.translate(tx, ty);
     ctx.fillStyle = R.bgPat;

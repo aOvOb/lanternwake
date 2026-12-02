@@ -22,7 +22,7 @@
 
   var fx = LW.effects = {};
   fx.t = 0;                          // 이펙트 시계(초). 갱신 스텝마다 흐른다(플래시 제한기가 쓴다)
-  fx.stats = { partsMax: 0, glowMax: 0, ringsMax: 0, dropped: 0, areaMax: 0 };    // bench 통계. 판마다 0에서 시작
+  fx.stats = { partsMax: 0, glowMax: 0, ringsMax: 0, dropped: 0, areaMax: 0, areaSkip: 0 };    // bench 통계. 판마다 0에서 시작
   var frameNew = 0;                  // 이번 프레임에 새로 만든 파티클 수
 
   // ===== 파티클 분출 =====
@@ -207,6 +207,6 @@
     flT = 0; flAl = 0; fx.flashCur = 0;
     gtOld = -9; gtNew = -9; fx.t = 0; frameNew = 0;
     var st = fx.stats;
-    st.partsMax = 0; st.glowMax = 0; st.ringsMax = 0; st.dropped = 0; st.areaMax = 0;
+    st.partsMax = 0; st.glowMax = 0; st.ringsMax = 0; st.dropped = 0; st.areaMax = 0; st.areaSkip = 0;
   };
 })();
