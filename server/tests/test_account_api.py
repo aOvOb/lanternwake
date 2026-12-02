@@ -204,8 +204,11 @@ class SettingsTest(AccountBase):
 class ImportTest(AccountBase):
     REC = {"bestTime": 412.5, "bestKills": 980, "bestLevel": 31, "wins": 0, "runs": 14, "fullDawns": 0}
 
-    def imp(self, rec, client=None):
-        return (client or self.c).post("/api/me/import", {"records": rec})
+    def imp(self, rec, client=None, ver="1.1.0"):
+        body = {"records": rec}
+        if ver is not None:
+            body["ver"] = ver
+        return (client or self.c).post("/api/me/import", body)
 
     def test_import_into_empty_account(self):
         r = self.imp(self.REC)
@@ -227,6 +230,31 @@ class ImportTest(AccountBase):
         self.assertEqual(merged["bestLevel"], max(before["bestLevel"], 2))
         self.assertEqual(merged["runs"], 2 + 14)                   # 더함
         self.assertEqual((merged["wins"], merged["fullDawns"]), (2, 1))
+
+    def test_old_client_import_is_scaled_to_two_thirds(self):
+        # ver가 없으면 옛 15분 판 기록이다. 시간과 처치를 2/3로 바꿔(내림) 합친다. 판 수, 레벨 등은 그대로다.
+        r = self.imp({"bestTime": 900, "bestKills": 4121, "bestLevel": 52, "runs": 10}, ver=None)
+        rec = r.json["records"]
+        self.assertEqual((rec["bestTimeMs"], rec["bestKills"]), (600000, 2747))
+        self.assertEqual((rec["bestLevel"], rec["runs"]), (52, 10))
+
+    def test_old_version_import_is_scaled_and_new_version_is_not(self):
+        # 테스트용 bounds의 minRankedVersion은 0.1.0이다. 그 미만이면 옛 판이다.
+        r = self.imp({"bestTime": 300.001, "bestKills": 7}, ver="0.0.9")
+        self.assertEqual((r.json["records"]["bestTimeMs"], r.json["records"]["bestKills"]), (200000, 4))
+        c2 = self.srv.client()
+        self.srv.login_ok(c2, sub="user-2")
+        r = self.imp({"bestTime": 300.001, "bestKills": 7}, client=c2, ver="1.1.0")
+        self.assertEqual((r.json["records"]["bestTimeMs"], r.json["records"]["bestKills"]), (300001, 7))
+
+    def test_old_client_import_does_not_beat_new_server_record(self):
+        self.p.submit_ok(make_run(300000, 1000))                      # 서버 기록 1000킬
+        r = self.imp({"bestTime": 600, "bestKills": 1200}, ver=None)   # 옛 15분 1200킬은 800킬로 바뀐다
+        self.assertEqual(r.json["records"]["bestKills"], 1000)
+
+    def test_bad_ver_counts_as_old(self):
+        r = self.imp({"bestKills": 300}, ver=123)
+        self.assertEqual(r.json["records"]["bestKills"], 200)
 
     def test_import_only_once_per_account(self):
         self.assertEqual(self.imp(self.REC).status, 200)

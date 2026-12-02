@@ -209,7 +209,7 @@
   function importOnce(me) {
     var r = LW.records;
     if (me.imported || acc.importDone || !(r.runs > 0)) return Promise.resolve();
-    var body = { records: { bestTime: r.bestTime, bestKills: r.bestKills, bestLevel: r.bestLevel, wins: r.wins, runs: r.runs, fullDawns: r.fullDawns } };
+    var body = { ver: LW.VERSION, records: { bestTime: r.bestTime, bestKills: r.bestKills, bestLevel: r.bestLevel, wins: r.wins, runs: r.runs, fullDawns: r.fullDawns } };
     return net.post('me/import', body, 8000).then(function (res) {
       if (res.ok && res.data && res.data.records) {
         acc.records = recordsOf(res.data.records); acc.importDone = true; acc.imported = true;
@@ -255,8 +255,10 @@
   A.refillTickets = refillTickets;
 
   // 판 시작: 미리 받은 표 하나를 예약하고, 새 표를 요청한다(3초 제한, 기다리지 않는다)
+  var runChar = '';                // 판 시작 때 고른 캐릭터. 판 중간에 로그아웃하거나 바뀌어도 요약에는 이 값을 쓴다
   A.onRunStart = function () {
     var seq = ++runSeq, uid = A.uid;
+    runChar = LW.curChar().id;
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     A.resultLine = ''; A.lastRunId = ''; A.lastStatus = '';
     if (!A.enabled || !A.loggedIn) return;
@@ -306,7 +308,7 @@
     return {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
-      endedAt: nowSec(), char: LW.curChar().id
+      endedAt: nowSec(), char: runChar || LW.curChar().id
     };
   }
   A.buildSummary = buildSummary;

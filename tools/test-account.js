@@ -45,8 +45,9 @@ function makeEnv() {
     if (p === 'me') {
       return reply(200, { user: { id: 7, nickname: '테스터', nicknameSet: true, createdAt: 1 },
         records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
-        settings: { sound: true, vibrate: true, dmgNumbers: true }, settingsRev: 0, imported: true });
+        settings: { sound: true, vibrate: true, dmgNumbers: true }, settingsRev: 0, imported: srv.imported !== false });
     }
+    if (p === 'me/import') return reply(200, { records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: body.records.runs, fullDawns: 0 } });
     if (p === 'runs/tickets') {
       const out = [];
       for (let i = 0; i < body.count; i++) {
@@ -399,6 +400,32 @@ async function test(name, fn) {
     assert.strictEqual(env.LW.account.resultLine, '로그인하면 순위에 오를 수 있어요');
     assert.strictEqual(env.LW.account.status, 'offline');
     assert.ok(env.srv.log.every((l) => l.path === 'health'));
+  });
+
+  await test('판 요약: char 는 판 시작 때 값으로 고정된다(판 중간에 바뀌어도 그대로)', async () => {
+    const { LW } = makeEnv();
+    let id = 'oren';
+    LW.curChar = () => ({ id });
+    LW.account.onRunStart();
+    id = 'mira';                                      // 판 중간 로그아웃 등으로 현재 캐릭터가 바뀐 상황
+    const s = LW.account.buildSummary(fakeGame({ time: 40, kills: 3, level: 2 }));
+    assert.strictEqual(s.char, 'oren');
+    LW.account.onRunStart();
+    assert.strictEqual(LW.account.buildSummary(fakeGame({ time: 40, kills: 3, level: 2 })).char, 'mira', '다음 판은 새 값');
+  });
+
+  await test('기록 가져오기: 요청에 ver(LW.VERSION)를 싣는다', async () => {
+    const env = makeEnv();
+    env.srv.imported = false;
+    env.LW.records.runs = 3; env.LW.records.bestKills = 90;
+    await env.LW.account.init();
+    await env.LW.net.health();
+    await env.LW.account.onOnline();
+    await settle();
+    const req = env.srv.log.filter((l) => l.path === 'me/import')[0];
+    assert.ok(req, 'me/import 요청이 있어야 한다');
+    assert.strictEqual(req.body.ver, env.LW.VERSION);
+    assert.strictEqual(req.body.records.runs, 3);
   });
 
   console.log(passed + '개 통과');

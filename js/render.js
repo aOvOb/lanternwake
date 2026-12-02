@@ -822,28 +822,38 @@
     ctx.fillRect(P.x - bw / 2, by, bw * ratio, 4);
   }
 
+  // 투사체 그리기는 save, translate, rotate, restore 대신 setTransform으로 직접 놓는다(cos, sin은 한 번만 계산).
+  // 회전을 놓은 뒤에는 projRot를 켜고, 투사체 묶음이 끝나면 월드 변환을 한 번 되돌린다. 도형으로 대신 그릴 때도 먼저 되돌린다.
+  var projRot = false;
+  var TRAIL_C = [1, Math.cos(0.35), Math.cos(0.7), Math.cos(1.05)], TRAIL_S = [0, Math.sin(0.35), Math.sin(0.7), Math.sin(1.05)];
+  function projPlace(ctx, x, y, cs, sn) {
+    ctx.setTransform(wmK * cs, wmK * sn, -wmK * sn, wmK * cs, wmK * x + wmX, wmK * y + wmY);
+    projRot = true;
+  }
+  function projReset(ctx) {
+    ctx.setTransform(wmK, 0, 0, wmK, wmX, wmY);
+    projRot = false;
+  }
+
   // 가시 원반: 회전하는 가시 원
   function drawDisc(ctx, p) {
     var rot = (p.maxLife - p.life) * 9, r = p.r, i;
     var ds = fxSprite('disc', p.turn > 0 ? 1 : 0);       // turn이 있으면 칼날 폭풍
     if (ds) {
-      // 속도 잔상: 진행 반대쪽에 옅게 같은 그림을 겹친다(화질 단계가 겹 수를 정한다)
+      var c0 = Math.cos(rot), s0 = Math.sin(rot), dk = r * 1.15 / 14.7, tc, ts;
+      // 속도 잔상: 진행 반대쪽에 옅게 같은 그림을 겹친다(화질 단계가 겹 수를 정한다). 각도 rot - 0.35i는 덧셈 정리로 구한다.
       for (i = LW.quality.trail; i >= 1; i--) {
         ctx.globalAlpha = 0.34 / i;
-        ctx.save();
-        ctx.translate(p.x - p.vx * 0.022 * i, p.y - p.vy * 0.022 * i);
-        ctx.rotate(rot - 0.35 * i);
-        drawFx(ctx, ds, 0, 0, r * 1.15 / 14.7);
-        ctx.restore();
+        tc = c0 * TRAIL_C[i] + s0 * TRAIL_S[i]; ts = s0 * TRAIL_C[i] - c0 * TRAIL_S[i];
+        projPlace(ctx, p.x - p.vx * 0.022 * i, p.y - p.vy * 0.022 * i, tc, ts);
+        drawFx(ctx, ds, 0, 0, dk);
       }
       ctx.globalAlpha = 1;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(rot);
-      drawFx(ctx, ds, 0, 0, r * 1.15 / 14.7);              // 그림의 가시 끝 반경 14.7을 기존 가시 끝 1.15r에 맞춘다
-      ctx.restore();
+      projPlace(ctx, p.x, p.y, c0, s0);
+      drawFx(ctx, ds, 0, 0, dk);              // 그림의 가시 끝 반경 14.7을 기존 가시 끝 1.15r에 맞춘다
       return;
     }
+    if (projRot) projReset(ctx);
     ctx.beginPath();
     for (i = 0; i < 16; i++) {
       var a = rot + i * Math.PI / 8, rr = (i & 1) ? r * 0.62 : r * 1.15;
@@ -863,30 +873,26 @@
   function drawProjectiles(ctx, l, r, t, b) {
     var items = LW.projectiles.items, n = LW.projectiles.n;
     ctx.lineCap = 'round';
+    projRot = false;
     for (var i = 0; i < n; i++) {
       var p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
       if (p.kind === 1) { drawDisc(ctx, p); continue; }
       var wp = LW.game.weapons[p.slot], ev = wp && wp.evolved ? 1 : 0, es = fxSprite('ember', ev);
       if (es) {
-        var ea = Math.atan2(p.dy, p.dx), ek = p.r / (ev ? 6 : 4.6);
-        // 속도 잔상: 진행 반대쪽에 같은 그림을 옅게 한두 겹
+        var ea = Math.atan2(p.dy, p.dx), ek = p.r / (ev ? 6 : 4.6), ec = Math.cos(ea), esn = Math.sin(ea);
+        // 속도 잔상: 진행 반대쪽에 같은 그림을 옅게 한두 겹(방향이 같아 cos, sin을 다시 구하지 않는다)
         for (var tj = LW.quality.trail; tj >= 1; tj--) {
           ctx.globalAlpha = 0.4 / tj;
-          ctx.save();
-          ctx.translate(p.x - p.dx * 7 * tj, p.y - p.dy * 7 * tj);
-          ctx.rotate(ea);
+          projPlace(ctx, p.x - p.dx * 7 * tj, p.y - p.dy * 7 * tj, ec, esn);
           drawFx(ctx, es, 0, 0, ek * (1 - 0.12 * tj));
-          ctx.restore();
         }
         ctx.globalAlpha = 1;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(ea);
+        projPlace(ctx, p.x, p.y, ec, esn);
         drawFx(ctx, es, 0, 0, ek);      // 날개 반폭을 판정 반경 p.r에 맞춘다
-        ctx.restore();
         continue;
       }
+      if (projRot) projReset(ctx);
       ctx.strokeStyle = '#ff7a2a';
       ctx.lineWidth = p.r * 0.8;
       ctx.beginPath();
@@ -898,6 +904,8 @@
       ctx.fillStyle = '#fff6d0';
       circle(ctx, p.x, p.y, p.r * 0.5); ctx.fill();
     }
+    if (projRot) projReset(ctx);
+    ctx.globalAlpha = 1;
   }
 
   // 장판, 폭발, 예고, 번개 연출
