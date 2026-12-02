@@ -208,7 +208,7 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 
 | 이름 | 규칙 |
 |---|---|
-| `range` | `0 < timeMs <= winMs(900000)`, `kills >= 0`, `1 <= level <= 200`, 정수 |
+| `range` | `0 < timeMs <= winMs(600000)`, `kills >= 0`, `1 <= level <= 200`, 정수 |
 | `win` | `won`이면 `timeMs == winMs`. `won`이 아니면 `timeMs < winMs` |
 | `dawn` | `fullDawn`이면 `won`이고 `bosses >= 1`이고 마지막 보스 등장 시각(840초) 이후까지 살아 있음 |
 | `events` | `elites <= timeMs 이전 엘리트 이벤트 마릿수 합`, `bosses <= timeMs 이전 보스 수` |
@@ -225,7 +225,7 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 #### 캐릭터는 검사식을 바꾸지 않는다 (DESIGN-ART-CHARS.md B.5)
 - 판 요약에 `char`(선택 캐릭터 id)를 싣는다. 서버는 `runs.char`에 저장하고 순위표 항목(`entries[].char`)에 돌려준다. 검사식(`check_run`)에는 쓰지 않는다.
 - `char`가 없으면(옛 클라이언트, 대기열의 옛 판) `oren`으로 저장한다. `bounds.json`의 `chars`에 없는 값이면 빈 문자열로 저장한다. 판정은 그대로 한다. `chars`는 `tools/gen-bounds.js`가 `js/data/characters.js`에서 만든다(`chars`가 없는 옛 `bounds.json`은 `["oren"]`으로 읽는다).
-- 순위표는 캐릭터별로 나누지 않고 `minRankedVersion`도 올리지 않는다.
+- 순위표는 캐릭터별로 나누지 않는다. 캐릭터 때문에 `minRankedVersion`을 올리지는 않는다(10분 판 전환에서는 올린다, DESIGN-110-TIME-FX.md T.5).
 - 전제: 캐릭터는 보석 값, 경험치 배율, 게임 시간을 바꾸지 않는다. 스킬도 스폰 표와 시간을 바꾸지 않고, 광역 스킬로도 분당 처치가 `kpmMax`(1200)를 넘지 않는다(최대 스폰이 분당 약 564). `xp`, `events`, `win`, `dawn`, `elapsed`, `kpm` 검사가 이 전제 위에서 성립한다.
 - 이 전제를 깨는 능력(경험치 증가, 시간 조작, 처치 없이 보석 생성)은 캐릭터에 넣지 않는다. 넣으려면 `xp` 검사식을 캐릭터별로 나눠야 한다.
 
