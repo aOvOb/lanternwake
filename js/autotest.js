@@ -8,6 +8,7 @@
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
 //           &bot=naive(선택 캐릭터의 시작 무기만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
+//           &noskill=1(특수 스킬 끄기), &skillside=left(스킬 버튼 왼쪽), &skillauto=1(스킬 자동 사용 설정 켜기), &skillforce=1(스킬이 준비되면 조건 없이 바로 사용, 검사용). 스킬은 봇이면 LW.skill.shouldAuto() 조건에서 자동으로 쓴다.
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
   var N = LW.params.autotest;
@@ -23,6 +24,15 @@
     try {
       localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 120, bestKills: 200, bestLevel: 5, wins: 0, runs: 3, fullDawns: 0 }));
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify({ sound: false, vibrate: true, dmgNumbers: true, quality: 'auto', rev: Date.now() }));
+    } catch (e) { /* 무시 */ }
+  }
+  // 설정 심기: skillside=left, skillauto=1 이면 저장된 설정에 그 값을 얹는다(스킬 버튼 위치와 자동 사용 경로 검사용)
+  if ((LW.params.skillSide || LW.params.skillAuto) && N > 0) {
+    try {
+      var stRaw = localStorage.getItem('lanternwake.v1.settings'), stObj = stRaw ? JSON.parse(stRaw) : {};
+      if (LW.params.skillSide) stObj.skillSide = LW.params.skillSide;
+      if (LW.params.skillAuto) stObj.skillAuto = true;
+      localStorage.setItem('lanternwake.v1.settings', JSON.stringify(stObj));
     } catch (e) { /* 무시 */ }
   }
   var dir = { x: 0, y: 0 };
@@ -285,14 +295,15 @@
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
   function endNote(g) {
     return { time: r2(g.time), kills: g.kills, died: !g.won, level: g.level, enemies: LW.enemies.n, projectiles: LW.projectiles.n,
-      areas: LW.areas.n, gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n };
+      areas: LW.areas.n, gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n,
+      skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT) };
   }
   function noteRoundStart(g) {
     at.roundStarts.push({
       enemies: LW.enemies.n, projectiles: LW.projectiles.n, areas: LW.areas.n, ebullets: LW.ebullets.n,
       gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, dmgNums: LW.dmgNums.n,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: g.time, level: g.level, kills: g.kills, pending: g.pending,
-      weapons: g.weapons.length, passives: g.passives.length, evolved: g.weapons.some(function (w) { return w.evolved; }),
+      skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: g.weapons.length, passives: g.passives.length, evolved: g.weapons.some(function (w) { return w.evolved; }),
       candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: g.won, toast: g.toastT, mapItems: g.mapStats.candleSpawned
     });
     roundT = 0;
@@ -303,7 +314,7 @@
   function audioCheck() {
     if (audioChecked) return;
     audioChecked = true;
-    var names = ['hit', 'gem', 'levelup', 'hurt', 'chest', 'bossWarn', 'win', 'lose', 'start', 'pickup', 'candle'];
+    var names = ['hit', 'gem', 'levelup', 'hurt', 'chest', 'bossWarn', 'win', 'lose', 'start', 'pickup', 'candle', 'skill'];
     for (var i = 0; i < names.length; i++) {
       try { LW.audio[names[i]](); } catch (e) { push('audio.' + names[i] + ': ' + str(e)); }
     }
@@ -551,6 +562,8 @@
   // 프레임이 아니라 게임 시간 1스텝마다 호출(game.update에서)
   at.step = function (dt) {
     buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt);
+    // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
+    if (LW.params.skillForce && LW.skill.def && LW.skill.cdT <= 0) LW.skill.request = true;
     if (BOT) {
       var evN = 0, wl = LW.game.weapons;
       for (var wi = 0; wi < wl.length; wi++) if (wl[wi].evolved) evN++;
@@ -621,6 +634,8 @@
       weapons: (g.weapons || []).map(function (w) {
         return { id: w.def.id, level: w.lv, evolved: !!w.evolved };
       }),
+      skillUses: LW.skill ? LW.skill.uses : 0,
+      skill: LW.skill && LW.skill.def ? LW.skill.def.id : '',
       dmgBySlot: g.dmgBySlot ? Array.prototype.map.call(g.dmgBySlot, Math.round) : [],
       passives: (g.passives || []).map(function (p) { return { id: p.def.id, level: p.lv }; }),
       bossesSeen: g.bossesSeen || [],
@@ -650,7 +665,7 @@
         won: !!g.won,
         deathTime: g.state === 'RESULT' && !g.won ? r2(g.time) : null,   // 사망으로 끝났을 때만. 시간 초과로 멈췄으면 null
         endTime: r2(g.time || 0),
-        level: g.level || 0, kills: g.kills || 0, evolutions: evoN, evoAt: botEvoAt.slice(),
+        level: g.level || 0, kills: g.kills || 0, skillUses: LW.skill.uses, evolutions: evoN, evoAt: botEvoAt.slice(),
         dmgPerMin: Array.prototype.map.call(botDmg, function (v) { return Math.round(v); }),
         dmgTotal: Math.round(Array.prototype.reduce.call(botDmg, function (a, v) { return a + v; }, 0))
       };
