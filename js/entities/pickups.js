@@ -10,6 +10,7 @@
     return { active: false, kind: 0, x: 0, y: 0, life: 0 };
   });
   var K = LW.PK = { CHEST: 0, BOSS_CHEST: 1, CANDLE: 2, OIL: 3, BELL: 4, LIGHT: 5 };
+  var starT = -1, starN = 0;       // 이번 스텝에 낸 보석 반짝임 수(스텝마다 새로 센다)
   var CANDLE_EVERY = 40, CANDLE_MAX = 3, ITEM_LIFE = 30, CANDLE_HIT_R = 10, CANDLE_FAR = 1000;
   var candleT = CANDLE_EVERY;
 
@@ -54,6 +55,9 @@
     pk.nCandle--;
     LW.game.mapStats.candleBroken++;
     LW.effects.burst(it.x, it.y, 6, 0);
+    LW.effects.emit(LW.FX.ID.SHARD_WAX6, it.x, it.y, 0, 0);
+    LW.effects.emit(LW.FX.ID.MOTE_GOLD4, it.x, it.y, 0, 0);
+    LW.effects.emit(LW.FX.ID.FLARE_SMALL, it.x, it.y - 8, 0, 0);
     LW.audio.candle();
   }
 
@@ -87,13 +91,19 @@
   // 정화의 빛: 시야 안의 일반 적(엘리트와 보스 제외)을 모두 처치한다
   function purify() {
     var v = LW.view, P = LW.player, items = LW.enemies.items, n = LW.enemies.n, hw = v.w / 2, hh = v.h / 2, c = 0;
+    var fxe = LW.effects;
+    // 이펙트를 먼저 낸다: 플래시(제한기 경유)와 화면 끝까지 번지는 충격파
+    fxe.flash(0, 0.5, 0.45);
+    fxe.ring(P.x, P.y, 12, Math.max(v.w, v.h) * 0.62, 0.6, 0);
     for (var i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active || e.elite || e.boss) continue;
       var dx = e.x - P.x, dy = e.y - P.y;
-      if (dx < hw && dx > -hw && dy < hh && dy > -hh) { e.hp = 0; LW.killEnemy(e); c++; }
+      if (dx < hw && dx > -hw && dy < hh && dy > -hh) {
+        fxe.emit(LW.FX.ID.MOTE2, e.x, e.y, 0, 0);       // 사라지는 적마다 빛 알갱이(한도 안에서)
+        e.hp = 0; LW.killEnemy(e); c++;
+      }
     }
-    LW.game.flashT = 0.35;
     return c;
   }
 
@@ -101,8 +111,16 @@
   function take(it) {
     var g = LW.game, ms = g.mapStats;
     switch (it.kind) {
-      case K.OIL: LW.player.heal(30); ms.oil++; g.toast('등잔 기름  HP +30'); break;
-      case K.BELL: gems.attractAll(); ms.bell++; g.toast('끌개 종  보석이 모여든다'); break;
+      case K.OIL:
+        LW.player.heal(30); ms.oil++; g.toast('등잔 기름  HP +30');
+        LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
+        LW.effects.ring(LW.player.x, LW.player.y, 8, 58, 0.5, LW.FX.SOFT);
+        break;
+      case K.BELL:
+        gems.attractAll(); ms.bell++; g.toast('끌개 종  보석이 모여든다');
+        LW.effects.ring(LW.player.x, LW.player.y, 10, 300, 0.5, 0);
+        LW.effects.emit(LW.FX.ID.STAR_GOLD8, LW.player.x, LW.player.y, 0, 0);
+        break;
       case K.LIGHT: ms.purified += purify(); ms.light++; g.toast('정화의 빛'); break;
     }
     LW.audio.pickup();
@@ -139,6 +157,10 @@
       if (d2 <= got2) {
         g.addXp(gm.value);
         LW.audio.gem();
+        // 먹는 순간: 파란 반짝임(스텝당 6개까지)과 등불 빛 번짐이 잠깐 커진다(값 하나의 감쇠)
+        if (starT !== g.time) { starT = g.time; starN = 0; }
+        if (starN < 6) { starN++; LW.effects.emit(LW.FX.ID.STAR_BLUE, gm.x, gm.y, 0, 0); }
+        P.gemGlow = 1;
         gems.remove(i);
         continue;
       }

@@ -120,14 +120,21 @@
     LW.player.recomputeStats();
     g.pending--;
     if (g.pending > 0) lu.open();      // 여러 레벨을 넘었으면 창이 연속으로 뜬다
-    else g.setState('PLAYING');
+    else {
+      g.setState('PLAYING');
+      // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별
+      var P = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
+      fxe.emit(FXI.PILLAR_GOLD, P.x, P.y + 14 - 64 * 1.6, 0, 0);
+      fxe.ring(P.x, P.y, 10, 130, 0.5, 0);
+      fxe.emit(FXI.STAR_GOLD16, P.x, P.y, 0, 0);
+    }
   };
 
   // ===== 상자 =====
   // 일반 상자: 진화 가능한 무기가 있으면 그중 하나를 진화, 없으면 보유 항목 하나를 레벨업, 그것도 없으면 HP 30 회복.
   // 보스 상자는 이 판정을 3회 반복한다. 결과는 CHEST 창에 목록으로 보여준다.
   // 결과 칸 3개(보스 상자의 최대 굴림 수)를 미리 만들어 재사용한다. 열 때 객체를 만들지 않는다.
-  var chest = LW.chest = { results: [{ text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }], n: 0, boss: false, openedAt: 0 };
+  var chest = LW.chest = { results: [{ text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }], n: 0, boss: false, openedAt: 0, evoGot: false };
   var evoBuf = [], itemBuf = [];
 
   function findEvolvable(out) {
@@ -159,6 +166,7 @@
       var from = w.def.name;
       w.evolved = true; w.evo = evo; w.cdT = 0.2; w.stT = 0.2; w.on = false; w.burstLeft = 0; w.volley = 0;
       addResult('진화! ' + from + ' → ' + evo.name, evo.color, true, evo.id);
+      chest.evoGot = true;
       return;
     }
     itemBuf.length = 0;
@@ -183,6 +191,7 @@
     var g = LW.game, rolls = boss ? 3 : 1;
     chest.n = 0;
     chest.boss = !!boss;
+    chest.evoGot = false;
     for (var i = 0; i < rolls; i++) {
       rollOne();
       LW.player.recomputeStats();
@@ -198,5 +207,15 @@
     var g = LW.game;
     if (g.state !== 'CHEST') return;
     g.setState('PLAYING');
+    // 진화를 얻었으면 PLAYING으로 돌아올 때 빛 기둥, 번쩍임, 충격파 두 겹, 흔들림
+    if (chest.evoGot) {
+      chest.evoGot = false;
+      var P = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
+      fxe.emit(FXI.PILLAR_GOLD, P.x, P.y + 14 - 64 * 1.6, 0, 0);
+      fxe.emit(FXI.FLARE_GOLD, P.x, P.y, 0, 0);
+      fxe.ring(P.x, P.y, 10, 120, 0.5, 0);
+      fxe.ring(P.x, P.y, 10, 190, 0.7, 0);
+      fxe.shake(2, 0.3);
+    }
   };
 })();
