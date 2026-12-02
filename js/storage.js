@@ -32,14 +32,23 @@
   }
   // 15분 판 기록을 10분 판 기준으로 바꾼다. 시간표를 고르게 2/3로 줄였으므로 시간과 처치를 2/3로 환산한다.
   // 원본은 새 키에 한 번만 복사해 두고, 판 수와 레벨, 승리 수, 완전한 새벽 수는 그대로 둔다.
+  // 롤백 뒤 다시 배포하면 era가 사라진 기록이 다시 들어온다. 이때 .era1 원본이 있고 지금 값이 원본의 2/3 이하이면
+  // 이미 변환된 값이므로 그 항목은 건너뛴다(2/3를 두 번 적용하지 않는다).
+  function convEra1(cur, orig) {
+    if (typeof orig === 'number' && cur <= Math.floor(orig * 2 / 3)) return cur;
+    return Math.floor(cur * 2 / 3);
+  }
   function migrateRecords(r) {
     if (r.era >= 2) return r;
+    var orig = null;
     try {
       var raw = localStorage.getItem(KEY_REC);
-      if (raw && localStorage.getItem(KEY_REC_ERA1) === null) localStorage.setItem(KEY_REC_ERA1, raw);
+      var old = localStorage.getItem(KEY_REC_ERA1);
+      if (raw && old === null) localStorage.setItem(KEY_REC_ERA1, raw);
+      else if (old !== null) orig = JSON.parse(old);
     } catch (e) { /* 무시 */ }
-    r.bestTime = Math.floor(r.bestTime * 2 / 3);
-    r.bestKills = Math.floor(r.bestKills * 2 / 3);
+    r.bestTime = convEra1(r.bestTime, orig && orig.bestTime);
+    r.bestKills = convEra1(r.bestKills, orig && orig.bestKills);
     r.era = 2;
     save(KEY_REC, r);
     return r;

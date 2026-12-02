@@ -117,6 +117,26 @@ async function test(name, fn) {
     assert.strictEqual(store['lanternwake.v1.records.era1'], old);
   });
 
+  await test('로컬 기록: 롤백 뒤 재배포로 era가 사라져도 이미 변환된 값은 2/3를 다시 적용하지 않는다', async () => {
+    const { LW, store } = makeEnv();
+    const old = JSON.stringify({ bestTime: 300, bestKills: 100, bestLevel: 20, wins: 1, runs: 7, fullDawns: 0 });
+    store['lanternwake.v1.records'] = old;
+    LW.storage.loadRecords();                       // 첫 변환: 200, 66
+    // 롤백한 옛 판이 era 없이 변환된 값을 그대로 다시 저장한 상태
+    store['lanternwake.v1.records'] = JSON.stringify({ bestTime: 200, bestKills: 66, bestLevel: 20, wins: 1, runs: 8, fullDawns: 0 });
+    const r = LW.storage.loadRecords();
+    assert.strictEqual(r.bestTime, 200, '시간은 다시 줄지 않는다');
+    assert.strictEqual(r.bestKills, 66, '처치도 다시 줄지 않는다');
+    assert.strictEqual(r.runs, 8);
+    assert.strictEqual(r.era, 2);
+    assert.strictEqual(store['lanternwake.v1.records.era1'], old, '원본은 덮어쓰지 않는다');
+    // 롤백한 옛 판에서 원본보다 더 오래 버텨 기록을 넘겼으면 그 값은 15분 판 기준이므로 변환한다
+    store['lanternwake.v1.records'] = JSON.stringify({ bestTime: 600, bestKills: 40, bestLevel: 25, wins: 1, runs: 9, fullDawns: 0 });
+    const r3 = LW.storage.loadRecords();
+    assert.strictEqual(r3.bestTime, 400);
+    assert.strictEqual(r3.bestKills, 40, '처치는 원본의 2/3 이하라 그대로');
+  });
+
   await test('판 요약: 패배 판 형식(kpm 합 == kills, lvm 비감소, 마지막 == level)', async () => {
     const { LW } = makeEnv();
     const g = fakeGame({ time: 125.4, kills: 7, level: 4 });
