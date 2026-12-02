@@ -3,8 +3,8 @@
   var KEY_REC = 'lanternwake.v1.records';
   var KEY_SET = 'lanternwake.v1.settings';
   var DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 };
-  // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char와 skillAuto는 이 기기에만 저장한다(syncSig에 넣지 않는다).
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false };
+  // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide는 이 기기에만 저장한다(syncSig에 넣지 않는다).
+  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right' };
   var KEY_ACC = 'lanternwake.v1.account';
   var KEY_QUEUE = 'lanternwake.v1.queue';
   var KEY_TICKETS = 'lanternwake.v1.tickets';
