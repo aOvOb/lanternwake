@@ -31,8 +31,11 @@
   // 크기와 DPR이 그대로면 safe-area만 다시 읽는다(새 판 시작이나 중복 이벤트 때 비용을 아낀다).
   LW.platform.resize = function () {
     var v = LW.view;
-    var cssW = Math.max(1, window.innerWidth);
-    var cssH = Math.max(1, window.innerHeight);
+    // iOS 홈 화면 앱(black-translucent)은 시작 직후 innerHeight에서 상태 표시줄 높이를 빼고 알려 줄 때가 있다.
+    // 그러면 캔버스가 화면보다 짧아 한쪽에 빈 띠가 생긴다. 화면 전체를 덮는 #safe(position:fixed, inset:0)의 크기와 비교해 큰 값을 쓴다.
+    var sr = safeEl.getBoundingClientRect();
+    var cssW = Math.max(1, window.innerWidth, Math.round(sr.width));
+    var cssH = Math.max(1, window.innerHeight, Math.round(sr.height));
     var short = Math.min(cssW, cssH);
     var scale = short / LW.SHORT;
     var longU = Math.min(LW.MAX_LONG, Math.max(cssW, cssH) / scale);
@@ -85,6 +88,10 @@
   window.addEventListener('resize', scheduleResize);
   window.addEventListener('orientationchange', scheduleResize);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
+  // iOS 홈 화면 앱은 화면 크기와 safe-area를 늦게 고치면서 resize를 보내지 않을 때가 있어, 처음 몇 초 동안 다시 확인한다.
+  window.addEventListener('pageshow', scheduleResize);
+  setTimeout(scheduleResize, 500);
+  setTimeout(scheduleResize, 1500);
 
   // 백그라운드 전환
   document.addEventListener('visibilitychange', function () {
