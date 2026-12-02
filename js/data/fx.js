@@ -21,8 +21,12 @@
     pillar: [32, 128], wing_arc: [128, 96], drop: [8, 10], slash: [48, 16]
   };
 
-  // 그림이 크게 늘어나 쓰이는 id는 해상도를 2배로 만든다(render.js의 fxSprite)
-  FX.BIG = { ring: 1, ring_soft: 1, ray_fan: 1, wing_arc: 1, pillar: 1 };
+  // 해상도를 2배로 만드는 id(render.js의 fxSprite). 호출부마다 배수를 따로 주면 먼저 만든 해상도로 굳으므로 id마다 하나로 정한다.
+  // 크게 늘어나 쓰이는 빛 그림과 기존 스킬 그림(심은 등불, 등롱, 장판, 폭발, 휘두름, 고리, 눈, 깃털)이 들어 있다.
+  FX.BIG = {
+    ring: 1, ring_soft: 1, ray_fan: 1, wing_arc: 1, pillar: 1,
+    beacon_zone: 1, lantern: 1, pool: 1, blast: 1, swing: 1, skill_ring: 1, snow: 1, feather: 1
+  };
 
   // 충격파 고리의 그림이 없을 때 쓰는 선 색(ring 변형 순서: 따뜻한 흰색, 서리, 늪 보라, 어두운 붉은색)
   FX.RING_COL = ['#fff1d6', '#bfe9ff', '#b98cf0', '#b3303a'];

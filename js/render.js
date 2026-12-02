@@ -350,15 +350,18 @@
   }
 
   // ===== 이펙트 스프라이트 캐시(스킬 연출용) =====
-  // LW.ART.fx[id]의 변형 v를 오프스크린 캔버스에 한 번 그려 두고 drawImage로 늘려 그린다. ppu가 바뀌면 다시 만든다.
-  // os는 해상도 배수(크게 늘려 쓰는 빛 고리는 2). 그림이 없으면 null을 돌려주고 호출한 쪽이 도형으로 대신한다.
+  // LW.ART.fx[id]의 변형 v를 오프스크린 캐시에 한 번 그려 두고 drawImage로 늘려 쓴다. ppu가 바뀌면 다시 만든다.
+  // 해상도 배수는 id마다 하나로 정한다(LW.FX.BIG에 있으면 2, 없으면 1). 호출부마다 다르면 먼저 만든 해상도로 굳기 때문이다.
+  // 그림이 없으면 null을 돌려주고 호출한 쪽이 도형으로 대신한다.
+  // 미리 만들기: onResize가 대기열을 비우고, 프레임마다 stepFxBuild가 4ms 예산으로 전부 만든다(F.2).
+  // 대기열이 도는 동안 ppu가 바뀐 옛 그림은 그대로 쓰고(늘려 그린다), 아직 없는 그림만 그 자리에서 만든다.
   var fxCache = {};
-  function fxSprite(id, v, os) {
-    var f = LW.ART.fx[id];
-    if (!f) return null;
-    var list = fxCache[id] || (fxCache[id] = []), e = list[v];
-    if (e && e.k === R.ppu) return e;
+  var fxList = null, fxQ = 0;           // 미리 만들 (id, 변형) 목록과 다음 차례
+  var vigStale = false;                 // 화면 테두리 그림(피격, 경고)을 다시 만들어야 하는가
+  function buildFxSprite(id, v, f) {
+    var list = fxCache[id] || (fxCache[id] = []);
     var t0 = performance.now();
+    var os = LW.FX.BIG[id] ? 2 : 1;
     var k = R.ppu * os, c = makeCanvas(f.w * k, f.h * k), cx = c.getContext('2d');
     cx.translate(c.width / 2, c.height / 2);
     cx.scale(k, k);
@@ -369,6 +372,32 @@
     R.fxFrameMs += performance.now() - t0;      // 이번 프레임에 새로 만든 스프라이트 시간(R.frame이 끝에서 모아 기록)
     return (list[v] = { c: c, w: f.w, h: f.h, k: R.ppu });
   }
+  function fxSprite(id, v) {
+    var f = LW.ART.fx[id];
+    if (!f) return null;
+    var list = fxCache[id], e = list && list[v];
+    if (e && (e.k === R.ppu || (fxList && fxQ < fxList.length))) return e;
+    return buildFxSprite(id, v, f);
+  }
+  function stepFxBuild() {
+    if (!fxList) return;
+    var t0 = performance.now(), t = t0, e, f, it;
+    if (vigStale) {
+      var cv = LW.canvas, rr = Math.sqrt(cv.width * cv.width + cv.height * cv.height) / 2;
+      R.vigHurt = edgeVig(R.vigHurt, cv.width, cv.height, rr, '210,24,34');
+      R.vigWarn = edgeVig(R.vigWarn, cv.width, cv.height, rr, '235,80,40');
+      vigStale = false;
+      t = performance.now();
+      R.fxFrameMs += t - t0;
+    }
+    while (fxQ < fxList.length && t - t0 < 4) {
+      it = fxList[fxQ++];
+      f = LW.ART.fx[it[0]];
+      e = fxCache[it[0]] && fxCache[it[0]][it[1]];
+      if (!e || e.k !== R.ppu) buildFxSprite(it[0], it[1], f);
+      t = performance.now();
+    }
+  }
   // 스프라이트 s를 중심 (x, y)에 배율 k로 그린다(k 1은 그림의 논리 단위 그대로)
   function drawFx(ctx, s, x, y, k) {
     var w = s.w * k, h = s.h * k;
@@ -378,7 +407,7 @@
   // 이펙트 그림 id의 변형 v를 중심 (x, y)에 가로 w, 세로 h, 회전 rot(라디안), 투명도 a로 그린다. 그림이 없으면 false.
   // 호출한 쪽이 합성 모드를 정해 둔다. 투명도는 그린 뒤 그대로 두므로 묶음이 끝나면 호출한 쪽이 1로 돌린다.
   function drawArt(ctx, id, v, x, y, w, h, rot, a) {
-    var s = fxSprite(id, v, LW.FX.BIG[id] ? 2 : 1);
+    var s = fxSprite(id, v);
     if (!s) return false;
     ctx.globalAlpha = a;
     if (rot !== 0) {
@@ -518,8 +547,11 @@
     cx.fillRect(0, 0, w, h);
     R.vig = c;
     // 피격 테두리(붉은색)와 보스 경고 테두리(주황 붉은색): 가운데는 비우고 가장자리만 칠한 화면 크기 그림
-    R.vigHurt = edgeVig(R.vigHurt, w, h, rr, '210,24,34');
-    R.vigWarn = edgeVig(R.vigWarn, w, h, rr, '235,80,40');
+    // 처음에는 바로 만들고, 크기가 바뀐 뒤에는 옛 그림을 늘려 쓰다가 stepFxBuild가 다시 만든다
+    if (!R.vigHurt || !R.vigWarn) {
+      R.vigHurt = edgeVig(R.vigHurt, w, h, rr, '210,24,34');
+      R.vigWarn = edgeVig(R.vigWarn, w, h, rr, '235,80,40');
+    } else vigStale = true;
   }
   function edgeVig(c, w, h, rr, rgb) {
     c = c || document.createElement('canvas');
@@ -548,7 +580,12 @@
     if (LW.ui) LW.ui.onResize();
     R.regenMs = performance.now() - t0;
     if (R.regenLog.length < 16) R.regenLog.push(Math.round(R.regenMs * 100) / 100);     // 검사용 기록(첫 값은 시작할 때의 첫 생성)
-    R.fxMaxMs = 0;       // 이펙트 스프라이트는 ppu가 바뀐 뒤 처음 그릴 때 다시 만들어진다. 그 시간은 여기서부터 다시 잰다
+    R.fxMaxMs = 0;       // 이펙트 스프라이트는 프레임마다 4ms 예산으로 다시 만든다(stepFxBuild). 그 시간은 여기서부터 다시 잰다
+    if (!fxList) {
+      fxList = [];
+      for (var fid in LW.ART.fx) for (var fv = 0; fv < LW.ART.fx[fid].n; fv++) fxList.push([fid, fv]);
+    }
+    fxQ = 0;
   };
 
   // ===== 월드 그리기 =====
@@ -561,7 +598,7 @@
       if (gm.x < l || gm.x > r || gm.y < t || gm.y > b) continue;
       var red = gm.value >= 10 || gm.merged;     // 병합된 보석은 값과 상관없이 빨강
       var s = red ? 6 : 4.5;
-      var gs = fxSprite('gem', red ? 2 : (gm.value >= 2 ? 1 : 0), 1);
+      var gs = fxSprite('gem', red ? 2 : (gm.value >= 2 ? 1 : 0));
       if (gs) {
         // 끌려오는 보석만 잔상 1겹(HIGH)
         if (gm.homing && LW.quality.fxLevel === 0) {
@@ -597,7 +634,7 @@
   function drawChest(ctx, it, bob) {
     var boss = it.kind === 1, k = boss ? 1.5 : 1;
     glowAt(ctx, it.x, it.y + bob, 56 * k, 0.6);
-    var cs = fxSprite('chest', boss ? 1 : 0, 1);
+    var cs = fxSprite('chest', boss ? 1 : 0);
     if (cs) { drawFx(ctx, cs, it.x, it.y + bob, boss ? 1.25 : 0.8); return; }       // 몸통 폭 25를 기존 18(보스 27)에 가깝게 맞춘다
     var w = 18 * k, h = 13 * k, x = it.x - w / 2, y = it.y - h / 2 + bob;
     roundRect(ctx, x, y, w, h, 2.5);
@@ -613,7 +650,7 @@
   function drawCandle(ctx, it) {
     var x = it.x, y = it.y, fl = 1 + 0.12 * Math.sin(R.time * 11 + x);
     glowAt(ctx, x, y - 8, 48, 0.45);
-    var cd = fxSprite('candle', 0, 1);
+    var cd = fxSprite('candle', 0);
     if (cd) drawFx(ctx, cd, x, y, 1);
     else {
       ctx.lineJoin = 'round';
@@ -632,7 +669,7 @@
   function drawOil(ctx, it, bob) {
     var x = it.x, y = it.y + bob;
     glowAt(ctx, x, y, 36, 0.5);
-    var os = fxSprite('oil', 0, 1);
+    var os = fxSprite('oil', 0);
     if (os) { drawFx(ctx, os, x, y, 1); return; }
     ctx.lineWidth = 1.5; ctx.strokeStyle = '#2b1a0e';
     ctx.fillStyle = '#d9a441';
@@ -647,7 +684,7 @@
   function drawBell(ctx, it, bob) {
     var x = it.x, y = it.y + bob;
     glowAt(ctx, x, y, 40, 0.5);
-    var bs = fxSprite('bell', 0, 1);
+    var bs = fxSprite('bell', 0);
     if (bs) { drawFx(ctx, bs, x, y, 1); return; }
     ctx.lineWidth = 1.5; ctx.strokeStyle = '#3a2a08';
     ctx.fillStyle = '#e8b830';
@@ -665,7 +702,7 @@
   function drawLight(ctx, it, bob) {
     var x = it.x, y = it.y + bob, pul = 1 + 0.12 * Math.sin(R.time * 8), i;
     glowAt(ctx, x, y, 56 * pul, 0.8);
-    var ls = fxSprite('light', 0, 1);
+    var ls = fxSprite('light', 0);
     if (ls) { drawFx(ctx, ls, x, y, pul); return; }
     ctx.beginPath();
     for (i = 0; i < 8; i++) {
@@ -788,7 +825,7 @@
   // 가시 원반: 회전하는 가시 원
   function drawDisc(ctx, p) {
     var rot = (p.maxLife - p.life) * 9, r = p.r, i;
-    var ds = fxSprite('disc', p.turn > 0 ? 1 : 0, 1);       // turn이 있으면 칼날 폭풍
+    var ds = fxSprite('disc', p.turn > 0 ? 1 : 0);       // turn이 있으면 칼날 폭풍
     if (ds) {
       // 속도 잔상: 진행 반대쪽에 옅게 같은 그림을 겹친다(화질 단계가 겹 수를 정한다)
       for (i = LW.quality.trail; i >= 1; i--) {
@@ -830,7 +867,7 @@
       var p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
       if (p.kind === 1) { drawDisc(ctx, p); continue; }
-      var wp = LW.game.weapons[p.slot], ev = wp && wp.evolved ? 1 : 0, es = fxSprite('ember', ev, 1);
+      var wp = LW.game.weapons[p.slot], ev = wp && wp.evolved ? 1 : 0, es = fxSprite('ember', ev);
       if (es) {
         var ea = Math.atan2(p.dy, p.dx), ek = p.r / (ev ? 6 : 4.6);
         // 속도 잔상: 진행 반대쪽에 같은 그림을 옅게 한두 겹
@@ -873,7 +910,7 @@
   }
   // 심은 등불(미루 스킬): 바닥 빛 원과 땅에 꽂힌 등불. 처음 0.25초 동안 켜지고 마지막 0.6초 동안 사그라든다.
   function drawBeacon(ctx, a) {
-    var zs = fxSprite('beacon_zone', 0, 2);
+    var zs = fxSprite('beacon_zone', 0);
     var fade = Math.min(1, a.life / 0.6, (a.maxLife - a.life) / 0.25 + 0.02);
     if (fade < 0) fade = 0;
     var pul = 0.85 + 0.15 * Math.sin(R.time * 5 + a.x);
@@ -887,7 +924,7 @@
       ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,211,77,0.6)'; ctx.stroke();
     }
     ctx.globalAlpha = fade;
-    var ls = fxSprite('lantern', 1, 2), fl = 1 + 0.1 * Math.sin(R.time * 11 + a.y);
+    var ls = fxSprite('lantern', 1), fl = 1 + 0.1 * Math.sin(R.time * 11 + a.y);
     if (ls) ctx.drawImage(ls.c, a.x - 8.4, a.y - 17, 16.8, 19.6);       // 등불은 1.4배, 아래 끝이 장판 중심
     LW.drawFlame(ctx, a.x, a.y - 9.4, 8 * fl);
     ctx.globalAlpha = 1;
@@ -906,7 +943,7 @@
       switch (a.kind) {
         case K.POISON:
           ctx.globalAlpha = Math.min(1, a.life / 0.4);
-          var ps = fxSprite('pool', a.flag ? 1 : 0, 2);         // flag가 있으면 탐식의 늪
+          var ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 탐식의 늪
           if (ps) {
             var psz = a.r * 2 * 64 / 62;                       // 그림의 늪 반경 62가 장판 반경에 맞는다
             ctx.drawImage(ps.c, a.x - psz / 2, a.y - psz / 2, psz, psz);
@@ -925,7 +962,7 @@
           ctx.globalAlpha = 1;
           break;
         case K.BLAST:
-          var bls = fxSprite('blast', a.flag, 2);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
+          var bls = fxSprite('blast', a.flag);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
           if (bls) {
             var bsz = a.r * (0.4 + 0.6 * p) * 2 * 64 / 62;
             ctx.globalAlpha = 1 - p;
@@ -940,7 +977,7 @@
           ctx.globalAlpha = 1;
           break;
         case K.SWING:
-          var sws = fxSprite('swing', a.flag ? 1 : 0, 2);      // 0 140도 베기, 1 원형 서리 고리
+          var sws = fxSprite('swing', a.flag ? 1 : 0);      // 0 140도 베기, 1 원형 서리 고리
           if (sws) {
             var swr = a.flag ? a.r * (0.5 + 0.5 * p) : a.r * (0.7 + 0.3 * p);
             var swz = swr * 2 * 64 / 60;                       // 그림의 바깥 반경 60이 swr에 맞는다
@@ -990,7 +1027,7 @@
         case K.FLASK:
           circle(ctx, a.x, a.y, a.r);
           ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
-          var fks = fxSprite('flask', 0, 1), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
+          var fks = fxSprite('flask', 0), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
           if (fks) { drawFx(ctx, fks, fkx, fky, 1); break; }
           ctx.fillStyle = '#a56bd8';
           circle(ctx, fkx, fky, 5);
@@ -998,7 +1035,7 @@
           ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1640'; ctx.stroke();
           break;
         case K.SEED:
-          var armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0, 1);       // 0 대기, 1 무장
+          var armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0);       // 0 대기, 1 무장
           if (sds) drawFx(ctx, sds, a.x, a.y, 1);
           else {
             ctx.fillStyle = armed && (((R.time * 6) | 0) & 1) ? '#f4ff9a' : '#b6e04a';
@@ -1031,7 +1068,7 @@
       var p = 1 - S.fxT / S.fxMax;
       if (S.fxKind === 1) {
         // 빛 고리가 중심에서 반경까지 빠르게 퍼지며 사라진다
-        var rs = fxSprite('skill_ring', 0, 2), rad = S.fxR * (0.2 + 0.8 * p * (2 - p)), size = rad * 2 * 64 / 62;
+        var rs = fxSprite('skill_ring', 0), rad = S.fxR * (0.2 + 0.8 * p * (2 - p)), size = rad * 2 * 64 / 62;
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 1 - p;
         if (rs) ctx.drawImage(rs.c, S.fxX - size / 2, S.fxY - size / 2, size, size);
@@ -1040,7 +1077,7 @@
         ctx.globalCompositeOperation = 'source-over';
       } else if (S.fxKind === 2) {
         // 눈송이가 시야 전체에 흩날리며 내려앉는다
-        var ss = fxSprite('snow', 0, 2);
+        var ss = fxSprite('snow', 0);
         ctx.globalAlpha = Math.min(1, (1 - p) * 2);
         for (i = 0; i < S.SN; i++) {
           var v = S.snowV[i], x = S.fxX + S.snowX[i] + Math.sin(p * 6 + i) * 8, y = S.fxY + S.snowY[i] + p * (40 + v * 50);
@@ -1051,7 +1088,7 @@
         ctx.globalAlpha = 1;
       }
     }
-    var fs = fxSprite('feather', 0, 2);
+    var fs = fxSprite('feather', 0);
     for (i = 0; i < S.fN; i++) {
       if (S.fL[i] <= 0) continue;
       ctx.save();
@@ -1093,7 +1130,7 @@
     for (var i = 0; i < n; i++) {
       var q = items[i];
       if (q.x < l || q.x > r || q.y < t || q.y > b) continue;
-      var bs = fxSprite('ebullet', 0, 1);
+      var bs = fxSprite('ebullet', 0);
       if (bs) { drawFx(ctx, bs, q.x, q.y, (q.r + 1.5) / 6.9); continue; }     // 그림 바깥 반경 6.9를 기존 q.r+1.5에 맞춘다
       circle(ctx, q.x, q.y, q.r + 1.5);
       ctx.fillStyle = '#ff7a3a'; ctx.fill();
@@ -1298,7 +1335,7 @@
       if (add && p.pri === 0 && fxArea > budget) continue;      // 예산을 넘으면 우선순위 0을 건너뛴다
       var u = p.life / p.maxLife, sc = p.s1 + (p.s0 - p.s1) * u;
       ctx.globalAlpha = p.al * (u > 0.3 ? 1 : u / 0.3);
-      var s = p.spr ? fxSprite(p.spr, p.v, LW.FX.BIG[p.spr] ? 2 : 1) : null;
+      var s = p.spr ? fxSprite(p.spr, p.v) : null;
       if (s) {
         var w = s.w * sc, h = s.h * sc;
         if (add) fxArea += w * h;
@@ -1335,7 +1372,7 @@
       var q = rg.items[i], p = 1 - q.life / q.maxLife;
       if (q.x + q.r1 < l || q.x - q.r1 > r || q.y + q.r1 < t || q.y - q.r1 > b) continue;
       var rad = q.r0 + (q.r1 - q.r0) * (1 - (1 - p) * (1 - p));
-      var rs = q.v >= LW.FX.SOFT ? fxSprite('ring_soft', q.v - LW.FX.SOFT, 2) : fxSprite('ring', q.v, 2);
+      var rs = q.v >= LW.FX.SOFT ? fxSprite('ring_soft', q.v - LW.FX.SOFT) : fxSprite('ring', q.v);
       ctx.globalAlpha = 1 - p;
       if (rs) {
         var sz = rad * 2 * 64 / 60;                            // 그림의 바깥 반경 60이 rad에 맞는다
@@ -1415,6 +1452,7 @@
     R.time = performance.now() / 1000;
     if (!R.glow) R.onResize();      // 첫 프레임이 resize보다 먼저 오면 캐시부터 만든다
     stepEnemyBuild();
+    stepFxBuild();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b1418';
     ctx.fillRect(0, 0, cv.width, cv.height);
@@ -1436,12 +1474,12 @@
         var rfx = LW.settings.reduceFx;
         if (P.hurtFx > 0) {
           ctx.globalAlpha = (rfx ? 0.14 : 0.45) * Math.min(1, P.hurtFx / 0.3);
-          ctx.drawImage(R.vigHurt, 0, 0);
+          ctx.drawImage(R.vigHurt, 0, 0, cv.width, cv.height);
         }
         // 보스 경고 3초 동안 1초 주기로 천천히 맥동(강한 효과 줄이기에서는 맥동 없이 고정)
         if (g.bannerT > 0) {
           ctx.globalAlpha = (rfx ? 0.3 : 0.42 + 0.26 * Math.sin(g.bannerT * TAU)) * Math.min(1, g.bannerT / 0.4);
-          ctx.drawImage(R.vigWarn, 0, 0);
+          ctx.drawImage(R.vigWarn, 0, 0, cv.width, cv.height);
         }
         ctx.globalAlpha = 1;
       }
