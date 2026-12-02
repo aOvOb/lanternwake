@@ -89,8 +89,8 @@
     else if (flame === 0) { ctx.fillStyle = '#7a2a14'; circle(ctx, lx, ly + 2, 0.9); ctx.fill(); }
   }
 
-  // 지금 고른 캐릭터 id. 캐릭터 선택(C1)이 생기면 여기서 읽는다.
-  function curChar() { return 'oren'; }
+  // 지금 고른 캐릭터 id
+  function curChar() { return LW.curChar().id; }
   var artOpts = { view: 0, step: 0, blink: 0 };     // 캐릭터 그림에 넘기는 공용 객체
   // 그림 파일이 있으면 캐릭터 그림, 등불, 불꽃 순으로 그린다. 원점은 몸 중심(이미 이동, 배율 적용됨).
   function drawOwlArt(ctx, art, f, step, blink, lx, ly, flame) {
@@ -453,6 +453,9 @@
     cx.fillRect(0, 0, w, h);
     R.vig = c;
   }
+
+  // 캐릭터를 바꿨을 때 플레이어 캐시를 다시 만든다
+  R.rebuildOwl = function () { if (R.ppu) buildOwlSprites(); };
 
   R.onResize = function () {
     var v = LW.view;
@@ -908,7 +911,7 @@
     ctx.setTransform(k, 0, 0, k, v.offX * v.dprUsed, v.offY * v.dprUsed);
     if (v.letterbox) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.w, v.h); ctx.clip(); }
 
-    if (g.state === 'TITLE' || g.state === 'ACCOUNT' || g.state === 'RANKING' || (g.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
+    if (g.state === 'TITLE' || g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT' || (g.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
       R.cam.x = 0; R.cam.y = 0;
       LW.ui.drawTitleScene(ctx, g);
     } else {

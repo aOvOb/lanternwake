@@ -96,6 +96,7 @@
   ui.onState = function (s) {
     confirmTitle = false; confirmDelete = false;
     if (s === 'RANKING') rank.scroll = 0;
+    if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
     if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushQueue(); }
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
@@ -118,7 +119,9 @@
       }
     } else if (st === 'TITLE') {
       var th = Math.max(MIN, 44), tcx = v.portrait ? v.w / 2 : v.w * 0.7;
-      addBtn('settings', tcx - 60, v.h - s.b - 16 - th, 120, th, '설정', 3);
+      // 아래 줄: 등불지기 선택(왼쪽)과 설정(오른쪽)
+      addBtn('select', tcx - 150, v.h - s.b - 16 - th, 170, th, '등불지기 선택', 3);
+      addBtn('settings', tcx + 30, v.h - s.b - 16 - th, 120, th, '설정', 3);
       // Android Chrome에서 설치 이벤트를 받았을 때만 "앱 설치" 버튼을 보인다
       if (LW.pwa.canInstall()) addBtn('install', tcx - 80, v.h - s.b - 16 - th * 2 - 10, 160, th, '앱 설치', 3);
       // 계정과 순위표(서버 기능이 켜진 환경에서만). 왼쪽 위 계정, 오른쪽 위 순위표.
@@ -128,6 +131,8 @@
         addBtn('account', s.l + 12, s.t + 12, 124, th, LW.account.loggedIn && acctLabel ? acctLabel : '로그인', 7);
         addBtn('ranking', v.w - s.r - 12 - 100, s.t + 12, 100, th, '순위표', 7);
       }
+    } else if (st === 'SELECT') {
+      layoutSelect(MIN);
     } else if (st === 'ACCOUNT') {
       layoutAccount(MIN);
     } else if (st === 'RANKING') {
@@ -196,6 +201,8 @@
         break;
       case 'install': LW.pwa.install(); break;
       case 'account': if (g.state === 'TITLE') g.setState('ACCOUNT'); break;
+      case 'select': if (g.state === 'TITLE') g.setState('SELECT'); break;
+      case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
       case 'ranking':
         if (g.state !== 'TITLE') break;
         rank.board = 'time';
@@ -221,7 +228,7 @@
         LW.account.deleteAccount().then(function (ok) { if (ok) say('계정을 삭제했어요'); });
         break;
       case 'settings': ui.settingsFrom = g.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; g.setState('SETTINGS'); break;
-      case 'back': g.setState(g.state === 'ACCOUNT' || g.state === 'RANKING' ? 'TITLE' : ui.settingsFrom); break;
+      case 'back': g.setState(g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT' ? 'TITLE' : ui.settingsFrom); break;
       case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
       case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
@@ -250,7 +257,7 @@
   };
 
   // 결과 화면에 보일 문자열과 무기별 누적 피해 줄을 판이 끝날 때 한 번 만든다
-  var res = ui.res = { head: '', sub: '', stat: '', best: '', rows: [], total: 0 };
+  var res = ui.res = { head: '', sub: '', stat: '', best: '', unlock: '', rows: [], total: 0 };
   ui.buildResult = function (g) {
     var won = g.won;
     res.head = won ? (g.full ? '완전한 새벽' : '새벽이 밝았다') : '등불이 꺼졌다';
@@ -261,6 +268,10 @@
     if (nb.kills) parts += (parts ? ', ' : '') + '처치';
     if (nb.level) parts += (parts ? ', ' : '') + '레벨';
     res.best = parts ? '최고 기록 갱신: ' + parts : '';
+    // 이번 판으로 새로 열린 캐릭터
+    var nm = LW.charUnlockMask() & ~g.unlockMask, names = '';
+    for (var ci = 0; ci < LW.CHARACTERS.length; ci++) if (nm & (1 << ci)) names += (names ? ', ' : '') + LW.CHARACTERS[ci].name;
+    res.unlock = names ? '새 등불지기 해금: ' + names : '';
     res.rows.length = 0;
     var max = 1, i;
     res.total = 0;
@@ -308,6 +319,14 @@
     }
     if (st === 'TITLE') {
       if (code === 'Enter' || code === 'Space') g.start();
+    } else if (st === 'SELECT') {
+      var nc = LW.CHARACTERS.length, step = LW.view.portrait ? 2 : 1;
+      if (code === 'Escape' || code === 'Backspace') ui.act('back');
+      else if (code === 'ArrowLeft') sel.focus = (sel.focus + nc - 1) % nc;
+      else if (code === 'ArrowRight') sel.focus = (sel.focus + 1) % nc;
+      else if (code === 'ArrowUp') sel.focus = (sel.focus + nc - step) % nc;
+      else if (code === 'ArrowDown') sel.focus = (sel.focus + step) % nc;
+      else if (code === 'Enter') pickChar(sel.focus);
     } else if (st === 'SETTINGS' || st === 'ACCOUNT') {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
     } else if (st === 'RANKING') {
@@ -641,11 +660,11 @@
     curFont = '';
     ui.layout();
     // 계정과 순위표는 타이틀의 배경만 어둡게 깔고 그 위에 그린다(올빼미와 안내 글은 그리지 않는다)
-    if (g.state === 'ACCOUNT' || g.state === 'RANKING') {
+    if (g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT') {
       ctx.fillStyle = LW.render.bgPat;
       ctx.fillRect(0, 0, LW.view.w, LW.view.h);
-      dim(ctx, 0.82);
-      return g.state === 'ACCOUNT' ? drawAccount(ctx) : drawRanking(ctx);
+      dim(ctx, g.state === 'SELECT' ? 0.7 : 0.82);
+      return g.state === 'ACCOUNT' ? drawAccount(ctx) : (g.state === 'SELECT' ? drawSelect(ctx) : drawRanking(ctx));
     }
     titleScene(ctx, g);
     if (g.state === 'TITLE') {
@@ -694,6 +713,7 @@
     text(ctx, res.stat, cx, ly, 16, '#ffffff');
     if (res.best) text(ctx, res.best, cx, ly + 28, 15, '#7be38d');
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, cx, ly + (res.best ? 54 : 28), 14, '#9fd0ff', 'center', 'normal');
+    if (res.unlock) text(ctx, res.unlock, cx, v.portrait ? listY - 46 : ly + 28 + (res.best ? 26 : 0) + (LW.account.resultLine ? 26 : 0), 14, '#ffd34d');
     // 무기별 누적 피해
     text(ctx, '무기별 누적 피해', listX + listW / 2, listY - 22, 14, '#ffe9a8');
     for (i = 0; i < n; i++) {
@@ -726,6 +746,88 @@
     else if (st === 'RESULT') drawResult(ctx, g);
     if (ui.dbgOverlay && LW.params.debug) drawDebug(ctx);
   };
+
+  // ===== 캐릭터 선택 화면 =====
+  // 카드 4장(세로 화면 2x2, 가로 화면 1x4)과 "뒤로" 버튼 하나. 버튼 id는 ch0~ch3, back.
+  var sel = { focus: 0, cy: 0 };
+  var CH_IDS = ['ch0', 'ch1', 'ch2', 'ch3'];
+  var selStat = [], selWeapon = [], selWeaponColor = [], selIcon = [];     // 카드 문구는 처음 한 번만 만든다
+  (function () {
+    for (var i = 0; i < LW.CHARACTERS.length; i++) {
+      var c = LW.CHARACTERS[i], b = c.base, w = LW.WEAPON_BY_ID[c.weapon];
+      selStat.push('HP ' + b.maxHp + '  속도 ' + b.speed + (b.magnet !== 60 ? '  흡수 ' + b.magnet : '') + (b.might !== 1 ? '  피해 +' + Math.round((b.might - 1) * 100) + '%' : ''));
+      selWeapon.push(w ? w.name : c.weapon);
+      selWeaponColor.push(w ? w.color : '#888');
+      selIcon.push('skill_' + c.id);
+    }
+  })();
+  function charIndex(id) {
+    for (var i = 0; i < LW.CHARACTERS.length; i++) if (LW.CHARACTERS[i].id === id) return i;
+    return 0;
+  }
+  // 열린 카드를 고르면 바로 저장한다. 잠긴 카드는 아무 일도 없다.
+  function pickChar(i) {
+    var c = LW.CHARACTERS[i];
+    if (!c || !LW.charUnlocked(c.id)) return;
+    sel.focus = i;
+    LW.settings.char = c.id;
+    LW.saveSettings();
+    LW.render.rebuildOwl();
+  }
+  function layoutSelect(MIN) {
+    var v = LW.view, s = LW.safe, n = LW.CHARACTERS.length;
+    var bh = Math.max(MIN, 46), bw = 240;
+    var backY = v.h - s.b - 14 - bh;
+    var top = s.t + 62, bottom = backY - 12, gap = 12, i, cw, ch, x0, y0;
+    if (v.portrait) {
+      cw = Math.min(210, (v.w - s.l - s.r - 24 - gap) / 2);
+      ch = Math.min(330, (bottom - top - gap) / 2);
+      x0 = (v.w - cw * 2 - gap) / 2; y0 = top + (bottom - top - ch * 2 - gap) / 2;
+      for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + (i & 1) * (cw + gap), y0 + (i >> 1) * (ch + gap), cw, ch, '', 4);
+    } else {
+      cw = Math.min(230, (v.w - s.l - s.r - 24 - gap * (n - 1)) / n);
+      ch = Math.min(330, bottom - top);
+      x0 = (v.w - cw * n - gap * (n - 1)) / 2; y0 = top + (bottom - top - ch) / 2;
+      for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + i * (cw + gap), y0, cw, ch, '', 4);
+    }
+    sel.cy = top - 28;
+    addBtn('back', (v.w - bw) / 2, backY, bw, bh, '뒤로', 3);
+  }
+  function drawSelect(ctx) {
+    var v = LW.view, i, cur = LW.curChar().id;
+    text(ctx, '등불지기 선택', v.w / 2, sel.cy, 26, '#ffe9a8');
+    var t = performance.now() / 1000;
+    for (i = 0; i < LW.CHARACTERS.length; i++) {
+      var c = LW.CHARACTERS[i], b = btns[i], ok = LW.charUnlocked(c.id), on = ok && c.id === cur;
+      var cx = b.x + b.w / 2, y = b.y;
+      rrect(ctx, b.x, b.y, b.w, b.h, 12);
+      ctx.fillStyle = 'rgba(22,48,58,0.97)';
+      ctx.fill();
+      ctx.strokeStyle = i === sel.focus ? '#ffd34d' : (on ? '#7be38d' : 'rgba(255,233,168,0.35)');
+      ctx.lineWidth = i === sel.focus || on ? 3 : 1.5;
+      ctx.stroke();
+      // 정면 그림(몸 중심 y+82, 배율 2.6). 눈은 3초마다 한 번 감는다.
+      LW.drawOwl(ctx, cx, y + 82, 2.6, { facing: 0, flame: ok ? 1 : 0, blink: ((t + i * 0.7) % 3) < 0.12 ? 1 : 0, char: c.id });
+      text(ctx, c.name, cx, y + 160, 20, '#ffffff');
+      text(ctx, c.species, cx, y + 182, 12, '#c9d6da', 'center', 'normal');
+      var lx = b.x + 16;
+      LW.drawIcon(ctx, c.weapon, lx + 15, y + 214, 30, selWeaponColor[i], 2);
+      text(ctx, selWeapon[i], lx + 38, y + 214, 13, '#ffd34d', 'left');
+      LW.drawIcon(ctx, selIcon[i], lx + 15, y + 250, 30, '#ffe9a8', 2);
+      text(ctx, c.skill.name, lx + 38, y + 250, 13, '#ffffff', 'left');
+      text(ctx, selStat[i], cx, y + 288, 12, '#c9d6da', 'center', 'normal');
+      if (on) text(ctx, '선택됨', b.x + b.w - 10, y + 16, 12, '#7be38d', 'right');
+      if (!ok) {
+        rrect(ctx, b.x, b.y, b.w, b.h, 12);
+        ctx.fillStyle = 'rgba(5,10,14,0.72)';
+        ctx.fill();
+        LW.drawIcon(ctx, 'lock', cx, y + 64, 48, '#8aa0a6', 2);
+        text(ctx, '해금 조건', cx, y + 112, 12, '#c9d6da', 'center', 'normal');
+        text(ctx, c.cond, cx, y + 134, 15, '#ffd34d');
+      }
+    }
+    for (i = LW.CHARACTERS.length; i < nBtn; i++) drawButton(ctx, btns[i], i);
+  }
 
   // ===== 계정과 순위표 화면 =====
   // 배경은 타이틀의 바닥 무늬를 어둡게 깐 것이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
