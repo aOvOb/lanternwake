@@ -517,6 +517,21 @@
     cx.fillStyle = g;
     cx.fillRect(0, 0, w, h);
     R.vig = c;
+    // 피격 테두리(붉은색)와 보스 경고 테두리(주황 붉은색): 가운데는 비우고 가장자리만 칠한 화면 크기 그림
+    R.vigHurt = edgeVig(R.vigHurt, w, h, rr, '210,24,34');
+    R.vigWarn = edgeVig(R.vigWarn, w, h, rr, '235,80,40');
+  }
+  function edgeVig(c, w, h, rr, rgb) {
+    c = c || document.createElement('canvas');
+    c.width = w; c.height = h;
+    var cx = c.getContext('2d');
+    var g = cx.createRadialGradient(w / 2, h / 2, rr * 0.5, w / 2, h / 2, rr * 0.98);
+    g.addColorStop(0, 'rgba(' + rgb + ',0)');
+    g.addColorStop(0.6, 'rgba(' + rgb + ',0.45)');
+    g.addColorStop(1, 'rgba(' + rgb + ',1)');
+    cx.fillStyle = g;
+    cx.fillRect(0, 0, w, h);
+    return c;
   }
 
   // 캐릭터를 바꿨을 때 플레이어 캐시를 다시 만든다
@@ -547,7 +562,19 @@
       var red = gm.value >= 10 || gm.merged;     // 병합된 보석은 값과 상관없이 빨강
       var s = red ? 6 : 4.5;
       var gs = fxSprite('gem', red ? 2 : (gm.value >= 2 ? 1 : 0), 1);
-      if (gs) { drawFx(ctx, gs, gm.x, gm.y, s / 7.2); continue; }      // 그림의 마름모 반높이 7.2를 기존 크기 s에 맞춘다
+      if (gs) {
+        // 끌려오는 보석만 잔상 1겹(HIGH)
+        if (gm.homing && LW.quality.fxLevel === 0) {
+          var gdx = LW.player.x - gm.x, gdy = LW.player.y - gm.y, gd = Math.sqrt(gdx * gdx + gdy * gdy);
+          if (gd > 1) {
+            ctx.globalAlpha = 0.4;
+            drawFx(ctx, gs, gm.x - gdx / gd * gm.spd * 0.035, gm.y - gdy / gd * gm.spd * 0.035, s / 7.2);
+            ctx.globalAlpha = 1;
+          }
+        }
+        drawFx(ctx, gs, gm.x, gm.y, s / 7.2);
+        continue;
+      }      // 그림의 마름모 반높이 7.2를 기존 크기 s에 맞춘다
       ctx.fillStyle = red ? GEM_COLORS[2] : (gm.value >= 2 ? GEM_COLORS[1] : GEM_COLORS[0]);
       ctx.beginPath();
       ctx.moveTo(gm.x, gm.y - s); ctx.lineTo(gm.x + s * 0.75, gm.y);
@@ -694,6 +721,19 @@
     }
   }
 
+  // 깃털 질주의 올빼미 잔상: 위치 버퍼의 최근 몇 개를 가산으로 옅게(플레이어 밑에 깔린다)
+  function drawOwlGhosts(ctx) {
+    var S = LW.skill, i, on = false;
+    for (i = 0; i < 8; i++) {
+      if (S.oL[i] <= 0) continue;
+      if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
+      var spr = R.owl[S.oF[i]];
+      ctx.globalAlpha = S.oL[i] / 0.24 * 0.8;
+      ctx.drawImage(spr, S.oX[i] - OWL_OX, S.oY[i] - OWL_OY, spr.width / R.ppu, spr.height / R.ppu);
+    }
+    if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  }
+
   function drawPlayer(ctx, g) {
     var P = LW.player;
     var now = R.time;
@@ -704,8 +744,9 @@
 
     // 빛 번짐
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.55 + 0.1 * Math.sin(now * 9);
-    ctx.drawImage(R.glow, lx - 80, ly - 80, 160, 160);
+    ctx.globalAlpha = Math.min(1, 0.55 + 0.1 * Math.sin(now * 9) + 0.2 * P.gemGlow);
+    var gz = 80 * (1 + 0.3 * P.gemGlow);
+    ctx.drawImage(R.glow, lx - gz, ly - gz, gz * 2, gz * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
@@ -1098,11 +1139,23 @@
     for (i = 0; i < n; i++) {
       var a = items[i];
       if (a.x + a.r < l || a.x - a.r > r || a.y + a.r < t || a.y - a.r > b) continue;
-      var armed = a.kind === K.SEED && a.tickT >= 0.5, swamp = a.kind === K.POISON && a.flag === 1;
-      if (!armed && !swamp) continue;
+      var armed = a.kind === K.SEED && a.tickT >= 0.5, swamp = a.kind === K.POISON && a.flag === 1, bcn = a.kind === K.BEACON;
+      if (!armed && !swamp && !bcn) continue;
       if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
-      if (armed) drawArt(ctx, 'glow', 4, a.x, a.y, 30 + 6 * Math.sin(R.time * 10 + a.x), 30 + 6 * Math.sin(R.time * 10 + a.x), 0, 0.85);
+      if (bcn) {
+        // 심은 등불 밑 빛 번짐(크기 120, 깜빡임). 켜질 때와 꺼질 때는 장판과 같은 비율로 변한다
+        var bfade = Math.min(1, a.life / 0.6, (a.maxLife - a.life) / 0.25 + 0.02);
+        if (bfade < 0) bfade = 0;
+        drawArt(ctx, 'glow', 0, a.x, a.y - 6, 120, 120, 0, bfade * (0.7 + 0.2 * Math.sin(R.time * 13 + a.x) + 0.1 * Math.sin(R.time * 29)));
+      } else if (armed) drawArt(ctx, 'glow', 4, a.x, a.y, 30 + 6 * Math.sin(R.time * 10 + a.x), 30 + 6 * Math.sin(R.time * 10 + a.x), 0, 0.85);
       else drawArt(ctx, 'glow', 3, a.x, a.y, a.r * 1.1, a.r * 1.1, 0, Math.min(1, a.life / 0.4) * (0.55 + 0.15 * Math.sin(R.time * 3 + a.y)));
+    }
+    // 보스 밑 늪 보라 빛 번짐 한 장
+    var bs = LW.enemies.boss;
+    if (bs && bs.active && bs.boss) {
+      if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
+      var bgs = bs.r * 3.4;
+      drawArt(ctx, 'glow', 3, bs.x, bs.y + bs.r * 0.2, bgs, bgs, 0, 0.7 + 0.15 * Math.sin(R.time * 3));
     }
     if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
@@ -1175,6 +1228,13 @@
         var ba = Math.min(1, a.life / 0.12);
         drawArt(ctx, 'bolt', 0, a.x, a.y - 80, 48, 160, 0, ba);                 // 그림의 아래 끝(0, 80)이 낙뢰 지점
         drawArt(ctx, 'spark', 0, a.x, a.y, 64, 64, 0, ba);
+      } else if (a.kind === K.BEACON && a.tick > 0) {
+        // 틱마다 번지는 얇은 고리(tickT에서 계산)
+        var bp = 1 - a.tickT / a.tick;
+        if (bp > 0 && bp < 1) {
+          ctx.beginPath(); ctx.arc(a.x, a.y, a.r * bp, 0, TAU);
+          ctx.globalAlpha = (1 - bp) * 0.7; ctx.lineWidth = 1.3; ctx.strokeStyle = '#ffe9a8'; ctx.stroke();
+        }
       } else if (a.kind === K.CHAIN) {
         // 굵은 옅은 선과 가는 흰 선, 두 번(가산)
         var ca = Math.min(1, a.life / 0.1), mx = (a.sx + a.x) / 2 + 6, my = (a.sy + a.y) / 2 - 6;
@@ -1184,8 +1244,29 @@
         ctx.globalAlpha = ca; ctx.lineWidth = 1.7; ctx.strokeStyle = '#ffffff'; ctx.stroke();
       }
     }
+    // 보스 상자 위에 보라 빛 기둥을 계속 세워 위치를 알린다
+    var pk = LW.pickups.items, pn = LW.pickups.n;
+    for (i = 0; i < pn; i++) {
+      var it = pk[i];
+      if (it.kind !== 1 || it.x < l - 30 || it.x > r + 30 || it.y < t - 120 || it.y > b + 130) continue;
+      drawArt(ctx, 'pillar', 1, it.x, it.y + 8 - 64 * 1.4, 32 * 1.4, 128 * 1.4, 0, 0.7 + 0.2 * Math.sin(R.time * 4));
+    }
+    // 눈보라 날갯짓: 서리 날개 한 쌍이 0.35초 동안 펼쳐지고 옅어진다(플레이어를 따라간다)
+    var S = LW.skill, P = LW.player;
+    if (S.fxKind === 2 && S.fxT > 0) {
+      var el = S.fxMax - S.fxT, op = Math.min(1, el / 0.35), wa = el < 0.35 ? 1 : Math.max(0, 1 - (el - 0.35) / 0.45);
+      if (wa > 0) {
+        var ws = 128 * (0.5 + 1.0 * op * (2 - op)), wh = ws * 0.75;
+        drawArt(ctx, 'wing_arc', 0, P.x + 0.25 * ws, P.y - 0.36 * wh, ws, wh, 0, wa);
+        ctx.save();
+        ctx.translate(P.x - 0.25 * ws, P.y - 0.36 * wh);
+        ctx.scale(-1, 1);
+        drawArt(ctx, 'wing_arc', 0, 0, 0, ws, wh, 0, wa);
+        ctx.restore();
+      }
+    }
     // 빙결된 적 위 반짝임(프레임당 6개까지, 눈보라 날갯짓 직후에는 24개까지)
-    var S = LW.skill, lim = S.fxKind === 2 && S.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
+    var lim = S.fxKind === 2 && S.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
     for (i = 0; i < m && c < lim; i++) {
       var e = en[i];
       if (!e.active || e.freezeT <= 0 || e.x < l || e.x > r || e.y < t || e.y > b) continue;
@@ -1307,6 +1388,7 @@
     drawGems(ctx, g, l, r, t, b);
     drawPickups(ctx, l, r, t, b);
     drawEnemies(ctx, g, l, r, t, b);
+    drawOwlGhosts(ctx);
     drawPlayer(ctx, g);
     drawSkillFx(ctx);
     drawWeaponFx(ctx, g);
@@ -1339,10 +1421,23 @@
     } else {
       R.cam.x = P.x; R.cam.y = P.y;
       drawWorld(ctx, g);
-      // 비네트는 화면 전체 크기 그림이라 변환 없이 그린다
+      // 비네트와 피격, 경고 테두리는 화면 전체 크기 그림이라 변환 없이 그린다
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(R.vig, 0, 0);
+      if (g.state === 'PLAYING') {
+        var rfx = LW.settings.reduceFx;
+        if (P.hurtFx > 0) {
+          ctx.globalAlpha = (rfx ? 0.14 : 0.45) * Math.min(1, P.hurtFx / 0.3);
+          ctx.drawImage(R.vigHurt, 0, 0);
+        }
+        // 보스 경고 3초 동안 1초 주기로 천천히 맥동(강한 효과 줄이기에서는 맥동 없이 고정)
+        if (g.bannerT > 0) {
+          ctx.globalAlpha = (rfx ? 0.3 : 0.42 + 0.26 * Math.sin(g.bannerT * TAU)) * Math.min(1, g.bannerT / 0.4);
+          ctx.drawImage(R.vigWarn, 0, 0);
+        }
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
       LW.ui.draw(ctx, g);
     }

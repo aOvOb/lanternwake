@@ -116,6 +116,15 @@
             a.tickT += a.tick;
             LW.skill.beaconTick(a);
           }
+          // 지속 중 위로 오르는 알갱이 초당 6개(sx는 이 종류에서 그리기 전용 카운터)
+          if (a.life > 0) {
+            a.sx += dt * 6;
+            if (a.sx >= 1) {
+              a.sx -= 1;
+              var ba = LW.fxRand() * 6.2832, br = a.r * 0.9 * Math.sqrt(LW.fxRand());
+              fxe.emit(FXI.MOTE_BEACON, a.x + Math.cos(ba) * br, a.y + Math.sin(ba) * br, 0, 0);
+            }
+          }
           break;
         case K.SEED:
           a.tickT += dt;
@@ -131,6 +140,8 @@
         fxe.emit(FXI.PUFF_MIRE, a.x, a.y, 0, 0);
         var p = pool.add(K.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
         if (p) { p.flag = a.flag; p.tickT = 0.1; }
+      } else if (a.kind === K.BEACON) {
+        fxe.emit(FXI.PUFF_BEACON, a.x, a.y, 0, 0);               // 등불이 꺼질 때 연기 한 덩이
       } else if (a.kind === K.SEED) {
         explodeSeed(a);
       } else if (a.kind === K.TELE) {
@@ -138,6 +149,12 @@
         var dx = P.x - a.x, dy = P.y - a.y, rr = a.r + P.r * 0.5;
         if (dx * dx + dy * dy <= rr * rr && P.invuln <= 0 && !LW.game.god) P.hurt(a.dmg);
         pool.blast(a.x, a.y, a.r, 2);
+        // 폭발 연출: 어두운 붉은 충격파, 연기와 바위 조각. 거인 내려찍기(반경 100 이상)는 먼지와 흔들림이 더 크다
+        fxe.ring(a.x, a.y, a.r * 0.3, a.r * 1.15, 0.35, 3);
+        fxe.emit(a.r >= 100 ? FXI.GLOW_BLAST_BIG : FXI.GLOW_BLAST, a.x, a.y, 0, 0);
+        fxe.emit(FXI.PUFF_ASH3, a.x, a.y, 0, 0);
+        fxe.emit(FXI.SHARD_ROCK6, a.x, a.y, 0, 0);
+        if (a.r >= 100) { fxe.emit(FXI.PUFF_DUST6, a.x, a.y, 0, 0); fxe.shake(4, 0.3); }
       }
       pool.remove(i);
     }

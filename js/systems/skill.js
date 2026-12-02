@@ -17,8 +17,11 @@
     fxKind: 0, fxT: 0, fxMax: 1, fxX: 0, fxY: 0, fxR: 0,
     snowX: new Float32Array(SN), snowY: new Float32Array(SN), snowV: new Float32Array(SN),
     fN: FN, fX: new Float32Array(FN), fY: new Float32Array(FN), fA: new Float32Array(FN), fL: new Float32Array(FN), fIdx: 0,
-    SN: SN
+    SN: SN,
+    // 그리기 전용: 질주 중인지, 올빼미 잔상 위치 버퍼(Float32Array(8)), 줄기 간격 타이머
+    dashOn: false, oX: new Float32Array(8), oY: new Float32Array(8), oL: new Float32Array(8), oF: new Int8Array(8), oI: 0, oT: 0, trT: 0
   };
+  var fxe = LW.effects, FXI = LW.FX.ID;
 
   // 새 판: 스킬을 고르고 준비된 상태로 시작한다
   S.reset = function () {
@@ -27,6 +30,8 @@
     S.cdT = 0; S.request = false; S.uses = 0;
     S.dashUntil = 0; S.featherT = 0; S.fxKind = 0; S.fxT = 0; S.fIdx = 0;
     for (var i = 0; i < FN; i++) S.fL[i] = 0;
+    S.dashOn = false; S.oI = 0; S.oT = 0; S.trT = 0;
+    for (i = 0; i < 8; i++) S.oL[i] = 0;
   };
 
   function autoOn() { return LW.settings.skillAuto || !!LW.params.bot; }
@@ -49,11 +54,24 @@
   // ===== 새벽 섬광(오렌) =====
   function dawn(d) {
     var P = LW.player, bp = LW.ebullets, bi = bp.items, i;
+    // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
+    P.lantern();
+    fxe.flash(0, 0.35, 0.5);                                   // 따뜻한 플래시(제한기를 거친다)
+    fxe.ring(P.x, P.y, 12, d.radius, 0.45, 0);
+    LW.ringLater(0.1, P.x, P.y, 12, d.radius * 0.85, 0.45, 0);
+    fxe.emit(FXI.GLOW_DAWN, P.x, P.y, 0, 0);
+    fxe.emit(FXI.STREAK_DAWN, P.x, P.y, 0, 0);
+    fxe.emit(FXI.FLARE_LAMP, P.lampX, P.lampY, 0, 0);
+    fxe.shake(3, 0.3);
     LW.damageCircle(P.x, P.y, d.radius, dmgOf(d), LW.SKILL_SLOT, d.kb);
     if (d.clearBullets) {
+      var cleared = 0;
       for (i = bp.n - 1; i >= 0; i--) {
         var b = bi[i], dx = b.x - P.x, dy = b.y - P.y, rr = d.radius + b.r;
-        if (dx * dx + dy * dy <= rr * rr) bp.remove(i);
+        if (dx * dx + dy * dy <= rr * rr) {
+          if (cleared < 20) { cleared++; fxe.emit(FXI.SPARK_CLR, b.x, b.y, 0, 0); }     // 지워진 적 탄마다 불똥(20개까지)
+          bp.remove(i);
+        }
       }
     }
     giveInv(d.invuln);
@@ -66,6 +84,10 @@
   function snow(d) {
     var P = LW.player, v = LW.view, items = LW.enemies.items, n = LW.enemies.n, i;
     var hw = v.w / 2, hh = v.h / 2, dmg = dmgOf(d);
+    // 이펙트를 먼저 낸다: 서리색 플래시, 충격파, 눈송이 40개(날개는 render가 fxT로 그린다)
+    fxe.flash(1, 0.2, 0.5);
+    fxe.ring(P.x, P.y, 20, Math.max(hw, hh) * 0.9, 0.55, 1);
+    fxe.emit(FXI.SNOW_BURST40, P.x, P.y, 0, 0);
     for (i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active) continue;
@@ -92,6 +114,7 @@
     giveInv(d.dashDur + d.invulnAfter);
     S.dashUntil = g.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
     S.featherT = 0;
+    S.dashOn = true; S.oT = 0; S.trT = 0;
     return true;
   }
 
@@ -105,6 +128,7 @@
       var dx = e.x - P.x, dy = e.y - P.y, rr = P.r + 6 + e.r, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
       e.skillCd = S.dashUntil;
+      fxe.emit(FXI.SLASH_DASH, e.x, e.y, P.dashDx, P.dashDy);       // 스친 적마다 베기 자국
       var dd = Math.sqrt(d2);
       LW.dealDamage(e, dmg, LW.SKILL_SLOT, dd > 0.01 ? dx / dd : P.dashDx, dd > 0.01 ? dy / dd : P.dashDy, d.kb);
     }
@@ -116,6 +140,8 @@
     var a = LW.areas.add(LW.AREA.BEACON, LW.SKILL_SLOT, P.x, P.y, d.radius, dmgOf(d), d.dur);
     if (!a) return false;
     a.tick = d.tick; a.extra = d.slow;
+    fxe.ring(P.x, P.y, 8, d.radius * 0.8, 0.45, 0);
+    fxe.emit(FXI.MOTE10, P.x, P.y, 0, 0);
     return true;
   }
 
@@ -168,6 +194,7 @@
     // 연출 타이머
     if (S.fxT > 0) S.fxT -= dt;
     for (i = 0; i < FN; i++) if (S.fL[i] > 0) S.fL[i] -= dt;
+    for (i = 0; i < 8; i++) if (S.oL[i] > 0) S.oL[i] -= dt;
     if (!d) return;
     if (S.cdT > 0) { S.cdT -= dt; if (S.cdT < 0) S.cdT = 0; }
 
@@ -180,6 +207,20 @@
         S.featherT += 0.04;
         var fi = S.fIdx; S.fIdx = (fi + 1) % FN;
         S.fX[fi] = P.x; S.fY[fi] = P.y; S.fA[fi] = Math.atan2(P.dashDy, P.dashDx); S.fL[fi] = 0.35;
+      }
+      // 올빼미 잔상(위치 버퍼, 0.06초마다)과 경로 뒤에 남는 서리색 줄기(0.08초마다)
+      S.oT -= dt; S.trT -= dt;
+      if (S.oT <= 0) {
+        S.oT += 0.06;
+        var oi = S.oI; S.oI = (oi + 1) & 7;
+        S.oX[oi] = P.x; S.oY[oi] = P.y; S.oL[oi] = 0.24; S.oF[oi] = (P.facing >= 0 ? 0 : 2) + (((P.animT * 3.5) | 0) & 1);
+      }
+      if (S.trT <= 0) { S.trT += 0.08; fxe.emit(FXI.STREAK_TRAIL, P.x, P.y, P.dashDx, P.dashDy); }
+      // 질주가 끝나는 스텝: 끝에서 작은 충격파와 깃털 6개
+      if (P.dashT <= 0 && S.dashOn) {
+        S.dashOn = false;
+        fxe.ring(P.x, P.y, 6, 34, 0.3, 0);
+        fxe.emit(FXI.FEATHER6, P.x, P.y, 0, 0);
       }
     }
 

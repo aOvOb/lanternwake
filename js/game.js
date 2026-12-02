@@ -8,7 +8,7 @@
     weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
     god: false, won: false, unlockMask: 0,
     mapStats: { candleSpawned: 0, candleBroken: 0, candleMax: 0, oil: 0, bell: 0, light: 0, purified: 0 },
-    toastText: '', toastT: 0, flashT: 0,
+    toastText: '', toastT: 0,
     full: false, lastBossKilled: false,
     // 판 요약 버퍼(계정 제출용). 분마다 처치 수와 레벨, 엘리트와 보스 처치 수. 갱신 중에는 새 객체를 만들지 않는다.
     runStat: { kpm: new Uint16Array(15), lvm: new Uint8Array(15), minute: 0, elites: 0, bosses: 0 },
@@ -18,6 +18,28 @@
   var perf = LW.perf = {
     updSum: 0, updN: 0, rndSum: 0, rndN: 0, updLast: 0, rndLast: 0, fps: 60, maxEnemies: 0, maxNormal: 0, maxAreas: 0
   };
+
+  // 지연 충격파 고리(그리기 전용): 고정 6칸. LW.effects.later는 분출만 미루므로 고리는 여기서 미룬다. 가득 차면 버린다.
+  var RQ = 6, rqT = new Float32Array(RQ), rqOn = new Uint8Array(RQ), rqV = new Float32Array(RQ * 6);
+  LW.ringLater = function (delay, x, y, r0, r1, life, v) {
+    for (var i = 0; i < RQ; i++) {
+      if (rqOn[i]) continue;
+      rqOn[i] = 1; rqT[i] = delay;
+      var k = i * 6;
+      rqV[k] = x; rqV[k + 1] = y; rqV[k + 2] = r0; rqV[k + 3] = r1; rqV[k + 4] = life; rqV[k + 5] = v;
+      return;
+    }
+  };
+  function stepRingQ(dt) {
+    for (var i = 0; i < RQ; i++) {
+      if (!rqOn[i]) continue;
+      rqT[i] -= dt;
+      if (rqT[i] > 0) continue;
+      rqOn[i] = 0;
+      var k = i * 6;
+      LW.effects.ring(rqV[k], rqV[k + 1], rqV[k + 2], rqV[k + 3], rqV[k + 4], rqV[k + 5]);
+    }
+  }
 
   var last = 0, acc = 0;
   var BURN = LW.params.burn;
@@ -54,13 +76,14 @@
     g.bossesSeen = []; g.bannerT = 0; g.bossKilled = 0;
     var rn = g.runStat;
     rn.kpm.fill(0); rn.lvm.fill(0); rn.minute = 0; rn.elites = 0; rn.bosses = 0;
-    g.toastT = 0; g.flashT = 0; g.full = false; g.lastBossKilled = false;
+    g.toastT = 0; g.full = false; g.lastBossKilled = false;
     var rc = LW.records, pb = g.prevBest;
     pb.time = rc.bestTime; pb.kills = rc.bestKills; pb.level = rc.bestLevel; pb.runs = rc.runs;
     var ms = g.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
     LW.gems.reset(); LW.pickups.reset(); LW.effects.reset();
+    rqOn.fill(0);
     LW.player.reset();
     LW.skill.reset();
     LW.quality.reset();
@@ -119,6 +142,7 @@
     LW.ui.refreshBest();
     if (g.won) vanishAll();
     LW.ui.buildResult(g);
+    if (g.won) LW.ui.winFlash();
     LW.audio[won ? 'win' : 'lose']();
     g.setState('RESULT');
   };
@@ -146,7 +170,6 @@
     while (rn.minute < mi && rn.minute < 15) rn.lvm[rn.minute++] = g.level;
     if (g.bannerT > 0) g.bannerT -= dt;
     if (g.toastT > 0) g.toastT -= dt;
-    if (g.flashT > 0) g.flashT -= dt;
     if (g.time >= LW.WIN_TIME) { g.end(true); return; }
     LW.spawner.update(dt);                 // 2
     P.update(dt);                          // 3
@@ -160,12 +183,8 @@
     LW.collision.update(dt);               // 8
     LW.enemies.compact();
     LW.pickups.update(dt);                 // 9
-    // 정화의 빛이 g.flashT로 낸 섬광 요청을 이펙트 제한기로 넘긴다(전체 화면 플래시는 LW.effects.flash 한 곳으로만 낸다)
-    if (g.flashT > 0) {
-      if (LW.effects.flash(0, 0.5, g.flashT)) LW.effects.ring(P.x, P.y, 12, Math.max(LW.view.w, LW.view.h) * 0.6, 0.6, 0);
-      g.flashT = 0;
-    }
     LW.effects.update(dt);                 // 10
+    stepRingQ(dt);
     if (LW.enemies.n > perf.maxEnemies) perf.maxEnemies = LW.enemies.n;
     if (LW.areas.n > perf.maxAreas) perf.maxAreas = LW.areas.n;
     if (P.hp <= 0) { g.end(false); return; }
