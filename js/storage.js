@@ -2,7 +2,9 @@
 (function () {
   var KEY_REC = 'lanternwake.v1.records';
   var KEY_SET = 'lanternwake.v1.settings';
-  var DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 };
+  var KEY_REC_ERA1 = 'lanternwake.v1.records.era1';
+  // era: 기록 시대. 2는 10분 판 기준이다(DESIGN-110-TIME-FX.md T.4). 없으면 0으로 읽어 한 번 변환한다.
+  var DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0, era: 0 };
   // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide는 이 기기에만 저장한다(syncSig에 넣지 않는다).
   var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right' };
   var KEY_ACC = 'lanternwake.v1.account';
@@ -27,6 +29,20 @@
     } catch (e) { /* 저장소를 못 쓰면 기본값으로 진행 */ }
     return out;
   }
+  // 15분 판 기록을 10분 판 기준으로 바꾼다. 시간표를 고르게 2/3로 줄였으므로 시간과 처치를 2/3로 환산한다.
+  // 원본은 새 키에 한 번만 복사해 두고, 판 수와 레벨, 승리 수, 완전한 새벽 수는 그대로 둔다.
+  function migrateRecords(r) {
+    if (r.era >= 2) return r;
+    try {
+      var raw = localStorage.getItem(KEY_REC);
+      if (raw && localStorage.getItem(KEY_REC_ERA1) === null) localStorage.setItem(KEY_REC_ERA1, raw);
+    } catch (e) { /* 무시 */ }
+    r.bestTime = Math.floor(r.bestTime * 2 / 3);
+    r.bestKills = Math.floor(r.bestKills * 2 / 3);
+    r.era = 2;
+    save(KEY_REC, r);
+    return r;
+  }
   // 배열이나 객체를 그대로 읽는다(형식이 다르면 기본값)
   function loadRaw(key, def) {
     try {
@@ -43,7 +59,7 @@
   }
 
   LW.storage = {
-    loadRecords: function () { return load(KEY_REC, DEF_REC); },
+    loadRecords: function () { return migrateRecords(load(KEY_REC, DEF_REC)); },
     saveRecords: function (r) { save(KEY_REC, r); },
     loadSettings: function () { return load(KEY_SET, DEF_SET); },
     saveSettings: function (s) { save(KEY_SET, s); },
