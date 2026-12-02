@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternwake 개인정보처리방침</title>
+<style>
+  :root { color-scheme: light dark; --bg: #faf7f0; --fg: #1f1b16; --muted: #6b6259; --accent: #b0651c; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14110e; --fg: #ece4d8; --muted: #a39789; --accent: #f0a04b; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 8px; color: var(--accent); }
+  p, li { margin: 4px 0; }
+  ul { padding-left: 1.2em; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  a { color: var(--accent); }
+  hr { border: 0; border-top: 1px solid var(--muted); opacity: .4; margin: 40px 0 24px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Lanternwake(등불지기) 개인정보처리방침</h1>
+<p class="muted">시행일: 2026-12-02</p>
+<p>Lanternwake는 <a href="/">game.aovob7.duckdns.org</a>에서 운영하는 개인 비영리 브라우저 게임입니다. 이 문서는 게임이 어떤 정보를 받고 저장하는지 설명합니다.</p>
+
+<h2>로그인 없이 플레이할 때</h2>
+<ul>
+  <li>서버에 아무것도 저장하지 않습니다.</li>
+  <li>설정과 기록은 사용자의 브라우저(localStorage)에만 저장됩니다.</li>
+</ul>
+
+<h2>Google 계정으로 로그인할 때</h2>
+<p><strong>받는 정보</strong></p>
+<ul>
+  <li>Google 계정의 고유 식별자(sub) 하나만 받습니다.</li>
+  <li>요청 범위가 openid뿐이라 이메일, 이름, 프로필 사진은 받지 않습니다.</li>
+</ul>
+<p><strong>저장하는 정보</strong></p>
+<ul>
+  <li>식별자를 서버 비밀값으로 해시(HMAC)한 값. 식별자 원본은 저장하지 않습니다.</li>
+  <li>사용자가 정한 닉네임</li>
+  <li>생존 시간, 처치 수 같은 게임 판 기록</li>
+  <li>게임 설정 3가지</li>
+  <li>로그인 세션을 확인하는 값의 해시</li>
+</ul>
+<p><strong>저장하지 않는 정보</strong></p>
+<ul>
+  <li>IP 주소. 과도한 요청을 막는 데만 쓰고, 서버 메모리에만 잠시 두며 디스크에는 저장하지 않습니다.</li>
+</ul>
+
+<h2>이용 목적과 공개 범위</h2>
+<ul>
+  <li>저장한 정보는 기기 사이의 기록 동기화와 순위표에만 씁니다.</li>
+  <li>순위표에는 닉네임, 기록, 달성일만 공개됩니다.</li>
+  <li>광고, 분석 도구, 제3자 제공은 없습니다.</li>
+</ul>
+
+<h2>보관과 삭제</h2>
+<ul>
+  <li>정보는 계정을 삭제할 때까지 보관합니다.</li>
+  <li>게임 안 ACCOUNT 화면의 "계정 삭제"로 서버의 계정과 기록을 모두 지울 수 있습니다.</li>
+  <li>서버 백업은 비공개 저장소에 최대 30일 보관된 뒤 자동으로 지워집니다.</li>
+  <li>Google 쪽 연결은 <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>에서 끊을 수 있습니다.</li>
+</ul>
+
+<h2>문의</h2>
+<p><a href="https://github.com/aOvOb/lanternwake/issues">github.com/aOvOb/lanternwake/issues</a></p>
+
+<hr>
+<h1 lang="en">Privacy Policy (English summary)</h1>
+<ul lang="en">
+  <li>Without login, nothing is stored on the server.</li>
+  <li>With Google login, the game requests only the openid scope and receives only the account identifier (sub); no email, name or photo.</li>
+  <li>The server stores a keyed hash (HMAC) of that identifier, your nickname, run records and three settings. IP addresses are kept in memory only, for rate limiting.</li>
+  <li>Data is used only for syncing records and the leaderboard, which shows nickname, record and date. No ads, analytics or third-party sharing.</li>
+  <li>Delete your account and all records with "계정 삭제" (Delete account) on the in-game ACCOUNT screen. Backups expire after 30 days.</li>
+  <li>Contact: <a href="https://github.com/aOvOb/lanternwake/issues">github.com/aOvOb/lanternwake/issues</a></li>
+</ul>
+</main>
+</body>
+</html>
