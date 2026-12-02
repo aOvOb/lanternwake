@@ -365,6 +365,11 @@
     cx.restore();
     return (list[v] = { c: c, w: f.w, h: f.h, k: R.ppu });
   }
+  // 스프라이트 s를 중심 (x, y)에 배율 k로 그린다(k 1은 그림의 논리 단위 그대로)
+  function drawFx(ctx, s, x, y, k) {
+    var w = s.w * k, h = s.h * k;
+    ctx.drawImage(s.c, x - w / 2, y - h / 2, w, h);
+  }
 
   // 적 종류마다 3장: 출렁임 2프레임, 흰색 피격 1장
   function buildEnemySprites() {
@@ -499,6 +504,8 @@
       if (gm.x < l || gm.x > r || gm.y < t || gm.y > b) continue;
       var red = gm.value >= 10 || gm.merged;     // 병합된 보석은 값과 상관없이 빨강
       var s = red ? 6 : 4.5;
+      var gs = fxSprite('gem', red ? 2 : (gm.value >= 2 ? 1 : 0), 1);
+      if (gs) { drawFx(ctx, gs, gm.x, gm.y, s / 7.2); continue; }      // 그림의 마름모 반높이 7.2를 기존 크기 s에 맞춘다
       ctx.fillStyle = red ? GEM_COLORS[2] : (gm.value >= 2 ? GEM_COLORS[1] : GEM_COLORS[0]);
       ctx.beginPath();
       ctx.moveTo(gm.x, gm.y - s); ctx.lineTo(gm.x + s * 0.75, gm.y);
@@ -521,6 +528,8 @@
   function drawChest(ctx, it, bob) {
     var boss = it.kind === 1, k = boss ? 1.5 : 1;
     glowAt(ctx, it.x, it.y + bob, 56 * k, 0.6);
+    var cs = fxSprite('chest', boss ? 1 : 0, 1);
+    if (cs) { drawFx(ctx, cs, it.x, it.y + bob, boss ? 1.25 : 0.8); return; }       // 몸통 폭 25를 기존 18(보스 27)에 가깝게 맞춘다
     var w = 18 * k, h = 13 * k, x = it.x - w / 2, y = it.y - h / 2 + bob;
     roundRect(ctx, x, y, w, h, 2.5);
     ctx.fillStyle = boss ? '#6a3a8a' : '#8a5a34'; ctx.fill();
@@ -535,14 +544,18 @@
   function drawCandle(ctx, it) {
     var x = it.x, y = it.y, fl = 1 + 0.12 * Math.sin(R.time * 11 + x);
     glowAt(ctx, x, y - 8, 48, 0.45);
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 1.5; ctx.strokeStyle = '#1c1a16';
-    ctx.fillStyle = '#4a4640';
-    roundRect(ctx, x - 6, y + 6, 12, 4, 1.5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ece0b8';
-    roundRect(ctx, x - 3.2, y - 8, 6.4, 15, 1.5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#c9b98a';
-    ctx.fillRect(x + 0.6, y - 7, 1.8, 13);
+    var cd = fxSprite('candle', 0, 1);
+    if (cd) drawFx(ctx, cd, x, y, 1);
+    else {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#1c1a16';
+      ctx.fillStyle = '#4a4640';
+      roundRect(ctx, x - 6, y + 6, 12, 4, 1.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ece0b8';
+      roundRect(ctx, x - 3.2, y - 8, 6.4, 15, 1.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c9b98a';
+      ctx.fillRect(x + 0.6, y - 7, 1.8, 13);
+    }
     LW.drawFlame(ctx, x, y - 13, 8 * fl);
   }
 
@@ -550,6 +563,8 @@
   function drawOil(ctx, it, bob) {
     var x = it.x, y = it.y + bob;
     glowAt(ctx, x, y, 36, 0.5);
+    var os = fxSprite('oil', 0, 1);
+    if (os) { drawFx(ctx, os, x, y, 1); return; }
     ctx.lineWidth = 1.5; ctx.strokeStyle = '#2b1a0e';
     ctx.fillStyle = '#d9a441';
     circle(ctx, x, y + 1.5, 6.5); ctx.fill(); ctx.stroke();
@@ -563,6 +578,8 @@
   function drawBell(ctx, it, bob) {
     var x = it.x, y = it.y + bob;
     glowAt(ctx, x, y, 40, 0.5);
+    var bs = fxSprite('bell', 0, 1);
+    if (bs) { drawFx(ctx, bs, x, y, 1); return; }
     ctx.lineWidth = 1.5; ctx.strokeStyle = '#3a2a08';
     ctx.fillStyle = '#e8b830';
     ctx.beginPath();
@@ -579,6 +596,8 @@
   function drawLight(ctx, it, bob) {
     var x = it.x, y = it.y + bob, pul = 1 + 0.12 * Math.sin(R.time * 8), i;
     glowAt(ctx, x, y, 56 * pul, 0.8);
+    var ls = fxSprite('light', 0, 1);
+    if (ls) { drawFx(ctx, ls, x, y, pul); return; }
     ctx.beginPath();
     for (i = 0; i < 8; i++) {
       var a = i * Math.PI / 4, rr = (i & 1) ? 4 : 10 * pul;
@@ -680,6 +699,15 @@
   // 가시 원반: 회전하는 가시 원
   function drawDisc(ctx, p) {
     var rot = (p.maxLife - p.life) * 9, r = p.r, i;
+    var ds = fxSprite('disc', p.turn > 0 ? 1 : 0, 1);       // turn이 있으면 칼날 폭풍
+    if (ds) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(rot);
+      drawFx(ctx, ds, 0, 0, r * 1.15 / 14.7);              // 그림의 가시 끝 반경 14.7을 기존 가시 끝 1.15r에 맞춘다
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     for (i = 0; i < 16; i++) {
       var a = rot + i * Math.PI / 8, rr = (i & 1) ? r * 0.62 : r * 1.15;
@@ -703,6 +731,15 @@
       var p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
       if (p.kind === 1) { drawDisc(ctx, p); continue; }
+      var wp = LW.game.weapons[p.slot], ev = wp && wp.evolved ? 1 : 0, es = fxSprite('ember', ev, 1);
+      if (es) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.atan2(p.dy, p.dx));
+        drawFx(ctx, es, 0, 0, p.r / (ev ? 6 : 4.6));      // 날개 반폭을 판정 반경 p.r에 맞춘다
+        ctx.restore();
+        continue;
+      }
       ctx.strokeStyle = '#ff7a2a';
       ctx.lineWidth = p.r * 0.8;
       ctx.beginPath();
@@ -757,6 +794,13 @@
       switch (a.kind) {
         case K.POISON:
           ctx.globalAlpha = Math.min(1, a.life / 0.4);
+          var ps = fxSprite('pool', a.flag ? 1 : 0, 2);         // flag가 있으면 탐식의 늪
+          if (ps) {
+            var psz = a.r * 2 * 64 / 62;                       // 그림의 늪 반경 62가 장판 반경에 맞는다
+            ctx.drawImage(ps.c, a.x - psz / 2, a.y - psz / 2, psz, psz);
+            ctx.globalAlpha = 1;
+            break;
+          }
           circle(ctx, a.x, a.y, a.r);
           ctx.fillStyle = a.flag ? 'rgba(90,40,140,0.45)' : 'rgba(122,79,176,0.32)'; ctx.fill();
           ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(185,140,240,0.7)'; ctx.stroke();
@@ -769,6 +813,14 @@
           ctx.globalAlpha = 1;
           break;
         case K.BLAST:
+          var bls = fxSprite('blast', a.flag, 2);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
+          if (bls) {
+            var bsz = a.r * (0.4 + 0.6 * p) * 2 * 64 / 62;
+            ctx.globalAlpha = 1 - p;
+            ctx.drawImage(bls.c, a.x - bsz / 2, a.y - bsz / 2, bsz, bsz);
+            ctx.globalAlpha = 1;
+            break;
+          }
           ctx.globalAlpha = (1 - p) * 0.7;
           circle(ctx, a.x, a.y, a.r * (0.4 + 0.6 * p));
           ctx.fillStyle = BLAST_FILLS[a.flag]; ctx.fill();
@@ -776,6 +828,22 @@
           ctx.globalAlpha = 1;
           break;
         case K.SWING:
+          var sws = fxSprite('swing', a.flag ? 1 : 0, 2);      // 0 140도 베기, 1 원형 서리 고리
+          if (sws) {
+            var swr = a.flag ? a.r * (0.5 + 0.5 * p) : a.r * (0.7 + 0.3 * p);
+            var swz = swr * 2 * 64 / 60;                       // 그림의 바깥 반경 60이 swr에 맞는다
+            ctx.globalAlpha = 1 - p;
+            if (a.flag) ctx.drawImage(sws.c, a.x - swz / 2, a.y - swz / 2, swz, swz);
+            else {
+              ctx.save();
+              ctx.translate(a.x, a.y);
+              ctx.rotate(a.ang);
+              ctx.drawImage(sws.c, -swz / 2, -swz / 2, swz, swz);
+              ctx.restore();
+            }
+            ctx.globalAlpha = 1;
+            break;
+          }
           ctx.globalAlpha = (1 - p) * 0.8;
           ctx.beginPath();
           if (a.flag) {
@@ -795,6 +863,14 @@
           ctx.globalAlpha = Math.min(1, a.life / 0.12);
           circle(ctx, a.x, a.y, a.r);
           ctx.fillStyle = 'rgba(255,242,122,0.4)'; ctx.fill();
+          var bts = fxSprite('bolt', 0, 1);
+          if (bts) {
+            drawFx(ctx, bts, a.x, a.y - 80, 1);                // 그림의 아래 끝(0, 80)이 낙뢰 지점
+            var sks = fxSprite('spark', 0, 1);
+            if (sks) drawFx(ctx, sks, a.x, a.y, 1);
+            ctx.globalAlpha = 1;
+            break;
+          }
           ctx.lineCap = 'round'; ctx.lineJoin = 'round';
           ctx.beginPath();
           ctx.moveTo(a.x + 10, a.y - 150); ctx.lineTo(a.x - 8, a.y - 100);
@@ -812,16 +888,21 @@
         case K.FLASK:
           circle(ctx, a.x, a.y, a.r);
           ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+          var fks = fxSprite('flask', 0, 1), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
+          if (fks) { drawFx(ctx, fks, fkx, fky, 1); break; }
           ctx.fillStyle = '#a56bd8';
-          circle(ctx, a.sx + (a.x - a.sx) * p, a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50, 5);
+          circle(ctx, fkx, fky, 5);
           ctx.fill();
           ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1640'; ctx.stroke();
           break;
         case K.SEED:
-          var armed = a.tickT >= 0.5;
-          ctx.fillStyle = armed && (((R.time * 6) | 0) & 1) ? '#f4ff9a' : '#b6e04a';
-          circle(ctx, a.x, a.y, 4.5); ctx.fill();
-          ctx.lineWidth = 1.2; ctx.strokeStyle = '#2f4a10'; ctx.stroke();
+          var armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0, 1);       // 0 대기, 1 무장
+          if (sds) drawFx(ctx, sds, a.x, a.y, 1);
+          else {
+            ctx.fillStyle = armed && (((R.time * 6) | 0) & 1) ? '#f4ff9a' : '#b6e04a';
+            circle(ctx, a.x, a.y, 4.5); ctx.fill();
+            ctx.lineWidth = 1.2; ctx.strokeStyle = '#2f4a10'; ctx.stroke();
+          }
           if (armed) {
             ctx.globalAlpha = 0.35; circle(ctx, a.x, a.y, 24);
             ctx.strokeStyle = '#b6e04a'; ctx.stroke(); ctx.globalAlpha = 1;
@@ -910,6 +991,8 @@
     for (var i = 0; i < n; i++) {
       var q = items[i];
       if (q.x < l || q.x > r || q.y < t || q.y > b) continue;
+      var bs = fxSprite('ebullet', 0, 1);
+      if (bs) { drawFx(ctx, bs, q.x, q.y, (q.r + 1.5) / 6.9); continue; }     // 그림 바깥 반경 6.9를 기존 q.r+1.5에 맞춘다
       circle(ctx, q.x, q.y, q.r + 1.5);
       ctx.fillStyle = '#ff7a3a'; ctx.fill();
       circle(ctx, q.x, q.y, q.r * 0.7);
