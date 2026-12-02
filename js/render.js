@@ -803,10 +803,12 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawAreas(ctx, l, r, t, b) {
+  // danger가 false면 예고 원을 뺀 장판 전부(1번 층), true면 예고 원만(5번 층, 모든 아군 이펙트 위)
+  function drawAreas(ctx, l, r, t, b, danger) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i];
+      if ((a.kind === K.TELE) !== danger) continue;
       var ext = a.r + 20;
       if (a.x + ext < l || a.x - ext > r || a.y + ext < t || a.y - ext > b) continue;
       var p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
@@ -1050,18 +1052,81 @@
     }
   }
 
-  var DMG_FONT = 'bold 11px ' + LW.FONT;
-  function drawEffects(ctx, l, r, t, b) {
-    var items = LW.particles.items, n = LW.particles.n, i;
+  // ===== 파티클, 고리, 데미지 숫자 =====
+  // 월드 변환을 화면 픽셀로 옮기는 값. drawWorld가 매 프레임 정한다(회전 파티클이 setTransform으로 직접 그린다).
+  var wmK = 1, wmX = 0, wmY = 0;
+  var fxArea = 0;                    // 이번 프레임의 가산 그리기 면적(논리 단위 제곱)
+
+  // 파티클 한 풀을 그린다. add면 가산 합성이 이미 켜져 있고 면적 예산을 센다.
+  // 그림이 없으면 col 색의 사각형으로 대신한다. mode 0은 회전 없음, 1은 분출 방향 고정(저장한 cos, sin), 2는 도는 파티클.
+  function drawParts(ctx, pool, l, r, t, b, add, budget) {
+    var items = pool.items, n = pool.n, rot = false, i;
     for (i = 0; i < n; i++) {
       var p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
-      ctx.globalAlpha = p.life / p.maxLife;
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      if (add && p.pri === 0 && fxArea > budget) continue;      // 예산을 넘으면 우선순위 0을 건너뛴다
+      var u = p.life / p.maxLife, sc = p.s1 + (p.s0 - p.s1) * u;
+      ctx.globalAlpha = p.al * (u > 0.3 ? 1 : u / 0.3);
+      var s = p.spr ? fxSprite(p.spr, p.v, LW.FX.BIG[p.spr] ? 2 : 1) : null;
+      if (s) {
+        var w = s.w * sc, h = s.h * sc;
+        if (add) fxArea += w * h;
+        if (p.mode === 0) { ctx.drawImage(s.c, p.x - w / 2, p.y - h / 2, w, h); continue; }
+        var cs, sn;
+        if (p.mode === 1) { cs = p.c; sn = p.s; } else { cs = Math.cos(p.ang); sn = Math.sin(p.ang); }
+        ctx.setTransform(wmK * cs, wmK * sn, -wmK * sn, wmK * cs, wmK * p.x + wmX, wmK * p.y + wmY);
+        ctx.drawImage(s.c, -w / 2, -h / 2, w, h);
+        rot = true;
+      } else {
+        var hw = p.fw * sc;
+        if (add) fxArea += hw * hw * 4;
+        ctx.fillStyle = p.col;
+        ctx.fillRect(p.x - hw, p.y - hw, hw * 2, hw * 2);
+      }
+    }
+    if (rot) ctx.setTransform(wmK, 0, 0, wmK, wmX, wmY);
+    ctx.globalAlpha = 1;
+  }
+
+  // 3번 층: 일반 합성 파티클(연기, 조각)
+  function drawNormalParts(ctx, l, r, t, b) {
+    if (LW.particles.n > 0) drawParts(ctx, LW.particles, l, r, t, b, false, 0);
+  }
+
+  // 4번 층: 가산 묶음(충격파 고리, 가산 파티클). 합성 모드는 한 번만 바꾼다.
+  function drawAdditive(ctx, l, r, t, b) {
+    var rg = LW.rings, gp = LW.glowParts;
+    if (rg.n === 0 && gp.n === 0) return;
+    var v = LW.view, area = v.w * v.h, budget = LW.quality.areaBudget * area, i;
+    fxArea = 0;
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < rg.n; i++) {
+      var q = rg.items[i], p = 1 - q.life / q.maxLife;
+      if (q.x + q.r1 < l || q.x - q.r1 > r || q.y + q.r1 < t || q.y - q.r1 > b) continue;
+      var rad = q.r0 + (q.r1 - q.r0) * (1 - (1 - p) * (1 - p));
+      var rs = fxSprite('ring', q.v, 2);
+      ctx.globalAlpha = 1 - p;
+      if (rs) {
+        var sz = rad * 2 * 64 / 60;                            // 그림의 바깥 반경 60이 rad에 맞는다
+        fxArea += sz * sz;
+        ctx.drawImage(rs.c, q.x - sz / 2, q.y - sz / 2, sz, sz);
+      } else {
+        fxArea += rad * rad * 0.5;
+        circle(ctx, q.x, q.y, rad);
+        ctx.lineWidth = 3; ctx.strokeStyle = LW.FX.RING_COL[q.v & 3]; ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
-    var dn = LW.dmgNums.items, m = LW.dmgNums.n;
+    if (gp.n > 0) drawParts(ctx, gp, l, r, t, b, true, budget);
+    ctx.globalCompositeOperation = 'source-over';
+    var ar = fxArea / area;
+    if (ar > LW.effects.stats.areaMax) LW.effects.stats.areaMax = ar;
+  }
+
+  var DMG_FONT = 'bold 11px ' + LW.FONT;
+  // 6번 층: 데미지 숫자
+  function drawDmgNums(ctx, l, r, t, b) {
+    var dn = LW.dmgNums.items, m = LW.dmgNums.n, i;
     if (m > 0) {
       ctx.font = DMG_FONT;
       ctx.textAlign = 'center';
@@ -1078,16 +1143,22 @@
     }
   }
 
+  // 그리는 층(아래에서 위로): 1 배경과 바닥 장판, 2 보석, 아이템, 적, 플레이어, 스킬, 무기, 투사체,
+  // 3 일반 파티클, 4 가산 묶음, 5 위험 표시(예고 원, 돌진 예고선, 적 탄), 6 데미지 숫자(이후 비네트, 플래시, UI는 R.frame)
   function drawWorld(ctx, g) {
-    var v = LW.view, cam = R.cam;
+    var v = LW.view, cam = R.cam, fx = LW.effects;
     var l = cam.x - v.w / 2 - 32, r = cam.x + v.w / 2 + 32;
     var t = cam.y - v.h / 2 - 32, b = cam.y + v.h / 2 + 32;
+    // 화면 흔들림은 월드에만 적용한다(UI는 흔들지 않는다). 플레이 중에만 흔든다.
+    if (g.state === 'PLAYING') fx.shakeCalc(R.time); else { fx.shX = 0; fx.shY = 0; }
+    var tx = v.w / 2 - cam.x + fx.shX, ty = v.h / 2 - cam.y + fx.shY;
+    var k = v.scale * v.dprUsed;
+    wmK = k; wmX = k * tx + v.offX * v.dprUsed; wmY = k * ty + v.offY * v.dprUsed;
     ctx.save();
-    ctx.translate(v.w / 2 - cam.x, v.h / 2 - cam.y);
+    ctx.translate(tx, ty);
     ctx.fillStyle = R.bgPat;
-    ctx.fillRect(cam.x - v.w / 2, cam.y - v.h / 2, v.w, v.h);
-    drawAreas(ctx, l, r, t, b);
-    drawChargeLines(ctx, l, r, t, b);
+    ctx.fillRect(cam.x - v.w / 2 - 8, cam.y - v.h / 2 - 8, v.w + 16, v.h + 16);     // 흔들려도 가장자리가 비지 않게 사방 8 넓힌다
+    drawAreas(ctx, l, r, t, b, false);
     drawGems(ctx, g, l, r, t, b);
     drawPickups(ctx, l, r, t, b);
     drawEnemies(ctx, g, l, r, t, b);
@@ -1095,8 +1166,12 @@
     drawSkillFx(ctx);
     drawWeaponFx(ctx, g);
     drawProjectiles(ctx, l, r, t, b);
+    drawNormalParts(ctx, l, r, t, b);
+    drawAdditive(ctx, l, r, t, b);
+    drawAreas(ctx, l, r, t, b, true);
+    drawChargeLines(ctx, l, r, t, b);
     drawEBullets(ctx, l, r, t, b);
-    drawEffects(ctx, l, r, t, b);
+    drawDmgNums(ctx, l, r, t, b);
     ctx.restore();
   }
 
