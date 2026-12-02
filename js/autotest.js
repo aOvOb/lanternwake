@@ -3,11 +3,11 @@
 // 결과 JSON: ok는 "수집된 오류가 없음", reached는 "목표 시각에 도달했거나 승리", died는 "사망으로 끝남"이다.
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
-//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS(그 화면이 그려진 뒤 스냅샷),
+//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT(그 화면이 그려진 뒤 스냅샷), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
-//           &bot=naive(불씨 화살만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
+//           &bot=naive(선택 캐릭터의 시작 무기만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
   var N = LW.params.autotest;
@@ -225,7 +225,7 @@
     if (c.type === 'heal') return 1;
     if (c.type === 'weapon') {
       for (i = 0; i < g.weapons.length; i++) if (g.weapons[i].def.id === c.id) w = g.weapons[i];
-      if (NAIVE) return c.id === 'ember' ? 100 : 0;
+      if (NAIVE) return c.id === LW.curChar().weapon ? 100 : 0;
       if (!w) return 60;
       var evo = LW.EVO_BY_WEAPON[c.id], partner = false;
       for (i = 0; evo && i < g.passives.length; i++) if (g.passives[i].def.id === evo.passive) partner = true;
@@ -482,9 +482,25 @@
         if (now - titleAt < 700) return;
         takeSnap(snaps[snapIdx++]);
       }
+      // snapstate=SELECT이면 선택 화면을 열고 찍은 뒤 되돌아와 시작한다
+      if (sst === 'SELECT' && snapIdx < snaps.length) {
+        if (!titleAt) titleAt = now;
+        if (now - titleAt < 700) return;
+        sceneAt = 0;
+        LW.ui.act('select');
+        return;
+      }
       g.start();
       at.setup(g);
       noteRoundStart(g);
+    } else if (g.state === 'SELECT') {
+      if (!sceneAt) sceneAt = now;
+      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        sceneAt = 0;
+        LW.ui.act('back');
+      }
+      return;
     } else if (g.state === 'RESULT') {
       if (!resultAt) resultAt = now;
       var rage = now - resultAt;
@@ -519,7 +535,7 @@
       if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || g.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
       if (age >= 500) LW.chest.close();
     }
-    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE') {
+    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT') {
       while (snapIdx < snaps.length && g.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
     }
     // 일시정지, 설정 화면 스냅샷: 스냅샷 시각이 되면 일시정지를 연다
@@ -630,7 +646,7 @@
       var evoN = 0;
       for (var q = 0; q < (g.weapons || []).length; q++) if (g.weapons[q].evolved) evoN++;
       res.bot = {
-        mode: BOT, seed: LW.params.seed,
+        mode: BOT, seed: LW.params.seed, char: LW.curChar().id,
         won: !!g.won,
         deathTime: g.state === 'RESULT' && !g.won ? r2(g.time) : null,   // 사망으로 끝났을 때만. 시간 초과로 멈췄으면 null
         endTime: r2(g.time || 0),
