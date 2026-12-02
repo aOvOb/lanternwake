@@ -607,6 +607,7 @@
       qualityStart: LW.quality.startName,
       qualityEnd: LW.quality.name, qualityDrops: LW.quality.drops, dpr: LW.view.dprUsed,
       maxEnemies: p.maxEnemies || 0, burnMs: LW.params.burn,
+      regenLog: LW.render.regenLog, fxRegenMaxMs: round(LW.render.fxMaxAllMs, 2),
       ua: navigator.userAgent
     };
   }

@@ -80,5 +80,6 @@ print('ok=%s reached=%s errors=%d' % (d.get('ok'), d.get('reached'), len(d.get('
 print('fps %s, frame mean %s ms, p95 %s ms, p99 %s ms, max %s ms, >20ms %s/%s' % (b.get('fps'), b.get('frameMeanMs'), b.get('frameP95Ms'), b.get('frameP99Ms'), b.get('frameMaxMs'), b.get('over20ms'), b.get('frames')))
 print('update %s ms, render %s ms, 합계 %.3f ms, 적 최대 %s' % (b.get('updateMs'), b.get('renderMs'), (b.get('updateMs') or 0) + (b.get('renderMs') or 0), b.get('maxEnemies')))
 print('화질 %s -> %s (내림 %s회), DPR %s' % (b.get('qualityStart'), b.get('qualityEnd'), b.get('qualityDrops'), b.get('dpr')))
+print('캐시 재생성 resize 시간(ms, 첫 값은 시작 때): %s, 그림 생성 한 프레임 최대 %s ms' % (b.get('regenLog'), b.get('fxRegenMaxMs')))
 sys.exit(0 if d.get('ok') and d.get('reached') else 1)
 " "$OUT"

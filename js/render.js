@@ -1,6 +1,8 @@
 // 카메라, 배경, 스프라이트 캐시, 월드 그리기, 올빼미(LW.drawOwl)
 (function () {
-  var R = LW.render = { ppu: 1, cam: { x: 0, y: 0 }, bgPat: null, vig: null, glow: null, owl: [], time: 0 };
+  var R = LW.render = { ppu: 1, cam: { x: 0, y: 0 }, bgPat: null, vig: null, glow: null, owl: [], time: 0,
+    regenMs: 0, fxFrameMs: 0, fxMs: 0, fxMaxMs: 0, regenLog: [], fxMaxAllMs: 0 };
+  // 캐시 재생성 시간(ms): onResize 전체, 한 프레임에 새로 만든 그림(이펙트, 적), 그 최댓값(마지막 resize 이후, 전체 기간)
   var TAU = Math.PI * 2;
 
   // ===== 도형 도우미 =====
@@ -356,6 +358,7 @@
     if (!f) return null;
     var list = fxCache[id] || (fxCache[id] = []), e = list[v];
     if (e && e.k === R.ppu) return e;
+    var t0 = performance.now();
     var k = R.ppu * os, c = makeCanvas(f.w * k, f.h * k), cx = c.getContext('2d');
     cx.translate(c.width / 2, c.height / 2);
     cx.scale(k, k);
@@ -363,6 +366,7 @@
     cx.save();
     f.draw(cx, v);
     cx.restore();
+    R.fxFrameMs += performance.now() - t0;      // 이번 프레임에 새로 만든 스프라이트 시간(R.frame이 끝에서 모아 기록)
     return (list[v] = { c: c, w: f.w, h: f.h, k: R.ppu });
   }
   // 스프라이트 s를 중심 (x, y)에 배율 k로 그린다(k 1은 그림의 논리 단위 그대로)
@@ -372,34 +376,47 @@
   }
 
   // 적 종류마다 3장: 출렁임 2프레임, 흰색 피격 1장
-  function buildEnemySprites() {
+  function buildEnemySprite(id) {
     var ppu = R.ppu;
-    for (var id in LW.ENEMIES) {
-      var d = LW.ENEMIES[id];
-      var half = d.r * 1.5 + 6;
-      d.sprHalf = half;
-      d.spr = [];
-      for (var k = 0; k < 3; k++) {
-        var c = makeCanvas(half * 2 * ppu, half * 2 * ppu);
-        var cx = c.getContext('2d');
-        cx.translate(c.width / 2, c.height / 2);
-        cx.scale(ppu, ppu);
-        var art = LW.ART.enemies[id];
-        if (art) {
-          cx.save();
-          art(cx, d.r, k === 1 ? 1 : 0);
-          cx.restore();
-          if (k === 2) {
-            // 피격용 흰 그림: 0번 프레임의 모양을 흰색으로 덮는다
-            cx.globalCompositeOperation = 'source-in';
-            cx.fillStyle = '#fff';
-            cx.fillRect(-half, -half, half * 2, half * 2);
-            cx.globalCompositeOperation = 'source-over';
-          }
-        } else ENEMY_SHAPES[d.shape](cx, d.r, k === 1 ? 1 : 0, k === 2);
-        d.spr.push(c);
-      }
+    var d = LW.ENEMIES[id];
+    var half = d.r * 1.5 + 6;
+    d.sprHalf = half;
+    d.spr = [];
+    for (var k = 0; k < 3; k++) {
+      var c = makeCanvas(half * 2 * ppu, half * 2 * ppu);
+      var cx = c.getContext('2d');
+      cx.translate(c.width / 2, c.height / 2);
+      cx.scale(ppu, ppu);
+      var art = LW.ART.enemies[id];
+      if (art) {
+        cx.save();
+        art(cx, d.r, k === 1 ? 1 : 0);
+        cx.restore();
+        if (k === 2) {
+          // 피격용 흰 그림: 0번 프레임의 모양을 흰색으로 덮는다
+          cx.globalCompositeOperation = 'source-in';
+          cx.fillStyle = '#fff';
+          cx.fillRect(-half, -half, half * 2, half * 2);
+          cx.globalCompositeOperation = 'source-over';
+        }
+      } else ENEMY_SHAPES[d.shape](cx, d.r, k === 1 ? 1 : 0, k === 2);
+      d.spr.push(c);
     }
+  }
+  // 처음에는 전부 바로 만든다. ppu가 바뀐 뒤에는 이전 그림을 잠시 그대로 쓰고, 프레임마다 시간 예산(2ms)만큼씩 다시 만든다.
+  // 한꺼번에 만들면 화질 하향 순간에 8ms를 넘기기 때문이다. 대기열은 적 종류 id 목록과 다음 차례 번호다.
+  var enemyIds = null, enemyQ = 0;
+  function buildEnemySprites() {
+    var i;
+    if (!enemyIds) { enemyIds = []; for (var id in LW.ENEMIES) enemyIds.push(id); }
+    if (!LW.ENEMIES[enemyIds[0]].spr) { for (i = 0; i < enemyIds.length; i++) buildEnemySprite(enemyIds[i]); enemyQ = enemyIds.length; }
+    else enemyQ = 0;
+  }
+  function stepEnemyBuild() {
+    if (!enemyIds || enemyQ >= enemyIds.length) return;
+    var t0 = performance.now(), t;
+    do { buildEnemySprite(enemyIds[enemyQ++]); t = performance.now(); } while (enemyQ < enemyIds.length && t - t0 < 2);
+    R.fxFrameMs += t - t0;
   }
 
   // 플레이어: 오른쪽 보기 2프레임, 왼쪽 보기 2프레임
@@ -484,7 +501,7 @@
   R.rebuildOwl = function () { if (R.ppu) buildOwlSprites(); };
 
   R.onResize = function () {
-    var v = LW.view;
+    var v = LW.view, t0 = performance.now();
     R.ppu = v.scale * v.dprUsed;
     buildBg();
     buildOwlSprites();
@@ -492,6 +509,9 @@
     buildGlow();
     buildVignette();
     if (LW.ui) LW.ui.onResize();
+    R.regenMs = performance.now() - t0;
+    if (R.regenLog.length < 16) R.regenLog.push(Math.round(R.regenMs * 100) / 100);     // 검사용 기록(첫 값은 시작할 때의 첫 생성)
+    R.fxMaxMs = 0;       // 이펙트 스프라이트는 ppu가 바뀐 뒤 처음 그릴 때 다시 만들어진다. 그 시간은 여기서부터 다시 잰다
   };
 
   // ===== 월드 그리기 =====
@@ -1084,6 +1104,7 @@
   R.frame = function (g) {
     var ctx = LW.ctx, v = LW.view, cv = LW.canvas, P = LW.player;
     R.time = performance.now() / 1000;
+    stepEnemyBuild();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b1418';
     ctx.fillRect(0, 0, cv.width, cv.height);
@@ -1105,5 +1126,11 @@
       LW.ui.draw(ctx, g);
     }
     if (v.letterbox) ctx.restore();
+    if (R.fxFrameMs > 0) {
+      R.fxMs = R.fxFrameMs;
+      if (R.fxMs > R.fxMaxMs) R.fxMaxMs = R.fxMs;
+      if (R.fxMs > R.fxMaxAllMs) R.fxMaxAllMs = R.fxMs;
+      R.fxFrameMs = 0;
+    }
   };
 })();

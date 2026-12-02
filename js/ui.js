@@ -598,7 +598,8 @@
     var lines = [
       'FPS ' + P.fps.toFixed(0) + '  update ' + P.updLast.toFixed(2) + 'ms  render ' + P.rndLast.toFixed(2) + 'ms',
       '적 ' + LW.enemies.n + '  탄 ' + LW.projectiles.n + '  보석 ' + LW.gems.n + '  장판 ' + LW.areas.n + '/' + P.maxAreas + '  파티클 ' + LW.particles.n + '  숫자 ' + LW.dmgNums.n,
-      '화질 ' + LW.quality.name + '  DPR ' + v.dprUsed.toFixed(2) + '/' + v.dpr.toFixed(2) + '  시야 ' + v.w.toFixed(0) + 'x' + v.h.toFixed(0)
+      '화질 ' + LW.quality.name + '  DPR ' + v.dprUsed.toFixed(2) + '/' + v.dpr.toFixed(2) + '  시야 ' + v.w.toFixed(0) + 'x' + v.h.toFixed(0),
+      '캐시 재생성 ' + LW.render.regenMs.toFixed(2) + 'ms  그림 생성 한 프레임 ' + LW.render.fxMs.toFixed(2) + 'ms (최대 ' + LW.render.fxMaxMs.toFixed(2) + ')'
     ];
     var g = LW.game, i;
     for (i = 0; i < g.weapons.length; i++) {
