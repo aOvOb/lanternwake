@@ -43,6 +43,83 @@
     return lanternPos;
   };
 
+  // ===== 아이콘 =====
+  // (id, size, ppu)별 오프스크린 캐시. 처음 그릴 때 만들고, ppu가 바뀌면 전부 다시 만든다.
+  // x, y는 아이콘 중심, size는 지름(논리 단위). color는 그림이 없을 때 쓰는 색 원의 색,
+  // ring이 0보다 크면 색 원에 그 굵기의 어두운 테두리를 두른다(그림이 있으면 둘 다 쓰지 않는다).
+  var iconCache = {}, iconK = 0;
+  LW.drawIcon = function (ctx, id, x, y, size, color, ring) {
+    var fn = LW.ART.icons[id];
+    if (!fn) {
+      circle(ctx, x, y, size / 2);
+      ctx.fillStyle = color || '#888';
+      ctx.fill();
+      if (ring > 0) { ctx.strokeStyle = '#0b1418'; ctx.lineWidth = ring; ctx.stroke(); }
+      return;
+    }
+    if (iconK !== R.ppu) { iconCache = {}; iconK = R.ppu; }
+    var list = iconCache[id] || (iconCache[id] = []), c = null, i;
+    for (i = 0; i < list.length; i++) if (list[i].sz === size) { c = list[i]; break; }
+    if (!c) {
+      c = makeCanvas(size * iconK, size * iconK);
+      c.sz = size;
+      var cx = c.getContext('2d');
+      cx.scale(c.width / 64, c.height / 64);
+      cx.lineJoin = 'round'; cx.lineCap = 'round';
+      fn(cx);
+      list.push(c);
+    }
+    ctx.drawImage(c, x - size / 2, y - size / 2, size, size);
+  };
+
+  // 기존 도형 등불. 손잡이 끈, 무쇠 몸통, 창, 불꽃(flame 값에 따라)
+  function drawOldLantern(ctx, lx, ly, flame) {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2b1a0e';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(lx, ly - 4); ctx.lineTo(lx * 0.45, 11); ctx.stroke();
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = '#15161a';
+    ctx.fillStyle = '#34363e';
+    roundRect(ctx, lx - 3.6, ly - 4, 7.2, 8.4, 1.8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = flame > 0 ? '#ffe08a' : (flame === 0 ? '#2a2a2e' : '#3b3320');
+    ctx.fillRect(lx - 2.2, ly - 2.4, 4.4, 5.2);
+    if (flame > 0) LW.drawFlame(ctx, lx, ly + 0.4, 6.2 * flame);
+    else if (flame === 0) { ctx.fillStyle = '#7a2a14'; circle(ctx, lx, ly + 2, 0.9); ctx.fill(); }
+  }
+
+  // 지금 고른 캐릭터 id. 캐릭터 선택(C1)이 생기면 여기서 읽는다.
+  function curChar() { return 'oren'; }
+  var artOpts = { view: 0, step: 0, blink: 0 };     // 캐릭터 그림에 넘기는 공용 객체
+  // 그림 파일이 있으면 캐릭터 그림, 등불, 불꽃 순으로 그린다. 원점은 몸 중심(이미 이동, 배율 적용됨).
+  function drawOwlArt(ctx, art, f, step, blink, lx, ly, flame) {
+    ctx.save();
+    if (f < 0) ctx.scale(-1, 1);        // 그림은 오른쪽 보기만 있다
+    artOpts.view = f === 0 ? 0 : 1; artOpts.step = step; artOpts.blink = blink > 0.5 ? 1 : 0;
+    art(ctx, artOpts);
+    ctx.restore();
+    var lan = LW.ART.fx.lantern;
+    if (!lan) { drawOldLantern(ctx, lx, ly, flame); return; }
+    ctx.save();
+    ctx.translate(lx, ly);
+    lan.draw(ctx, flame === 0 ? 0 : 1);
+    ctx.restore();
+    var fl = LW.ART.fx.flame;
+    if (flame > 0) {
+      if (fl) {
+        // 그림 높이 20(위 -12, 아래 끝 +8)을 기존 불꽃 높이 6.2*flame에 맞추고 아래 끝을 기존 위치에 둔다
+        ctx.save();
+        ctx.translate(lx, ly + 0.4);
+        ctx.scale(6.2 * flame / 20, 6.2 * flame / 20);
+        fl.draw(ctx, 0);
+        ctx.restore();
+      } else LW.drawFlame(ctx, lx, ly + 0.4, 6.2 * flame);
+    }
+  }
+  // 캐릭터와 등불 그림이 모두 있으면 플레이어 위 등불 창을 그림이 대신하므로 덧그리지 않는다
+  function owlLanternArt() { return !!(LW.ART.chars[curChar()] && LW.ART.fx.lantern); }
+
   // ===== 올빼미 =====
   // x, y: 몸 중심. scale: 1이면 반경 12 단위 크기. opts: { facing, bob, flame, blink }
   // flame < 0이면 불꽃을 그리지 않는다(캐시용). flame 0이면 꺼진 등불.
@@ -57,6 +134,12 @@
     ctx.save();
     ctx.translate(x, y + bob * scale);
     ctx.scale(scale, scale);
+    var art = LW.ART.chars[o.char || curChar()];
+    if (art) {
+      drawOwlArt(ctx, art, f, o.step || 0, blink, lx, ly, flame);
+      ctx.restore();
+      return;
+    }
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.lineWidth = 1.5;
@@ -95,16 +178,7 @@
     tri(ctx, f * 0.8 - 1.8, -2.2, f * 0.8 + 1.8, -2.2, f * 0.8, 1.6); ctx.fill();
 
     // 등불
-    ctx.lineWidth = 0.9;
-    ctx.beginPath(); ctx.moveTo(lx, ly - 4); ctx.lineTo(lx * 0.45, 11); ctx.stroke();
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = '#15161a';
-    ctx.fillStyle = '#34363e';
-    roundRect(ctx, lx - 3.6, ly - 4, 7.2, 8.4, 1.8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = flame > 0 ? '#ffe08a' : (flame === 0 ? '#2a2a2e' : '#3b3320');
-    ctx.fillRect(lx - 2.2, ly - 2.4, 4.4, 5.2);
-    if (flame > 0) LW.drawFlame(ctx, lx, ly + 0.4, 6.2 * flame);
-    else if (flame === 0) { ctx.fillStyle = '#7a2a14'; circle(ctx, lx, ly + 2, 0.9); ctx.fill(); }
+    drawOldLantern(ctx, lx, ly, flame);
 
     // 발
     ctx.strokeStyle = '#2b1a0e';
@@ -286,7 +360,19 @@
         var cx = c.getContext('2d');
         cx.translate(c.width / 2, c.height / 2);
         cx.scale(ppu, ppu);
-        ENEMY_SHAPES[d.shape](cx, d.r, k === 1 ? 1 : 0, k === 2);
+        var art = LW.ART.enemies[id];
+        if (art) {
+          cx.save();
+          art(cx, d.r, k === 1 ? 1 : 0);
+          cx.restore();
+          if (k === 2) {
+            // 피격용 흰 그림: 0번 프레임의 모양을 흰색으로 덮는다
+            cx.globalCompositeOperation = 'source-in';
+            cx.fillStyle = '#fff';
+            cx.fillRect(-half, -half, half * 2, half * 2);
+            cx.globalCompositeOperation = 'source-over';
+          }
+        } else ENEMY_SHAPES[d.shape](cx, d.r, k === 1 ? 1 : 0, k === 2);
         d.spr.push(c);
       }
     }
@@ -301,7 +387,7 @@
       for (var b = 0; b < 2; b++) {
         var c = makeCanvas(OWL_W * ppu, OWL_H * ppu);
         var cx = c.getContext('2d');
-        LW.drawOwl(cx, OWL_OX * ppu, OWL_OY * ppu, ppu, { facing: fi ? -1 : 1, bob: b ? -1 : 0, flame: -1 });
+        LW.drawOwl(cx, OWL_OX * ppu, OWL_OY * ppu, ppu, { facing: fi ? -1 : 1, bob: b ? -1 : 0, step: b, flame: -1 });
         R.owl.push(c);
       }
     }
@@ -543,8 +629,10 @@
       var idx = (dir > 0 ? 0 : 2) + (((P.animT * 3.5) | 0) & 1);
       var spr = R.owl[idx];
       ctx.drawImage(spr, P.x - OWL_OX, P.y - OWL_OY, spr.width / R.ppu, spr.height / R.ppu);
-      ctx.fillStyle = '#ffe08a';
-      ctx.fillRect(lx - 2.2, ly - 2.4, 4.4, 5.2);
+      if (!owlLanternArt()) {
+        ctx.fillStyle = '#ffe08a';
+        ctx.fillRect(lx - 2.2, ly - 2.4, 4.4, 5.2);
+      }
       LW.drawFlame(ctx, lx, ly + 0.4, 6.2 * f);
     }
     // HP 바

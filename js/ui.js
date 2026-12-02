@@ -465,8 +465,7 @@
     ctx.lineWidth = w && w.evolved ? 3 : 1.5;
     ctx.stroke();
     if (w) {
-      ctx.fillStyle = w.evo ? w.evo.color : w.def.color;
-      ctx.beginPath(); ctx.arc(x + sz / 2, y + sz / 2 - 2, 7, 0, TAU); ctx.fill();
+      LW.drawIcon(ctx, w.evo ? w.evo.id : w.def.id, x + sz / 2, y + sz / 2 - 2, 14, w.evo ? w.evo.color : w.def.color, 0);
       if (spChg(spr, w.lv)) setSpr(spr, w.lv, String(w.lv), 10, '#ffffff');
       drawSpr(ctx, spr, x + sz - spr.w + 2, y + sz - spr.h + 3, 0);
     }
@@ -565,9 +564,7 @@
       ctx.lineWidth = i === lu.focus ? 3 : 1.5;
       ctx.stroke();
       var ix = b.x + 34, iy = b.y + b.h / 2;
-      ctx.beginPath(); ctx.arc(ix, iy, 20, 0, TAU);
-      ctx.fillStyle = c.color; ctx.fill();
-      ctx.strokeStyle = '#0b1418'; ctx.lineWidth = 2; ctx.stroke();
+      LW.drawIcon(ctx, c.id, ix, iy, 40, c.color, 2);
       var tx = b.x + 66;
       text(ctx, (i + 1) + '. ' + c.name, tx, b.y + b.h * 0.28, 17, '#ffffff', 'left');
       text(ctx, c.tag, tx, b.y + b.h * 0.5, 14, '#ffd34d', 'left');
@@ -587,9 +584,7 @@
     text(ctx, ch.boss ? '보스 상자' : '상자', v.w / 2, y + 32, 26, ch.boss ? '#e6c8ff' : '#ffe9a8');
     for (var i = 0; i < n; i++) {
       var r = res[i], ry = y + 70 + i * rowH + rowH / 2;
-      ctx.beginPath(); ctx.arc(x + 28, ry, 13, 0, TAU);
-      ctx.fillStyle = r.color; ctx.fill();
-      ctx.strokeStyle = '#0b1418'; ctx.lineWidth = 2; ctx.stroke();
+      LW.drawIcon(ctx, r.id, x + 28, ry, 26, r.color, 2);
       text(ctx, r.text, x + 52, ry, 16, r.evo ? '#ffd34d' : '#ffffff', 'left');
     }
     ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 400));
