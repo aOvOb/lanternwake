@@ -19,7 +19,7 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAX_LEVEL = 200;       // DESIGN-ACCOUNT.md 6.2 range 검사의 레벨 상한
-const MAX_MINUTES = 15;      // kpmMax 길이(15분 판)
+const MAX_MINUTES = 15;      // 분 단위 칸 수 상한(kpmMax 길이)
 const DEFAULT_KPM_MAX = 1200;
 
 function parseArgs(argv) {

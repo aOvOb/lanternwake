@@ -76,6 +76,7 @@ function makeEnv() {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
   }
   sandbox.LW.game = { state: 'TITLE' };
+  sandbox.LW.curChar = () => ({ id: 'oren' });   // 판 요약의 char 필드용(characters.js 는 싣지 않는다)
   sandbox.LW.audio = { applySettings() {} };
   sandbox.LW.quality = { apply() {}, level: 0 };
   for (const f of ['js/net.js', 'js/account.js']) {
@@ -100,6 +101,22 @@ async function test(name, fn) {
 }
 
 (async function main() {
+  await test('로컬 기록: 옛 형식(era 없음)은 시간과 처치를 2/3로 바꾸고 원본 키를 남기며 한 번만 바꾼다', async () => {
+    const { LW, store } = makeEnv();
+    const old = JSON.stringify({ bestTime: 300, bestKills: 100, bestLevel: 20, wins: 1, runs: 7, fullDawns: 0 });
+    store['lanternwake.v1.records'] = old;
+    const r = LW.storage.loadRecords();
+    assert.strictEqual(r.bestTime, 200);
+    assert.strictEqual(r.bestKills, 66);
+    assert.strictEqual(r.bestLevel, 20);
+    assert.strictEqual(r.runs, 7);
+    assert.strictEqual(r.era, 2);
+    assert.strictEqual(store['lanternwake.v1.records.era1'], old);
+    const r2 = LW.storage.loadRecords();
+    assert.strictEqual(r2.bestTime, 200, '두 번 읽어도 다시 줄지 않는다');
+    assert.strictEqual(store['lanternwake.v1.records.era1'], old);
+  });
+
   await test('판 요약: 패배 판 형식(kpm 합 == kills, lvm 비감소, 마지막 == level)', async () => {
     const { LW } = makeEnv();
     const g = fakeGame({ time: 125.4, kills: 7, level: 4 });
@@ -115,16 +132,16 @@ async function test(name, fn) {
     assert.ok(Array.isArray(s.kpm) && Array.isArray(s.lvm));
   });
 
-  await test('판 요약: 승리 판의 timeMs 는 g.time 과 상관없이 정확히 900000(리뷰 B6)', async () => {
+  await test('판 요약: 승리 판의 timeMs 는 g.time 과 상관없이 정확히 LW.WIN_TIME * 1000(리뷰 B6)', async () => {
     const { LW } = makeEnv();
-    const g = fakeGame({ time: 900.0167, kills: 9, level: 30, won: true, full: true });
-    g.runStat.kpm[14] = 9; g.runStat.minute = 14;
-    for (let i = 0; i < 14; i++) g.runStat.lvm[i] = Math.min(30, i + 5);
+    const g = fakeGame({ time: LW.WIN_TIME + 0.0167, kills: 9, level: 30, won: true, full: true });
+    g.runStat.kpm[9] = 9; g.runStat.minute = 9;
+    for (let i = 0; i < 9; i++) g.runStat.lvm[i] = Math.min(30, i + 5);
     const s = LW.account.buildSummary(g);
-    assert.strictEqual(s.timeMs, 900000);
-    assert.strictEqual(s.kpm.length, 15);
-    assert.strictEqual(s.lvm.length, 15);
-    assert.strictEqual(s.lvm[14], 30);
+    assert.strictEqual(s.timeMs, LW.WIN_TIME * 1000);
+    assert.strictEqual(s.kpm.length, Math.ceil(LW.WIN_TIME / 60));
+    assert.strictEqual(s.lvm.length, Math.ceil(LW.WIN_TIME / 60));
+    assert.strictEqual(s.lvm[s.lvm.length - 1], 30);
     assert.strictEqual(s.fullDawn, true);
   });
 
@@ -299,7 +316,7 @@ async function test(name, fn) {
     LW.params.cheat = true;
     A.onRunStart(); await settle();
     srv.log.length = 0;
-    A.onRunEnd(fakeGame({ time: 900, kills: 9, level: 9, won: true })); await settle();
+    A.onRunEnd(fakeGame({ time: LW.WIN_TIME, kills: 9, level: 9, won: true })); await settle();
     assert.strictEqual(A.resultLine, '시험 모드: 순위 제외');
     assert.strictEqual(A.queueCount(), 0);
     assert.ok(srv.log.every((l) => l.path !== 'runs'), '제출하지 않는다');

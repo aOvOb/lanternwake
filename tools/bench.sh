@@ -4,7 +4,7 @@
 # 페이지(?bench=초)가 끝나면 결과 JSON을 POST /__bench 로 보내고, 이 스크립트가 그것을 받아 출력한 뒤 Chrome을 끈다.
 # 사용법: tools/bench.sh [초, 기본 20]
 # 환경 변수:
-#   BENCH_QUERY   추가 주소 매개변수(예: "&ql=0&burn=25"). 기본은 13:00 구간(start=780, god=1, build=all)
+#   BENCH_QUERY   추가 주소 매개변수(예: "&ql=0&burn=25"). 기본은 후반 구간(start=520, god=1, build=all)
 #   BENCH_WINDOW  창 크기(기본 412,915)
 #   BENCH_DSF     기기 픽셀 비율(기본 1). 휴대폰 화소 부하를 보려면 2
 # 종료 코드: 결과를 받으면 0, 아니면 1

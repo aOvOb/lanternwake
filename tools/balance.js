@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 밸런스 점검(DESIGN.md S15): 봇이 시드별로 15분 완주를 시도한 결과를 모아 표와 JSON으로 낸다.
+// 밸런스 점검(DESIGN.md S15): 봇이 시드별로 승리 시각까지 완주를 시도한 결과를 모아 표와 JSON으로 낸다.
 //
-//   node tools/balance.js [--mode 1|naive|both] [--seeds 1,2,3,4,5] [--secs 900] [--jobs 4] [--out 파일] [--query "&추가=옵션"]
+//   node tools/balance.js [--mode 1|naive|both] [--seeds 1,2,3,4,5] [--secs 600] [--jobs 4] [--out 파일] [--query "&추가=옵션"]
 //
 // 헤드리스 Chrome으로 ?autotest=초&bot=모드&seed=시드 를 실행하고(무적 없음), 결과 JSON의 bot 항목을 읽는다.
 // 정적 서버는 이 스크립트가 직접 띄운다. Chrome 경로는 환경 변수 CHROME으로 바꿀 수 있다. Node 기본 모듈만 쓴다.
@@ -18,10 +18,10 @@ const CHROME = process.env.CHROME || 'C:\\Program Files\\Google\\Chrome\\Applica
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 function parseArgs(argv) {
-  const o = { mode: 'both', seeds: [1, 2, 3, 4, 5], secs: 900, jobs: 4, out: '', query: '' };
+  const o = { mode: 'both', seeds: [1, 2, 3, 4, 5], secs: 600, jobs: 4, out: '', query: '' };
   for (let i = 0; i < argv.length; i += 2) {
     const k = (argv[i] || '').replace(/^--/, ''), v = argv[i + 1];
-    if (!(k in o) || v === undefined) throw new Error('사용법: node tools/balance.js [--mode 1|naive|both] [--seeds 1,2,3] [--secs 900] [--jobs 4] [--out 파일] [--query "&옵션"]');
+    if (!(k in o) || v === undefined) throw new Error('사용법: node tools/balance.js [--mode 1|naive|both] [--seeds 1,2,3] [--secs 600] [--jobs 4] [--out 파일] [--query "&옵션"]');
     if (k === 'seeds') o.seeds = v.split(',').map(Number).filter(Boolean);
     else if (k === 'secs' || k === 'jobs') o[k] = Number(v);
     else o[k] = v;
@@ -110,8 +110,8 @@ async function main() {
   for (const m of modes) {
     const rs = rows.filter((r) => r.mode === m);
     const deaths = rs.filter((r) => r.deathTime !== null).map((r) => r.deathTime);
-    const sumMin = new Array(15).fill(0);
-    for (const r of rs) r.dmgPerMin.forEach((v, i) => { sumMin[i] += v; });
+    const sumMin = new Array(Math.ceil(opt.secs / 60)).fill(0);
+    for (const r of rs) r.dmgPerMin.forEach((v, i) => { if (i < sumMin.length) sumMin[i] += v; });
     const peak = sumMin.indexOf(Math.max(...sumMin));
     summary[m] = {
       runs: rs.length, wins: rs.filter((r) => r.won).length,

@@ -22,7 +22,7 @@
   // 게스트 기록과 설정 심기: storage.js 보다 먼저 실행되므로 LW.records 와 LW.settings 가 이 값을 읽는다
   if (LW.params.guestRec && N > 0) {
     try {
-      localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 120, bestKills: 200, bestLevel: 5, wins: 0, runs: 3, fullDawns: 0 }));
+      localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 120, bestKills: 200, bestLevel: 5, wins: 0, runs: 3, fullDawns: 0, era: 2 }));
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify({ sound: false, vibrate: true, dmgNumbers: true, quality: 'auto', rev: Date.now() }));
     } catch (e) { /* 무시 */ }
   }
@@ -331,8 +331,8 @@
     stepT = 0; stepRR = 0;
     if (BOT) { botHook(); botDmg.fill(0); botEvoAt.length = 0; botT = 0; botPrev = 0; }
     if (!buildCfg) return;
-    var boostW = START > 0 ? Math.min(7, Math.floor(START / 60)) : 0;
-    var boostP = START > 0 ? Math.min(4, Math.floor(START / 200)) : 0;
+    var boostW = START > 0 ? Math.min(7, Math.floor(START / (LW.WIN_TIME / 15))) : 0;
+    var boostP = START > 0 ? Math.min(4, Math.floor(START / (LW.WIN_TIME / 4.5))) : 0;
     var i, id;
     g.weapons = [];
     for (i = 0; i < buildCfg.w.length; i++) {
