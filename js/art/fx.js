@@ -1,5 +1,363 @@
-// 이펙트와 아이템 22종 (A.4). LW.ART.fx[id] = { w, h, n, draw: function (ctx, v) {} } 형태로 등록한다.
-// 아직 비어 있다. 채우는 쪽은 DESIGN-ART-CHARS.md A.5의 지시문을 따른다.
+// 이펙트와 아이템, 좌표 원점은 각 상자의 중심이다.
 (function () {
-  // 등록 없음
+  var art = LW.ART, fx = art.fx, p = art.PAL;
+  var tau = Math.PI * 2;
+
+  function register(id, w, h, n, draw) {
+    fx[id] = { w: w, h: h, n: n, draw: draw };
+  }
+
+  function paint(ctx, color, outline) {
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (outline) {
+      ctx.strokeStyle = p.ink;
+      ctx.lineWidth = outline;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+  }
+
+  function polygon(ctx, color, points, outline) {
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    for (var i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    ctx.closePath();
+    paint(ctx, color, outline);
+  }
+
+  function circle(ctx, color, x, y, r, outline) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, tau);
+    paint(ctx, color, outline);
+  }
+
+  function line(ctx, color, width, points) {
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    for (var i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+
+  // 마지막 색 정지점에서 알파를 0으로 내려 확대해도 상자 경계가 드러나지 않게 한다.
+  function glow(ctx, radius, stops) {
+    var g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    for (var i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
+    return g;
+  }
+
+  function star(ctx, color, outer, inner, tips, outline) {
+    var points = [];
+    for (var i = 0; i < tips * 2; i++) {
+      var angle = i * Math.PI / tips, r = i % 2 ? inner : outer;
+      points.push(Math.sin(angle) * r, -Math.cos(angle) * r);
+    }
+    polygon(ctx, color, points, outline);
+  }
+
+  register('lantern', 12, 14, 2, function (ctx, v) {
+    line(ctx, p.ink, 2.4, [-2, -3, -2, -5.5, 2, -5.5, 2, -3]);
+    line(ctx, p.ironLight, 0.9, [-2, -4, -2, -5.5, 2, -5.5, 2, -4]);
+    polygon(ctx, p.iron, [-3, -3.5, 3, -3.5, 4.8, -1.5, 4, 4.5, 4.8, 5.8,
+      -4.8, 5.8, -4, 4.5, -4.8, -1.5], 1.2);
+    polygon(ctx, v ? p.flame : p.night0, [-3, -1.5, 3, -1.5, 2.5, 4, -2.5, 4]);
+    polygon(ctx, v ? p.amber : p.night2, [1, -1.5, 3, -1.5, 2.5, 4, 1, 4]);
+    line(ctx, p.ironLight, 0.9, [-3.2, -2.6, 2.4, -2.6]);
+    line(ctx, p.iron, 0.8, [0, -1.5, 0, 4]);
+  });
+
+  register('flame', 16, 24, 1, function (ctx) {
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(-8, 6, -7, 0, -4, -4);
+    ctx.quadraticCurveTo(-1, -8, 0, -11);
+    ctx.bezierCurveTo(0, -5, 12, 3, 0, 8);
+    ctx.closePath();
+    // 아래 끝의 좌표를 유지하도록 외곽선 위에 불꽃 면을 겹친다.
+    paint(ctx, p.ink);
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(-6, 5, -5.8, 0, -2.8, -4);
+    ctx.quadraticCurveTo(-0.5, -7, 0, -9);
+    ctx.bezierCurveTo(1, -4, 9, 3, 0, 8);
+    ctx.closePath();
+    paint(ctx, p.emberDeep);
+    ctx.beginPath();
+    ctx.moveTo(-1, 5.8);
+    ctx.quadraticCurveTo(-6, 2, -0.3, -5);
+    ctx.bezierCurveTo(0, -1, 6, 3.2, -1, 5.8);
+    paint(ctx, p.flame);
+    polygon(ctx, p.flameCore, [-1.2, 4.6, -2.3, 2, -0.6, -1, 0.9, 2.5]);
+  });
+
+  register('ember', 16, 16, 2, function (ctx, v) {
+    var tip = v ? 7 : 6, wing = v ? 6 : 4.6;
+    polygon(ctx, v ? p.flame : p.amber, [tip, 0, -5, wing, -2.8, 0, -5, -wing], 1.2);
+    polygon(ctx, v ? p.amber : p.emberDeep, [tip - 1.2, 0.4, -4, wing - 1, -2.8, 0]);
+    polygon(ctx, p.flameCore, [tip - 1.5, -0.2, -3.1, -wing + 1.1, -0.9, -0.3]);
+  });
+
+  register('disc', 32, 32, 2, function (ctx, v) {
+    var points = [], teeth = v ? 6 : 8;
+    for (var i = 0; i < teeth; i++) {
+      var a = i * tau / teeth;
+      points.push(9 * Math.cos(a - 0.26), 9 * Math.sin(a - 0.26),
+        14.7 * Math.cos(a), 14.7 * Math.sin(a),
+        10.5 * Math.cos(a + (v ? 0.62 : 0.24)), 10.5 * Math.sin(a + (v ? 0.62 : 0.24)));
+    }
+    polygon(ctx, v ? p.leaf : p.thorn, points, 1.3);
+    circle(ctx, p.leafDark, 0, 0, 7.9);
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, Math.PI * 0.96, Math.PI * 1.78);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = p.thorn;
+    ctx.stroke();
+    circle(ctx, p.iron, 0, 0, 3.1, 1);
+    circle(ctx, p.ironLight, -0.8, -0.9, 1.05);
+  });
+
+  register('flask', 16, 20, 1, function (ctx) {
+    polygon(ctx, p.mireDark, [-1.5, -6, 3, -4, 1.8, -1.5, 5.5, 2, 5, 5.5,
+      1.6, 8.6, -4.5, 7.4, -6.8, 4, -6, 0.5, -2.5, -2.5], 1.2);
+    polygon(ctx, p.mire, [-5, 1.5, -0.8, 1, 4.7, 3, 4, 5, 1.4, 7.6, -4, 6.4, -5.7, 3.7]);
+    polygon(ctx, p.brown, [-2, -8.7, 5, -6.5, 4, -3.4, -3, -5.7], 1.1);
+    line(ctx, p.cream, 0.9, [-1.1, -7.6, 2.6, -6.4]);
+    line(ctx, p.frostLight, 1.15, [-4.1, 0.5, -4.9, 2.3]);
+  });
+
+  register('pool', 128, 128, 2, function (ctx, v) {
+    var base = v ? p.mireDark : p.mire;
+    circle(ctx, glow(ctx, 62, [0, base + 'd4', 0.61, base + 'a6',
+      0.77, base + '75', 0.86, p.mire + '60', 1, base + '00']), 0, 0, 62);
+    if (v) {
+      ctx.strokeStyle = p.mire + '85';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      for (var i = 0; i < 3; i++) {
+        var a = i * tau / 3, x = Math.cos(a), y = Math.sin(a);
+        ctx.beginPath();
+        ctx.moveTo(x * 38, y * 38);
+        ctx.bezierCurveTo(x * 21 - y * 22, y * 21 + x * 22,
+          -y * 23, x * 23, -x * 8 - y * 8, -y * 8 + x * 8);
+        ctx.stroke();
+      }
+    }
+    circle(ctx, p.frostLight + '90', -24, -12, 2.6);
+    circle(ctx, p.mire + 'c0', 16, -24, 4.2);
+    circle(ctx, p.frostLight + '80', 17, -25, 1.6);
+    circle(ctx, p.mire + 'b0', 11, 26, 3);
+  });
+
+  register('seed', 16, 16, 2, function (ctx, v) {
+    if (v) star(ctx, p.leaf + '95', 7.7, 4.9, 4);
+    ctx.beginPath();
+    ctx.moveTo(-3.8, -2.1);
+    ctx.quadraticCurveTo(-0.5, -4.7, 4.7, -4.2);
+    ctx.quadraticCurveTo(4.5, 1.8, 0.6, 4.9);
+    ctx.quadraticCurveTo(-6, 5.3, -3.8, -2.1);
+    ctx.closePath();
+    paint(ctx, p.leafDark, 1.2);
+    polygon(ctx, p.leaf, [-3.1, -1.5, 3.8, -3.4, 1.6, 1.8, -1.1, 3.3]);
+    line(ctx, v ? p.flameCore : p.thorn, 1.2, [-2.1, 1.1, 0.8, -1.1, 2.3, -1.8]);
+  });
+
+  register('blast', 128, 128, 3, function (ctx, v) {
+    var color = [p.amber, p.leaf, p.enemyEye][v];
+    circle(ctx, glow(ctx, 62, [0, color + '00', 0.44, color + '0c',
+      0.69, color + '50', 0.82, color + 'ed', 0.89, color + 'b0', 1, color + '00']),
+    0, 0, 62);
+    for (var i = 0; i < 7; i++) {
+      var a = (i + 0.22) * tau / 7, x = Math.cos(a), y = Math.sin(a);
+      line(ctx, color + 'a0', 1.8, [x * 35, y * 35, x * 46 - y * 2, y * 46 + x * 2]);
+    }
+  });
+
+  register('swing', 128, 128, 2, function (ctx, v) {
+    var outer = 60, inner = 33, half = 70 * Math.PI / 180;
+    var color = glow(ctx, outer, [0, p.frost + '00', inner / outer, p.frost + '00',
+      0.73, p.frost + '5c', 0.89, p.frostLight + 'eb', 1, p.frost + '00']);
+    ctx.beginPath();
+    if (v) {
+      ctx.arc(0, 0, outer, 0, tau);
+      ctx.moveTo(inner, 0);
+      ctx.arc(0, 0, inner, 0, tau, true);
+    } else {
+      // 부채꼴 안에서 양 끝을 뾰족하게 좁혀 초승달 윤곽을 만든다.
+      var arcEnd = half - 0.13, tip = 47;
+      ctx.moveTo(tip * Math.cos(half), -tip * Math.sin(half));
+      ctx.quadraticCurveTo(59 * Math.cos(half), -59 * Math.sin(half),
+        outer * Math.cos(arcEnd), -outer * Math.sin(arcEnd));
+      ctx.arc(0, 0, outer, -arcEnd, arcEnd);
+      ctx.quadraticCurveTo(59 * Math.cos(half), 59 * Math.sin(half),
+        tip * Math.cos(half), tip * Math.sin(half));
+      ctx.quadraticCurveTo(34 * Math.cos(half), 34 * Math.sin(half),
+        inner * Math.cos(arcEnd), inner * Math.sin(arcEnd));
+      ctx.arc(0, 0, inner, arcEnd, -arcEnd, true);
+      ctx.quadraticCurveTo(34 * Math.cos(half), -34 * Math.sin(half),
+        tip * Math.cos(half), -tip * Math.sin(half));
+    }
+    ctx.closePath();
+    paint(ctx, color);
+  });
+
+  register('bolt', 48, 160, 1, function (ctx) {
+    polygon(ctx, p.shade1, [13, -79, -12, -39, 3, -19, -13, 19, 2, 40, 0, 80,
+      10, 39, -5, 17, 11, -22, -3, -42, 21, -79]);
+    polygon(ctx, p.bolt, [15, -79, -10, -40, 5, -20, -11, 19, 4, 40, 0, 80,
+      8, 40, -7, 17, 9, -21, -5, -41, 19, -79]);
+    polygon(ctx, p.flameCore, [16, -79, -8.5, -40, 6.2, -20, -9.5, 18, 5.3, 40, 0, 80,
+      6.7, 40, -8, 17, 7.8, -21, -6.8, -41, 17.5, -79]);
+    line(ctx, p.bolt + 'ba', 1.6, [7, -22, 17, -33, 15, -43, 22, -54]);
+    line(ctx, p.bolt + 'ba', 1.4, [-9, 19, -18, 30, -16, 39, -22, 47]);
+  });
+
+  register('spark', 64, 64, 1, function (ctx) {
+    circle(ctx, glow(ctx, 31, [0, p.flameCore + 'd0', 0.35, p.bolt + '85',
+      0.68, p.amber + '36', 1, p.amber + '00']), 0, 0, 31);
+    star(ctx, p.bolt, 19, 5.5, 6);
+    star(ctx, p.flameCore, 12, 4, 4);
+    line(ctx, p.bolt, 1.5, [-19, -8, -24, -13]);
+    line(ctx, p.bolt, 1.5, [19, 8, 25, 11]);
+  });
+
+  register('gem', 12, 16, 3, function (ctx, v) {
+    var base = ['#4aa3ff', '#5be37d', '#ff5a5a'][v];
+    var shade = ['#245caa', p.leafDark, '#861f37'][v];
+    var shine = [p.frostLight, '#d4ffc0', '#ffd0b7'][v];
+    polygon(ctx, base, [0, -7.2, 5.2, 0, 0, 7.2, -5.2, 0], 1.1);
+    polygon(ctx, shade, [5, 0, 0, 6.6, -1, 1.4, 1.6, -0.4]);
+    polygon(ctx, shine, [0, -6.4, -3.9, -0.5, -1, 1.4, 1.6, -0.4]);
+  });
+
+  register('chest', 28, 24, 2, function (ctx, v) {
+    var base = v ? p.shade2 : p.brown, shade = v ? p.mireDark : p.brownDark;
+    var trim = v ? p.mire : p.brass;
+    polygon(ctx, base, [-12.5, -3, -10, -8, 9, -8, 12.5, -3, 12, 8, 10, 10,
+      -10, 10, -12, 8], 1.4);
+    polygon(ctx, shade, [-11.6, -1, 11.6, -1, 11.2, 7.6, 9.6, 9.1, -9.6, 9.1, -11.2, 7.6]);
+    line(ctx, trim, 1.3, [-10.1, -3.8, -8.5, -6.4, 7.3, -6.4]);
+    line(ctx, trim, 1.6, [-8, -1, -8, 7, -4.8, 7]);
+    line(ctx, trim, 1.6, [8, -1, 8, 7, 4.8, 7]);
+    line(ctx, p.ink, 1.1, [-11.6, -1.4, 11.6, -1.4]);
+    polygon(ctx, p.brass, [-3, -3.4, 3, -3.4, 3, 3.8, -3, 3.8], 1);
+    line(ctx, p.flameCore, 1, [-1.9, -2.3, 1.7, -2.3]);
+    circle(ctx, v ? p.shade1 : p.brownDark, 0, 1, 1.1);
+  });
+
+  register('candle', 16, 28, 1, function (ctx) {
+    polygon(ctx, p.iron, [-4.3, 7.2, 4.3, 7.2, 6.8, 10, 6.8, 12, -6.8, 12, -6.8, 10], 1.3);
+    line(ctx, p.ironLight, 1.1, [-5.2, 10, 3.7, 10]);
+    line(ctx, p.ink, 1.4, [-0.8, -7.7, -1.2, -11]);
+    polygon(ctx, p.cream, [-3.8, -7.1, -1.4, -8, 3.8, -7.1, 3.8, 7.7, -3.8, 7.7], 1.2);
+    polygon(ctx, p.brass, [1, -6.4, 3.2, -6.5, 3.2, 7, 1, 7]);
+    polygon(ctx, p.flameCore, [-3.2, -6.7, -0.8, -7.3, 1.4, -6.5, 0.8, -3.3, -2, -4.7, -3, -2.2]);
+  });
+
+  register('oil', 18, 22, 1, function (ctx) {
+    ctx.beginPath();
+    ctx.moveTo(-2.4, -6.2);
+    ctx.lineTo(2.4, -6.2);
+    ctx.lineTo(2.9, -3.6);
+    ctx.bezierCurveTo(9.6, -1, 9, 8.5, 3.6, 9.2);
+    ctx.lineTo(-3.6, 9.2);
+    ctx.bezierCurveTo(-9, 8.5, -9.6, -1, -2.9, -3.6);
+    ctx.closePath();
+    paint(ctx, p.night2, 1.3);
+    ctx.beginPath();
+    ctx.moveTo(-6.5, 1.2);
+    ctx.quadraticCurveTo(-2.5, 2.2, 0, 1.1);
+    ctx.quadraticCurveTo(3, 0, 6.5, 1);
+    ctx.quadraticCurveTo(7, 7, 3.5, 8.2);
+    ctx.lineTo(-3.5, 8.2);
+    ctx.quadraticCurveTo(-7, 7, -6.5, 1.2);
+    paint(ctx, p.brass);
+    polygon(ctx, p.brown, [-3.2, -9.3, 3.2, -9.3, 2.6, -5.4, -2.6, -5.4], 1.1);
+    line(ctx, p.cream, 1, [-2.2, -8.2, 0.8, -8.2]);
+    line(ctx, p.flameCore, 1.2, [-4.3, -0.8, -5, 1.4, -4.9, 3.1]);
+  });
+
+  register('bell', 20, 22, 1, function (ctx) {
+    circle(ctx, p.brass, 0, -7.6, 2.3, 1.1);
+    circle(ctx, p.brown, 0.5, 7.3, 2.6, 1.15);
+    ctx.beginPath();
+    ctx.moveTo(-8.7, 5.5);
+    ctx.quadraticCurveTo(-6.8, 3.8, -6.3, -0.8);
+    ctx.bezierCurveTo(-5.7, -8.1, 5.7, -8.1, 6.3, -0.8);
+    ctx.quadraticCurveTo(6.8, 3.8, 8.7, 5.5);
+    ctx.quadraticCurveTo(0, 8, -8.7, 5.5);
+    ctx.closePath();
+    paint(ctx, p.brass, 1.2);
+    polygon(ctx, p.flame, [-7, 4.9, -4.7, 0.2, -3.8, -3.5, 0, -5.3, 2.5, -2.3,
+      2.9, 1, 4.7, 4.9, 0, 5.7]);
+    line(ctx, p.flameCore, 1.3, [-3.9, 1.7, -3.2, -1.7, -1.6, -3.5]);
+  });
+
+  register('light', 28, 28, 1, function (ctx) {
+    circle(ctx, glow(ctx, 13.6, [0, p.frostLight + 'd0', 0.5, p.frost + '80',
+      1, p.frost + '00']), 0, 0, 13.6);
+    star(ctx, p.frost, 10.7, 4.2, 4, 0.7);
+    star(ctx, p.frostLight, 8.5, 3.1, 4);
+  });
+
+  register('ebullet', 16, 16, 1, function (ctx) {
+    circle(ctx, p.emberDeep, 0, 0, 6.9, 1.1);
+    circle(ctx, '#5a1020', 0, 0, 5.35);
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.35, Math.PI, Math.PI * 1.58);
+    ctx.strokeStyle = p.enemyEye;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    circle(ctx, p.ink, 0.6, 0.6, 2.4);
+  });
+
+  register('skill_ring', 128, 128, 1, function (ctx) {
+    circle(ctx, glow(ctx, 62, [0, p.flameCore + '00', 0.49, p.flameCore + '00',
+      0.72, p.flame + '38', 0.84, p.flameCore + 'f0', 0.89, p.flameCore + 'a0',
+      1, p.flame + '00']), 0, 0, 62);
+  });
+
+  register('beacon_zone', 128, 128, 1, function (ctx) {
+    circle(ctx, glow(ctx, 62, [0, p.flameCore + '72', 0.25, p.flame + '53',
+      0.67, p.amber + '2a', 0.82, p.flame + '3b', 1, p.amber + '00']), 0, 0, 62);
+  });
+
+  register('feather', 20, 10, 1, function (ctx) {
+    ctx.beginPath();
+    ctx.moveTo(-9, 3.8);
+    ctx.quadraticCurveTo(-6.7, -2, -2, -3.2);
+    ctx.quadraticCurveTo(4, -5.2, 9, -2.8);
+    ctx.quadraticCurveTo(7.1, 1.6, 2, 3.1);
+    ctx.lineTo(2.7, 1.7);
+    ctx.lineTo(-0.6, 3.7);
+    ctx.quadraticCurveTo(-4.6, 5, -6, 2.5);
+    ctx.closePath();
+    paint(ctx, p.cream, 1);
+    polygon(ctx, p.brown, [-6.2, 2.6, -0.6, 0.6, 6.7, -1.8, 2.4, 1.6, -0.6, 3.3, -3.4, 3.6]);
+    line(ctx, p.flameCore, 0.9, [-7.1, 2.6, -0.8, -0.2, 5.6, -2.2]);
+  });
+
+  register('snow', 12, 12, 1, function (ctx) {
+    ctx.beginPath();
+    for (var i = 0; i < 6; i++) {
+      var a = i * tau / 6, x = Math.sin(a), y = -Math.cos(a);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(x * 4.8, y * 4.8);
+      ctx.moveTo(x * 3.8 + y * 1.1, y * 3.8 - x * 1.1);
+      ctx.lineTo(x * 2.6, y * 2.6);
+      ctx.lineTo(x * 3.8 - y * 1.1, y * 3.8 + x * 1.1);
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = p.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = p.frost;
+    ctx.lineWidth = 0.95;
+    ctx.stroke();
+    circle(ctx, p.frostLight, 0, 0, 1.05);
+  });
 })();
