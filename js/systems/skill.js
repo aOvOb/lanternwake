@@ -115,6 +115,9 @@
     S.dashUntil = g.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
     S.featherT = 0;
     S.dashOn = true; S.oT = 0; S.trT = 0;
+    // 출발점에서도 서리색 충격파와 깃털(끝에서 한 번 더 난다)
+    fxe.ring(P.x, P.y, 6, 44, 0.3, 1);
+    fxe.emit(FXI.FEATHER6, P.x, P.y, 0, 0);
     return true;
   }
 
@@ -215,7 +218,7 @@
         var oi = S.oI; S.oI = (oi + 1) & 7;
         S.oX[oi] = P.x; S.oY[oi] = P.y; S.oL[oi] = 0.24; S.oF[oi] = (P.facing >= 0 ? 0 : 2) + (((P.animT * 3.5) | 0) & 1);
       }
-      if (S.trT <= 0) { S.trT += 0.08; fxe.emit(FXI.STREAK_TRAIL, P.x, P.y, P.dashDx, P.dashDy); }
+      if (S.trT <= 0) { S.trT += 0.04; fxe.emit(FXI.STREAK_TRAIL, P.x, P.y, P.dashDx, P.dashDy); }
       // 질주가 끝나는 스텝: 끝에서 작은 충격파와 깃털 6개
       if (P.dashT <= 0 && S.dashOn) {
         S.dashOn = false;

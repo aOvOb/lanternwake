@@ -724,11 +724,16 @@
   // 깃털 질주의 올빼미 잔상: 위치 버퍼의 최근 몇 개를 가산으로 옅게(플레이어 밑에 깔린다)
   function drawOwlGhosts(ctx) {
     var S = LW.skill, i, on = false;
+    if (S.dashOn) {
+      // 질주 중에는 몸 둘레에 서리빛 번짐이 붙는다
+      ctx.globalCompositeOperation = 'lighter'; on = true;
+      drawArt(ctx, 'glow', 2, LW.player.x, LW.player.y, 74, 74, 0, 0.85);
+    }
     for (i = 0; i < 8; i++) {
       if (S.oL[i] <= 0) continue;
       if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
       var spr = R.owl[S.oF[i]];
-      ctx.globalAlpha = S.oL[i] / 0.24 * 0.8;
+      ctx.globalAlpha = S.oL[i] / 0.24 * 0.95;
       ctx.drawImage(spr, S.oX[i] - OWL_OX, S.oY[i] - OWL_OY, spr.width / R.ppu, spr.height / R.ppu);
     }
     if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
