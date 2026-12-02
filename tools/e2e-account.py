@@ -10,12 +10,14 @@ import argparse
 import base64
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHROME = os.environ.get("CHROME", r"C:\Program Files\Google\Chrome\Application\chrome.exe")
@@ -146,7 +148,7 @@ def main():
             return 0 if ok else 1
         con = sqlite3.connect("file:%s?mode=ro" % os.path.join(data, "game.db").replace("\\", "/"), uri=True)
         # 시드 플레이어가 있어도 이 검사의 사용자(닉네임을 AutoOwl로 바꾼 계정)만 본다
-        runs = con.execute("SELECT r.status, r.reason, r.time_ms, r.kills, r.level FROM runs r JOIN users u ON u.id = r.user_id"
+        runs = con.execute("SELECT r.status, r.reason, r.time_ms, r.kills, r.level, r.char FROM runs r JOIN users u ON u.id = r.user_id"
                            " WHERE u.nickname = 'AutoOwl'").fetchall()
         users = con.execute("SELECT nickname, nickname_set FROM users WHERE nickname = 'AutoOwl'").fetchall()
         total = con.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
@@ -155,6 +157,17 @@ def main():
         st = con.execute("SELECT s.json FROM settings s JOIN users u ON u.id = s.user_id WHERE u.nickname = 'AutoOwl'").fetchone()
         best = con.execute("SELECT b.board, b.v1 FROM best b JOIN users u ON u.id = b.user_id WHERE u.nickname = 'AutoOwl' ORDER BY b.board").fetchall()
         con.close()
+        # 제출한 판의 캐릭터가 순위표 응답에도 나오는지 본다(주소에 char=가 있으면 그 값, 없으면 oren)
+        want_char = (re.search(r"[&?]char=([a-z0-9_-]+)", a.query) or [None, "oren"])[1]
+        board_chars = []
+        for board in ("time", "kills"):
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:%d/api/leaderboard?board=%s" % (a.port, board), timeout=10) as resp:
+                    ents = json.load(resp).get("entries", [])
+                board_chars.append(sorted({e.get("char") for e in ents if e.get("nickname") == "AutoOwl"}))
+            except Exception as e:
+                board_chars.append(["오류: %r" % (e,)])
+        print("순위표 char(AutoOwl):", board_chars)
         print("오류:", d.get("errors"))
         print("판: died=%s gameTime=%s kills=%s level=%s" % (d.get("died"), d.get("gameTime"), d.get("kills"), d.get("level")))
         print("계정:", json.dumps(acc, ensure_ascii=False))
@@ -165,6 +178,8 @@ def main():
             ("자동 검사 오류 없음", d.get("ok")),
             ("서버가 확인됨", acc.get("status") == "online" and acc.get("netUp") is True),
             ("판이 제출되어 ranked", len(runs) == 1 and runs[0][0] == "ranked"),
+            ("제출한 판의 char가 DB에 저장(%s)" % want_char, len(runs) == 1 and runs[0][5] == want_char),
+            ("순위표 두 보드의 항목에 char가 나옴", board_chars == [[want_char], [want_char]]),
             ("결과 줄에 순위 반영", any("순위 반영" in x for x in acc.get("flow", []))),
             ("닉네임이 서버에 저장", users == [("AutoOwl", 1)]),
             ("게스트 기록이 한 번 합쳐짐(최고 120초, 횟수 3+1)", rec is not None and rec[0] == 120000 and rec[3] == 4),

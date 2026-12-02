@@ -306,7 +306,7 @@
     return {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
-      endedAt: nowSec()
+      endedAt: nowSec(), char: LW.curChar().id
     };
   }
   A.buildSummary = buildSummary;
@@ -393,6 +393,22 @@
   function fmtVal(board, e) {
     return board === 'time' ? LW.fmtTime(e.timeMs / 1000) : String(e.kills);
   }
+  // 순위표 줄에 쓰는 캐릭터 정면 그림(축소). 캐릭터마다 한 번만 캔버스에 그려 두고 이후 drawImage 로 쓴다.
+  // 없는 id 나 빈 문자열이면 null.
+  var CHAR_ICON = 22, charIcons = {};
+  A.charIcon = function (id) {
+    if (!id) return null;
+    var c = charIcons[id];
+    if (c) return c;
+    if (!LW.ART || !LW.ART.chars || !LW.ART.chars[id]) return null;   // 그림이 아직 없으면 캐시하지 않는다
+    c = document.createElement('canvas');
+    c.width = c.height = CHAR_ICON;
+    LW.drawOwl(c.getContext('2d'), CHAR_ICON / 2, CHAR_ICON / 2, CHAR_ICON / 30, { facing: 0, flame: -1, char: id });
+    charIcons[id] = c;
+    return c;
+  };
+  A.charIconSize = CHAR_ICON;
+
   // 화면에 그릴 문자열을 받을 때 한 번 만든다(그리는 중에는 문자열을 만들지 않는다)
   function prepare(board, data, fetchedAt) {
     var rows = [], i, e;
@@ -402,7 +418,7 @@
       rows.push({
         rank: String(e.rank), name: e.nickname, val: fmtVal(board, e),
         sub: (e.fullDawn ? '완전한 새벽  ' : '') + (board === 'time' ? '처치 ' + e.kills : '생존 ' + LW.fmtTime(e.timeMs / 1000)),
-        dawn: !!e.fullDawn, mine: A.loggedIn && e.nickname === A.nickname
+        char: typeof e.char === 'string' ? e.char : '', dawn: !!e.fullDawn, mine: A.loggedIn && e.nickname === A.nickname
       });
     }
     var me = data.me, meStr = '';
