@@ -39,7 +39,16 @@
       { id: 'oil', w: 18, h: 22, n: 1 }, { id: 'bell', w: 20, h: 22, n: 1 },
       { id: 'light', w: 28, h: 28, n: 1 }, { id: 'ebullet', w: 16, h: 16, n: 1 },
       { id: 'skill_ring', w: 128, h: 128, n: 1 }, { id: 'beacon_zone', w: 128, h: 128, n: 1 },
-      { id: 'feather', w: 20, h: 10, n: 1 }, { id: 'snow', w: 12, h: 12, n: 1 }
+      { id: 'feather', w: 20, h: 10, n: 1 }, { id: 'snow', w: 12, h: 12, n: 1 },
+      // 이펙트 강화용 16종(DESIGN-110-TIME-FX.md F.3)
+      { id: 'glow', w: 64, h: 64, n: 6 }, { id: 'flare', w: 64, h: 64, n: 3 },
+      { id: 'ring', w: 128, h: 128, n: 4 }, { id: 'ring_soft', w: 128, h: 128, n: 2 },
+      { id: 'streak', w: 48, h: 12, n: 4 }, { id: 'mote', w: 8, h: 8, n: 6 },
+      { id: 'shard', w: 10, h: 10, n: 4 }, { id: 'petal', w: 10, h: 8, n: 3 },
+      { id: 'star', w: 12, h: 12, n: 3 }, { id: 'puff', w: 32, h: 32, n: 3 },
+      { id: 'spark_bit', w: 12, h: 4, n: 2 }, { id: 'ray_fan', w: 128, h: 128, n: 2 },
+      { id: 'pillar', w: 32, h: 128, n: 2 }, { id: 'wing_arc', w: 128, h: 96, n: 1 },
+      { id: 'drop', w: 8, h: 10, n: 2 }, { id: 'slash', w: 48, h: 16, n: 2 }
     ]
   };
 })();
