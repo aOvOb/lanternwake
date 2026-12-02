@@ -651,9 +651,20 @@
     dim(ctx, 0.7);
     var titleY = btns[0] ? btns[0].y - 34 : v.h * 0.2;
     if (titleY < LW.safe.t + 20) titleY = LW.safe.t + 20;
+    // 제목 뒤에서 천천히 도는 빛살(강한 효과 줄이기에서는 돌지 않는다)
+    var now = performance.now(), fan = Math.min(v.w + 80, 380);
+    ctx.globalCompositeOperation = 'lighter';
+    LW.render.drawArt(ctx, 'ray_fan', 0, v.w / 2, titleY, fan, fan, LW.settings.reduceFx ? 0 : now / 1000 * 0.22, 0.55);
+    ctx.globalCompositeOperation = 'source-over';
     text(ctx, '레벨 업!', v.w / 2, titleY, 28, '#ffe9a8');
+    // 카드는 0.12초 동안 0.9배에서 1배로 커진다
+    var csc = 0.9 + 0.1 * Math.min(1, (now - lu.openedAt) / 120);
     for (var i = 0; i < n && i < nBtn; i++) {
       var b = btns[i], c = lu.cands[i];
+      ctx.save();
+      ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+      ctx.scale(csc, csc);
+      ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
       rrect(ctx, b.x, b.y, b.w, b.h, 12);
       ctx.fillStyle = 'rgba(22,48,58,0.97)';
       ctx.fill();
@@ -666,6 +677,7 @@
       text(ctx, (i + 1) + '. ' + c.name, tx, b.y + b.h * 0.28, 17, '#ffffff', 'left');
       text(ctx, c.tag, tx, b.y + b.h * 0.5, 14, '#ffd34d', 'left');
       text(ctx, c.desc, tx, b.y + b.h * 0.72, 12, '#c9d6da', 'left', 'normal');
+      ctx.restore();
     }
   }
 
@@ -675,14 +687,38 @@
     dim(ctx, 0.7);
     var rowH = 46, cw = Math.min(v.w - 32, 400);
     var h = 70 + n * rowH + 40, x = (v.w - cw) / 2, y = v.h / 2 - h / 2;
+    var now = performance.now(), et = (now - ch.openedAt) / 1000, R = LW.render, ccy = y - 22, i;
+    // 창 위쪽 상자 그림 뒤에서 도는 빛살(일반 금색, 보스 보라). 창이 위에 그려져 아래쪽 절반은 가려진다
+    ctx.globalCompositeOperation = 'lighter';
+    var fan = Math.min(v.w + 60, 340);
+    R.drawArt(ctx, 'ray_fan', ch.boss ? 1 : 0, v.w / 2, ccy, fan, fan, LW.settings.reduceFx ? 0 : now / 1000 * 0.3, 0.7);
+    ctx.globalCompositeOperation = 'source-over';
     rrect(ctx, x, y, cw, h, 14);
     ctx.fillStyle = 'rgba(22,48,58,0.97)'; ctx.fill();
     ctx.strokeStyle = ch.boss ? '#c48cf0' : '#ffd34d'; ctx.lineWidth = 2.5; ctx.stroke();
+    // 상자 그림과 반짝임 12개(인덱스와 시간으로 위치를 계산, 풀 없음)
+    var csz = Math.min(1, et / 0.2 + 0.4);
+    R.drawArt(ctx, 'chest', ch.boss ? 1 : 0, v.w / 2, ccy + 6, 28 * 2.3 * csz, 24 * 2.3 * csz, 0, 1);
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < 12; i++) {
+      var sa = i * TAU / 12 + et * 0.6, sr = 52 + 26 * Math.sin(et * 2.3 + i * 1.7), ss = 9 + 6 * Math.sin(et * 5 + i * 2.1);
+      R.drawArt(ctx, 'star', ch.boss ? (i & 1 ? 1 : 2) : (i & 1), v.w / 2 + Math.cos(sa) * sr * 1.5, ccy + 6 + Math.sin(sa) * sr * 0.7, ss, ss, et * 1.5 + i, 0.85);
+    }
+    ctx.globalCompositeOperation = 'source-over';
     text(ctx, ch.boss ? '보스 상자' : '상자', v.w / 2, y + 32, 26, ch.boss ? '#e6c8ff' : '#ffe9a8');
-    for (var i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
       var r = res[i], ry = y + 70 + i * rowH + rowH / 2;
       LW.drawIcon(ctx, r.id, x + 28, ry, 26, r.color, 2);
       text(ctx, r.text, x + 52, ry, 16, r.evo ? '#ffd34d' : '#ffffff', 'left');
+      // 진화 줄: 금빛 띠가 한 번 지나간다
+      var bs = (et - 0.25 - i * 0.15) / 0.7;
+      if (r.evo && bs > 0 && bs < 1) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x + 4, ry - rowH / 2 + 2, cw - 8, rowH - 4); ctx.clip();
+        ctx.globalCompositeOperation = 'lighter';
+        R.drawArt(ctx, 'streak', 1, x - 90 + bs * (cw + 180), ry, 200, rowH * 0.9, 0, 0.85);
+        ctx.restore();
+      }
     }
     ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 400));
     text(ctx, '탭하여 닫기', v.w / 2, y + h - 22, 14, '#c9d6da', 'center', 'normal');
@@ -766,9 +802,22 @@
   }
 
   // ===== 결과 =====
+  // 승리 플래시: 따뜻한 빛이 1초 동안 천천히 사라진다(한 번). 플래시 제한기를 거치고, 강한 효과 줄이기에서는 옅다.
+  var winAt = 0, winAl = 0;
+  ui.winFlash = function () {
+    if (!LW.effects.flashGate()) return;
+    winAt = performance.now(); winAl = LW.settings.reduceFx ? 0.12 : 0.5;
+  };
   function drawResult(ctx, g) {
     var v = LW.view, s = LW.safe, i, n = res.rows.length, won = g.won;
     dim(ctx, 0.85);
+    // 승리하면 배경 위쪽에서 빛살이 천천히 돈다
+    if (won) {
+      var rfan = Math.max(v.w, v.h) * 0.85;
+      ctx.globalCompositeOperation = 'lighter';
+      LW.render.drawArt(ctx, 'ray_fan', 0, v.w / 2, v.h * 0.1, rfan, rfan, LW.settings.reduceFx ? 0 : performance.now() / 1000 * 0.18, 0.5);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     var cx, owlY, owlSize = Math.min(v.w, v.h) * (v.portrait ? 0.24 : 0.3);
     var hy, listX, listY, listW;
     if (v.portrait) {
@@ -804,6 +853,13 @@
       text(ctx, r.str, listX + listW, ry + 6, 13, '#ffe9a8', 'right');
     }
     for (i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
+    var wf = 1 - (performance.now() - winAt) / 1000;
+    if (won && wf > 0 && winAl > 0) {
+      ctx.globalAlpha = winAl * wf;
+      ctx.fillStyle = '#fff1d6';
+      ctx.fillRect(0, 0, v.w, v.h);
+      ctx.globalAlpha = 1;
+    }
   }
 
   ui.draw = function (ctx, g) {
