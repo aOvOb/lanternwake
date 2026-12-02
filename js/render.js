@@ -347,6 +347,25 @@
     return c;
   }
 
+  // ===== 이펙트 스프라이트 캐시(스킬 연출용) =====
+  // LW.ART.fx[id]의 변형 v를 오프스크린 캔버스에 한 번 그려 두고 drawImage로 늘려 그린다. ppu가 바뀌면 다시 만든다.
+  // os는 해상도 배수(크게 늘려 쓰는 빛 고리는 2). 그림이 없으면 null을 돌려주고 호출한 쪽이 도형으로 대신한다.
+  var fxCache = {};
+  function fxSprite(id, v, os) {
+    var f = LW.ART.fx[id];
+    if (!f) return null;
+    var list = fxCache[id] || (fxCache[id] = []), e = list[v];
+    if (e && e.k === R.ppu) return e;
+    var k = R.ppu * os, c = makeCanvas(f.w * k, f.h * k), cx = c.getContext('2d');
+    cx.translate(c.width / 2, c.height / 2);
+    cx.scale(k, k);
+    cx.lineJoin = 'round'; cx.lineCap = 'round';
+    cx.save();
+    f.draw(cx, v);
+    cx.restore();
+    return (list[v] = { c: c, w: f.w, h: f.h, k: R.ppu });
+  }
+
   // 적 종류마다 3장: 출렁임 2프레임, 흰색 피격 1장
   function buildEnemySprites() {
     var ppu = R.ppu;
@@ -627,7 +646,16 @@
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
-    var blinkOff = P.invuln > 0 && (((P.invuln * 12) | 0) & 1) === 1;
+    // 스킬 무적 중에는 깜빡이지 않고 몸 둘레가 밝게 빛난다(맞은 뒤의 깜빡임과 구분)
+    var sInv = P.skillInv > 0;
+    if (sInv) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(now * 20);
+      ctx.drawImage(R.glow, P.x - 36, P.y - 36, 72, 72);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    var blinkOff = !sInv && P.invuln > 0 && (((P.invuln * 12) | 0) & 1) === 1;
     if (!blinkOff) {
       var idx = (dir > 0 ? 0 : 2) + (((P.animT * 3.5) | 0) & 1);
       var spr = R.owl[idx];
@@ -694,6 +722,28 @@
     BLAST_FILLS.push('rgba(' + BLAST_FILL[bf] + ',0.55)');
     BLAST_STROKES.push('rgba(' + BLAST_FILL[bf] + ',1)');
   }
+  // 심은 등불(미루 스킬): 바닥 빛 원과 땅에 꽂힌 등불. 처음 0.25초 동안 켜지고 마지막 0.6초 동안 사그라든다.
+  function drawBeacon(ctx, a) {
+    var zs = fxSprite('beacon_zone', 0, 2);
+    var fade = Math.min(1, a.life / 0.6, (a.maxLife - a.life) / 0.25 + 0.02);
+    if (fade < 0) fade = 0;
+    var pul = 0.85 + 0.15 * Math.sin(R.time * 5 + a.x);
+    ctx.globalAlpha = fade * pul;
+    if (zs) {
+      var sz = a.r * 2 * 64 / 62;           // 그림의 빛 원 반경 62가 장판 반경에 맞는다
+      ctx.drawImage(zs.c, a.x - sz / 2, a.y - sz / 2, sz, sz);
+    } else {
+      circle(ctx, a.x, a.y, a.r);
+      ctx.fillStyle = 'rgba(255,190,90,0.2)'; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,211,77,0.6)'; ctx.stroke();
+    }
+    ctx.globalAlpha = fade;
+    var ls = fxSprite('lantern', 1, 2), fl = 1 + 0.1 * Math.sin(R.time * 11 + a.y);
+    if (ls) ctx.drawImage(ls.c, a.x - 8.4, a.y - 17, 16.8, 19.6);       // 등불은 1.4배, 아래 끝이 장판 중심
+    LW.drawFlame(ctx, a.x, a.y - 9.4, 8 * fl);
+    ctx.globalAlpha = 1;
+  }
+
   function drawAreas(ctx, l, r, t, b) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
     for (i = 0; i < n; i++) {
@@ -775,6 +825,9 @@
             ctx.strokeStyle = '#b6e04a'; ctx.stroke(); ctx.globalAlpha = 1;
           }
           break;
+        case K.BEACON:
+          drawBeacon(ctx, a);
+          break;
         case K.TELE:
           circle(ctx, a.x, a.y, a.r);
           ctx.fillStyle = 'rgba(230,60,60,0.14)'; ctx.fill();
@@ -784,6 +837,47 @@
           break;
       }
     }
+  }
+
+  // 스킬 연출: 새벽 섬광 고리, 눈보라 눈송이, 질주 잔상 깃털. 상태는 LW.skill에 있고 여기서는 읽기만 한다.
+  function drawSkillFx(ctx) {
+    var S = LW.skill, i;
+    if (S.fxT > 0) {
+      var p = 1 - S.fxT / S.fxMax;
+      if (S.fxKind === 1) {
+        // 빛 고리가 중심에서 반경까지 빠르게 퍼지며 사라진다
+        var rs = fxSprite('skill_ring', 0, 2), rad = S.fxR * (0.2 + 0.8 * p * (2 - p)), size = rad * 2 * 64 / 62;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 1 - p;
+        if (rs) ctx.drawImage(rs.c, S.fxX - size / 2, S.fxY - size / 2, size, size);
+        else { circle(ctx, S.fxX, S.fxY, rad); ctx.lineWidth = 5; ctx.strokeStyle = '#fff6d0'; ctx.stroke(); }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (S.fxKind === 2) {
+        // 눈송이가 시야 전체에 흩날리며 내려앉는다
+        var ss = fxSprite('snow', 0, 2);
+        ctx.globalAlpha = Math.min(1, (1 - p) * 2);
+        for (i = 0; i < S.SN; i++) {
+          var v = S.snowV[i], x = S.fxX + S.snowX[i] + Math.sin(p * 6 + i) * 8, y = S.fxY + S.snowY[i] + p * (40 + v * 50);
+          var sz2 = 9 + v * 9;
+          if (ss) ctx.drawImage(ss.c, x - sz2 / 2, y - sz2 / 2, sz2, sz2);
+          else { ctx.fillStyle = '#e6f8ff'; ctx.fillRect(x - 2, y - 2, 4, 4); }
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    var fs = fxSprite('feather', 0, 2);
+    for (i = 0; i < S.fN; i++) {
+      if (S.fL[i] <= 0) continue;
+      ctx.save();
+      ctx.translate(S.fX[i], S.fY[i]);
+      ctx.rotate(S.fA[i]);
+      ctx.globalAlpha = S.fL[i] / 0.35;
+      if (fs) ctx.drawImage(fs.c, -12, -6, 24, 12);
+      else { ctx.fillStyle = '#e8d3a8'; ctx.fillRect(-9, -2, 18, 4); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
 
   // 돌진 예고선: 멧돼지와 마지막 그림자가 방향을 고정하고 기다리는 동안 그 방향으로 붉은 띠를 보여준다
@@ -893,6 +987,7 @@
     drawPickups(ctx, l, r, t, b);
     drawEnemies(ctx, g, l, r, t, b);
     drawPlayer(ctx, g);
+    drawSkillFx(ctx);
     drawWeaponFx(ctx, g);
     drawProjectiles(ctx, l, r, t, b);
     drawEBullets(ctx, l, r, t, b);
