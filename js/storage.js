@@ -5,8 +5,9 @@
   var KEY_REC_ERA1 = 'lanternwake.v1.records.era1';
   // era: 기록 시대. 2는 10분 판 기준이다(DESIGN-110-TIME-FX.md T.4). 없으면 0으로 읽어 한 번 변환한다.
   var DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0, era: 0 };
-  // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide는 이 기기에만 저장한다(syncSig에 넣지 않는다).
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right' };
+  // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide, shake, reduceFx, fxInit는 이 기기에만 저장한다(syncSig에 넣지 않는다).
+  // shake는 화면 흔들림, reduceFx는 강한 효과 줄이기, fxInit는 첫 실행 때 시스템의 "동작 줄이기" 설정을 한 번 반영했는지다.
+  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false };
   var KEY_ACC = 'lanternwake.v1.account';
   var KEY_QUEUE = 'lanternwake.v1.queue';
   var KEY_TICKETS = 'lanternwake.v1.tickets';
@@ -84,6 +85,18 @@
   }
   LW.settings = LW.storage.loadSettings();
   LW.records = LW.storage.loadRecords();
+
+  // 첫 실행: 시스템이 동작 줄이기를 켜 두었으면 강한 효과 줄이기를 켜고 화면 흔들림을 끈다. 한 번만 정한다.
+  if (!LW.settings.fxInit) {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        LW.settings.reduceFx = true;
+        LW.settings.shake = false;
+      }
+    } catch (e) { /* 무시 */ }
+    LW.settings.fxInit = true;
+    LW.storage.saveSettings(LW.settings);
+  }
 
   // 설정을 바꾼 뒤 저장한다. 동기화 대상 값이 바뀌었으면 rev를 지금 시각으로 올리고 계정 모듈에 알린다(화질은 기기마다 달라 제외).
   function syncSig(s) { return (s.sound ? 1 : 0) + '' + (s.vibrate ? 1 : 0) + (s.dmgNumbers ? 1 : 0); }

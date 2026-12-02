@@ -89,6 +89,7 @@
   // ===== 레이아웃 =====
   // 설정 버튼 라벨은 상수로 두어 프레임마다 문자열을 만들지 않는다
   var L_SOUND = ['소리: 꺼짐', '소리: 켜짐'], L_VIB = ['진동: 꺼짐', '진동: 켜짐'], L_DMG = ['데미지 숫자: 꺼짐', '데미지 숫자: 켜짐'];
+  var L_SHAKE = ['화면 흔들림: 꺼짐', '화면 흔들림: 켜짐'], L_RFX = ['강한 효과 줄이기: 꺼짐', '강한 효과 줄이기: 켜짐'];
   var L_SIDE = { right: '스킬 버튼 위치: 오른쪽', left: '스킬 버튼 위치: 왼쪽' }, L_SAUTO = ['스킬 자동 사용: 꺼짐', '스킬 자동 사용: 켜짐'];
   var L_Q = { auto: '화질: 자동', high: '화질: 높음', low: '화질: 낮음' };
   var confirmTitle = false;               // 일시정지에서 "타이틀로"를 한 번 눌렀는지
@@ -158,17 +159,19 @@
       var sh = Math.max(MIN, 48), cfg = LW.settings;
       var sideKey = cfg.skillSide === 'left' ? 'left' : 'right';
       if (v.portrait && v.h >= 620) {
-        // 세로 화면: 한 줄에 하나씩 일곱 개
-        var sy = v.h / 2 - (sh * 7 + 14 * 6) / 2 + 20, sx = v.w / 2 - 120;
+        // 세로 화면: 한 줄에 하나씩 아홉 개(간격 8, 높이 496)
+        var sy = v.h / 2 - (sh * 9 + 8 * 8) / 2 + 20, sx = v.w / 2 - 120, sg = sh + 8;
         addBtn('set_sound', sx, sy, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
-        addBtn('set_vib', sx, sy + (sh + 14), 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
-        addBtn('set_dmg', sx, sy + (sh + 14) * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
-        addBtn('set_q', sx, sy + (sh + 14) * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
-        addBtn('set_side', sx, sy + (sh + 14) * 4, 240, sh, L_SIDE[sideKey], 3);
-        addBtn('set_auto', sx, sy + (sh + 14) * 5, 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
-        addBtn('back', sx, sy + (sh + 14) * 6, 240, sh, '뒤로', 3);
+        addBtn('set_vib', sx, sy + sg, 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
+        addBtn('set_dmg', sx, sy + sg * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
+        addBtn('set_q', sx, sy + sg * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
+        addBtn('set_shake', sx, sy + sg * 4, 240, sh, L_SHAKE[cfg.shake ? 1 : 0], 3);
+        addBtn('set_rfx', sx, sy + sg * 5, 240, sh, L_RFX[cfg.reduceFx ? 1 : 0], 3);
+        addBtn('set_side', sx, sy + sg * 6, 240, sh, L_SIDE[sideKey], 3);
+        addBtn('set_auto', sx, sy + sg * 7, 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
+        addBtn('back', sx, sy + sg * 8, 240, sh, '뒤로', 3);
       } else {
-        // 낮은 화면(가로): 왼쪽 줄 넷, 오른쪽 줄 둘, 뒤로는 아래 가운데
+        // 낮은 화면(가로): 왼쪽 줄 넷, 오른쪽 줄 넷, 뒤로는 아래 가운데
         var sy2 = v.h / 2 - (sh * 5 + 14 * 4) / 2 + 20, lx = v.w / 2 - 250, rx = v.w / 2 + 10;
         addBtn('set_sound', lx, sy2, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
         addBtn('set_vib', lx, sy2 + (sh + 14), 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
@@ -176,6 +179,8 @@
         addBtn('set_q', lx, sy2 + (sh + 14) * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
         addBtn('set_side', rx, sy2, 240, sh, L_SIDE[sideKey], 3);
         addBtn('set_auto', rx, sy2 + (sh + 14), 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
+        addBtn('set_shake', rx, sy2 + (sh + 14) * 2, 240, sh, L_SHAKE[cfg.shake ? 1 : 0], 3);
+        addBtn('set_rfx', rx, sy2 + (sh + 14) * 3, 240, sh, L_RFX[cfg.reduceFx ? 1 : 0], 3);
         addBtn('back', v.w / 2 - 120, sy2 + (sh + 14) * 4, 240, sh, '뒤로', 3);
       }
     } else if (st === 'RESULT') {
@@ -262,6 +267,8 @@
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
       case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
       case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
+      case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); break;
+      case 'set_rfx': cfg.reduceFx = !cfg.reduceFx; LW.saveSettings(); LW.quality.fxApply(LW.quality.fxLevel); break;
       case 'set_q':
         cfg.quality = cfg.quality === 'auto' ? 'high' : (cfg.quality === 'high' ? 'low' : 'auto');
         LW.saveSettings();
@@ -500,9 +507,11 @@
   // 맵 아이템 안내 글과 정화의 빛 섬광
   function drawToast(ctx, g) {
     var v = LW.view;
-    if (g.flashT > 0) {
-      ctx.globalAlpha = Math.min(1, g.flashT / 0.35) * 0.65;
-      ctx.fillStyle = '#f4fbff';
+    // 전체 화면 플래시: LW.effects.flash가 제한기를 거쳐 받아들인 한 건만 그린다
+    var fa = LW.effects.flashCur;
+    if (fa > 0) {
+      ctx.globalAlpha = fa;
+      ctx.fillStyle = LW.effects.flashCol;
       ctx.fillRect(0, 0, v.w, v.h);
       ctx.globalAlpha = 1;
     }
@@ -597,8 +606,8 @@
     var P = LW.perf, v = LW.view, s = LW.safe;
     var lines = [
       'FPS ' + P.fps.toFixed(0) + '  update ' + P.updLast.toFixed(2) + 'ms  render ' + P.rndLast.toFixed(2) + 'ms',
-      '적 ' + LW.enemies.n + '  탄 ' + LW.projectiles.n + '  보석 ' + LW.gems.n + '  장판 ' + LW.areas.n + '/' + P.maxAreas + '  파티클 ' + LW.particles.n + '  숫자 ' + LW.dmgNums.n,
-      '화질 ' + LW.quality.name + '  DPR ' + v.dprUsed.toFixed(2) + '/' + v.dpr.toFixed(2) + '  시야 ' + v.w.toFixed(0) + 'x' + v.h.toFixed(0),
+      '적 ' + LW.enemies.n + '  탄 ' + LW.projectiles.n + '  보석 ' + LW.gems.n + '  장판 ' + LW.areas.n + '/' + P.maxAreas + '  파티클 ' + LW.particles.n + '/' + LW.glowParts.n + '  고리 ' + LW.rings.n + '  숫자 ' + LW.dmgNums.n,
+      '화질 ' + LW.quality.name + '  이펙트 ' + LW.quality.fxName + '  DPR ' + v.dprUsed.toFixed(2) + '/' + v.dpr.toFixed(2) + '  시야 ' + v.w.toFixed(0) + 'x' + v.h.toFixed(0),
       '캐시 재생성 ' + LW.render.regenMs.toFixed(2) + 'ms  그림 생성 한 프레임 ' + LW.render.fxMs.toFixed(2) + 'ms (최대 ' + LW.render.fxMaxMs.toFixed(2) + ')'
     ];
     var g = LW.game, i;

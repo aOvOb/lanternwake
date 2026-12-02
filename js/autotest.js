@@ -8,7 +8,7 @@
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
 //           &bot=naive(선택 캐릭터의 시작 무기만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
-//           &noskill=1(특수 스킬 끄기), &skillside=left(스킬 버튼 왼쪽), &skillauto=1(스킬 자동 사용 설정 켜기), &skillforce=1(스킬이 준비되면 조건 없이 바로 사용, 검사용). 스킬은 봇이면 LW.skill.shouldAuto() 조건에서 자동으로 쓴다.
+//           &noskill=1(특수 스킬 끄기), &skillside=left(스킬 버튼 왼쪽), &skillauto=1(스킬 자동 사용 설정 켜기), &skillforce=1(스킬이 준비되면 조건 없이 바로 사용, 검사용), &shake=0(화면 흔들림 끄기), &reducefx=1(강한 효과 줄이기 켜기). 스킬은 봇이면 LW.skill.shouldAuto() 조건에서 자동으로 쓴다.
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
   var N = LW.params.autotest;
@@ -26,12 +26,15 @@
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify({ sound: false, vibrate: true, dmgNumbers: true, quality: 'auto', rev: Date.now() }));
     } catch (e) { /* 무시 */ }
   }
-  // 설정 심기: skillside=left, skillauto=1 이면 저장된 설정에 그 값을 얹는다(스킬 버튼 위치와 자동 사용 경로 검사용)
-  if ((LW.params.skillSide || LW.params.skillAuto) && N > 0) {
+  // 설정 심기: skillside=left, skillauto=1, shake=0, reducefx=1 이면 저장된 설정에 그 값을 얹는다(스킬 버튼 위치, 자동 사용 경로, 이펙트 설정 검사용)
+  // shake, reducefx를 심을 때는 fxInit도 켜서 첫 실행의 시스템 설정 반영이 덮어쓰지 않게 한다.
+  if ((LW.params.skillSide || LW.params.skillAuto || LW.params.shakeOff || LW.params.reduceFx) && N > 0) {
     try {
       var stRaw = localStorage.getItem('lanternwake.v1.settings'), stObj = stRaw ? JSON.parse(stRaw) : {};
       if (LW.params.skillSide) stObj.skillSide = LW.params.skillSide;
       if (LW.params.skillAuto) stObj.skillAuto = true;
+      if (LW.params.shakeOff) { stObj.shake = false; stObj.fxInit = true; }
+      if (LW.params.reduceFx) { stObj.reduceFx = true; stObj.fxInit = true; }
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify(stObj));
     } catch (e) { /* 무시 */ }
   }
@@ -295,13 +298,13 @@
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
   function endNote(g) {
     return { time: r2(g.time), kills: g.kills, died: !g.won, level: g.level, enemies: LW.enemies.n, projectiles: LW.projectiles.n,
-      areas: LW.areas.n, gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n,
+      areas: LW.areas.n, gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n,
       skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT) };
   }
   function noteRoundStart(g) {
     at.roundStarts.push({
       enemies: LW.enemies.n, projectiles: LW.projectiles.n, areas: LW.areas.n, ebullets: LW.ebullets.n,
-      gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, dmgNums: LW.dmgNums.n,
+      gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n, dmgNums: LW.dmgNums.n,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: g.time, level: g.level, kills: g.kills, pending: g.pending,
       skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: g.weapons.length, passives: g.passives.length, evolved: g.weapons.some(function (w) { return w.evolved; }),
       candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: g.won, toast: g.toastT, mapItems: g.mapStats.candleSpawned
@@ -597,6 +600,10 @@
     var sum = 0;
     for (var i = 0; i < n; i++) sum += f[i];
     var mean = n ? sum / n : 0;
+    // render 시간(ms)의 p95
+    var rf = LW.perf.benchRender(), rn = rf ? rf.length : 0;
+    var rsorted = rf ? Float32Array.from(rf).sort() : [];
+    var fxs = LW.effects.stats;
     return {
       seconds: BENCH, frames: n, playedMs: Math.round(benchPlay),
       fps: mean ? round(1000 / mean, 1) : 0,
@@ -604,6 +611,9 @@
       over20ms: (function () { var c = 0; for (var j = 0; j < n; j++) if (f[j] > 20) c++; return c; })(),
       updateMs: p.updN ? round(p.updSum / p.updN, 4) : 0,
       renderMs: p.rndN ? round(p.rndSum / p.rndN, 4) : 0,
+      renderP95Ms: rn ? round(rsorted[Math.min(rn - 1, Math.floor(rn * 0.95))], 3) : 0,
+      fx: { partsMax: fxs.partsMax, glowMax: fxs.glowMax, ringsMax: fxs.ringsMax, dropped: fxs.dropped, areaMax: round(fxs.areaMax, 3) },
+      fxStart: LW.quality.fxStartName, fxEnd: LW.quality.fxName, fxDrops: LW.quality.fxDrops,
       qualityStart: LW.quality.startName,
       qualityEnd: LW.quality.name, qualityDrops: LW.quality.drops, dpr: LW.view.dprUsed,
       maxEnemies: p.maxEnemies || 0, burnMs: LW.params.burn,
