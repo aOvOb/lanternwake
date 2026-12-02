@@ -19,6 +19,15 @@
     hitFx[w.slot] = a; hitFx2[w.slot] = b; hitSgn[w.slot] = s;
     w.hfx = evo ? 2 : 1;
   }
+  // 일반 적 처치 조각의 계열: 그림자 계열 shard v3, 재와 금속 shard v1, 늪과 포자 mote v4. 적 정의에 처음 한 번만 정수 id를 붙인다.
+  var KILL_FAMILY = { mite: 0, moth: 0, eye: 0, crow: 0, queen: 0, last: 0, rusthelm: 1, boar: 1, colossus: 1, mudling: 2, spore: 2 };
+  function killPreset(d) {
+    if (d.fxKill === undefined) {
+      var fam = KILL_FAMILY[d.id];
+      d.fxKill = fam === 1 ? FXI.KILL_SHARD_METAL : (fam === 2 ? FXI.KILL_MOTE_SPORE : FXI.KILL_SHARD_SHADOW);
+    }
+    return d.fxKill;
+  }
   var hitTime = -1, hitSp = 0;      // 이번 스텝에 낸 명중 불똥 수(스텝마다 새로 센다)
   var lastBellShake = -9;
 
@@ -450,5 +459,26 @@
     if (e.def.id === 'spore') LW.areas.add(LW.AREA.TELE, 0, e.x, e.y, 55, 14, 0.6);
     var n = LW.quality.level === 0 ? 6 : (LW.quality.level === 1 ? 4 : 2);
     LW.effects.burst(e.x, e.y, n, 2);
+    // 처치 이펙트(F.4): 보스, 엘리트, 일반 적
+    var ex = e.x, ey = e.y;
+    if (e.boss) {
+      fxe.flash(0, 0.5, 0.7);
+      fxe.ring(ex, ey, 14, 150, 0.5, 0);
+      LW.ringLater(0.12, ex, ey, 14, 220, 0.55, 0);
+      LW.ringLater(0.24, ex, ey, 14, 300, 0.6, 0);
+      fxe.emit(FXI.SHARD_BOSS20, ex, ey, 0, 0);
+      fxe.emit(FXI.STAR_BOSS20, ex, ey, 0, 0);
+      fxe.emit(FXI.ELITE_FLARE, ex, ey, 0, 0);
+      fxe.shake(6, 0.5);
+    } else if (e.elite) {
+      fxe.ring(ex, ey, 10, 80, 0.38, 0);
+      fxe.emit(FXI.ELITE_SHARD, ex, ey, 0, 0);
+      fxe.emit(FXI.ELITE_FLARE, ex, ey, 0, 0);
+      fxe.emit(FXI.STAR_GOLD, ex, ey, 0, 0);
+      fxe.shake(2.5, 0.25);
+    } else {
+      fxe.emit(killPreset(e.def), ex, ey, 0, 0);
+      if (LW.quality.fxLevel === 0) fxe.emit(FXI.KILL_PUFF, ex, ey, 0, 0);
+    }
   };
 })();

@@ -178,6 +178,13 @@
     e.boss = true; e.special = true; e.xp = 100; e.kbRes = 1;
     pool.boss = e;
     LW.game.bossesSeen.push(defId);
+    // 등장 순간 연출: 흔들림 4, 충격파, 그림자 조각 20개(보스 밑 빛 번짐은 render가 그린다)
+    LW.effects.shake(4, 0.4);
+    LW.effects.ring(e.x, e.y, 10, 170, 0.55, 3);
+    LW.effects.emit(LW.FX.ID.SHARD_SHADOW20, e.x, e.y, 0, 0);
+    LW.effects.emit(LW.FX.ID.GLOW_BOSS, e.x, e.y, 0, 0);
+    LW.effects.emit(LW.FX.ID.PILLAR_MIRE, e.x, e.y + e.r - 64 * 1.6, 0, 0);
+    LW.ringLater(0.15, e.x, e.y, 10, 250, 0.6, 3);
     return e;
   };
 
