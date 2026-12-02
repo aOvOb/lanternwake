@@ -50,13 +50,19 @@ window.LW = window.LW || {};
     bot: q.get('bot') === '1' ? '1' : (q.get('bot') === 'naive' ? 'naive' : ''),
     seed: Math.floor(Number(q.get('seed'))) || 12345,
     // char=id: 시작 캐릭터를 강제한다(자동 검사에서만 듣고 해금을 건너뛴다)
-    char: q.get('char') || ''
+    char: q.get('char') || '',
+    // noskill=1: 특수 스킬을 끈다(버튼도 없다, 밸런스 비교용). skillforce=1: 자동 검사에서 스킬이 준비되면 조건 없이 바로 쓴다(검사용)
+    noskill: q.get('noskill') === '1',
+    skillForce: q.get('skillforce') === '1',
+    // skillside=left, skillauto=1: 자동 검사에서 설정(스킬 버튼 위치, 스킬 자동 사용)을 심는다(autotest.js가 저장소에 쓴다)
+    skillSide: q.get('skillside') === 'left' ? 'left' : '',
+    skillAuto: q.get('skillauto') === '1'
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
   // 개발용 로그인(devlogin)을 쓰는 자동 검사는 예외로 제출한다.
   var P = LW.params;
-  P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0);
+  P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0 || P.skillForce);
 
   // 계정 API(같은 출처). 게스트로 바로 플레이하고 서버가 없으면 계정 기능만 "오프라인"이 된다.
   LW.API = './api/';
@@ -97,6 +103,7 @@ window.LW = window.LW || {};
   LW.OVERLAY_LOCK = 0.4;
   LW.KB_SCALE = 30;
   LW.WEAPON_SLOTS = 6;
+  LW.SKILL_SLOT = LW.WEAPON_SLOTS;    // 스킬 피해는 g.dmgBySlot 의 마지막 칸(무기 칸 뒤)에 모은다
   LW.PASSIVE_SLOTS = 6;
   LW.FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 

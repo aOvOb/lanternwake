@@ -1,7 +1,8 @@
 // 장판, 폭발, 예고, 번개 연출 풀. 종류마다 갱신이 다르다.
 (function () {
-  // 종류: 독 장판, 폭발 연출, 낫 휘두름 연출, 낙뢰 연출, 날아가는 항아리, 씨앗, 적 예고 원, 연쇄 번개 선
-  var K = LW.AREA = { POISON: 1, BLAST: 2, SWING: 3, BOLT: 4, FLASK: 5, SEED: 6, TELE: 7, CHAIN: 8 };
+  // 종류: 독 장판, 폭발 연출, 낫 휘두름 연출, 낙뢰 연출, 날아가는 항아리, 씨앗, 적 예고 원, 연쇄 번개 선, 심은 등불(미루 스킬)
+  // BEACON은 피해와 감속을 주는 판정용 장판이라 연출용 예약 칸(FX_RESERVE)의 목록에 넣지 않는다.
+  var K = LW.AREA = { POISON: 1, BLAST: 2, SWING: 3, BOLT: 4, FLASK: 5, SEED: 6, TELE: 7, CHAIN: 8, BEACON: 9 };
 
   function make() {
     return {
@@ -72,6 +73,14 @@
             LW.damageCircle(a.x, a.y, a.r, a.dmg, a.slot, 0);
           }
           if (a.flag === 1 && a.life > 0) pull(a, dt);
+          break;
+        case K.BEACON:
+          // 심은 등불: tick(초)마다 반경 안 적에게 피해와 감속(tick은 간격, extra는 감속 비율). 첫 틱은 심자마자 나간다.
+          a.tickT -= dt;
+          if (a.tickT <= 0 && a.life > 0) {
+            a.tickT += a.tick;
+            LW.skill.beaconTick(a);
+          }
           break;
         case K.SEED:
           a.tickT += dt;

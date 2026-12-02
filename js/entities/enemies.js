@@ -6,7 +6,7 @@
     return {
       active: false, uid: 0, def: null, x: 0, y: 0, vx: 0, vy: 0, r: 8,
       hp: 1, maxHp: 1, speed: 0, dmg: 0, xp: 0, elite: false, boss: false, special: false,
-      summoned: false, kbRes: 0, kbX: 0, kbY: 0, slowT: 0, slowMul: 1, freezeT: 0, flashT: 0,
+      summoned: false, kbRes: 0, kbX: 0, kbY: 0, slowT: 0, slowMul: 1, freezeT: 0, flashT: 0, skillCd: 0,
       aiState: 0, aiT: 0, aiT2: 0, ax: 0, ay: 0, hitCd: new Float32Array(6)
     };
   }
@@ -126,7 +126,7 @@
     e.xp = d.xp;
     e.elite = false; e.boss = false; e.special = false;
     e.kbRes = d.kbRes; e.kbX = 0; e.kbY = 0;
-    e.slowT = 0; e.slowMul = 1; e.freezeT = 0; e.flashT = 0;
+    e.slowT = 0; e.slowMul = 1; e.freezeT = 0; e.flashT = 0; e.skillCd = 0;
     e.aiState = 0; e.aiT = 0; e.aiT2 = 0; e.ax = 0; e.ay = 0;
     // 첫 행동 시점을 흩어 놓는다
     if (d.ai === 'shoot') e.aiT = LW.rand() * 2.8;

@@ -3,6 +3,8 @@
     x: 0, y: 0, r: 12,
     hp: 100, maxHp: 100, speed: 150, moveMul: 1, magnet: 60, armor: 0, regen: 0,
     invuln: 0, facing: 1, lastDx: 1, lastDy: 0, animT: 0,
+    // 스킬: dashT 질주 남은 시간(양수면 입력 대신 질주), dashDx, dashDy 질주 방향, dashSp 질주 속도, dashStep 이번 스텝에 질주로 움직였는지, skillInv 스킬 무적 표시용 남은 시간
+    dashT: 0, dashDx: 1, dashDy: 0, dashSp: 0, dashStep: false, skillInv: 0,
     stats: { might: 1, cooldown: 1, area: 1, duration: 1, projSpeed: 1, amount: 0 }
   };
 
@@ -26,6 +28,7 @@
   P.reset = function () {
     P.x = 0; P.y = 0;
     P.invuln = 0; P.facing = 1; P.lastDx = 1; P.lastDy = 0; P.animT = 0;
+    P.dashT = 0; P.dashStep = false; P.skillInv = 0;
     P.maxHp = LW.curChar().base.maxHp;
     P.recomputeStats();
     P.hp = P.maxHp;
@@ -36,6 +39,11 @@
     inp.getMove();
     var mx = inp.mx, my = inp.my;
     var sp = P.speed * P.moveMul;
+    if (P.dashT > 0) {
+      // 질주(솔의 스킬): 입력 대신 고정 방향과 속도로 움직인다
+      mx = P.dashDx; my = P.dashDy; sp = P.dashSp;
+      P.dashT -= dt; P.dashStep = true;
+    }
     P.x += mx * sp * dt;
     P.y += my * sp * dt;
     var m2 = mx * mx + my * my;
@@ -47,6 +55,7 @@
     if (mx > 0.1) P.facing = 1; else if (mx < -0.1) P.facing = -1;
     P.animT += dt;
     if (P.invuln > 0) P.invuln -= dt;
+    if (P.skillInv > 0) P.skillInv -= dt;
     if (P.regen > 0 && P.hp < P.maxHp) {
       P.hp += P.regen * dt;
       if (P.hp > P.maxHp) P.hp = P.maxHp;

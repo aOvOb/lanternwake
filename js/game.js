@@ -5,7 +5,7 @@
   var g = LW.game = {
     state: 'TITLE',
     time: 0, kills: 0, level: 1, xp: 0, xpNeed: LW.xpReq(1), pending: 0,
-    weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS),
+    weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
     god: false, won: false, unlockMask: 0,
     mapStats: { candleSpawned: 0, candleBroken: 0, candleMax: 0, oil: 0, bell: 0, light: 0, purified: 0 },
     toastText: '', toastT: 0, flashT: 0,
@@ -59,6 +59,7 @@
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
     LW.gems.reset(); LW.pickups.reset(); LW.effects.reset();
     LW.player.reset();
+    LW.skill.reset();
     LW.quality.reset();
     LW.platform.resize();
     LW.spawner.reset();
@@ -148,6 +149,7 @@
     P.update(dt);                          // 3
     LW.render.cam.x = P.x; LW.render.cam.y = P.y;
     LW.grid.rebuild(LW.enemies);           // 4
+    LW.skill.update(dt);                   // 4.5 스킬(그리드가 최신 위치를 보게 4 뒤, 무기 앞)
     LW.weapons.update(dt);                 // 5
     LW.projectiles.update(dt);             // 6
     LW.areas.update(dt);

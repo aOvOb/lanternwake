@@ -140,6 +140,13 @@
     tone(1250, 'sine', 0.06, 0.1, 0.03);
   };
 
+  // 스킬 발동: 올라가는 맑은 두 음
+  A.skill = function () {
+    if (!ok()) return;
+    tone(330, 'sine', 0.34, 0.24, 0, 990);
+    tone(660, 'triangle', 0.22, 0.14, 0.05, 1320);
+  };
+
   // 진동: 피격 30ms, 보스 경고 200ms. Android만 동작하고 iOS는 아무 일도 없다.
   A.vibrate = function (ms) {
     if (!LW.settings.vibrate) return;

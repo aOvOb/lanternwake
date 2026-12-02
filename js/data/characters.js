@@ -4,6 +4,10 @@
 //   cd 쿨다운(초), dmg 피해 = (dmgBase + dmgPerLv x 레벨) x might, auto 자동 사용 조건
 //   (radius 안의 적이 count마리 이상, hpBelow가 있으면 HP 비율이 그 값 미만일 때).
 //   스킬 아이콘 id는 'skill_' + 캐릭터 id 이다.
+//   수치의 뜻(js/systems/skill.js가 읽는다): radius 반경(적 반경 포함 겹침), kb 넉백, invuln 무적 시간(초), level은 g.level.
+//   bossSlow는 속도 배율이다(0.5면 속도 x0.5, slowMul에 그대로 넣는다). slow는 감속 비율이다(0.4면 40% 느려져 slowMul = 1 - 0.4).
+//   freeze, freezeElite는 빙결 초, bossSlowDur는 보스 감속 초. dashDur 질주 시간(초), dashSpeed 초속, invulnAfter 질주 뒤 무적 추가 시간(초).
+//   dur 등불 지속(초), tick 피해 간격(초).
 // unlock: 해금 조건. 적힌 항목 중 하나라도 만족하면 열린다(bestTime 초, wins 승리 수, runs 판 수). 없으면 처음부터.
 (function () {
   LW.CHARACTERS = [
