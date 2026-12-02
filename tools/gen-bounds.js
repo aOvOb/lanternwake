@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // server/bounds.json의 자동 영역을 게임 데이터에서 다시 만든다. Node 기본 모듈만 쓴다.
 //
-//   node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일]
+//   node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일]
 //
 // 읽는 값
 //   js/config.js        LW.WIN_TIME(초), LW.VERSION
 //   js/util.js          LW.xpReq(n)(레벨 n에서 n+1로 가는 경험치)
 //   js/data/waves.js    LW.EVENTS 중 type이 'elite', 'boss'인 항목(t는 초)
-// 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach
+//   js/data/characters.js  LW.CHARACTERS의 id 목록(chars)
+// 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach, chars
 // 손으로 정하는 값(kpmMax, minRankedVersion)은 기존 파일의 값을 그대로 둔다.
 // 파일이 없으면 kpmMax는 분당 1200, minRankedVersion은 LW.VERSION으로 시작한다.
 'use strict';
@@ -26,12 +27,13 @@ function parseArgs(argv) {
     out: path.join(ROOT, 'server', 'bounds.json'),
     config: path.join(ROOT, 'js', 'config.js'),
     util: path.join(ROOT, 'js', 'util.js'),
-    waves: path.join(ROOT, 'js', 'data', 'waves.js')
+    waves: path.join(ROOT, 'js', 'data', 'waves.js'),
+    chars: path.join(ROOT, 'js', 'data', 'characters.js')
   };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i] && argv[i].replace(/^--/, '');
     if (!(key in opt) || argv[i + 1] === undefined) {
-      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일]');
+      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일]');
     }
     opt[key] = path.resolve(argv[i + 1]);
   }
@@ -77,6 +79,12 @@ function buildAuto(LW) {
   for (const e of elites) {
     if (!Number.isInteger(e[1]) || e[1] < 1) throw new Error('엘리트 마릿수가 정수가 아니다: ' + e);
   }
+  const list = Array.isArray(LW.CHARACTERS) ? LW.CHARACTERS : [];
+  const chars = list.map((c) => c && c.id);
+  if (!chars.length || chars.some((id) => typeof id !== 'string' || !/^[a-z0-9_-]{1,16}$/.test(id)) ||
+      new Set(chars).size !== chars.length) {
+    throw new Error('LW.CHARACTERS의 id가 비었거나 형식이 틀렸거나 겹친다: ' + JSON.stringify(chars));
+  }
   // xpToReach[L]: 레벨 1에서 레벨 L까지 올라가는 데 필요한 경험치 합(인덱스 0은 자리 채움)
   const xpToReach = [0, 0];
   for (let L = 2; L <= MAX_LEVEL; L++) xpToReach.push(xpToReach[L - 1] + LW.xpReq(L - 1));
@@ -86,7 +94,8 @@ function buildAuto(LW) {
     elites: elites,
     bosses: bosses,
     lastBossT: bosses.length ? bosses[bosses.length - 1] : 0,
-    xpToReach: xpToReach
+    xpToReach: xpToReach,
+    chars: chars
   };
 }
 
@@ -107,11 +116,11 @@ function format(obj) {
 
 function main() {
   const opt = parseArgs(process.argv.slice(2));
-  const LW = loadLW([opt.config, opt.util, opt.waves]);
+  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars]);
   const auto = buildAuto(LW);
   const manual = readManual(opt.out, LW);
   const out = Object.assign(
-    { _comment: '자동 영역(winMs부터 xpToReach까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수].' },
+    { _comment: '자동 영역(winMs부터 chars까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수].' },
     auto, manual);
   const text = format(out);
   const same = fs.existsSync(opt.out) && fs.readFileSync(opt.out, 'utf8') === text;
@@ -120,7 +129,7 @@ function main() {
     fs.writeFileSync(opt.out, text);
   }
   console.log((same ? 'unchanged ' : 'wrote ') + path.relative(process.cwd(), opt.out) +
-    ': winMs=' + auto.winMs + ' elites=' + auto.elites.length + ' bosses=' + auto.bosses.length);
+    ': winMs=' + auto.winMs + ' elites=' + auto.elites.length + ' bosses=' + auto.bosses.length + ' chars=' + auto.chars.length);
 }
 
 try {

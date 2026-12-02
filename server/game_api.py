@@ -194,7 +194,10 @@ CREATE TABLE best (
 CREATE INDEX best_rank ON best(board, v1 DESC, v2 DESC, achieved_at ASC);
 """
 
-MIGRATIONS = [SCHEMA_V1]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 캐릭터 id(DESIGN-ART-CHARS.md B.5). 옛 판은 모두 oren이다.
+SCHEMA_V2 = "ALTER TABLE runs ADD COLUMN char TEXT NOT NULL DEFAULT 'oren';"
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -1078,6 +1081,10 @@ class Bounds:
             self.min_ranked = parse_version(d["minRankedVersion"])
             elites = sorted((float(t) * 1000, int(n)) for t, n in d["elites"])
             bosses = sorted(float(t) * 1000 for t in d["bosses"])
+            chars = d.get("chars", ["oren"])
+            if not isinstance(chars, list) or not all(isinstance(x, str) for x in chars):
+                raise ValueError("chars")
+            self.chars = frozenset(chars)
         except (KeyError, TypeError, ValueError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
         if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES:
@@ -1185,6 +1192,7 @@ def parse_run(raw):
         if not isinstance(r[name], bool):
             r["bad"] = "range"
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")
+    r["char"] = raw.get("char", "oren")      # 판정에는 쓰지 않는다. 목록 확인은 저장 때 한다
     if r["bad"] is None and parse_version(r["ver"]) is None:
         r["bad"] = "ver"
     return r, None
@@ -1315,11 +1323,12 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
-         clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now))
+         clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
+         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else ""))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
@@ -1499,13 +1508,13 @@ def h_leaderboard(app, req):
     if cached is None or now - cached[0] >= BOARD_CACHE_SEC:
         with app.db.read() as c:
             rows = c.execute(
-                "SELECT u.nickname, r.time_ms, r.kills, r.level, r.full_dawn, b.achieved_at FROM best b"
+                "SELECT u.nickname, r.time_ms, r.kills, r.level, r.full_dawn, r.char, b.achieved_at FROM best b"
                 " JOIN users u ON u.id=b.user_id JOIN runs r ON r.id=b.run_id"
                 " WHERE b.board=? AND u.banned=0 AND r.hidden=0"
                 " ORDER BY b.v1 DESC, b.v2 DESC, b.achieved_at ASC, b.user_id ASC LIMIT ?",
                 (board, BOARD_MAX)).fetchall()
         entries = [{"rank": i + 1, "nickname": r["nickname"], "timeMs": r["time_ms"], "kills": r["kills"],
-                    "level": r["level"], "fullDawn": bool(r["full_dawn"]), "at": r["achieved_at"]}
+                    "level": r["level"], "fullDawn": bool(r["full_dawn"]), "char": r["char"], "at": r["achieved_at"]}
                    for i, r in enumerate(rows)]
         cached = (now, entries)
         app.boards[board] = cached

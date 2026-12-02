@@ -109,7 +109,7 @@ class ResponseShapeTest(BoardBase):
         self.assertEqual(set(j), {"board", "updatedAt", "entries"})
         self.assertEqual(j["board"], "time")
         (e,) = j["entries"]
-        self.assertEqual(set(e), {"rank", "nickname", "timeMs", "kills", "level", "fullDawn", "at"})
+        self.assertEqual(set(e), {"rank", "nickname", "timeMs", "kills", "level", "fullDawn", "char", "at"})
         self.assertEqual((e["rank"], e["nickname"], e["timeMs"], e["kills"], e["fullDawn"]), (1, "Alpha", 300000, 200, False))
         self.assertNotIn("id", e)
         self.assertNotIn("userId", e)

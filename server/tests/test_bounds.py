@@ -73,7 +73,7 @@ class GenBoundsTest(unittest.TestCase):
         b = self.gen()
         with open(os.path.join(FIXTURES, "bounds-design.json"), encoding="utf-8") as f:
             fixture = json.load(f)
-        for key in ("winMs", "maxLevel", "elites", "bosses", "lastBossT", "xpToReach"):
+        for key in ("winMs", "maxLevel", "elites", "bosses", "lastBossT", "xpToReach", "chars"):
             self.assertEqual(fixture[key], b[key], key)
 
     def test_real_waves_events_match_gen_output(self):
@@ -118,6 +118,17 @@ class GenBoundsTest(unittest.TestCase):
         b = self.gen()
         self.assertEqual(b["kpmMax"], [1200] * 15)
         self.assertRegex(b["minRankedVersion"], r"^\d+\.\d+\.\d+$")
+
+    def test_chars_follow_characters_file(self):
+        b = self.gen()
+        self.assertEqual(b["chars"], ["oren", "hanui", "sol", "miru"])
+        chars = os.path.join(self.tmp.name, "c.js")
+        with open(chars, "w", encoding="utf-8") as f:
+            f.write("LW.CHARACTERS=[{id:'a'},{id:'b'}];")
+        r = run_node(GEN, "--waves", WAVES_DESIGN, "--chars", chars, "--out", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["chars"], ["a", "b"])
 
     def test_second_run_is_unchanged(self):
         self.gen()
@@ -169,6 +180,16 @@ class BoundsClassTest(unittest.TestCase):
         self.assertEqual(b.bosses_before(299999), 0)
         self.assertEqual(b.bosses_before(300000), 1)
         self.assertEqual(b.bosses_before(900000), 3)
+
+    def test_chars_default_is_oren_only(self):
+        with open(os.path.join(FIXTURES, "bounds-design.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        self.assertEqual(game_api.Bounds(d).chars, {"oren", "hanui", "sol", "miru"})
+        del d["chars"]
+        self.assertEqual(game_api.Bounds(d).chars, {"oren"})
+        d["chars"] = "oren"
+        with self.assertRaises(ValueError):
+            game_api.Bounds(d)
 
     def test_fields(self):
         b = self.b

@@ -540,5 +540,58 @@ class RunRateLimitTest(RunsBase):
         self.assertEqual(self.p.submit(make_run()).status, 200)
 
 
+class CharTest(RunsBase):
+    def stored(self):
+        return self.db("SELECT char FROM runs ORDER BY id")
+
+    def test_missing_char_is_oren(self):
+        run, _ = self.valid_ticket_run()
+        self.assertNotIn("char", run)
+        self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked")
+        self.assertEqual(self.stored(), [("oren",)])
+
+    def test_known_char_is_stored_and_shown_on_board(self):
+        run, _ = self.valid_ticket_run(char="miru")
+        self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked")
+        self.assertEqual(self.stored(), [("miru",)])
+        self.srv.clock.advance(31)
+        for board in ("time", "kills"):
+            r = self.srv.client().get("/api/leaderboard?board=" + board)
+            self.assertEqual(r.json["entries"][0]["char"], "miru")
+
+    def test_unknown_char_is_stored_empty_and_does_not_change_verdict(self):
+        for bad in ("zzz", 7, None, ["oren"], "x" * 500):
+            self.setUp()
+            run, _ = self.valid_ticket_run(char=bad)
+            self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked", bad)
+            self.assertEqual(self.stored(), [("",)], bad)
+            self.tearDown()
+
+    def test_old_schema_runs_get_oren(self):
+        import sqlite3
+        import tempfile
+        import game_api
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            con = sqlite3.connect(d + "/game.db")
+            con.executescript(game_api.SCHEMA_V1 + "PRAGMA user_version=1;")
+            con.execute("INSERT INTO users(id, sub_hash, nickname, nickname_key, created_at, last_seen_at)"
+                        " VALUES(1,'h','N','n',1,1)")
+            con.execute("INSERT INTO runs(user_id, client_run_id, ver, time_ms, kills, level, won, full_dawn,"
+                        " elites, bosses, detail, status, submitted_at)"
+                        " VALUES(1,'old-run-0001','0.1.0',60000,10,1,0,0,0,0,'{}','ranked',1)")
+            con.commit()
+            con.close()
+            app = game_api.App(game_api.Config(data=d, client_id="x"))
+            try:
+                self.assertEqual(app.db.version, len(game_api.MIGRATIONS))
+                with app.db.read() as c:
+                    cols = {r["name"]: r for r in c.execute("PRAGMA table_info(runs)")}
+                self.assertIn("char", cols)
+                self.assertEqual(cols["char"]["dflt_value"], "'oren'")
+                self.assertEqual([tuple(r) for r in c.execute("SELECT char FROM runs")], [("oren",)])
+            finally:
+                app.close()
+
+
 if __name__ == "__main__":
     unittest.main()
