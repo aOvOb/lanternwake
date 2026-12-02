@@ -158,9 +158,15 @@
     } else if (st === 'SETTINGS') {
       var sh = Math.max(MIN, 48), cfg = LW.settings;
       var sideKey = cfg.skillSide === 'left' ? 'left' : 'right';
-      if (v.portrait && v.h >= 620) {
-        // 세로 화면: 한 줄에 하나씩 아홉 개(간격 8, 높이 496)
-        var sy = v.h / 2 - (sh * 9 + 8 * 8) / 2 + 20, sx = v.w / 2 - 120, sg = sh + 8;
+      if (v.portrait) {
+        // 세로 화면: 한 줄에 하나씩 아홉 개(간격 8, 높이 496). 높이가 620보다 낮으면 간격 4와 버튼 높이를 줄인 한 열로 둔다(폭 500의 두 열은 논리 폭 450 밖으로 나간다)
+        var sgap = 8, sy, sx = v.w / 2 - 120, sg;
+        if (v.h < 620) {
+          sgap = 4;
+          sh = Math.max(32, Math.min(sh, (v.h - s.t - s.b - 96 - sgap * 8) / 9));
+          sy = Math.max(s.t + 56, v.h / 2 - (sh * 9 + sgap * 8) / 2 + 20);
+        } else sy = v.h / 2 - (sh * 9 + sgap * 8) / 2 + 20;
+        sg = sh + sgap;
         addBtn('set_sound', sx, sy, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
         addBtn('set_vib', sx, sy + sg, 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
         addBtn('set_dmg', sx, sy + sg * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
@@ -813,7 +819,7 @@
     dim(ctx, 0.85);
     // 승리하면 배경 위쪽에서 빛살이 천천히 돈다
     if (won) {
-      var rfan = Math.max(v.w, v.h) * 0.85;
+      var rfan = Math.min(v.w + 80, 380);           // 화면 폭 정도(매 프레임 가산하는 면적을 줄인다)
       ctx.globalCompositeOperation = 'lighter';
       LW.render.drawArt(ctx, 'ray_fan', 0, v.w / 2, v.h * 0.1, rfan, rfan, LW.settings.reduceFx ? 0 : performance.now() / 1000 * 0.18, 0.5);
       ctx.globalCompositeOperation = 'source-over';
