@@ -14,6 +14,9 @@ GEN = os.path.join(ROOT, "tools", "gen-bounds.js")
 EVENTS_OF = os.path.join(HERE, "events_of.js")
 WAVES_DESIGN = os.path.join(FIXTURES, "waves-design.js")
 WAVES_REAL = os.path.join(ROOT, "js", "data", "waves.js")
+# 15분 설계 고정본(waves-design.js, bounds-design.json)과 짝인 config. 실제 config는 1.1.0부터 10분이다.
+CONFIG_DESIGN = os.path.join(FIXTURES, "config-design.js")
+CONFIG_REAL = os.path.join(ROOT, "js", "config.js")
 NODE = shutil.which("node")
 
 # DESIGN.md 5.4 표에서 직접 옮긴 값. gen-bounds와 별개의 정답이다.
@@ -44,8 +47,8 @@ class GenBoundsTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def gen(self, waves=WAVES_DESIGN):
-        r = run_node(GEN, "--waves", waves, "--out", self.out)
+    def gen(self, waves=WAVES_DESIGN, config=CONFIG_DESIGN):
+        r = run_node(GEN, "--config", config, "--waves", waves, "--out", self.out)
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(self.out, encoding="utf-8") as f:
             return json.load(f)
@@ -78,7 +81,7 @@ class GenBoundsTest(unittest.TestCase):
 
     def test_real_waves_events_match_gen_output(self):
         """S18 완료 기준: 결과의 엘리트, 보스 시각이 js/data/waves.js의 LW.EVENTS와 같다."""
-        b = self.gen(WAVES_REAL)
+        b = self.gen(WAVES_REAL, CONFIG_REAL)
         r = run_node(EVENTS_OF, WAVES_REAL)
         self.assertEqual(r.returncode, 0, r.stderr)
         expect = json.loads(r.stdout)
@@ -125,14 +128,14 @@ class GenBoundsTest(unittest.TestCase):
         chars = os.path.join(self.tmp.name, "c.js")
         with open(chars, "w", encoding="utf-8") as f:
             f.write("LW.CHARACTERS=[{id:'a'},{id:'b'}];")
-        r = run_node(GEN, "--waves", WAVES_DESIGN, "--chars", chars, "--out", self.out)
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--chars", chars, "--out", self.out)
         self.assertEqual(r.returncode, 0, r.stderr)
         with open(self.out, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["chars"], ["a", "b"])
 
     def test_second_run_is_unchanged(self):
         self.gen()
-        r = run_node(GEN, "--waves", WAVES_DESIGN, "--out", self.out)
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--out", self.out)
         self.assertIn("unchanged", r.stdout)
 
     def test_elite_without_n_counts_as_one_and_unsorted_events_are_sorted(self):
@@ -200,8 +203,8 @@ class BoundsClassTest(unittest.TestCase):
 
     def test_committed_server_bounds_json_is_valid(self):
         b = game_api.load_bounds(os.path.join(SERVER_DIR, "bounds.json"))
-        self.assertEqual(b.win_ms, 900000)
-        self.assertEqual(b.xp_to_reach[2], 5)
+        self.assertEqual(b.win_ms, 600000)              # 1.1.0부터 10분 판
+        self.assertEqual(b.xp_to_reach[2], 3)           # 5 x xpScale(2/3)을 반올림
 
     def test_bad_files_are_rejected(self):
         with open(os.path.join(FIXTURES, "bounds-design.json"), encoding="utf-8") as f:

@@ -81,6 +81,7 @@
       if (n < 40) base = r19 + 13 * (n - 19);
       else base = r19 + 13 * 20 + 16 * (n - 39);
     }
-    return Math.round(base * LW.PACE.xpScale);
+    // LW.PACE는 js/data/waves.js에 있다. 없는 환경(15분 설계 고정본 시험)에서는 배율 1이다.
+    return Math.round(base * (LW.PACE ? LW.PACE.xpScale : 1));
   };
 })();
