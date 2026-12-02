@@ -369,6 +369,18 @@ class RunStatusTest(RunsBase):
         self.assertEqual(self.db("SELECT used_at FROM tickets WHERE id=?", (tid,)), [(None,)])
         self.assertEqual(self.records()["runs"], 1)
 
+    def test_old_version_does_not_raise_best_time_or_kills(self):
+        run, _ = self.valid_ticket_run(200000, 100)
+        self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked")
+        self.srv.app.bounds.min_ranked = (1, 1, 0)
+        run, _ = self.valid_ticket_run(500000, 900, ver="1.0.3")
+        res = self.p.submit_ok(run)[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "old_version"))
+        rec = self.records()
+        self.assertEqual((rec["bestTimeMs"], rec["bestKills"]), (200000, 100))   # 최고 기록은 그대로
+        self.assertEqual(rec["runs"], 2)                                         # 판 수는 반영
+        self.assertGreater(rec["bestLevel"], 1)
+
     def test_version_comparison_is_numeric(self):
         run, _ = self.valid_ticket_run(ver="0.10.0")
         self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked")

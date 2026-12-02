@@ -166,6 +166,68 @@ class DbTest(unittest.TestCase):
             self.assertEqual(app.db.version, len(game_api.MIGRATIONS))
             app.close()
 
+    def make_v2_db(self, d):
+        """V2까지 올라간 DB에 사용자 둘과 기록 행을 넣는다(운영 DB처럼 행이 있는 상태)."""
+        con = sqlite3.connect(d + "/game.db")
+        con.executescript(game_api.SCHEMA_V1 + game_api.SCHEMA_V2 + "PRAGMA user_version=2;")
+        for uid in (1, 2):
+            con.execute("INSERT INTO users(id, sub_hash, nickname, nickname_key, created_at, last_seen_at)"
+                        " VALUES(?,?,?,?,1,1)", (uid, "h%d" % uid, "N%d" % uid, "n%d" % uid))
+        con.execute("INSERT INTO records(user_id, best_time_ms, best_kills, best_level, wins, runs, updated_at)"
+                    " VALUES(1,900000,4121,52,3,10,1)")
+        con.execute("INSERT INTO records(user_id, best_time_ms, best_kills, best_level, wins, runs, updated_at)"
+                    " VALUES(2,300001,7,9,0,2,1)")
+        con.commit()
+        con.close()
+
+    def test_v2_to_v3_halves_records_and_keeps_originals(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.make_v2_db(d)
+            app = game_api.App(game_api.Config(data=d, client_id="x"))
+            try:
+                self.assertEqual(app.db.version, len(game_api.MIGRATIONS))
+                with app.db.read() as c:
+                    rows = [tuple(r) for r in c.execute(
+                        "SELECT user_id, best_time_ms, best_kills, v1_best_time_ms, v1_best_kills,"
+                        " best_level, wins, runs FROM records ORDER BY user_id")]
+                self.assertEqual(rows, [(1, 600000, 2747, 900000, 4121, 52, 3, 10),
+                                        (2, 200000, 4, 300001, 7, 9, 0, 2)])
+            finally:
+                app.close()
+            # 다시 열어도 한 번 더 줄지 않는다
+            app = game_api.App(game_api.Config(data=d, client_id="x"))
+            try:
+                with app.db.read() as c:
+                    self.assertEqual(c.execute("SELECT best_time_ms FROM records WHERE user_id=1").fetchone()[0], 600000)
+            finally:
+                app.close()
+
+    def test_failed_v3_migration_rolls_back(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.make_v2_db(d)
+            good = game_api.MIGRATIONS[:]
+            # 열 추가 뒤 값 변경에서 실패하는 이전. 앞의 ALTER도 함께 되돌려져야 한다.
+            game_api.MIGRATIONS[2] = game_api.SCHEMA_V3.replace("UPDATE records SET", "UPDATE no_such_table SET")
+            try:
+                with self.assertRaises(sqlite3.OperationalError):
+                    game_api.App(game_api.Config(data=d, client_id="x"))
+            finally:
+                game_api.MIGRATIONS[:] = good
+            con = sqlite3.connect(d + "/game.db")
+            try:
+                self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 2)
+                cols = [r[1] for r in con.execute("PRAGMA table_info(records)")]
+                self.assertNotIn("v1_best_time_ms", cols)
+                self.assertEqual(con.execute("SELECT best_time_ms FROM records WHERE user_id=1").fetchone()[0], 900000)
+            finally:
+                con.close()
+            # 고친 뒤 다시 열면 정상적으로 올라간다
+            app = game_api.App(game_api.Config(data=d, client_id="x"))
+            try:
+                self.assertEqual(app.db.version, len(game_api.MIGRATIONS))
+            finally:
+                app.close()
+
     def test_cleanup_removes_expired_rows(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             now = [10_000_000.0]

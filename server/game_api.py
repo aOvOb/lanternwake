@@ -197,7 +197,16 @@ CREATE INDEX best_rank ON best(board, v1 DESC, v2 DESC, achieved_at ASC);
 # 캐릭터 id(DESIGN-ART-CHARS.md B.5). 옛 판은 모두 oren이다.
 SCHEMA_V2 = "ALTER TABLE runs ADD COLUMN char TEXT NOT NULL DEFAULT 'oren';"
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 10분 판 전환(DESIGN-110-TIME-FX.md T.5). 원본을 v1_ 열에 남기고 시간과 처치를 2/3로 바꾼다.
+# 값 복구: UPDATE records SET best_time_ms=v1_best_time_ms, best_kills=v1_best_kills;
+SCHEMA_V3 = """
+ALTER TABLE records ADD COLUMN v1_best_time_ms INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE records ADD COLUMN v1_best_kills INTEGER NOT NULL DEFAULT 0;
+UPDATE records SET v1_best_time_ms=best_time_ms, v1_best_kills=best_kills,
+  best_time_ms=best_time_ms*2/3, best_kills=best_kills*2/3;
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -1332,11 +1341,14 @@ def process_run(app, c, user_id, raw, now):
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
+    # old_version 판은 최고 시간과 처치를 올리지 않는다(판 수와 레벨만). 옛 기준의 값이 새 기준 기록을 덮지 않게 한다.
+    old_ver = reason == "old_version"
     c.execute(
         "UPDATE records SET best_time_ms=MAX(best_time_ms,?), best_kills=MAX(best_kills,?),"
         " best_level=MAX(best_level,?), wins=wins+?, runs=runs+1, full_dawns=full_dawns+?, updated_at=?"
         " WHERE user_id=?",
-        (r["time_ms"], r["kills"], r["level"], int(r["won"]), int(r["full_dawn"]), now, user_id))
+        (0 if old_ver else r["time_ms"], 0 if old_ver else r["kills"], r["level"], int(r["won"]),
+         int(r["full_dawn"]), now, user_id))
     if status == "ranked":
         update_best(c, user_id, run_id, r["time_ms"], r["kills"], now)
         return run_result(cid, status, None, user_ranks(c, user_id))
