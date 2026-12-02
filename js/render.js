@@ -375,6 +375,28 @@
     ctx.drawImage(s.c, x - w / 2, y - h / 2, w, h);
   }
 
+  // 이펙트 그림 id의 변형 v를 중심 (x, y)에 가로 w, 세로 h, 회전 rot(라디안), 투명도 a로 그린다. 그림이 없으면 false.
+  // 호출한 쪽이 합성 모드를 정해 둔다. 투명도는 그린 뒤 그대로 두므로 묶음이 끝나면 호출한 쪽이 1로 돌린다.
+  function drawArt(ctx, id, v, x, y, w, h, rot, a) {
+    var s = fxSprite(id, v, LW.FX.BIG[id] ? 2 : 1);
+    if (!s) return false;
+    ctx.globalAlpha = a;
+    if (rot !== 0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.drawImage(s.c, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    } else ctx.drawImage(s.c, x - w / 2, y - h / 2, w, h);
+    return true;
+  }
+  // ui.js 같은 월드 밖 그리기에서 쓰는 공개판(합성 모드와 투명도는 호출한 쪽이 정하고, 그린 뒤 투명도 1로 돌린다)
+  R.drawArt = function (ctx, id, v, x, y, w, h, rot, a) {
+    var ok = drawArt(ctx, id, v, x, y, w, h, rot, a);
+    ctx.globalAlpha = 1;
+    return ok;
+  };
+
   // 적 종류마다 3장: 출렁임 2프레임, 흰색 피격 1장
   function buildEnemySprite(id) {
     var ppu = R.ppu;
@@ -721,6 +743,16 @@
     var rot = (p.maxLife - p.life) * 9, r = p.r, i;
     var ds = fxSprite('disc', p.turn > 0 ? 1 : 0, 1);       // turn이 있으면 칼날 폭풍
     if (ds) {
+      // 속도 잔상: 진행 반대쪽에 옅게 같은 그림을 겹친다(화질 단계가 겹 수를 정한다)
+      for (i = LW.quality.trail; i >= 1; i--) {
+        ctx.globalAlpha = 0.34 / i;
+        ctx.save();
+        ctx.translate(p.x - p.vx * 0.022 * i, p.y - p.vy * 0.022 * i);
+        ctx.rotate(rot - 0.35 * i);
+        drawFx(ctx, ds, 0, 0, r * 1.15 / 14.7);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(rot);
@@ -753,10 +785,21 @@
       if (p.kind === 1) { drawDisc(ctx, p); continue; }
       var wp = LW.game.weapons[p.slot], ev = wp && wp.evolved ? 1 : 0, es = fxSprite('ember', ev, 1);
       if (es) {
+        var ea = Math.atan2(p.dy, p.dx), ek = p.r / (ev ? 6 : 4.6);
+        // 속도 잔상: 진행 반대쪽에 같은 그림을 옅게 한두 겹
+        for (var tj = LW.quality.trail; tj >= 1; tj--) {
+          ctx.globalAlpha = 0.4 / tj;
+          ctx.save();
+          ctx.translate(p.x - p.dx * 7 * tj, p.y - p.dy * 7 * tj);
+          ctx.rotate(ea);
+          drawFx(ctx, es, 0, 0, ek * (1 - 0.12 * tj));
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.rotate(Math.atan2(p.dy, p.dx));
-        drawFx(ctx, es, 0, 0, p.r / (ev ? 6 : 4.6));      // 날개 반폭을 판정 반경 p.r에 맞춘다
+        ctx.rotate(ea);
+        drawFx(ctx, es, 0, 0, ek);      // 날개 반폭을 판정 반경 p.r에 맞춘다
         ctx.restore();
         continue;
       }
@@ -885,14 +928,8 @@
           ctx.globalAlpha = Math.min(1, a.life / 0.12);
           circle(ctx, a.x, a.y, a.r);
           ctx.fillStyle = 'rgba(255,242,122,0.4)'; ctx.fill();
-          var bts = fxSprite('bolt', 0, 1);
-          if (bts) {
-            drawFx(ctx, bts, a.x, a.y - 80, 1);                // 그림의 아래 끝(0, 80)이 낙뢰 지점
-            var sks = fxSprite('spark', 0, 1);
-            if (sks) drawFx(ctx, sks, a.x, a.y, 1);
-            ctx.globalAlpha = 1;
-            break;
-          }
+          if (LW.ART.fx.bolt) { ctx.globalAlpha = 1; break; }      // 번개 그림은 4번 층 가산 묶음에서 그린다
+
           ctx.lineCap = 'round'; ctx.lineJoin = 'round';
           ctx.beginPath();
           ctx.moveTo(a.x + 10, a.y - 150); ctx.lineTo(a.x - 8, a.y - 100);
@@ -902,11 +939,7 @@
           ctx.globalAlpha = 1;
           break;
         case K.CHAIN:
-          ctx.globalAlpha = Math.min(1, a.life / 0.1);
-          ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo((a.sx + a.x) / 2 + 6, (a.sy + a.y) / 2 - 6); ctx.lineTo(a.x, a.y);
-          ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff27a'; ctx.stroke();
-          ctx.globalAlpha = 1;
-          break;
+          break;                                               // 연쇄 선은 4번 층 가산 묶음에서 그린다
         case K.FLASK:
           circle(ctx, a.x, a.y, a.r);
           ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
@@ -1028,19 +1061,25 @@
     for (var i = 0; i < list.length; i++) {
       var w = list[i], bh = w.def.behavior;
       if (bh === 'halo') {
-        circle(ctx, P.x, P.y, w.curR || 55);
+        var hr = w.curR || 55, hot = w.pulse > 0.18;
+        circle(ctx, P.x, P.y, hr);
         ctx.fillStyle = w.evolved ? 'rgba(255,233,168,0.10)' : 'rgba(185,169,154,0.09)'; ctx.fill();
-        ctx.lineWidth = w.pulse > 0 ? 3 : 1.5;
-        ctx.strokeStyle = w.evolved ? 'rgba(255,233,168,0.7)' : 'rgba(200,186,172,' + (w.pulse > 0 ? 0.85 : 0.4) + ')';
+        ctx.lineWidth = hot ? 3 : 1.5;
+        ctx.strokeStyle = w.evolved ? 'rgba(255,233,168,0.7)' : 'rgba(200,186,172,' + (hot ? 0.85 : 0.4) + ')';
         ctx.stroke();
+        // 틱마다 안에서 밖으로 번지는 얇은 선 고리(w.pulse에서 계산, 풀 없음)
+        if (w.pulse > 0) {
+          var hp = 1 - w.pulse / 0.3;
+          circle(ctx, P.x, P.y, hr * (0.2 + 0.8 * hp));
+          ctx.globalAlpha = (1 - hp) * 0.9;
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = w.evolved ? '#fff3c4' : '#e8ddd0';
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
       } else if (bh === 'orbit' && w.on) {
         for (var k = 0; k < w.pn; k++) {
           var x = w.px[k], y = w.py[k];
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.5;
-          ctx.drawImage(R.glow, x - 26, y - 26, 52, 52);
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = 'source-over';
           ctx.fillStyle = '#34363e';
           roundRect(ctx, x - 4.5, y - 5.5, 9, 11, 2.2); ctx.fill();
           ctx.lineWidth = 1.3; ctx.strokeStyle = '#15161a'; ctx.stroke();
@@ -1050,6 +1089,111 @@
         }
       }
     }
+  }
+
+  // ===== 가산 빛 번짐(DESIGN-110-TIME-FX.md F.1 층 2, 4) =====
+  // 바닥 빛(적 밑): 무장한 씨앗, 탐식의 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
+  function drawGround(ctx, g, l, r, t, b) {
+    var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, on = false, i;
+    for (i = 0; i < n; i++) {
+      var a = items[i];
+      if (a.x + a.r < l || a.x - a.r > r || a.y + a.r < t || a.y - a.r > b) continue;
+      var armed = a.kind === K.SEED && a.tickT >= 0.5, swamp = a.kind === K.POISON && a.flag === 1;
+      if (!armed && !swamp) continue;
+      if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
+      if (armed) drawArt(ctx, 'glow', 4, a.x, a.y, 30 + 6 * Math.sin(R.time * 10 + a.x), 30 + 6 * Math.sin(R.time * 10 + a.x), 0, 0.85);
+      else drawArt(ctx, 'glow', 3, a.x, a.y, a.r * 1.1, a.r * 1.1, 0, Math.min(1, a.life / 0.4) * (0.55 + 0.15 * Math.sin(R.time * 3 + a.y)));
+    }
+    if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  }
+
+  // 투사체와 무기 밑 빛(투사체 밑 빛 번짐, 속도 방향 줄기, 등롱 빛과 잔상, 궤도 고리, 성역 고리). 화질 단계가 겹 수를 정한다.
+  function drawBlooms(ctx, g, l, r, t, b) {
+    var q = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = g.weapons, P = LW.player, i, j, k;
+    ctx.globalCompositeOperation = 'lighter';
+    if (q.bloom > 0) {
+      for (i = 0; i < n; i++) {
+        var p = items[i];
+        if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
+        var wp = list[p.slot], ev = wp && wp.evolved;
+        if (q.bloom < 2 && !ev) continue;
+        if (p.kind === 1) {
+          if (!ev) continue;
+          // 칼날 폭풍: 연두 빛 번짐과 회전 접선 방향 줄기 세 개
+          drawArt(ctx, 'glow', 4, p.x, p.y, p.r * 3.6, p.r * 3.6, 0, 0.7);
+          var rot = (p.maxLife - p.life) * 9;
+          for (j = 0; j < 3; j++) {
+            var ra = rot + j * TAU / 3;
+            drawArt(ctx, 'streak', 2, p.x + Math.cos(ra) * p.r * 1.05, p.y + Math.sin(ra) * p.r * 1.05, 30, 8, ra + 1.5708, 0.85);
+          }
+        } else if (ev) {
+          // 태양창: 금빛 줄기를 속도 방향으로 늘려 두 겹, 금빛 흰 번짐
+          var ea = Math.atan2(p.dy, p.dx);
+          drawArt(ctx, 'glow', 1, p.x, p.y, 46, 46, 0, 0.8);
+          drawArt(ctx, 'streak', 1, p.x - p.dx * 4, p.y - p.dy * 4, 66, 13, ea, 0.95);
+          drawArt(ctx, 'streak', 1, p.x - p.dx * 15, p.y - p.dy * 15, 66, 11, ea, 0.5);
+        } else drawArt(ctx, 'glow', 0, p.x, p.y, 32, 32, 0, 0.75);
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      var w = list[i], bh = w.def.behavior;
+      if (bh === 'orbit' && w.on) {
+        var cnt = w.pn, rr = w.curR, tn = q.trail > 0 ? (w.evolved ? q.trail + 1 : q.trail) : 0;
+        for (k = 0; k < cnt; k++) {
+          ctx.globalAlpha = 0.5;
+          ctx.drawImage(R.glow, w.px[k] - 26, w.py[k] - 26, 52, 52);
+          // 궤도 각을 거슬러 잔상(w.ang에서 계산): 같은 등롱 그림을 가산으로 옅게
+          for (j = 1; j <= tn; j++) {
+            var oa = w.ang + k * TAU / cnt - 0.17 * j;
+            drawArt(ctx, 'lantern', 1, P.x + Math.cos(oa) * rr, P.y + Math.sin(oa) * rr, 13, 15, 0, 0.5 / j);
+          }
+        }
+        // 영원의 등롱환: 궤도 반경을 따라 옅은 빛 띠 한 장
+        if (w.evolved) drawArt(ctx, 'ring_soft', 0, P.x, P.y, 128 * rr / 53, 128 * rr / 53, 0, 0.25);
+      } else if (bh === 'halo' && w.evolved && q.fxLevel <= 1) {
+        // 정화의 성역: 반경 가장자리에 옅은 금빛 띠(HIGH, MID만)
+        var hs = w.curR * 2 * 64 / 60;
+        drawArt(ctx, 'ring_soft', 0, P.x, P.y, hs, hs, 0, 0.38 + 0.1 * Math.sin(R.time * 4));
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // 4번 층 가산 묶음 안에서 그리는 월드 빛: 서리 낫의 겹친 휘두름, 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
+  function drawAddWorld(ctx, g, l, r, t, b) {
+    var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
+    for (i = 0; i < n; i++) {
+      var a = items[i], p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
+      if (p < 0) p = 0;
+      if (a.kind === K.SWING) {
+        // 같은 그림을 1.08배, 가산으로 한 번 더(사라지며 옅어짐)
+        var swr = a.flag ? a.r * (0.5 + 0.5 * p) : a.r * (0.7 + 0.3 * p), swz = swr * 2 * 64 / 60 * 1.08;
+        drawArt(ctx, 'swing', a.flag ? 1 : 0, a.x, a.y, swz, swz, a.flag ? 0 : a.ang, (1 - p) * 0.7);
+      } else if (a.kind === K.BOLT) {
+        if (a.x + 60 < l || a.x - 60 > r || a.y + 20 < t || a.y - 170 > b) continue;
+        var ba = Math.min(1, a.life / 0.12);
+        drawArt(ctx, 'bolt', 0, a.x, a.y - 80, 48, 160, 0, ba);                 // 그림의 아래 끝(0, 80)이 낙뢰 지점
+        drawArt(ctx, 'spark', 0, a.x, a.y, 64, 64, 0, ba);
+      } else if (a.kind === K.CHAIN) {
+        // 굵은 옅은 선과 가는 흰 선, 두 번(가산)
+        var ca = Math.min(1, a.life / 0.1), mx = (a.sx + a.x) / 2 + 6, my = (a.sy + a.y) / 2 - 6;
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(mx, my); ctx.lineTo(a.x, a.y);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.globalAlpha = ca * 0.5; ctx.lineWidth = 7; ctx.strokeStyle = '#ffe85a'; ctx.stroke();
+        ctx.globalAlpha = ca; ctx.lineWidth = 1.7; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      }
+    }
+    // 빙결된 적 위 반짝임(프레임당 6개까지, 눈보라 날갯짓 직후에는 24개까지)
+    var S = LW.skill, lim = S.fxKind === 2 && S.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
+    for (i = 0; i < m && c < lim; i++) {
+      var e = en[i];
+      if (!e.active || e.freezeT <= 0 || e.x < l || e.x > r || e.y < t || e.y > b) continue;
+      c++;
+      var sz = 11 + 3 * Math.sin(R.time * 9 + e.uid);
+      drawArt(ctx, 'star', 1, e.x, e.y - e.r - 5, sz, sz, R.time * 2 + e.uid, 0.9);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // ===== 파티클, 고리, 데미지 숫자 =====
@@ -1096,15 +1240,15 @@
   // 4번 층: 가산 묶음(충격파 고리, 가산 파티클). 합성 모드는 한 번만 바꾼다.
   function drawAdditive(ctx, l, r, t, b) {
     var rg = LW.rings, gp = LW.glowParts;
-    if (rg.n === 0 && gp.n === 0) return;
     var v = LW.view, area = v.w * v.h, budget = LW.quality.areaBudget * area, i;
     fxArea = 0;
     ctx.globalCompositeOperation = 'lighter';
+    drawAddWorld(ctx, LW.game, l, r, t, b);
     for (i = 0; i < rg.n; i++) {
       var q = rg.items[i], p = 1 - q.life / q.maxLife;
       if (q.x + q.r1 < l || q.x - q.r1 > r || q.y + q.r1 < t || q.y - q.r1 > b) continue;
       var rad = q.r0 + (q.r1 - q.r0) * (1 - (1 - p) * (1 - p));
-      var rs = fxSprite('ring', q.v, 2);
+      var rs = q.v >= LW.FX.SOFT ? fxSprite('ring_soft', q.v - LW.FX.SOFT, 2) : fxSprite('ring', q.v, 2);
       ctx.globalAlpha = 1 - p;
       if (rs) {
         var sz = rad * 2 * 64 / 60;                            // 그림의 바깥 반경 60이 rad에 맞는다
@@ -1159,12 +1303,14 @@
     ctx.fillStyle = R.bgPat;
     ctx.fillRect(cam.x - v.w / 2 - 8, cam.y - v.h / 2 - 8, v.w + 16, v.h + 16);     // 흔들려도 가장자리가 비지 않게 사방 8 넓힌다
     drawAreas(ctx, l, r, t, b, false);
+    drawGround(ctx, g, l, r, t, b);
     drawGems(ctx, g, l, r, t, b);
     drawPickups(ctx, l, r, t, b);
     drawEnemies(ctx, g, l, r, t, b);
     drawPlayer(ctx, g);
     drawSkillFx(ctx);
     drawWeaponFx(ctx, g);
+    drawBlooms(ctx, g, l, r, t, b);
     drawProjectiles(ctx, l, r, t, b);
     drawNormalParts(ctx, l, r, t, b);
     drawAdditive(ctx, l, r, t, b);

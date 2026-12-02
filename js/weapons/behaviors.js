@@ -3,6 +3,24 @@
 (function () {
   var TAU = Math.PI * 2;
   var cand = new Int32Array(LW.POOL.enemies);
+  var FXI = LW.FX.ID, fxe = LW.effects;
+
+  // 슬롯별 명중 이펙트(DESIGN-110-TIME-FX.md F.4). 무기를 얻거나 진화할 때 길이 7의 Int8Array에 넣어 두고 dealDamage가 읽는다.
+  // hitFx 주 프리셋, hitFx2 보조 프리셋(0이면 없음), hitSgn 방향 부호(-1이면 진행 반대쪽, 1이면 진행 방향). 마지막 칸은 스킬이라 비어 있다.
+  var hitFx = LW.hitFx = new Int8Array(LW.WEAPON_SLOTS + 1);
+  var hitFx2 = LW.hitFx2 = new Int8Array(LW.WEAPON_SLOTS + 1);
+  var hitSgn = LW.hitSgn = new Int8Array(LW.WEAPON_SLOTS + 1);
+  function setHitFx(w) {
+    var id = w.def.id, evo = w.evolved, a = 0, b = 0, s = -1;
+    if (id === 'ember') { if (evo) { a = FXI.HIT_STAR2; b = FXI.HIT_SPARK4; } else { a = FXI.HIT_SPARK; b = FXI.FLARE_WARM; } }
+    else if (id === 'orbit') a = FXI.HIT_MOTE_LANTERN;
+    else if (id === 'scythe') { a = FXI.HIT_SLASH_FROST; s = 1; }
+    else if (id === 'disc') a = evo ? FXI.HIT_SPARK2 : FXI.HIT_PETAL_THORN;
+    hitFx[w.slot] = a; hitFx2[w.slot] = b; hitSgn[w.slot] = s;
+    w.hfx = evo ? 2 : 1;
+  }
+  var hitTime = -1, hitSp = 0;      // 이번 스텝에 낸 명중 불똥 수(스텝마다 새로 센다)
+  var lastBellShake = -9;
 
   // 무기 인스턴스를 만든다. 슬롯 번호는 보유 순서다.
   LW.makeWeapon = function (id, slot) {
@@ -10,7 +28,7 @@
       def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdT: 0.2, burstLeft: 0, burstT: 0,
       evolved: false, evo: null,
       ang: 0, on: false, stT: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
-      px: new Float32Array(8), py: new Float32Array(8), pn: 0
+      px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0
     };
   };
   LW.weaponLevel = function (w) { return w.evo ? w.evo.L : w.def.levels[w.lv - 1]; };
@@ -71,6 +89,8 @@
     aim(dir);
     LW.projectiles.fire(w.slot, P.x, P.y, dir.x, dir.y, (L.speed || b.speed) * S.projSpeed, L.r || b.r,
       L.dmg * S.might, L.pierce, b.life, b.kb);
+    P.lantern();
+    fxe.emit(FXI.EMBER_MUZZLE, P.lampX, P.lampY, dir.x, dir.y);      // 등불에서 불씨 두 알
   }
   B.dart = {
     update: function (w, dt) {
@@ -83,6 +103,7 @@
         w.volley++;
         // 태양창 연사: 일정 연사마다 8방향 원형 탄 추가
         if (L.ring && w.volley % L.ring === 0) {
+          fxe.ring(P.x, P.y, 6, 30, 0.28, 0);       // 고리 탄 발사: 플레이어 둘레의 작은 충격파
           for (var i = 0; i < 8; i++) {
             var a = i * TAU / 8;
             LW.projectiles.fire(w.slot, P.x, P.y, Math.cos(a), Math.sin(a), (L.speed || w.def.base.speed) * S.projSpeed,
@@ -148,10 +169,18 @@
       var R = L.r * S.area;
       w.curR = R;
       if (w.pulse > 0) w.pulse -= dt;
+      // 원 안을 떠도는 불씨(그리기 전용): 재의 원은 초당 4개, 정화의 성역은 위로 오르는 빛 초당 6개
+      w.fxAcc += dt * (w.evolved ? 6 : 4);
+      if (w.fxAcc >= 1) {
+        w.fxAcc -= 1;
+        var fa = LW.fxRand() * TAU, fr = R * Math.sqrt(LW.fxRand());
+        fxe.emit(w.evolved ? FXI.MOTE_SANCT : FXI.MOTE_ASH, P.x + Math.cos(fa) * fr, P.y + Math.sin(fa) * fr, 0, 0);
+      }
       w.tickT -= dt;
       if (w.tickT <= 0) {
         w.tickT += L.tick;
-        w.pulse = 0.12;
+        w.pulse = 0.3;                                   // 틱마다 번지는 선 고리를 그리는 시간(render가 읽는다)
+        if (w.evolved) fxe.emit(FXI.FLARE_SANCT, P.x, P.y, 0, 0);
         LW.hitCandles(P.x, P.y, R);
         var buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = L.dmg * S.might;
         var m = LW.grid.queryRadius(P.x, P.y, R + LW.MAX_ENEMY_R, buf);
@@ -193,6 +222,18 @@
         var ar = LW.areas.add(LW.AREA.SWING, w.slot, P.x, P.y, range, 0, b.anim);
         if (ar) { ar.ang = a; ar.flag = circle ? 1 : 0; }
         if (circle) break;
+        // 호를 따라 서리 조각 6개(휘두름이 여러 번이면 나눠서)
+        var sm = Math.max(2, Math.round(6 / n));
+        for (var sj = 0; sj < sm; sj++) {
+          var sa = a + (sj / (sm - 1) - 0.5) * b.arc * Math.PI / 180;
+          fxe.emit(FXI.SHARD_FROST, P.x + Math.cos(sa) * range * 0.85, P.y + Math.sin(sa) * range * 0.85, Math.cos(sa), Math.sin(sa));
+        }
+      }
+      if (circle) {
+        // 혹한의 반달: 충격파, 서리 조각 12개, 눈송이 10개가 밖으로
+        fxe.ring(P.x, P.y, range * 0.3, range * 1.05, 0.38, 1);
+        fxe.emit(FXI.SHARD_FROST12, P.x, P.y, 0, 0);
+        fxe.emit(FXI.SNOW_BURST10, P.x, P.y, 0, 0);
       }
       LW.hitCandlesFan(P.x, P.y, range, w.px, w.py, circle ? 1 : n, cosHalf, circle);
       var buf = LW.qbuf, items = LW.enemies.items;
@@ -238,6 +279,11 @@
         if (!tg.active) continue;
         done++;
         var x = tg.x, y = tg.y;
+        // 낙뢰 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
+        fxe.emit(FXI.GLOW_STRIKE, x, y, 0, 0);
+        fxe.ring(x, y, 10, 60, 0.2, 0);
+        fxe.emit(FXI.SPARK_BOLT, x, y, 0, 0);
+        if (L.chain && (LW.game.time - lastBellShake >= 0.3 || LW.game.time < lastBellShake)) { fxe.shake(1.5, 0.2); lastBellShake = LW.game.time; }
         LW.damageCircle(x, y, r, dmg, w.slot, kb);
         LW.areas.add(LW.AREA.BOLT, w.slot, x, y, r, 0, 0.25);
         if (L.chain) chain(w, L, x, y, r, dmg);
@@ -349,6 +395,7 @@
       var list = LW.game.weapons;
       for (var i = 0; i < list.length; i++) {
         var w = list[i];
+        if (w.hfx !== (w.evolved ? 2 : 1)) setHitFx(w);
         B[w.def.behavior].update(w, dt);
       }
     }
@@ -361,6 +408,17 @@
     e.flashT = 0.08;
     g.dmgBySlot[slot] += amount;
     LW.effects.dmgNum(e.x, e.y - e.r, amount);
+    // 명중 이펙트: 슬롯별 프리셋을 스텝당 한도(화질 단계) 안에서 낸다. 연출 난수만 쓴다.
+    var hp1 = hitFx[slot];
+    if (hp1 !== 0) {
+      if (hitTime !== g.time) { hitTime = g.time; hitSp = 0; }
+      if (hitSp < LW.quality.sparkCap) {
+        hitSp++;
+        var sg = hitSgn[slot], hx = kx * sg, hy = ky * sg;
+        fxe.emit(hp1, e.x, e.y, hx, hy);
+        if (hitFx2[slot] !== 0) fxe.emit(hitFx2[slot], e.x, e.y, hx, hy);
+      }
+    }
     if (!e.boss) {
       var k = kb * (1 - e.kbRes);
       e.kbX += kx * k; e.kbY += ky * k;

@@ -33,6 +33,15 @@
   };
 
   function explodeSeed(a) {
+    var fxe = LW.effects, FXI = LW.FX.ID;
+    // 폭발 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
+    fxe.emit(FXI.FLARE_SEED, a.x, a.y, 0, 0);
+    fxe.ring(a.x, a.y, a.r * 0.2, a.r * 1.1, 0.3, 0);
+    fxe.emit(FXI.PETAL_LEAF6, a.x, a.y, 0, 0);
+    fxe.emit(FXI.PETAL_FIRE4, a.x, a.y, 0, 0);
+    fxe.emit(FXI.PUFF_ASH2, a.x, a.y, 0, 0);
+    if (a.tick > 0) fxe.emit(FXI.GLOW_BIG, a.x, a.y, 0, 0);       // 폭화 정원의 큰 폭발
+    fxe.shake(2, 0.2);
     LW.damageCircle(a.x, a.y, a.r, a.dmg, a.slot, a.extra);
     pool.blast(a.x, a.y, a.r, 1);
     LW.effects.burst(a.x, a.y, 4, 1);
@@ -40,6 +49,7 @@
     for (var i = 0; i < a.tick; i++) {
       var ang = LW.rand() * 6.2832, d = a.r * (0.5 + LW.rand() * 0.6);
       var mx = a.x + Math.cos(ang) * d, my = a.y + Math.sin(ang) * d;
+      fxe.emit(FXI.PETAL_LEAF4, mx, my, 0, 0);               // 작은 폭발마다 꽃잎(흔들림 없음)
       LW.damageCircle(mx, my, a.sx, a.dmg * a.sy, a.slot, a.extra * 0.5);
       pool.blast(mx, my, a.sx, 1);
     }
@@ -62,10 +72,20 @@
 
   pool.update = function (dt) {
     var items = pool.items, P = LW.player;
+    var fxe = LW.effects, FXI = LW.FX.ID;
     for (var i = pool.n - 1; i >= 0; i--) {
       var a = items[i];
       a.life -= dt;
       switch (a.kind) {
+        case K.FLASK:
+          // 날아가는 동안 늪 보라 알갱이를 2스텝에 1개 흘린다(tickT는 이 종류에서 그리기 전용 카운터)
+          a.tickT += 1;
+          if (a.tickT >= 2 && a.life > 0) {
+            a.tickT = 0;
+            var fp = 1 - a.life / a.maxLife;
+            fxe.emit(FXI.MOTE_FLASK, a.sx + (a.x - a.sx) * fp, a.sy + (a.y - a.sy) * fp - Math.sin(fp * Math.PI) * 50, 0, 0);
+          }
+          break;
         case K.POISON:
           a.tickT -= dt;
           if (a.tickT <= 0 && a.life > 0) {
@@ -73,6 +93,21 @@
             LW.damageCircle(a.x, a.y, a.r, a.dmg, a.slot, 0);
           }
           if (a.flag === 1 && a.life > 0) pull(a, dt);
+          // 웅덩이에서 오르는 알갱이 초당 3개, 탐식의 늪은 가장자리에서 중심으로 도는 알갱이 초당 6개(sx는 그리기 전용 카운터)
+          if (a.life > 0) {
+            a.sx += dt * (a.flag === 1 ? 6 : 3);
+            if (a.sx >= 1) {
+              a.sx -= 1;
+              var pa = LW.fxRand() * 6.2832;
+              if (a.flag === 1) {
+                var ta = pa + 3.1416 - 0.5;
+                fxe.emit(FXI.MOTE_SWAMP_IN, a.x + Math.cos(pa) * a.r, a.y + Math.sin(pa) * a.r, Math.cos(ta), Math.sin(ta));
+              } else {
+                var pr = a.r * 0.8 * Math.sqrt(LW.fxRand());
+                fxe.emit(FXI.MOTE_POOL, a.x + Math.cos(pa) * pr, a.y + Math.sin(pa) * pr, 0, 0);
+              }
+            }
+          }
           break;
         case K.BEACON:
           // 심은 등불: tick(초)마다 반경 안 적에게 피해와 감속(tick은 간격, extra는 감속 비율). 첫 틱은 심자마자 나간다.
@@ -90,6 +125,10 @@
       if (a.life > 0) continue;
       // 끝날 때의 처리
       if (a.kind === K.FLASK) {
+        // 깨질 때: 충격파, 물방울 8개(중력), 늪 안개 2덩이
+        fxe.ring(a.x, a.y, 6, a.r * 0.9, 0.3, 2);
+        fxe.emit(FXI.FLASK_DROP, a.x, a.y, 0, 0);
+        fxe.emit(FXI.PUFF_MIRE, a.x, a.y, 0, 0);
         var p = pool.add(K.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
         if (p) { p.flag = a.flag; p.tickT = 0.1; }
       } else if (a.kind === K.SEED) {
