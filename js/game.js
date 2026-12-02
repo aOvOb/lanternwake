@@ -22,14 +22,17 @@
   var last = 0, acc = 0;
   var BURN = LW.params.burn;
   // bench: 프레임 간격(ms)을 미리 잡아 둔 배열에 기록한다(측정 중 할당 없음). 최대 240fps로 계산.
+  // render 시간(ms)도 같은 방식으로 기록해 p95를 낸다
   var benchDt = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null, benchN = 0;
+  var benchRn = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null;
   perf.benchFrames = function () { return benchDt ? benchDt.subarray(0, benchN) : null; };
+  perf.benchRender = function () { return benchRn ? benchRn.subarray(0, benchN) : null; };
 
   g.setState = function (s) {
     var prev = g.state;
     if (prev === s) return;
     g.state = s;
-    if (prev === 'PLAYING') LW.input.releaseJoy();
+    if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); }
     // 새 버전이 대기 중이었다면 타이틀로 돌아올 때 새로고침한다
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
@@ -157,6 +160,11 @@
     LW.collision.update(dt);               // 8
     LW.enemies.compact();
     LW.pickups.update(dt);                 // 9
+    // 정화의 빛이 g.flashT로 낸 섬광 요청을 이펙트 제한기로 넘긴다(전체 화면 플래시는 LW.effects.flash 한 곳으로만 낸다)
+    if (g.flashT > 0) {
+      if (LW.effects.flash(0, 0.5, g.flashT)) LW.effects.ring(P.x, P.y, 12, Math.max(LW.view.w, LW.view.h) * 0.6, 0.6, 0);
+      g.flashT = 0;
+    }
     LW.effects.update(dt);                 // 10
     if (LW.enemies.n > perf.maxEnemies) perf.maxEnemies = LW.enemies.n;
     if (LW.areas.n > perf.maxAreas) perf.maxAreas = LW.areas.n;
@@ -187,20 +195,21 @@
     acc += frameDt;
     var steps = 0, maxSteps = LW.MAX_STEPS;
     var t0 = performance.now();
+    LW.effects.beginFrame();
     while (acc >= DT && steps < maxSteps) {
       if (g.state === 'PLAYING') update(DT);
       acc -= DT; steps++;
     }
     if (steps === maxSteps) acc = 0;
     var t1 = performance.now();
-    LW.quality.sample(frameDt);
+    LW.quality.sample(frameDt, perf.rndLast);
     LW.render.frame(g);
     var t2 = performance.now();
     LW.input.endFrame();
 
     if (BURN > 0) { var tb = performance.now(); while (performance.now() - tb < BURN) { /* 측정용 부하 */ } }
     if (g.state === 'PLAYING') {
-      if (benchDt && benchN < benchDt.length && g.time > LW.params.start + 2) benchDt[benchN++] = frameDt * 1000;   // 시작 직후 2초는 예열이라 뺀다
+      if (benchDt && benchN < benchDt.length && g.time > LW.params.start + 2) { benchRn[benchN] = t2 - t1; benchDt[benchN++] = frameDt * 1000; }   // 시작 직후 2초는 예열이라 뺀다
       perf.updLast = t1 - t0; perf.rndLast = t2 - t1;
       perf.updSum += perf.updLast; perf.updN++;
       perf.rndSum += perf.rndLast; perf.rndN++;

@@ -56,7 +56,10 @@ window.LW = window.LW || {};
     skillForce: q.get('skillforce') === '1',
     // skillside=left, skillauto=1: 자동 검사에서 설정(스킬 버튼 위치, 스킬 자동 사용)을 심는다(autotest.js가 저장소에 쓴다)
     skillSide: q.get('skillside') === 'left' ? 'left' : '',
-    skillAuto: q.get('skillauto') === '1'
+    skillAuto: q.get('skillauto') === '1',
+    // shake=0, reducefx=1: 자동 검사에서 설정(화면 흔들림 끔, 강한 효과 줄이기 켬)을 심는다(autotest.js가 저장소에 쓴다)
+    shakeOff: q.get('shake') === '0',
+    reduceFx: q.get('reducefx') === '1'
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
@@ -77,7 +80,7 @@ window.LW = window.LW || {};
   // 풀 용량
   LW.POOL = {
     enemies: 360, projectiles: 500, enemyBullets: 150, areas: 120,
-    gems: 250, pickups: 20, particles: 150, dmgNums: 40
+    gems: 250, pickups: 20, particles: 200, glowParts: 240, rings: 24, dmgNums: 40
   };
   LW.ENEMY_CAP = 300;
   LW.BOSS_RESERVE = 4;      // 풀 끝 몇 칸은 보스 전용(보스가 아닌 스폰은 풀 크기에서 이만큼 뺀 곳까지만)
@@ -89,11 +92,20 @@ window.LW = window.LW || {};
   LW.GRID_MARGIN = 256;
   LW.GRID_MAX = 32;
 
-  // 화질 단계
+  // 화질 단계(해상도와 데미지 숫자). 이펙트 한도는 아래 LW.FXQ가 따로 정한다.
   LW.QUALITY = [
-    { name: 'HIGH', dpr: 2, particles: 150, dmgNums: 40 },
-    { name: 'MID', dpr: 1.5, particles: 80, dmgNums: 20 },
-    { name: 'LOW', dpr: 1, particles: 40, dmgNums: 0 }
+    { name: 'HIGH', dpr: 2, dmgNums: 40 },
+    { name: 'MID', dpr: 1.5, dmgNums: 20 },
+    { name: 'LOW', dpr: 1, dmgNums: 0 }
+  ];
+  // 이펙트 단계 fxLevel(DESIGN-110-TIME-FX.md F.2). 해상도 단계와 따로 내려간다.
+  // parts, glow: 일반, 가산 파티클 동시 수. spawn: 프레임당 새 파티클. rings: 충격파 고리 동시 수.
+  // sparks: 스텝당 명중 불똥. trail: 투사체 잔상 겹. bloom: 투사체 밑 빛 번짐(2 전부, 1 진화 무기만, 0 없음).
+  // area: 프레임당 가산 면적 예산(화면 넓이의 배수). count: 프리셋 개수 배율.
+  LW.FXQ = [
+    { name: 'HIGH', parts: 200, glow: 240, spawn: 60, rings: 24, sparks: 10, trail: 2, bloom: 2, area: 1.5, count: 1 },
+    { name: 'MID', parts: 110, glow: 130, spawn: 30, rings: 12, sparks: 5, trail: 1, bloom: 1, area: 0.8, count: 0.6 },
+    { name: 'LOW', parts: 50, glow: 60, spawn: 12, rings: 6, sparks: 0, trail: 0, bloom: 0, area: 0.3, count: 0.3 }
   ];
 
   // 조이스틱(CSS px)
