@@ -703,6 +703,7 @@
       var e = items[i];
       if (!e.active || e.x < l || e.x > r || e.y < t || e.y > b) continue;
       var d = e.def;
+      if (!d.spr) continue;      // 적 그림은 여러 프레임에 나눠 만든다. 아직 없으면 이번 프레임은 건너뛴다
       var spr = d.spr[e.flashT > 0 ? 2 : ((frameBase + e.uid) & 1)];
       var half = d.sprHalf * (e.r / d.r);
       if (e.elite) {
@@ -1412,6 +1413,7 @@
   R.frame = function (g) {
     var ctx = LW.ctx, v = LW.view, cv = LW.canvas, P = LW.player;
     R.time = performance.now() / 1000;
+    if (!R.glow) R.onResize();      // 첫 프레임이 resize보다 먼저 오면 캐시부터 만든다
     stepEnemyBuild();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b1418';
