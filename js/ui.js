@@ -89,6 +89,7 @@
   // ===== 레이아웃 =====
   // 설정 버튼 라벨은 상수로 두어 프레임마다 문자열을 만들지 않는다
   var L_SOUND = ['소리: 꺼짐', '소리: 켜짐'], L_VIB = ['진동: 꺼짐', '진동: 켜짐'], L_DMG = ['데미지 숫자: 꺼짐', '데미지 숫자: 켜짐'];
+  var L_SIDE = { right: '스킬 버튼 위치: 오른쪽', left: '스킬 버튼 위치: 왼쪽' }, L_SAUTO = ['스킬 자동 사용: 꺼짐', '스킬 자동 사용: 켜짐'];
   var L_Q = { auto: '화질: 자동', high: '화질: 높음', low: '화질: 낮음' };
   var confirmTitle = false;               // 일시정지에서 "타이틀로"를 한 번 눌렀는지
   ui.settingsFrom = 'TITLE';              // 설정 화면을 연 곳(TITLE 또는 PAUSED)
@@ -111,6 +112,17 @@
     if (st === 'PLAYING') {
       var bs = Math.max(MIN, 44);
       addBtn('pause', v.w - s.r - 8 - bs, s.t + 14, bs, bs, 'II', 1);
+      // 스킬 버튼(kind 8): 크기 max(44 CSS px, 60 단위). 오른쪽이면 오른쪽 아래.
+      // 왼쪽이면 세로 화면은 왼쪽 아래 무기와 패시브 칸 묶음(위쪽 끝이 아래에서 68) 바로 위에서 12 띄운다.
+      // 가로 화면은 그 칸들이 왼쪽 위에 세로로 서 있어 왼쪽 아래 구석에 둔다.
+      if (LW.skill.def) {
+        var ks = Math.max(MIN, 60), kx, ky = v.h - s.b - 12 - ks;
+        if (LW.settings.skillSide === 'left') {
+          kx = s.l + 12;
+          if (v.portrait) ky = v.h - s.b - 68 - 12 - ks;
+        } else kx = v.w - s.r - 12 - ks;
+        addBtn('skill', kx, ky, ks, ks, '', 8);
+      }
       if (LW.params.debug) {
         var ds = Math.max(MIN, 40);
         addBtn('d_time', v.w - s.r - 8 - ds, s.t + 14 + bs + 8, ds, ds, '+60', 2);
@@ -143,13 +155,29 @@
       addBtn('settings', v.w / 2 - 110, y1 + bh + 12, 220, bh, '설정', 3);
       addBtn('title', v.w / 2 - 110, y1 + (bh + 12) * 2, 220, bh, confirmTitle ? '정말 나갈까요? 한 번 더' : '타이틀로', 3);
     } else if (st === 'SETTINGS') {
-      var sh = Math.max(MIN, 48), sy = v.h / 2 - (sh * 5 + 14 * 4) / 2 + 20;
-      var cfg = LW.settings;
-      addBtn('set_sound', v.w / 2 - 120, sy, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
-      addBtn('set_vib', v.w / 2 - 120, sy + (sh + 14), 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
-      addBtn('set_dmg', v.w / 2 - 120, sy + (sh + 14) * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
-      addBtn('set_q', v.w / 2 - 120, sy + (sh + 14) * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
-      addBtn('back', v.w / 2 - 120, sy + (sh + 14) * 4, 240, sh, '뒤로', 3);
+      var sh = Math.max(MIN, 48), cfg = LW.settings;
+      var sideKey = cfg.skillSide === 'left' ? 'left' : 'right';
+      if (v.portrait && v.h >= 620) {
+        // 세로 화면: 한 줄에 하나씩 일곱 개
+        var sy = v.h / 2 - (sh * 7 + 14 * 6) / 2 + 20, sx = v.w / 2 - 120;
+        addBtn('set_sound', sx, sy, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
+        addBtn('set_vib', sx, sy + (sh + 14), 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
+        addBtn('set_dmg', sx, sy + (sh + 14) * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
+        addBtn('set_q', sx, sy + (sh + 14) * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
+        addBtn('set_side', sx, sy + (sh + 14) * 4, 240, sh, L_SIDE[sideKey], 3);
+        addBtn('set_auto', sx, sy + (sh + 14) * 5, 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
+        addBtn('back', sx, sy + (sh + 14) * 6, 240, sh, '뒤로', 3);
+      } else {
+        // 낮은 화면(가로): 왼쪽 줄 넷, 오른쪽 줄 둘, 뒤로는 아래 가운데
+        var sy2 = v.h / 2 - (sh * 5 + 14 * 4) / 2 + 20, lx = v.w / 2 - 250, rx = v.w / 2 + 10;
+        addBtn('set_sound', lx, sy2, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
+        addBtn('set_vib', lx, sy2 + (sh + 14), 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
+        addBtn('set_dmg', lx, sy2 + (sh + 14) * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
+        addBtn('set_q', lx, sy2 + (sh + 14) * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
+        addBtn('set_side', rx, sy2, 240, sh, L_SIDE[sideKey], 3);
+        addBtn('set_auto', rx, sy2 + (sh + 14), 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
+        addBtn('back', v.w / 2 - 120, sy2 + (sh + 14) * 4, 240, sh, '뒤로', 3);
+      }
     } else if (st === 'RESULT') {
       var rh = Math.max(MIN, 52);
       if (v.portrait) {
@@ -232,6 +260,8 @@
       case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
       case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
+      case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
+      case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
       case 'set_q':
         cfg.quality = cfg.quality === 'auto' ? 'high' : (cfg.quality === 'high' ? 'low' : 'auto');
         LW.saveSettings();
@@ -275,11 +305,15 @@
     res.rows.length = 0;
     var max = 1, i;
     res.total = 0;
+    var sk = LW.skill, sd = g.dmgBySlot[LW.SKILL_SLOT], showSk = !!sk.def && sk.uses > 0;
     for (i = 0; i < g.weapons.length; i++) { if (g.dmgBySlot[i] > max) max = g.dmgBySlot[i]; res.total += g.dmgBySlot[i]; }
+    if (showSk) { if (sd > max) max = sd; res.total += sd; }
     for (i = 0; i < g.weapons.length; i++) {
       var w = g.weapons[i], d = Math.round(g.dmgBySlot[i]);
       res.rows.push({ name: LW.weaponName(w) + ' Lv' + w.lv, color: LW.weaponColor(w), str: String(d), ratio: g.dmgBySlot[i] / max });
     }
+    // 스킬 줄: 이름과 사용 횟수, 누적 피해
+    if (showSk) res.rows.push({ name: sk.def.name + ' x' + sk.uses, color: '#ffe9a8', str: String(Math.round(sd)), ratio: sd / max });
   };
 
   // 디버그 W키: 무기 8종의 Lv1과 Lv8을 하나씩 차례로 단독 장착한다
@@ -337,6 +371,7 @@
       else if (code === 'ArrowRight') ui.act('tab_kills');
     } else if (st === 'PLAYING') {
       if (code === 'Escape' || code === 'KeyP') g.setState('PAUSED');
+      else if (code === 'Space') LW.skill.request = true;
       else if (LW.params.debug) {
         if (code === 'KeyL') g.addXp(g.xpNeed - g.xp);
         else if (code === 'KeyT') g.time += 60;
@@ -380,8 +415,10 @@
       var type = inp.evType[i], id = inp.evId[i], x = inp.evX[i], y = inp.evY[i];
       if (type === 0) {
         if (nPress < 8) {
-          var bi0 = btnAt(x, y);
-          pressId[nPress] = id; pressBid[nPress] = bi0 >= 0 ? btns[bi0].id : ''; nPress++;
+          var bi0 = btnAt(x, y), bid0 = bi0 >= 0 ? btns[bi0].id : '';
+          // 스킬 버튼은 누르는 순간 발동 요청을 세운다. 뗄 때는 아무 버튼도 아닌 표시('-')로 남겨 다시 발동하지 않게 한다.
+          if (bid0 === 'skill' && g.state === 'PLAYING') { LW.skill.request = true; bid0 = '-'; }
+          pressId[nPress] = id; pressBid[nPress] = bid0; nPress++;
         }
       } else {
         var idx = -1;
@@ -515,6 +552,35 @@
     } else drawSpr(ctx, sp, b.x + b.w / 2, b.y + b.h / 2 - sp.h / 2 + 1, 1);
   }
 
+  // 스킬 버튼: 둥근 칸, 스킬 아이콘, 남은 쿨다운은 위에서 시계 방향으로 줄어드는 어두운 부채꼴과 남은 초(값이 바뀔 때만 문자를 다시 그린다)
+  var sprSkill = makeSpr();
+  function drawSkillBtn(ctx, b) {
+    var S = LW.skill, d = S.def, cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = S.cdT, ready = cd <= 0;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fillStyle = 'rgba(22,48,58,0.9)'; ctx.fill();
+    LW.drawIcon(ctx, S.icon, cx, cy, b.w * 0.74, '#ffe9a8', 2);
+    if (!ready) {
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r - 1, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, cd / d.cd));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill();
+      var sec = Math.ceil(cd);
+      if (spChg(sprSkill, sec)) setSpr(sprSkill, sec, sec < 1000 ? LW.numStr[sec] : String(sec), 22, '#ffffff');
+      drawSpr(ctx, sprSkill, cx, cy - sprSkill.h / 2 + 1, 1);
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU);
+    ctx.strokeStyle = ready ? '#ffd34d' : 'rgba(255,233,168,0.5)';
+    ctx.lineWidth = ready ? 3.5 : 2;
+    ctx.stroke();
+    if (ready) {
+      // 준비됐다는 표시: 바깥 고리가 천천히 숨 쉰다
+      ctx.globalAlpha = 0.25 + 0.25 * Math.sin(performance.now() / 220);
+      ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, TAU);
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawJoystick(ctx) {
     var j = LW.input.joy, v = LW.view;
     if (!j.active) return;
@@ -547,6 +613,8 @@
     lines.push('패시브' + (ps || ' 없음'));
     var st = LW.player.stats;
     lines.push('피해x' + st.might.toFixed(2) + ' 쿨x' + st.cooldown.toFixed(2) + ' 범위x' + st.area.toFixed(2) + ' 지속x' + st.duration.toFixed(2) + ' 속도x' + st.projSpeed.toFixed(2) + ' +' + st.amount);
+    var sk = LW.skill;
+    lines.push('스킬 ' + (sk.def ? sk.def.id + ' 쿨다운 ' + sk.cdT.toFixed(1) + '/' + sk.def.cd + '초  사용 ' + sk.uses + '  누적 ' + Math.round(g.dmgBySlot[LW.SKILL_SLOT]) + (LW.settings.skillAuto || LW.params.bot ? '  자동' : '') : '없음(noskill)'));
     lines.push('이동x' + LW.player.moveMul.toFixed(2) + ' HP ' + LW.player.maxHp + ' 재생 ' + LW.player.regen.toFixed(1) + ' 자석 ' + LW.player.magnet + ' 방어 ' + LW.player.armor);
     ctx.font = '10px monospace';
     curFont = '';
@@ -715,7 +783,7 @@
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, cx, ly + (res.best ? 54 : 28), 14, '#9fd0ff', 'center', 'normal');
     if (res.unlock) text(ctx, res.unlock, cx, v.portrait ? listY - 46 : ly + 28 + (res.best ? 26 : 0) + (LW.account.resultLine ? 26 : 0), 14, '#ffd34d');
     // 무기별 누적 피해
-    text(ctx, '무기별 누적 피해', listX + listW / 2, listY - 22, 14, '#ffe9a8');
+    text(ctx, '무기와 스킬 누적 피해', listX + listW / 2, listY - 22, 14, '#ffe9a8');
     for (i = 0; i < n; i++) {
       var r = res.rows[i], ry = listY + i * 30;
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -735,7 +803,7 @@
     if (st !== 'RESULT') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }
     if (st === 'PLAYING') {
       drawJoystick(ctx);
-      for (i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
+      for (i = 0; i < nBtn; i++) { if (btns[i].kind === 8) drawSkillBtn(ctx, btns[i]); else drawButton(ctx, btns[i], i); }
     } else if (st === 'LEVELUP') drawCards(ctx);
     else if (st === 'CHEST') drawChest(ctx);
     else if (st === 'PAUSED') {
@@ -1035,7 +1103,12 @@
       }
       // 칸(열)마다 모아서 그려 글꼴 전환을 줄인다
       for (i = first; i <= last; i++) text(ctx, rows[i].rank, cx + 30, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 13, '#ffe9a8', 'right');
-      for (i = first; i <= last; i++) text(ctx, rows[i].name, cx + 42, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 14, rows[i].mine ? '#ffd34d' : '#ffffff', 'left');
+      var ico, isz = A.charIconSize;
+      for (i = first; i <= last; i++) {
+        ico = A.charIcon(rows[i].char);
+        if (ico) ctx.drawImage(ico, cx + 36, top + i * ROW_H - rank.scroll + (ROW_H - 2 - isz) / 2);
+      }
+      for (i = first; i <= last; i++) text(ctx, rows[i].name, cx + (rows[i].char ? 62 : 42), top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 14, rows[i].mine ? '#ffd34d' : '#ffffff', 'left');
       for (i = first; i <= last; i++) text(ctx, rows[i].sub, cx + cw - 82, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 11, rows[i].dawn ? '#ffe9a8' : '#9fb2b8', 'right', 'normal');
       for (i = first; i <= last; i++) text(ctx, rows[i].val, cx + cw - 10, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 15, '#ffd34d', 'right');
       ctx.restore();
