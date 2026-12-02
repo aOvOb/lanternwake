@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Lanternwake 그림 미리보기</title>
+<style>
+body{margin:0;background:#0b1418;color:#c9d6da;font:12px sans-serif}
+canvas{display:block}
+pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
+</style>
+</head>
+<body>
+<canvas id="sheet"></canvas>
+<pre id="art-report"></pre>
+<pre id="art-png"></pre>
+<script>var LW = {};</script>
+<script src="../js/art/kit.js"></script>
+<script src="../js/art/icons.js"></script>
+<script src="../js/art/chars.js"></script>
+<script src="../js/art/enemies.js"></script>
+<script src="../js/art/fx.js"></script>
+<script>
+// 그림 미리보기와 경계, 채움 비율 검사(DESIGN-ART-CHARS.md A.2). 게임 코드는 불러오지 않는다.
+// 사용법: art-preview.html?sheet=icons|chars|enemies|fx
+(function () {
+  var sheet = (location.search.match(/[?&]sheet=(\w+)/) || [0, 'icons'])[1];
+  var ART = LW.ART, BG = '#12242b', PAD = 8, MAXW = 1200, MEASURE = 4, SLACK = 16;
+  var ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40 };
+
+  // 항목: { label, id, box: 그림 좌표의 허용 상자, scales: 그릴 배율 목록, draw(ctx), missing, icon }
+  var items = [], i, id;
+  function box(x0, y0, x1, y1) { return { x0: x0, y0: y0, x1: x1, y1: y1 }; }
+  function push(label, id, b, scales, draw, icon) {
+    items.push({ label: label, id: id, box: b, scales: scales, draw: draw, missing: !draw, icon: !!icon });
+  }
+  var reqIcons = ART.REQUIRED.icons, reqChars = ART.REQUIRED.chars, reqEnemies = ART.REQUIRED.enemies, reqFx = ART.REQUIRED.fx;
+  function mkChar(f, o) { return function (c) { f(c, o); }; }
+  function mkEnemy(f, r, fr) { return function (c) { f(c, r, fr); }; }
+  function mkFx(f, v) { return function (c) { f.draw(c, v); }; }
+
+  if (sheet === 'icons') {
+    for (i = 0; i < reqIcons.length; i++) {
+      id = reqIcons[i];
+      push(id, id, box(0, 0, 64, 64), [28 / 64, 44 / 64, 112 / 64], ART.icons[id], true);
+    }
+  } else if (sheet === 'chars') {
+    for (i = 0; i < reqChars.length; i++) {
+      id = reqChars[i];
+      var f = ART.chars[id];
+      for (var view = 0; view < 2; view++) for (var step = 0; step < 2; step++) for (var bl = 0; bl < 2; bl++) {
+        push(id + ' v' + view + ' s' + step + ' b' + bl, id, box(-20, -28, 20, 24), [1, 4],
+          f ? mkChar(f, { view: view, step: step, blink: bl }) : null);
+      }
+    }
+  } else if (sheet === 'enemies') {
+    for (i = 0; i < reqEnemies.length; i++) {
+      id = reqEnemies[i];
+      var ef = ART.enemies[id], r = ENEMY_R[id], hh = r * 1.5 + 4;
+      for (var fr = 0; fr < 2; fr++) {
+        push(id + ' f' + fr, id, box(-hh, -hh, hh, hh), [1, r > 20 ? 2 : 4], ef ? mkEnemy(ef, r, fr) : null);
+      }
+    }
+  } else if (sheet === 'fx') {
+    for (i = 0; i < reqFx.length; i++) {
+      var spec = reqFx[i], xf = ART.fx[spec.id];
+      var big = Math.max(1, Math.min(4, Math.floor(256 / Math.max(spec.w, spec.h))));
+      for (var v = 0; v < spec.n; v++) {
+        push(spec.id + ' v' + v, spec.id, box(-spec.w / 2, -spec.h / 2, spec.w / 2, spec.h / 2), big > 1 ? [1, big] : [1],
+          xf && xf.draw ? mkFx(xf, v) : null);
+      }
+    }
+  }
+
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  // 알파 경계 상자와 채움 비율을 잰다. 허용 상자보다 SLACK 단위 넓게 그려 넘침을 잡는다.
+  function measure(it) {
+    var b = it.box, w = (b.x1 - b.x0) + SLACK * 2, h = (b.y1 - b.y0) + SLACK * 2;
+    var c = document.createElement('canvas');
+    c.width = Math.ceil(w * MEASURE); c.height = Math.ceil(h * MEASURE);
+    var cx = c.getContext('2d');
+    cx.scale(MEASURE, MEASURE);
+    cx.translate(SLACK - b.x0, SLACK - b.y0);
+    cx.save();
+    it.draw(cx);
+    cx.restore();
+    var d = cx.getImageData(0, 0, c.width, c.height).data;
+    var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9, cnt = 0, x, y;
+    for (y = 0; y < c.height; y++) for (x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] < 25) continue;
+      cnt++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    if (!cnt) return { empty: true };
+    var ox = SLACK - b.x0, oy = SLACK - b.y0;
+    var area = (b.x1 - b.x0) * (b.y1 - b.y0);
+    return {
+      x0: round2(minX / MEASURE - ox), y0: round2(minY / MEASURE - oy),
+      x1: round2((maxX + 1) / MEASURE - ox), y1: round2((maxY + 1) / MEASURE - oy),
+      fill: round2(cnt / (MEASURE * MEASURE) / area)
+    };
+  }
+
+  var report = { sheet: sheet, items: [], missing: [], failures: 0 };
+  var seenMissing = {};
+  for (i = 0; i < items.length; i++) {
+    var it = items[i], rec = { label: it.label, id: it.id, fail: [] };
+    if (it.missing) {
+      rec.missing = true; rec.fail.push('등록 없음');
+      if (!seenMissing[it.id]) { seenMissing[it.id] = 1; report.missing.push(it.id); }
+    } else {
+      try {
+        var m = measure(it), b = it.box;
+        if (m.empty) rec.fail.push('빈 그림');
+        else {
+          rec.bbox = [m.x0, m.y0, m.x1, m.y1]; rec.fill = m.fill;
+          var lx = b.x0, hx = b.x1, ly = b.y0, hy = b.y1;
+          if (it.icon) { lx += 4; hx -= 4; ly += 4; hy -= 4; }      // 아이콘은 가장자리 여백 4
+          if (m.x0 < lx - 0.01 || m.y0 < ly - 0.01 || m.x1 > hx + 0.01 || m.y1 > hy + 0.01) rec.fail.push('경계 초과');
+          if (it.icon && (m.fill < 0.35 || m.fill > 0.8)) rec.fail.push('채움 비율 ' + m.fill + ' (35~80% 밖)');
+        }
+      } catch (e) { rec.fail.push('예외 ' + e.message); }
+    }
+    if (rec.fail.length) report.failures++;
+    report.items.push(rec);
+  }
+
+  // 시트 배치: 항목마다 배율별 칸을 가로로 나열하고, 폭이 넘치면 줄을 바꾼다
+  function cellSize(it) {
+    var b = it.box, w = PAD, h = 0, s;
+    for (s = 0; s < it.scales.length; s++) {
+      w += (b.x1 - b.x0) * it.scales[s] + PAD;
+      h = Math.max(h, (b.y1 - b.y0) * it.scales[s]);
+    }
+    return { w: w, h: h + 14 + PAD };
+  }
+  var pos = [], cx0 = 0, cy0 = 0, rowH = 0, totalW = 0;
+  for (i = 0; i < items.length; i++) {
+    var cs = cellSize(items[i]);
+    if (cx0 + cs.w > MAXW && cx0 > 0) { cx0 = 0; cy0 += rowH; rowH = 0; }
+    pos.push({ x: cx0, y: cy0 });
+    cx0 += cs.w;
+    if (cs.h > rowH) rowH = cs.h;
+    if (cx0 > totalW) totalW = cx0;
+  }
+  var cv = document.getElementById('sheet');
+  cv.width = Math.max(1, Math.ceil(totalW));
+  cv.height = Math.max(1, Math.ceil(cy0 + rowH));
+  var ctx = cv.getContext('2d');
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.font = '10px sans-serif';
+  ctx.textBaseline = 'top';
+  for (i = 0; i < items.length; i++) {
+    var t = items[i], p = pos[i], bb = t.box, px = p.x + PAD, rec2 = report.items[i];
+    ctx.fillStyle = rec2.fail.length ? '#ff8a8a' : '#c9d6da';
+    ctx.fillText(t.label + (rec2.fail.length ? ' [' + rec2.fail.join(', ') + ']' : ''), p.x + PAD, p.y + 2);
+    for (var s = 0; s < t.scales.length; s++) {
+      var sc = t.scales[s], cw = (bb.x1 - bb.x0) * sc, ch = (bb.y1 - bb.y0) * sc, py = p.y + 14;
+      ctx.fillStyle = '#0b1418';
+      ctx.fillRect(px, py, cw, ch);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.strokeRect(px + 0.5, py + 0.5, cw - 1, ch - 1);
+      if (t.draw) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px, py, cw, ch);
+        ctx.clip();
+        ctx.translate(px - bb.x0 * sc, py - bb.y0 * sc);
+        ctx.scale(sc, sc);
+        try { ctx.save(); t.draw(ctx); ctx.restore(); } catch (e) { /* 예외는 보고서에 이미 있다 */ }
+        ctx.restore();
+      }
+      px += cw + PAD;
+    }
+  }
+
+  document.getElementById('art-report').textContent = JSON.stringify(report);
+  document.getElementById('art-png').textContent = cv.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+})();
+</script>
+</body>
+</html>
