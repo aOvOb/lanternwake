@@ -100,6 +100,7 @@ window.LW = window.LW || {};
   LW.JOY = { R: 56, dead: 8, knob: 22 };
 
   LW.INVULN = 0.4;
+  LW.CHAR_DRAW_SCALE = 1.25;    // 플레이어 그림만 이만큼 키워 그린다(판정 반경 12는 그대로)
   LW.OVERLAY_LOCK = 0.4;
   LW.KB_SCALE = 30;
   LW.WEAPON_SLOTS = 6;

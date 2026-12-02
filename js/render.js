@@ -398,7 +398,9 @@
   }
 
   // 플레이어: 오른쪽 보기 2프레임, 왼쪽 보기 2프레임
-  var OWL_W = 44, OWL_H = 56, OWL_OX = 22, OWL_OY = 30;
+  // 그림을 CHAR_DRAW_SCALE배로 그리므로 캐시 상자와 원점도 그만큼 키운다(원래 44x56, 원점 22,30)
+  var CS = LW.CHAR_DRAW_SCALE;
+  var OWL_W = Math.ceil(44 * CS), OWL_H = Math.ceil(56 * CS), OWL_OX = Math.ceil(22 * CS), OWL_OY = Math.ceil(30 * CS);
   function buildOwlSprites() {
     var ppu = R.ppu;
     R.owl.length = 0;
@@ -406,7 +408,7 @@
       for (var b = 0; b < 2; b++) {
         var c = makeCanvas(OWL_W * ppu, OWL_H * ppu);
         var cx = c.getContext('2d');
-        LW.drawOwl(cx, OWL_OX * ppu, OWL_OY * ppu, ppu, { facing: fi ? -1 : 1, bob: b ? -1 : 0, step: b, flame: -1 });
+        LW.drawOwl(cx, OWL_OX * ppu, OWL_OY * ppu, ppu * CS, { facing: fi ? -1 : 1, bob: b ? -1 : 0, step: b, flame: -1 });
         R.owl.push(c);
       }
     }
@@ -637,7 +639,7 @@
     var f = 1 + 0.08 * Math.sin(now * 13 + Math.sin(now * 4.3) * 2.5);   // 불꽃 크기 +-8%
     var dir = P.facing >= 0 ? 1 : -1;
     var lan = LW.owlLantern(dir);
-    var lx = P.x + lan.x, ly = P.y + lan.y;
+    var lx = P.x + lan.x * CS, ly = P.y + lan.y * CS;      // 그림이 CS배로 그려지므로 등불 위치도 같이 키운다
 
     // 빛 번짐
     ctx.globalCompositeOperation = 'lighter';
@@ -651,7 +653,7 @@
     if (sInv) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.55 + 0.25 * Math.sin(now * 20);
-      ctx.drawImage(R.glow, P.x - 36, P.y - 36, 72, 72);
+      ctx.drawImage(R.glow, P.x - 36 * CS, P.y - 36 * CS, 72 * CS, 72 * CS);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -662,17 +664,17 @@
       ctx.drawImage(spr, P.x - OWL_OX, P.y - OWL_OY, spr.width / R.ppu, spr.height / R.ppu);
       if (!owlLanternArt()) {
         ctx.fillStyle = '#ffe08a';
-        ctx.fillRect(lx - 2.2, ly - 2.4, 4.4, 5.2);
+        ctx.fillRect(lx - 2.2 * CS, ly - 2.4 * CS, 4.4 * CS, 5.2 * CS);
       }
-      LW.drawFlame(ctx, lx, ly + 0.4, 6.2 * f);
+      LW.drawFlame(ctx, lx, ly + 0.4 * CS, 6.2 * f * CS);
     }
-    // HP 바
-    var bw = 28;
+    // HP 바(그림이 커진 만큼 위로 올린다)
+    var bw = 28, by = P.y - 27 * CS;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(P.x - bw / 2, P.y - 27, bw, 4);
+    ctx.fillRect(P.x - bw / 2, by, bw, 4);
     ctx.fillStyle = '#5be37d';
     var ratio = P.hp > 0 ? P.hp / P.maxHp : 0;
-    ctx.fillRect(P.x - bw / 2, P.y - 27, bw * ratio, 4);
+    ctx.fillRect(P.x - bw / 2, by, bw * ratio, 4);
   }
 
   // 가시 원반: 회전하는 가시 원
