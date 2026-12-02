@@ -360,4 +360,212 @@
     ctx.stroke();
     circle(ctx, p.frostLight, 0, 0, 1.05);
   });
+
+  // 단위원의 빛을 필요한 폭과 높이로 늘린다.
+  function softEllipse(ctx, x, y, rx, ry, stops) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(rx, ry);
+    circle(ctx, glow(ctx, 1, stops), 0, 0, 1);
+    ctx.restore();
+  }
+
+  function linearLight(ctx, x0, y0, x1, y1, stops) {
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (var i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
+    return g;
+  }
+
+  register('glow', 64, 64, 6, function (ctx, v) {
+    var color = [p.amber, p.flame, p.frost, p.mire, p.leaf, p.enemyEye][v];
+    var core = [p.flame, p.flameCore, p.frostLight, p.mire, p.leaf, p.enemyEye][v];
+    circle(ctx, glow(ctx, 32, [0, core, 0.22, color + 'df', 0.55, color + '63',
+      0.81, color + '16', 0.98, color + '00', 1, color + '00']), 0, 0, 32);
+  });
+
+  register('flare', 64, 64, 3, function (ctx, v) {
+    var color = [p.flameCore, p.frostLight, p.flame][v];
+    var beam = [0, color + 'fa', 0.24, color + 'b8', 0.62, color + '38', 1, color + '00'];
+    softEllipse(ctx, 0, 0, 30, 2.6, beam);
+    softEllipse(ctx, 0, 0, 2.6, 30, beam);
+    circle(ctx, glow(ctx, 6, [0, color, 0.37, color + 'e0', 1, color + '00']), 0, 0, 6);
+  });
+
+  register('ring', 128, 128, 4, function (ctx, v) {
+    var color = [p.flameCore, p.frost, p.mire, p.enemyEye][v];
+    circle(ctx, glow(ctx, 60, [0, color + '00', 0.80, color + '00', 0.89, color + '28',
+      0.94, color + 'dc', 0.97, color + 'a0', 1, color + '00']), 0, 0, 60);
+  });
+
+  register('ring_soft', 128, 128, 2, function (ctx, v) {
+    var color = v ? p.frost : p.flame;
+    circle(ctx, glow(ctx, 60, [0, color + '00', 46 / 60, color + '00',
+      0.85, color + '40', 0.91, color + '78', 0.96, color + '39', 1, color + '00']), 0, 0, 60);
+  });
+
+  register('streak', 48, 12, 4, function (ctx, v) {
+    var color = [p.amber, p.flame, p.thorn, p.frostLight][v];
+    var core = [p.flame, p.flameCore, p.leaf, p.frostLight][v];
+    var tail = linearLight(ctx, -22, 0, 18, 0, [0, color + '00', 0.45, color + '38',
+      0.79, color + 'b0', 1, color + '00']);
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.quadraticCurveTo(8, -0.9, 15, -3);
+    ctx.quadraticCurveTo(19, 0, 15, 3);
+    ctx.quadraticCurveTo(8, 0.9, -22, 0);
+    ctx.closePath();
+    paint(ctx, tail);
+    softEllipse(ctx, 18, 0, 5, 4.7, [0, core, 0.38, color + 'eb', 1, color + '00']);
+  });
+
+  register('mote', 8, 8, 6, function (ctx, v) {
+    var color = [p.flameCore, p.amber, p.frostLight, p.mire, p.leaf, p.ash][v];
+    var core = v === 5 ? p.cream : color;
+    circle(ctx, glow(ctx, 3.6, [0, core, 0.34, core + 'e9', 0.65, color + '68',
+      1, color + '00']), 0, 0, 3.6);
+  });
+
+  register('shard', 10, 10, 4, function (ctx, v) {
+    var colors = [
+      [p.frost, p.night2, p.frostLight],
+      [p.ash, p.iron, p.ironLight],
+      [p.flame, p.brass, p.flameCore],
+      [p.shade2, p.shade1, p.mire]
+    ][v];
+    polygon(ctx, colors[0], [-3.8, -1.2, 1.5, -4.2, 4, -0.7, 0.7, 4.2, -3, 2.1], 0.8);
+    polygon(ctx, colors[1], [3.6, -0.7, 0.6, 3.8, -1, 1, 0.3, -1.2]);
+    polygon(ctx, colors[2], [-3.2, -1.1, 1.4, -3.8, 0.3, -1.2, -1, 1]);
+  });
+
+  register('petal', 10, 8, 3, function (ctx, v) {
+    var colors = [
+      [p.leaf, p.leafDark, p.thorn],
+      [p.amber, p.emberDeep, p.flame],
+      [p.thorn, p.leafDark, p.leaf]
+    ][v];
+    var tipY = [-2.6, -1.6, -3.1][v];
+    ctx.beginPath();
+    ctx.moveTo(-4.1, 1.7);
+    ctx.quadraticCurveTo(-2.7, -2.9, 4.2, tipY);
+    ctx.quadraticCurveTo(v === 2 ? 0.6 : 3.2, 4.5, -4.1, 1.7);
+    ctx.closePath();
+    paint(ctx, colors[0], 0.8);
+    polygon(ctx, colors[1], [-3.4, 1.6, 1, 0.15, 0.2, 2.2, -1.9, 2.1]);
+    polygon(ctx, colors[2], [-3, 1, -1.4, -0.9, 3, tipY + 0.5, 0.3, -0.2]);
+  });
+
+  register('star', 12, 12, 3, function (ctx, v) {
+    var color = [p.flame, p.frostLight, p.frost][v];
+    var core = [p.flameCore, p.frostLight, p.frostLight][v];
+    star(ctx, glow(ctx, 5.5, [0, core, 0.28, color, 0.69, color + 'aa',
+      1, color + '00']), 5.5, 2.1, 4);
+  });
+
+  register('puff', 32, 32, 3, function (ctx, v) {
+    var color = [p.ash, p.brown, p.mireDark][v];
+    var light = [p.ironLight, p.brown, p.mire][v];
+    var lobes = [0, light + 'a0', 0.42, color + '82', 0.73, color + '3c', 1, color + '00'];
+    softEllipse(ctx, -6, 1, 9, 8, lobes);
+    softEllipse(ctx, -1, -4, 10, 11, lobes);
+    softEllipse(ctx, 6, 1, 9, 9, lobes);
+    softEllipse(ctx, 0, 5, 11, 9, lobes);
+  });
+
+  register('spark_bit', 12, 4, 2, function (ctx, v) {
+    var color = v ? p.flameCore : p.bolt;
+    softEllipse(ctx, 0, 0, 5.7, 1.75, [0, color, 0.48, color + 'eb',
+      0.76, color + '81', 1, color + '00']);
+  });
+
+  // 같은 색의 빛살을 한 경로로 모아 채운다.
+  function fanRays(ctx, color, start, step) {
+    ctx.beginPath();
+    for (var i = start; i < 12; i += step) {
+      var a = i * tau / 12, x = Math.cos(a), y = Math.sin(a);
+      var width = i % 2 ? 3.3 : 5.5;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(x * 27 - y * width, y * 27 + x * width);
+      ctx.lineTo(x * 62, y * 62);
+      ctx.lineTo(x * 27 + y * width, y * 27 - x * width);
+      ctx.closePath();
+    }
+    paint(ctx, glow(ctx, 62, [0, color + 'fb', 0.34, color + 'd0',
+      0.68, color + '70', 1, color + '00']));
+  }
+
+  register('ray_fan', 128, 128, 2, function (ctx, v) {
+    fanRays(ctx, p.flame, 0, v ? 2 : 1);
+    if (v) fanRays(ctx, p.mire, 1, 2);
+  });
+
+  register('pillar', 32, 128, 2, function (ctx, v) {
+    var color = v ? p.mire : p.flame;
+    var core = v ? p.mire : p.flameCore;
+    ctx.save();
+    ctx.scale(14, 64);
+    // 아래쪽에 밝은 핵을 두고, 위쪽으로 길게 흐려지게 한다.
+    var g = ctx.createRadialGradient(0, 0.7, 0, 0, 0, 1);
+    g.addColorStop(0, core);
+    g.addColorStop(0.19, color + 'e8');
+    g.addColorStop(0.52, color + '79');
+    g.addColorStop(0.86, color + '12');
+    g.addColorStop(0.97, color + '00');
+    g.addColorStop(1, color + '00');
+    circle(ctx, g, 0, 0, 1);
+    ctx.restore();
+  });
+
+  register('wing_arc', 128, 96, 1, function (ctx) {
+    var frost = glow(ctx, 61, [0, p.frost + '00', 0.25, p.frost + '22',
+      0.61, p.frost + 'd9', 0.80, p.frostLight + 'c0', 1, p.frost + '00']);
+    ctx.beginPath();
+    ctx.moveTo(-32, 35);
+    ctx.bezierCurveTo(11, 41, 48, -6, 52, -44);
+    ctx.bezierCurveTo(65, -22, 58, 29, 15, 41);
+    ctx.quadraticCurveTo(-10, 47, -32, 35);
+    ctx.closePath();
+    paint(ctx, frost);
+
+    var feather = linearLight(ctx, -24, 36, 43, -36, [0, p.frostLight + '00',
+      0.38, p.frostLight + 'c9', 0.65, p.frostLight + 'ed', 1, p.frostLight + '00']);
+    ctx.beginPath();
+    for (var i = 0; i < 4; i++) {
+      ctx.moveTo(-20 + i * 7, 33 - i * 2);
+      ctx.quadraticCurveTo(1 + i * 9, 20 - i * 5, 9 + i * 11, 1 - i * 13);
+      ctx.quadraticCurveTo(17 + i * 10, 21 - i * 6, -20 + i * 7, 33 - i * 2);
+      ctx.closePath();
+    }
+    paint(ctx, feather);
+  });
+
+  register('drop', 8, 10, 2, function (ctx, v) {
+    var colors = v ? [p.flame, p.brass, p.flameCore] : [p.mire, p.mireDark, p.frostLight];
+    ctx.beginPath();
+    ctx.moveTo(0.5, -4.2);
+    ctx.bezierCurveTo(0.8, -2.5, 3.3, -0.3, 3.3, 1.2);
+    ctx.bezierCurveTo(3.3, 5.2, -3.3, 5.2, -3.3, 1.2);
+    ctx.quadraticCurveTo(-3.3, -0.3, 0.5, -4.2);
+    ctx.closePath();
+    paint(ctx, colors[0], 0.8);
+    ctx.beginPath();
+    ctx.moveTo(1.1, -1.3);
+    ctx.bezierCurveTo(4.3, 1.8, 2.1, 4.2, -0.7, 3.6);
+    ctx.quadraticCurveTo(1.7, 2.3, 1.1, -1.3);
+    ctx.closePath();
+    paint(ctx, colors[1]);
+    polygon(ctx, colors[2], [-2.2, 0.9, -0.3, -1.6, -0.9, 0.7, -1.9, 1.6]);
+  });
+
+  register('slash', 48, 16, 2, function (ctx, v) {
+    var color = v ? p.frost : p.flameCore;
+    var core = v ? p.frostLight : p.flameCore;
+    var edge = linearLight(ctx, -23, 0, 23, 0, [0, color + '00',
+      0.3, color + 'a0', 0.62, core, 0.86, color + 'b0', 1, color + '00']);
+    ctx.beginPath();
+    ctx.moveTo(-23, 5.5);
+    ctx.quadraticCurveTo(-5, -5, 23, -5.5);
+    ctx.quadraticCurveTo(-4, -1, -23, 5.5);
+    ctx.closePath();
+    paint(ctx, edge);
+  });
 })();
