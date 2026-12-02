@@ -202,6 +202,32 @@ class DbTest(unittest.TestCase):
             finally:
                 app.close()
 
+    def test_v2_to_v3_clears_best_and_new_runs_stack_again(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            self.make_v2_db(d)
+            con = sqlite3.connect(d + "/game.db")
+            con.execute("INSERT INTO runs(id, user_id, client_run_id, ver, time_ms, kills, level, won, full_dawn,"
+                        " elites, bosses, detail, status, submitted_at) VALUES(1,1,'old','1.0.3',900000,4121,52,1,0,0,0,'{}','ranked',1)")
+            for board, v1, v2 in (("time", 900000, 4121), ("kills", 4121, -900000)):
+                con.execute("INSERT INTO best(user_id, board, run_id, v1, v2, achieved_at) VALUES(1,?,1,?,?,1)", (board, v1, v2))
+            con.commit()
+            con.close()
+            app = game_api.App(game_api.Config(data=d, client_id="x"))
+            try:
+                with app.db.read() as c:
+                    self.assertEqual(c.execute("SELECT COUNT(*) FROM best").fetchone()[0], 0)
+                    self.assertEqual(c.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1)   # 판 원본은 남는다
+                # 1.1.0 판(상한 600000ms)이 옛 900000 기록에 막히지 않고 쌓인다
+                with app.db.tx() as c:
+                    c.execute("INSERT INTO runs(id, user_id, client_run_id, ver, time_ms, kills, level, won, full_dawn,"
+                              " elites, bosses, detail, status, submitted_at) VALUES(2,1,'new','1.1.0',600000,2747,40,1,0,0,0,'{}','ranked',2)")
+                    game_api.update_best(c, 1, 2, 600000, 2747, 2)
+                with app.db.read() as c:
+                    rows = [tuple(r) for r in c.execute("SELECT board, run_id, v1, v2 FROM best ORDER BY board")]
+                self.assertEqual(rows, [("kills", 2, 2747, -600000), ("time", 2, 600000, 2747)])
+            finally:
+                app.close()
+
     def test_failed_v3_migration_rolls_back(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             self.make_v2_db(d)

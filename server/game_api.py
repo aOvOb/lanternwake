@@ -199,11 +199,15 @@ SCHEMA_V2 = "ALTER TABLE runs ADD COLUMN char TEXT NOT NULL DEFAULT 'oren';"
 
 # 10분 판 전환(DESIGN-110-TIME-FX.md T.5). 원본을 v1_ 열에 남기고 시간과 처치를 2/3로 바꾼다.
 # 값 복구: UPDATE records SET best_time_ms=v1_best_time_ms, best_kills=v1_best_kills;
+# best(순위표)는 비운다. 옛 15분 기록(900000ms)이 남으면 새 판(상한 600000ms)이 넘지 못한다.
+# 1.1.0부터 minRankedVersion이 1.1.0이라 옛 판은 어차피 순위 밖이고, 새 판은 제출될 때 다시 쌓인다.
+# runs 원본은 그대로라 rebuild-best로 언제든 다시 만들 수 있다.
 SCHEMA_V3 = """
 ALTER TABLE records ADD COLUMN v1_best_time_ms INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE records ADD COLUMN v1_best_kills INTEGER NOT NULL DEFAULT 0;
 UPDATE records SET v1_best_time_ms=best_time_ms, v1_best_kills=best_kills,
   best_time_ms=best_time_ms*2/3, best_kills=best_kills*2/3;
+DELETE FROM best;
 """
 
 MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
@@ -1471,19 +1475,28 @@ IMPORT_CAPS = {"bestKills": 1000000, "bestLevel": 200, "wins": 1000000, "runs": 
 
 @route("POST", "/api/me/import", login="required")
 def h_import(app, req):
-    rec = req.json().get("records")
+    body = req.json()
+    rec = body.get("records")
     if not isinstance(rec, dict):
         raise ApiError(400, "bad_request")
+    # 클라이언트 버전. 없거나 minRankedVersion 미만이면 옛 15분 판 기록이라 시간과 처치를 2/3로 바꿔 합친다(DESIGN-110-TIME-FX.md T.5).
+    cver = parse_version(body.get("ver"))
+    old_scale = cver is None or cver < app.bounds.min_ranked
     vals = {}
     for key, cap in IMPORT_CAPS.items():
         v = rec.get(key, 0)
         if not is_int(v) or v < 0:
             raise ApiError(400, "bad_request")
+        if key == "bestKills" and old_scale:
+            v = v * 2 // 3
         vals[key] = min(v, cap)
     bt = rec.get("bestTime", 0)
     if not is_number(bt) or bt < 0 or bt != bt or bt == float("inf"):
         raise ApiError(400, "bad_request")
-    vals["bestTimeMs"] = min(int(round(bt * 1000)), app.bounds.win_ms)
+    bt_ms = int(round(bt * 1000))
+    if old_scale:
+        bt_ms = bt_ms * 2 // 3
+    vals["bestTimeMs"] = min(bt_ms, app.bounds.win_ms)
     uid = req.user["id"]
     with app.db.tx() as c:
         if c.execute("SELECT imported FROM users WHERE id=?", (uid,)).fetchone()["imported"]:
