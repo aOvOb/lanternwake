@@ -86,6 +86,11 @@ async function main() {
   const port = srv.address().port;
   const tasks = [];
   for (const m of modes) for (const s of opt.seeds) tasks.push(() => runOne(port, m, s, opt.secs, opt.query));
+  // 헤드리스 Chrome은 노트북 메모리를 많이 먹는다. 동시 실행은 최대 5개로 막는다(2026-12-03, 노트북이 멈춰 재부팅함).
+  // 이 도구를 여러 개 동시에 돌리면 합이 5를 넘으니, 측정은 한 번에 하나씩 돌린다.
+  const MAX_JOBS = 5;
+  if (!(opt.jobs >= 1)) opt.jobs = 1;
+  if (opt.jobs > MAX_JOBS) { console.error('--jobs ' + opt.jobs + '는 너무 많아 ' + MAX_JOBS + '로 줄입니다.'); opt.jobs = MAX_JOBS; }
   const res = await pool(tasks, opt.jobs);
   srv.close();
 
