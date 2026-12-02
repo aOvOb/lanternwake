@@ -334,6 +334,9 @@ if [ "$FULL" = 1 ]; then
       echo "경고: systemctl이 없어 백업을 실행하지 못했습니다." >&2
       BACKUP_WARN=1
     fi
+  elif grep -qs 'game-data/pepper' "$PREFIX/usr/local/sbin/owl-backup"; then
+    # 공개 릴리스 묶음에는 owl-backup(비공개 레포 내용)을 넣지 않는다. 서버에 게임 백업이 든 판이 이미 있으면 그대로 쓴다.
+    echo "묶음에 owl-backup이 없어 서버에 있는 것을 그대로 씁니다(게임 백업 포함)."
   else
     echo "경고: 묶음에 owl-backup이 없어 게임 백업이 설치되지 않았습니다. OwL-server 레포를 찾아 deploy.sh를 다시 돌리세요." >&2
     BACKUP_WARN=1
