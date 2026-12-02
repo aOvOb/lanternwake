@@ -48,7 +48,9 @@ window.LW = window.LW || {};
     guestRec: q.get('guestrec') === '1',
     // 밸런스 점검: bot=1 휴리스틱 봇, bot=naive 불씨 화살만 유지하는 무강화 봇, seed=N 난수 시드(자동 검사에서만, 기본 12345)
     bot: q.get('bot') === '1' ? '1' : (q.get('bot') === 'naive' ? 'naive' : ''),
-    seed: Math.floor(Number(q.get('seed'))) || 12345
+    seed: Math.floor(Number(q.get('seed'))) || 12345,
+    // char=id: 시작 캐릭터를 강제한다(자동 검사에서만 듣고 해금을 건너뛴다)
+    char: q.get('char') || ''
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).

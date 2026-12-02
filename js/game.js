@@ -1,12 +1,12 @@
 // 상태 기계와 루프
-// 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING(둘 다 TITLE 에서만 들어가고 "뒤로"로 TITLE 에 돌아온다)
+// 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING, SELECT(셋 다 TITLE 에서만 들어가고 "뒤로"로 TITLE 에 돌아온다)
 (function () {
   var DT = LW.DT;
   var g = LW.game = {
     state: 'TITLE',
     time: 0, kills: 0, level: 1, xp: 0, xpNeed: LW.xpReq(1), pending: 0,
     weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS),
-    god: false, won: false,
+    god: false, won: false, unlockMask: 0,
     mapStats: { candleSpawned: 0, candleBroken: 0, candleMax: 0, oil: 0, bell: 0, light: 0, purified: 0 },
     toastText: '', toastT: 0, flashT: 0,
     full: false, lastBossKilled: false,
@@ -34,7 +34,7 @@
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
     LW.platform.wakeLock(s === 'PLAYING' || s === 'LEVELUP' || s === 'CHEST');
-    if (s === 'PAUSED' || s === 'RESULT' || s === 'TITLE' || s === 'SETTINGS' || s === 'ACCOUNT' || s === 'RANKING') LW.input.onOverlayOpen();
+    if (s === 'PAUSED' || s === 'RESULT' || s === 'TITLE' || s === 'SETTINGS' || s === 'ACCOUNT' || s === 'RANKING' || s === 'SELECT') LW.input.onOverlayOpen();
     LW.ui.onState(s);
     if (s === 'PLAYING') LW.audio.resume();       // 일시정지를 풀면 오디오도 다시 연다
   };
@@ -45,6 +45,7 @@
     g.won = false;
     g.god = LW.params.stress || LW.params.god;
     g.dmgBySlot.fill(0);
+    g.unlockMask = LW.charUnlockMask();
     g.passives = [];
     g.chestN = 0; g.chestB = 0; g.chestsOpened = 0;
     g.bossesSeen = []; g.bannerT = 0; g.bossKilled = 0;
@@ -61,7 +62,7 @@
     LW.quality.reset();
     LW.platform.resize();
     LW.spawner.reset();
-    g.weapons = [LW.makeWeapon('ember', 0)];
+    g.weapons = [LW.makeWeapon(LW.curChar().weapon, 0)];
     perf.maxEnemies = 0; perf.maxNormal = 0; perf.maxAreas = 0;
     LW.account.onRunStart();
     last = performance.now(); acc = 0;

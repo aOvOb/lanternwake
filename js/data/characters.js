@@ -1,0 +1,90 @@
+// 등불지기(캐릭터) 4명. 브라우저 전용 API를 쓰지 않아 Node에서도 읽을 수 있다(함수는 부를 때만 LW.params, LW.records를 본다).
+// base: 기본 능력치. maxHp 최대 HP, speed 이동 속도, magnet 보석 흡수 거리, might 피해 배율.
+// skill: 특수 스킬 수치(B.3). 동작은 C2에서 구현한다. 조정은 이 파일에서만 한다.
+//   cd 쿨다운(초), dmg 피해 = (dmgBase + dmgPerLv x 레벨) x might, auto 자동 사용 조건
+//   (radius 안의 적이 count마리 이상, hpBelow가 있으면 HP 비율이 그 값 미만일 때).
+//   스킬 아이콘 id는 'skill_' + 캐릭터 id 이다.
+// unlock: 해금 조건. 적힌 항목 중 하나라도 만족하면 열린다(bestTime 초, wins 승리 수, runs 판 수). 없으면 처음부터.
+(function () {
+  LW.CHARACTERS = [
+    {
+      id: 'oren', name: '오렌', species: '수리부엉이', weapon: 'ember',
+      base: { maxHp: 100, speed: 150, magnet: 60, might: 1 },
+      skill: {
+        id: 'dawnflash', name: '새벽 섬광', cd: 40,
+        radius: 160, dmgBase: 40, dmgPerLv: 4, kb: 14, clearBullets: true, invuln: 1,
+        auto: { hpBelow: 0.5, radius: 100, count: 6 }
+      },
+      unlock: null, cond: ''
+    },
+    {
+      id: 'hanui', name: '하늬', species: '흰올빼미', weapon: 'scythe',
+      base: { maxHp: 120, speed: 140, magnet: 60, might: 1 },
+      skill: {
+        id: 'snowwing', name: '눈보라 날갯짓', cd: 50,
+        freeze: 3, freezeElite: 1.5, dmgBase: 10, dmgPerLv: 2, bossSlow: 0.5, bossSlowDur: 3,
+        auto: { radius: 120, count: 10 }
+      },
+      unlock: { bestTime: 300 }, cond: '5분 생존'
+    },
+    {
+      id: 'sol', name: '솔', species: '소쩍새', weapon: 'seed',
+      base: { maxHp: 80, speed: 165, magnet: 80, might: 1 },
+      skill: {
+        id: 'featherdash', name: '깃털 질주', cd: 10,
+        dashDur: 0.3, dashSpeed: 380, invulnAfter: 0.2, dmgBase: 20, dmgPerLv: 3, kb: 8,
+        auto: { radius: 60, count: 4 }
+      },
+      unlock: { bestTime: 600 }, cond: '10분 생존'
+    },
+    {
+      id: 'miru', name: '미루', species: '가면올빼미', weapon: 'bell',
+      base: { maxHp: 90, speed: 150, magnet: 60, might: 1.1 },
+      skill: {
+        id: 'beaconplant', name: '등불 심기', cd: 35,
+        dur: 8, radius: 100, tick: 0.5, dmgBase: 8, dmgPerLv: 1.5, slow: 0.4,
+        auto: { radius: 100, count: 8 }
+      },
+      unlock: { wins: 1, runs: 20 }, cond: '완주 1회 또는 20판'
+    }
+  ];
+
+  var byId = LW.CHAR_BY_ID = Object.create(null), i;
+  for (i = 0; i < LW.CHARACTERS.length; i++) byId[LW.CHARACTERS[i].id] = LW.CHARACTERS[i];
+
+  // 자동 검사(autotest)에서만 char=id 매개변수를 듣는다. 그 캐릭터는 해금을 건너뛴다.
+  function forcedId() {
+    var P = LW.params;
+    return P && P.autotest > 0 && P.char && byId[P.char] ? P.char : '';
+  }
+
+  // 해금 여부. 로컬 기록과 계정 기록 사본 중 큰 값으로 계산하고 저장하지 않는다.
+  LW.charUnlocked = function (id) {
+    var c = byId[id];
+    if (!c) return false;
+    var u = c.unlock;
+    if (!u || forcedId() === id) return true;
+    var r = LW.records, a = LW.account && LW.account.records ? LW.account.records() : null;
+    var t = r.bestTime, w = r.wins, n = r.runs;
+    if (a) {
+      if (a.bestTimeMs / 1000 > t) t = a.bestTimeMs / 1000;
+      if (a.wins > w) w = a.wins;
+      if (a.runs > n) n = a.runs;
+    }
+    return (u.bestTime > 0 && t >= u.bestTime) || (u.wins > 0 && w >= u.wins) || (u.runs > 0 && n >= u.runs);
+  };
+
+  // 열린 캐릭터의 비트 마스크(CHARACTERS 순서). 판 시작과 끝을 비교해 새로 열린 캐릭터를 찾는다.
+  LW.charUnlockMask = function () {
+    var m = 0;
+    for (var k = 0; k < LW.CHARACTERS.length; k++) if (LW.charUnlocked(LW.CHARACTERS[k].id)) m |= 1 << k;
+    return m;
+  };
+
+  // 지금 쓰는 캐릭터. 잠겼거나 없는 id면 오렌이다.
+  LW.curChar = function () {
+    var id = forcedId() || (LW.settings ? LW.settings.char : 'oren');
+    var c = byId[id];
+    return c && LW.charUnlocked(c.id) ? c : byId.oren;
+  };
+})();

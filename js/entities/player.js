@@ -12,7 +12,9 @@
     var s = P.stats, old = P.maxHp;
     s.might = 1; s.cooldown = 1; s.area = 1; s.duration = 1; s.projSpeed = 1; s.amount = 0;
     P.moveMul = 1;
-    P.maxHp = 100; P.magnet = 60; P.armor = 0; P.regen = 0;
+    var cb = LW.curChar().base;
+    P.maxHp = cb.maxHp; P.speed = cb.speed; P.magnet = cb.magnet; P.armor = 0; P.regen = 0;
+    s.might = cb.might;
     var list = LW.game ? LW.game.passives : null;
     if (list) for (var i = 0; i < list.length; i++) list[i].def.apply(P, list[i].lv);
     if (P.maxHp > old) P.hp += P.maxHp - old;
@@ -24,7 +26,7 @@
   P.reset = function () {
     P.x = 0; P.y = 0;
     P.invuln = 0; P.facing = 1; P.lastDx = 1; P.lastDy = 0; P.animT = 0;
-    P.maxHp = 100;
+    P.maxHp = LW.curChar().base.maxHp;
     P.recomputeStats();
     P.hp = P.maxHp;
   };
