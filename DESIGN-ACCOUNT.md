@@ -562,9 +562,23 @@ OwL 프런트처럼 릴리스 폴더와 링크 교체로 한 번에 바꾼다. �
 
 1. 로컬: `bash tools/deploy.sh`가 `deploy/dist/lanternwake-game.tar.gz`를 만든다. 내용은 `install-game.sh`, `VERSION`, `static.sha256`, `static/`(`index.html`, `manifest.webmanifest`, `sw.js`, `js/`, `icons/`), `server/`(`game_api.py`, `bounds.json`), `stack/`(OwL-server의 game compose 블록, Caddy 블록, `owl-backup`)이다. `sw.js`의 버전과 목록이 맞는지(`node tools/release.js`를 돌렸는지) 먼저 검사한다.
 2. 옮기기: 사용자가 평소 쓰는 방법으로 `scp`한다(`deploy/README.md`).
-3. 서버: `sudo bash install-game.sh` 한 번. 순서는 폴더와 `pepper`(없을 때만 생성)와 `game.env`, 정적 파일 풀기와 `current` 링크 교체(`mv -T`, 릴리스는 최근 3개만 유지), 서버 코드 두기, compose와 Caddyfile에 블록 덧붙이기(없을 때만), game 컨테이너 올리기, `caddy validate`와 reload(실패하면 되돌림), `owl-backup` 설치와 실행(실패해도 경고만), 헬스 체크, 마지막에 `journalctl -u owl-backup -n 30` 출력이다.
+3. 서버: `sudo bash install-game.sh` 한 번. 서버를 먼저 갱신하고 확인한 뒤에 정적 파일을 바꾼다(1.1.0 배포 전 리뷰 M1). 순서는 다음과 같다.
+   1. 폴더와 `pepper`(없을 때만 생성)와 `game.env`.
+   2. 묶음의 `game_api.py`, `bounds.json`이 서버의 것과 다른지 비교만 한다.
+   3. `owl-backup`을 `/usr/local/sbin`에 설치한다(실행은 아래 4번 또는 11번).
+   4. 서버 코드가 바뀌고 기존 `game.db`가 있으면 갱신 전에 백업한다. 서버에 게임 백업이 든 `owl-backup`이 있으면 `systemctl start owl-backup`을 실행하고, 실패하면 여기서 오류로 끝낸다(서버도 정적 파일도 바꾸지 않음). 이와 별도로 SQLite 안전 사본(`backup` API, 호스트 `python3` 우선, 없으면 `owl-backup`처럼 `python:3.12-alpine` 컨테이너)을 `/srv/stack/backups/game-<시각>.db`에 남기고 `integrity_check`를 통과해야 한다. 옛 `game_api.py`, `bounds.json`은 `/srv/stack/backups/game-code-<시각>/`에 복사한다.
+   5. 서버 코드를 `/srv/stack/game/`에 둔다.
+   6. compose에 game 블록 덧붙이기(없을 때만), game 컨테이너 올리기(코드가 바뀌면 재시작, 이때 스키마 이전이 실행된다).
+   7. 컨테이너 안에서 `http://127.0.0.1:8080/api/health`를 확인한다(Caddy와 인증서에 기대지 않는다). 실패하면 `current` 링크를 바꾸지 않고, 되돌리는 방법(DB 사본 경로 포함)을 출력하고 오류로 끝낸다.
+   8. 서버 코드가 바뀌었으면 `rebuild-best`를 한 번 실행한다(스키마 이전이 비운 `best`를 `runs`에서 다시 만든다, 여러 번 해도 같은 결과, 실패하면 경고만).
+   9. Caddyfile에 블록 덧붙이기(없을 때만), `caddy validate`와 reload(실패하면 되돌림).
+   10. 정적 파일 풀기와 `current` 링크 교체(`mv -T`, 릴리스는 최근 3개만 유지).
+   11. 4번에서 `owl-backup`을 돌리지 못했으면(처음 설치, 서버 코드 변경 없음) 여기서 한 번 실행한다(실패해도 경고만).
+   12. Caddy를 거치는 공개 헬스 체크, 마지막에 `journalctl -u owl-backup -n 30` 출력.
+   - 서버 코드가 바뀌지 않으면 백업과 재시작과 `rebuild-best` 없이 정적 파일만 바꾼다.
+   - 7번 실패 때 되돌리는 방법은 `stop game`, 옛 코드 복사, `game.db-wal`과 `game.db-shm` 삭제 뒤 DB 사본 복사(소유자 10001, 권한 600), `up -d game`이다. 새 서버가 DB를 올린 뒤라 옛 코드로 돌아갈 때는 DB 사본도 같이 되돌려야 한다.
    - 릴리스를 3개만 두는 이유: 되돌릴 수 있는 만큼이면 충분하고, 정적 파일이 약 400KB라도 서버 디스크를 아끼기 위해서다(설계 초안은 5개).
-   - 헬스 체크는 서버 안에서 `curl --resolve game.aovob7.duckdns.org:443:127.0.0.1`로 한다. 서버가 자기 공인 IP로 나갔다 돌아오는 경로(헤어핀)에 기대지 않으면서 Caddy, 인증서, game 컨테이너를 모두 거친다.
+   - 공개 헬스 체크(12번)는 서버 안에서 `curl --resolve game.aovob7.duckdns.org:443:127.0.0.1`로 한다. 서버가 자기 공인 IP로 나갔다 돌아오는 경로(헤어핀)에 기대지 않으면서 Caddy, 인증서, game 컨테이너를 모두 거친다.
    - 중간에 실패해도 다시 실행하면 이어서 진행한다. 임시 파일은 종료 때 지운다.
 4. 구글 클라이언트 ID는 나중에 `sudo bash /srv/stack/game/install-game.sh --client-id <ID>.apps.googleusercontent.com`으로 값만 바꾼다. ID가 없는 동안에도 서버와 헬스 체크는 동작하고 로그인만 안 된다.
 - 로컬 시험: `bash deploy/test-install.sh`(가짜 루트와 가짜 docker, curl, systemctl, journalctl로 반복 실행, 되돌림, 백업 실패를 검사한다).
