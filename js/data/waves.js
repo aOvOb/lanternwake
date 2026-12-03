@@ -1,7 +1,7 @@
 // 시간대별 스폰 표와 이벤트(초 단위). 마지막 구간을 넘어가면 마지막 구간을 계속 쓴다.
 // 진행 속도 조정 값. tools/gen-bounds.js가 waves.js를 읽으므로 xpScale 변경은 bounds.json에 자동 반영된다.
 // xpScale은 경험치 요구량 배율, hpPerMin과 dmgPerMin은 적 HP와 접촉 피해의 분당 시간 보정이다.
-LW.PACE = { xpScale: 2 / 3, hpPerMin: 0.225, dmgPerMin: 0.075 };
+LW.PACE = { xpScale: 0.62, hpPerMin: 0.225, dmgPerMin: 0.075 };
 (function () {
   // 표의 시각은 15분 판 기준 분 단위로 적고, K로 승리 시각에 맞춰 줄인다
   var K = LW.WIN_TIME / 900;

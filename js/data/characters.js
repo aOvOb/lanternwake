@@ -23,7 +23,7 @@
     },
     {
       id: 'hanui', name: '하늬', species: '흰올빼미', weapon: 'scythe',
-      base: { maxHp: 120, speed: 140, magnet: 60, might: 1 },
+      base: { maxHp: 120, speed: 150, magnet: 60, might: 1.1 },
       skill: {
         id: 'snowwing', name: '눈보라 날갯짓', cd: 50,
         freeze: 3, freezeElite: 1.5, dmgBase: 10, dmgPerLv: 2, bossSlow: 0.5, bossSlowDur: 3,
@@ -33,7 +33,7 @@
     },
     {
       id: 'sol', name: '솔', species: '소쩍새', weapon: 'seed',
-      base: { maxHp: 80, speed: 165, magnet: 80, might: 1 },
+      base: { maxHp: 90, speed: 165, magnet: 80, might: 1.1 },
       skill: {
         id: 'featherdash', name: '깃털 질주', cd: 10,
         dashDur: 0.3, dashSpeed: 380, invulnAfter: 0.2, dmgBase: 20, dmgPerLv: 3, kb: 8,
@@ -43,7 +43,7 @@
     },
     {
       id: 'miru', name: '미루', species: '가면올빼미', weapon: 'bell',
-      base: { maxHp: 90, speed: 150, magnet: 60, might: 1.1 },
+      base: { maxHp: 110, speed: 150, magnet: 60, might: 1.1 },
       skill: {
         id: 'beaconplant', name: '등불 심기', cd: 35,
         dur: 8, radius: 100, tick: 0.5, dmgBase: 8, dmgPerLv: 1.5, slow: 0.4,
