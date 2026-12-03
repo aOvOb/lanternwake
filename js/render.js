@@ -1,7 +1,7 @@
 // 카메라, 배경, 스프라이트 캐시, 월드 그리기, 올빼미(LW.drawOwl)
 (function () {
-  var R = LW.render = { ppu: 1, cam: { x: 0, y: 0 }, bgPat: null, vig: null, glow: null, owl: [], time: 0,
-    regenMs: 0, fxFrameMs: 0, fxMs: 0, fxMaxMs: 0, regenLog: [], fxMaxAllMs: 0 };
+  var R = LW.render = { ppu: 1, bgTile: null, cam: { x: 0, y: 0 }, bgPat: null, vig: null, glow: null, owl: [], time: 0,
+    regenMs: 0, building: false, fxFrameMs: 0, fxMs: 0, fxMaxMs: 0, regenLog: [], fxMaxAllMs: 0 };
   // 캐시 재생성 시간(ms): onResize 전체, 한 프레임에 새로 만든 그림(이펙트, 적), 그 최댓값(마지막 resize 이후, 전체 기간)
   var TAU = Math.PI * 2;
 
@@ -390,6 +390,7 @@
       t = performance.now();
       R.fxFrameMs += t - t0;
     }
+    if (fxQ < fxList.length) R.building = true;
     while (fxQ < fxList.length && t - t0 < 4) {
       it = fxList[fxQ++];
       f = LW.ART.fx[it[0]];
@@ -466,6 +467,7 @@
   }
   function stepEnemyBuild() {
     if (!enemyIds || enemyQ >= enemyIds.length) return;
+    R.building = true;
     var t0 = performance.now(), t;
     do { buildEnemySprite(enemyIds[enemyQ++]); t = performance.now(); } while (enemyQ < enemyIds.length && t - t0 < 2);
     R.fxFrameMs += t - t0;
@@ -529,6 +531,14 @@
         cx.stroke();
       }
     }
+    // 타일을 화면보다 한 타일 크게 미리 깔아 둔다. 프레임마다 정수 화소 오프셋으로 1:1 복사한다(drawBg)
+    var bw = LW.canvas.width + w, bh = LW.canvas.height + w;
+    var big = R.bgBig || document.createElement('canvas');
+    big.width = bw; big.height = bh;
+    var bx = big.getContext('2d'), ix, iy;
+    for (iy = 0; iy < bh; iy += w) for (ix = 0; ix < bw; ix += w) bx.drawImage(c, ix, iy);
+    R.bgBig = big;
+    R.bgTile = c;
     R.bgPat = LW.ctx.createPattern(c, 'repeat');
     if (R.bgPat.setTransform) R.bgPat.setTransform(new DOMMatrix([T / c.width, 0, 0, T / c.height, 0, 0]));
   }
@@ -1399,9 +1409,9 @@
     var v = LW.view, area = v.w * v.h, capR = fxBudget * CAP_RING, i;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
-    drawAddWorld(ctx, LW.game, l, r, t, b);
+    if (!NF.addworld) drawAddWorld(ctx, LW.game, l, r, t, b);
     fxCount = false;
-    for (i = 0; i < rg.n; i++) {
+    for (i = 0; i < (NF.rings ? 0 : rg.n); i++) {
       var q = rg.items[i], p = 1 - q.life / q.maxLife;
       if (q.x + q.r1 < l || q.x - q.r1 > r || q.y + q.r1 < t || q.y - q.r1 > b) continue;
       var rad = q.r0 + (q.r1 - q.r0) * (1 - (1 - p) * (1 - p));
@@ -1420,7 +1430,7 @@
       }
     }
     ctx.globalAlpha = 1;
-    if (gp.n > 0) drawParts(ctx, gp, l, r, t, b, true, fxBudget * CAP_PART0);
+    if (gp.n > 0 && !NF.glowparts) drawParts(ctx, gp, l, r, t, b, true, fxBudget * CAP_PART0);
     ctx.globalCompositeOperation = 'source-over';
     var ar = fxArea / area;
     if (ar > LW.effects.stats.areaMax) LW.effects.stats.areaMax = ar;
@@ -1448,6 +1458,26 @@
 
   // 그리는 층(아래에서 위로): 1 배경과 바닥 장판, 2 보석, 아이템, 적, 플레이어, 스킬, 무기, 투사체,
   // 3 일반 파티클, 4 가산 묶음, 5 위험 표시(예고 원, 돌진 예고선, 적 탄), 6 데미지 숫자(이후 비네트, 플래시, UI는 R.frame)
+  // 측정 전용 층 끄기(?nofx=ground,bloom,...). 기본은 모두 켜짐이라 평소 비용은 변하지 않는다.
+  var NOFXS = ',' + LW.params.nofx + ',';
+  function off(name) { return NOFXS.indexOf(',' + name + ',') >= 0; }
+  var NF = {
+    ground: off('ground'), bloom: off('bloom'), addworld: off('addworld'), rings: off('rings'), glowparts: off('glowparts'),
+    parts: off('parts'), vig: off('vig'), ghosts: off('ghosts'), skillfx: off('skillfx'), weaponfx: off('weaponfx'),
+    areas: off('areas'), proj: off('proj'), orbit: off('orbit'), bg: off('bg')
+  };
+
+  // 바닥 무늬: 변환이 걸린 패턴이나 확대 그림 채우기는 소프트웨어 래스터에서 화소마다 표본을 추출해 느리다
+  // (후반 bench에서 프레임당 약 17ms). 미리 깔아 둔 큰 캔버스를 정수 화소 위치에서 1:1로 복사하면 거의 공짜다.
+  // 무늬는 월드와 같은 속도로 흐르고(월드 원점의 화면 위치 wmX, wmY를 따른다), 화면 흔들림도 같이 흔들린다.
+  function drawBg(ctx) {
+    var big = R.bgBig, W = R.bgTile.width, H = R.bgTile.height, cv = LW.canvas;
+    var sx = ((-Math.round(wmX)) % W + W) % W, sy = ((-Math.round(wmY)) % H + H) % H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(big, sx, sy, cv.width, cv.height, 0, 0, cv.width, cv.height);
+    ctx.setTransform(wmK, 0, 0, wmK, wmX, wmY);
+  }
+
   function drawWorld(ctx, g) {
     var v = LW.view, cam = R.cam, fx = LW.effects;
     var l = cam.x - v.w / 2 - 32, r = cam.x + v.w / 2 + 32;
@@ -1460,22 +1490,21 @@
     fxArea = 0; fxBudget = LW.quality.areaBudget * v.w * v.h;       // 가산 면적 예산은 프레임 처음부터 센다(바닥 빛, 투사체 빛, 줄기, 고리 모두)
     ctx.save();
     ctx.translate(tx, ty);
-    ctx.fillStyle = R.bgPat;
-    ctx.fillRect(cam.x - v.w / 2 - 8, cam.y - v.h / 2 - 8, v.w + 16, v.h + 16);     // 흔들려도 가장자리가 비지 않게 사방 8 넓힌다
-    drawAreas(ctx, l, r, t, b, false);
-    drawGround(ctx, g, l, r, t, b);
+    if (!NF.bg) drawBg(ctx);
+    if (!NF.areas) drawAreas(ctx, l, r, t, b, false);
+    if (!NF.ground) drawGround(ctx, g, l, r, t, b);
     drawGems(ctx, g, l, r, t, b);
     drawPickups(ctx, l, r, t, b);
     drawEnemies(ctx, g, l, r, t, b);
-    drawOwlGhosts(ctx);
+    if (!NF.ghosts) drawOwlGhosts(ctx);
     drawPlayer(ctx, g);
-    drawSkillFx(ctx);
-    drawWeaponFx(ctx, g);
-    drawBlooms(ctx, g, l, r, t, b);
-    drawProjectiles(ctx, l, r, t, b);
-    drawNormalParts(ctx, l, r, t, b);
+    if (!NF.skillfx) drawSkillFx(ctx);
+    if (!NF.weaponfx) drawWeaponFx(ctx, g);
+    if (!NF.bloom) drawBlooms(ctx, g, l, r, t, b);
+    if (!NF.proj) drawProjectiles(ctx, l, r, t, b);
+    if (!NF.parts) drawNormalParts(ctx, l, r, t, b);
     drawAdditive(ctx, l, r, t, b);
-    drawAreas(ctx, l, r, t, b, true);
+    if (!NF.areas) drawAreas(ctx, l, r, t, b, true);
     drawChargeLines(ctx, l, r, t, b);
     drawEBullets(ctx, l, r, t, b);
     drawDmgNums(ctx, l, r, t, b);
@@ -1487,6 +1516,7 @@
     var ctx = LW.ctx, v = LW.view, cv = LW.canvas, P = LW.player;
     R.time = performance.now() / 1000;
     if (!R.glow) R.onResize();      // 첫 프레임이 resize보다 먼저 오면 캐시부터 만든다
+    R.building = false;      // 이 프레임에 그림 캐시를 만들면 아래 step 함수가 다시 켠다(quality.sample이 다음 프레임에 읽는다)
     stepEnemyBuild();
     stepFxBuild();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1505,8 +1535,8 @@
       // 비네트와 피격, 경고 테두리는 화면 전체 크기 그림이라 변환 없이 그린다
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(R.vig, 0, 0);
-      if (g.state === 'PLAYING') {
+      if (!NF.vig) ctx.drawImage(R.vig, 0, 0);
+      if (g.state === 'PLAYING' && !NF.vig) {
         var rfx = LW.settings.reduceFx;
         if (P.hurtFx > 0) {
           ctx.globalAlpha = (rfx ? 0.14 : 0.45) * Math.min(1, P.hurtFx / 0.3);

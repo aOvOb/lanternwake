@@ -25,6 +25,7 @@
     fxDrops: 0,            // 이번 판에서 이펙트 단계를 내린 횟수
     lastAvgMs: 0,          // 마지막 판정의 평균 프레임 간격(ms)
     lastRenderMs: 0,       // 마지막 판정의 평균 render 시간(ms)
+    log: [],               // 검사용: 판정 창마다 [평균 프레임 간격 ms, 평균 render ms, 판정 전 해상도 단계, 이펙트 단계] (16개까지)
     apply: function (lv) {
       var t = LW.QUALITY[lv];
       q.level = lv;
@@ -51,7 +52,8 @@
       // 자동: 휴대폰은 해상도만 MID에서 시작하고 이펙트는 HIGH에서 시작한다
       else if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) lv = 1;
       // 측정 전용: ?ql=0|1|2는 설정과 상관없이 두 단계를 모두 고정한다
-      if (LW.params.ql >= 0) { lv = LW.params.ql; fl = LW.params.ql; q.auto = false; }
+      if (LW.params.ql >= 0) { lv = LW.params.ql; fl = LW.params.ql; q.auto = false; if (LW.params.qf >= 0) fl = LW.params.qf; }
+      q.log.length = 0;
       q.drops = 0; q.fxDrops = 0; q.lastAvgMs = 0; q.lastRenderMs = 0;
       winT = 0; winN = 0; winR = 0; lowOver = 0;
       q.apply(lv);
@@ -62,12 +64,14 @@
     // 프레임마다 호출. frameDt는 직전 프레임과의 간격(초), renderMs는 직전 프레임의 render 시간(ms). PLAYING에서만 판정한다.
     sample: function (frameDt, renderMs) {
       if (!q.auto || LW.game.state !== 'PLAYING') return;
+      if (LW.render.building) return;      // 그림 캐시를 만든 프레임은 한 번뿐인 비용이라 판정에서 뺀다(시작과 해상도 변경 직후)
       winT += frameDt; winN++; winR += renderMs;
       if (winT < WINDOW) return;
       var avg = winT / winN, rAvg = winR / winN;
       winT = 0; winN = 0; winR = 0;
       q.lastAvgMs = avg * 1000;
       q.lastRenderMs = rAvg;
+      if (q.log.length < 16) q.log.push([Math.round(q.lastAvgMs * 10) / 10, Math.round(rAvg * 100) / 100, q.level, q.fxLevel]);     // 판정 전 단계
       var maxFx = LW.FXQ.length - 1;
       if (avg > LIMIT) {
         if (q.level < LW.QUALITY.length - 1) {

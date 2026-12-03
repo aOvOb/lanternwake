@@ -615,7 +615,7 @@
       fx: { partsMax: fxs.partsMax, glowMax: fxs.glowMax, ringsMax: fxs.ringsMax, dropped: fxs.dropped, areaMax: round(fxs.areaMax, 3), areaSkip: fxs.areaSkip },
       fxStart: LW.quality.fxStartName, fxEnd: LW.quality.fxName, fxDrops: LW.quality.fxDrops,
       qualityStart: LW.quality.startName,
-      qualityEnd: LW.quality.name, qualityDrops: LW.quality.drops, dpr: LW.view.dprUsed,
+      qualityEnd: LW.quality.name, qualityDrops: LW.quality.drops, qualityLog: LW.quality.log, dpr: LW.view.dprUsed,
       maxEnemies: p.maxEnemies || 0, burnMs: LW.params.burn,
       regenLog: LW.render.regenLog, fxRegenMaxMs: round(LW.render.fxMaxAllMs, 2),
       ua: navigator.userAgent

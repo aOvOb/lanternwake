@@ -18,6 +18,10 @@ window.LW = window.LW || {};
     // burn=ms는 프레임마다 그만큼 바쁜 루프를 돌려 부하를 주고, ql=0|1|2는 화질 단계를 고정한다(측정 전용).
     bench: Math.max(0, Number(q.get('bench')) || 0),
     burn: Math.max(0, Number(q.get('burn')) || 0),
+    // nofx=이름,이름: 이펙트 층을 꺼서 층별 비용을 잰다(측정 전용, 기본은 모두 켜짐). 이름은 render.js의 NOFX 표 참고
+    nofx: q.get('nofx') || '',
+    // qf=0|1|2: ql과 함께 쓰면 이펙트 단계만 따로 고정한다(측정 전용, 해상도와 이펙트 비용을 갈라 보려는 용도)
+    qf: q.get('qf') === null ? -1 : Math.max(0, Math.min(2, Math.floor(Number(q.get('qf')) || 0))),
     ql: q.get('ql') === null ? -1 : Math.max(0, Math.min(2, Math.floor(Number(q.get('ql')) || 0))),
     autotest: Math.max(0, Number(q.get('autotest')) || Number(q.get('bench')) || 0),
     // 자동 검사 보조 옵션: god=1 무적, build=all|alt 시작 빌드, start=초 시간 건너뛰기, snap=게임 초 목록
