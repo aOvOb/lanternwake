@@ -3,15 +3,21 @@
 #
 #   sudo bash install-game.sh [--client-id <ID>.apps.googleusercontent.com]
 #
-# 하는 일(순서대로):
+# 하는 일(순서대로). 서버를 먼저 갱신하고 확인한 뒤에 정적 파일을 바꾼다.
 #   1. 폴더 만들기, pepper(계정 식별자 키)가 없을 때만 만들기, game.env 만들기
-#   2. 정적 파일을 /srv/owl-web/game/releases/<버전>/ 에 풀고 current 링크를 한 번에 교체, 옛 릴리스는 3개만 유지
-#   3. 서버 코드를 /srv/stack/game/ 에 두기
-#   4. compose에 game 서비스가 없으면 그 블록만 덧붙이고, game 컨테이너 올리기
-#   5. Caddyfile에 game 사이트가 없으면 그 블록만 덧붙이고, 검사한 뒤 reload
-#   6. 게임 백업이 들어 있는 owl-backup을 /usr/local/sbin/owl-backup 에 설치하고 한 번 실행(실패해도 설치는 성공으로 둔다)
-#   7. 이 서버 안에서 Caddy(127.0.0.1:443)로 https://game.aovob7.duckdns.org/api/health 확인
-#   8. 마지막에 journalctl -u owl-backup -n 30 출력(기존 백업 실패 원인 확인용)
+#   2. 서버 코드(game_api.py, bounds.json)가 바뀌는지 비교(아직 아무것도 바꾸지 않음)
+#   3. 게임 백업이 들어 있는 owl-backup을 /usr/local/sbin/owl-backup 에 설치(실행은 4번 또는 11번)
+#   4. 서버 코드가 바뀌고 기존 game.db가 있으면, 갱신 전에 owl-backup 실행(실패하면 여기서 중단)과
+#      SQLite 안전 사본(/srv/stack/backups/game-<시각>.db), 옛 서버 코드 사본을 남긴다
+#   5. 서버 코드를 /srv/stack/game/ 에 두기
+#   6. compose에 game 서비스가 없으면 그 블록만 덧붙이고, game 컨테이너 올리기(코드가 바뀌면 재시작)
+#   7. 컨테이너 안에서 /api/health 확인. 실패하면 정적 파일을 바꾸지 않고 되돌리는 방법을 출력하고 중단
+#   8. 서버 코드가 바뀌었으면 rebuild-best 한 번(스키마 이전이 비운 best를 runs에서 다시 만듦, 실패해도 계속)
+#   9. Caddyfile에 game 사이트가 없으면 그 블록만 덧붙이고, 검사한 뒤 reload
+#  10. 정적 파일을 /srv/owl-web/game/releases/<버전>/ 에 풀고 current 링크를 한 번에 교체, 옛 릴리스는 3개만 유지
+#  11. 4번에서 owl-backup을 못 돌렸으면(처음 설치 등) 여기서 한 번 실행(실패해도 설치는 성공으로 둔다)
+#  12. 이 서버 안에서 Caddy(127.0.0.1:443)로 https://game.aovob7.duckdns.org/api/health 확인
+#  13. 마지막에 journalctl -u owl-backup -n 30 출력(기존 백업 실패 원인 확인용)
 #
 # 이미 있는 비밀값(pepper)과 구글 클라이언트 ID는 건드리지 않는다. 다른 OwL 서비스는 멈추거나 다시 만들지 않는다.
 #
@@ -113,6 +119,11 @@ if [ "$FULL" = 1 ]; then
   for f in VERSION static.sha256 static/index.html server/game_api.py server/bounds.json; do
     [ -f "$HERE/$f" ] || die "묶음에 $f 가 없습니다. deploy.sh로 다시 만드세요."
   done
+  # 서버를 건드리기 전에 형식을 검사해, 나중에 정적 파일 단계에서 갑자기 멈추지 않게 한다.
+  VER=$(tr -d '\r\n ' < "$HERE/VERSION")
+  SHA=$(tr -d '\r\n ' < "$HERE/static.sha256")
+  [[ $VER =~ ^[0-9A-Za-z._-]+$ ]] || die "버전 형식이 이상합니다: $VER"
+  [[ $SHA =~ ^[0-9a-f]{64}$ ]] || die "static.sha256 형식이 이상합니다."
 fi
 
 # ---------------------------------------------------------------- 1. 폴더, pepper, game.env
@@ -163,13 +174,286 @@ else
 fi
 
 CODE_CHANGED=0
+PRE_BACKED=0
+HAVE_BACKUP=0
+BK_DB=
+OLD_CODE=
+CHANGED_FILES=()
+SERVER_BACKUPS=$STACK/backups
+stamp=$(date +%Y%m%d-%H%M%S)
+
+# SQLite 안전 사본(.backup)을 만든다. 호스트의 python3을 우선 쓰고, 없으면 owl-backup처럼 python 이미지로 만든다.
+# 사본이 integrity_check를 통과해야 성공이다.
+SQLITE_BACKUP_PY='import sqlite3, sys
+s = sqlite3.connect(sys.argv[1], timeout=30)
+d = sqlite3.connect(sys.argv[2])
+s.backup(d)
+r = d.execute("PRAGMA integrity_check").fetchone()[0]
+d.close()
+s.close()
+sys.exit(0 if r == "ok" else "integrity_check: " + r)'
+sqlite_backup() { # 원본 DB, 사본 경로
+  local src=$1 dst=$2 py= p tmpd
+  for p in python3 python; do
+    if command -v "$p" > /dev/null && "$p" -c 'import sqlite3' 2> /dev/null; then py=$p; break; fi
+  done
+  if [ -n "$py" ]; then
+    "$py" -c "$SQLITE_BACKUP_PY" "$src" "$dst" || return 1
+    # root로 열면서 game.db-wal, game.db-shm이 새로 생겼다면 컨테이너(10001)가 열 수 있게 소유자를 돌려놓는다.
+    for p in "$src-wal" "$src-shm"; do
+      if [ -e "$p" ]; then own "$GAME_UID:$GAME_UID" "$p"; fi
+    done
+  else
+    tmpd=$(mktemp -d "$(dirname "$dst")/.tmp.XXXXXX")
+    chmod 700 "$tmpd"
+    own "$GAME_UID:$GAME_UID" "$tmpd"
+    if ! docker run --rm --user "$GAME_UID:$GAME_UID" -v "$(dirname "$src"):/d" -v "$tmpd:/o" python:3.12-alpine \
+      python -c "$SQLITE_BACKUP_PY" "/d/$(basename "$src")" "/o/$(basename "$dst")"; then
+      rm -rf "$tmpd"
+      return 1
+    fi
+    mv -f "$tmpd/$(basename "$dst")" "$dst"
+    rm -rf "$tmpd"
+  fi
+  [ -s "$dst" ]
+}
+
+run_owl_backup() {
+  if command -v systemctl > /dev/null; then
+    systemctl start owl-backup
+  else
+    echo "systemctl이 없어 owl-backup을 실행하지 못했습니다." >&2
+    return 1
+  fi
+}
+
+# 컨테이너 안에서 서버 자신에게 헬스 체크. Caddy와 인증서에 기대지 않으므로 처음 설치에서도 쓸 수 있다.
+game_health() {
+  dc exec -T game python -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8080/api/health", timeout=5).read().decode())' 2> /dev/null
+}
+
+# 서버 갱신 뒤 헬스 체크가 실패했을 때 되돌리는 방법을 출력한다. 정적 파일은 바꾸지 않은 상태다.
+print_rollback() {
+  local n=1
+  {
+    echo "정적 파일(current 링크)은 바꾸지 않았습니다. 사이트 화면은 이전 버전 그대로입니다."
+    echo "서버를 이전 상태로 되돌리려면:"
+    echo "  $n. sudo docker compose -f $COMPOSE stop game"
+    n=$((n + 1))
+    if [ -n "$OLD_CODE" ]; then
+      echo "  $n. sudo cp -a $OLD_CODE/. $CODE/"
+      n=$((n + 1))
+    fi
+    if [ -n "$BK_DB" ]; then
+      echo "  $n. sudo rm -f $DATA/game.db-wal $DATA/game.db-shm"
+      echo "     sudo cp -a $BK_DB $DATA/game.db && sudo chown $GAME_UID:$GAME_UID $DATA/game.db && sudo chmod 600 $DATA/game.db"
+      n=$((n + 1))
+    fi
+    echo "  $n. sudo docker compose -f $COMPOSE up -d game"
+    if [ -n "$BK_DB" ]; then
+      echo "DB 사본(갱신 직전 상태): $BK_DB"
+    fi
+  } >&2
+}
+
 if [ "$FULL" = 1 ]; then
-  # ---------------------------------------------------------------- 2. 정적 파일
+  # ---------------------------------------------------------------- 2. 서버 코드가 바뀌는지 본다(아직 아무것도 바꾸지 않는다)
+  say "서버 코드 비교"
+  for f in game_api.py bounds.json; do
+    if cmp -s "$HERE/server/$f" "$CODE/$f"; then
+      echo "$f 변경 없음"
+    else
+      CHANGED_FILES+=("$f")
+      CODE_CHANGED=1
+      echo "$f 갱신 필요"
+    fi
+  done
+
+  # ---------------------------------------------------------------- 3. 백업 스크립트 설치(실행은 아래에서)
+  say "백업 스크립트(owl-backup)"
+  backup_bin=$PREFIX/usr/local/sbin/owl-backup
+  if [ -f "$HERE/stack/owl-backup" ]; then
+    if cmp -s "$HERE/stack/owl-backup" "$backup_bin"; then
+      echo "owl-backup 변경 없음"
+    else
+      install -d -m 755 "$(dirname "$backup_bin")"
+      install -m 755 "$HERE/stack/owl-backup" "$backup_bin.new"
+      mv -f "$backup_bin.new" "$backup_bin"
+      echo "owl-backup을 $backup_bin 에 설치했습니다(game.db와 pepper 포함)."
+    fi
+    HAVE_BACKUP=1
+  elif grep -qs 'game-data/pepper' "$backup_bin"; then
+    # 공개 릴리스 묶음에는 owl-backup(비공개 레포 내용)을 넣지 않는다. 서버에 게임 백업이 든 판이 이미 있으면 그대로 쓴다.
+    echo "묶음에 owl-backup이 없어 서버에 있는 것을 그대로 씁니다(게임 백업 포함)."
+    HAVE_BACKUP=1
+  else
+    echo "경고: 묶음에 owl-backup이 없어 게임 백업이 설치되지 않았습니다. OwL-server 레포를 찾아 deploy.sh를 다시 돌리세요." >&2
+    BACKUP_WARN=1
+  fi
+
+  # ---------------------------------------------------------------- 4. 서버 갱신 전 백업(기존 DB가 있고 서버 코드가 바뀔 때)
+  # 새 서버는 시작할 때 DB를 올린다(스키마 이전). 실패하면 여기서 멈춰 서버도 정적 파일도 바꾸지 않는다.
+  if [ "$CODE_CHANGED" = 1 ]; then
+    if [ -f "$DATA/game.db" ]; then
+      say "서버 갱신 전 백업"
+      mkdir -p "$SERVER_BACKUPS"
+      chmod 700 "$SERVER_BACKUPS"
+      if [ "$HAVE_BACKUP" = 1 ]; then
+        run_owl_backup \
+          || die "owl-backup 실행에 실패했습니다. 서버와 정적 파일은 바꾸지 않았습니다. 원인: journalctl -u owl-backup -n 30 --no-pager 해결 뒤 같은 명령을 다시 실행하세요."
+        echo "systemctl start owl-backup 성공"
+        PRE_BACKED=1
+      else
+        echo "서버에 쓸 수 있는 owl-backup이 없어 아래 사본만 남깁니다."
+      fi
+      BK_DB=$SERVER_BACKUPS/game-$stamp.db
+      if ! sqlite_backup "$DATA/game.db" "$BK_DB"; then
+        rm -f "$BK_DB"
+        die "game.db 안전 사본을 만들지 못했습니다. 서버와 정적 파일은 바꾸지 않았습니다."
+      fi
+      chmod 600 "$BK_DB"
+      echo "game.db 사본: $BK_DB"
+    fi
+    # 옛 서버 코드도 되돌릴 수 있게 남긴다.
+    if [ -f "$CODE/game_api.py" ] || [ -f "$CODE/bounds.json" ]; then
+      mkdir -p "$SERVER_BACKUPS"
+      chmod 700 "$SERVER_BACKUPS"
+      OLD_CODE=$SERVER_BACKUPS/game-code-$stamp
+      mkdir -p "$OLD_CODE"
+      for f in game_api.py bounds.json; do
+        if [ -f "$CODE/$f" ]; then cp -a "$CODE/$f" "$OLD_CODE/$f"; fi
+      done
+      echo "옛 서버 코드: $OLD_CODE"
+    fi
+  fi
+
+  # ---------------------------------------------------------------- 5. 서버 코드
+  say "서버 코드"
+  if [ "${#CHANGED_FILES[@]}" -gt 0 ]; then
+    for f in "${CHANGED_FILES[@]}"; do
+      install -m 644 "$HERE/server/$f" "$CODE/$f.new"
+      mv -f "$CODE/$f.new" "$CODE/$f"
+      echo "$f 갱신"
+    done
+  else
+    echo "서버 코드 변경 없음"
+  fi
+  # --client-id만 바꿀 때 쓰도록 이 스크립트도 같이 둔다.
+  if ! cmp -s "$SELF" "$CODE/install-game.sh"; then
+    install -m 755 "$SELF" "$CODE/install-game.sh"
+  fi
+
+  # ---------------------------------------------------------------- 6. compose의 game 서비스
+  say "compose"
+  if grep -q '^  game:' "$COMPOSE"; then
+    echo "compose에 game 서비스가 이미 있습니다."
+  else
+    [ -f "$HERE/stack/game.compose.yml" ] \
+      || die "compose에 game 서비스가 없고 묶음에도 블록이 없습니다. OwL-server 레포를 찾지 못한 채 deploy.sh를 돌렸는지 확인하세요."
+    mkdir -p "$BACKUPS/$stamp"
+    cp -a "$COMPOSE" "$BACKUPS/$stamp/docker-compose.yml"
+    new=$COMPOSE.new
+    TMPFILES+=("$new")
+    # services 아래 마지막 서비스 뒤(다음 최상위 키 앞)에 game 블록을 끼운다. 다른 줄은 그대로다.
+    awk -v blockfile="$HERE/stack/game.compose.yml" '
+      function emit(   l) { while ((getline l < blockfile) > 0) print l; close(blockfile); done = 1 }
+      /^services:/ { ins = 1 }
+      ins && !done && /^[A-Za-z_]/ && !/^services:/ { emit(); print "" }
+      { print }
+      END { if (!done) { print ""; emit() } }
+    ' "$COMPOSE" > "$new"
+    if ! dc_check=$(docker compose -f "$new" config -q 2>&1); then
+      rm -f "$new"
+      die "game 블록을 넣은 compose가 올바르지 않습니다(원본은 그대로): $dc_check"
+    fi
+    cat "$new" > "$COMPOSE"
+    rm -f "$new"
+    echo "compose에 game 서비스를 덧붙였습니다. 원본 백업: $BACKUPS/$stamp/docker-compose.yml"
+  fi
+fi
+
+# ---------------------------------------------------------------- game 컨테이너
+say "game 컨테이너"
+EXISTED=$(dc ps -q game 2> /dev/null || true)
+if [ "$ENV_CHANGED" = 1 ]; then
+  dc up -d --force-recreate game
+elif [ "$CODE_CHANGED" = 1 ] && [ -n "$EXISTED" ]; then
+  dc up -d game
+  dc restart game
+else
+  dc up -d game
+fi
+
+if [ "$FULL" = 1 ]; then
+  # ---------------------------------------------------------------- 7. 서버 헬스 체크(정적 파일을 바꾸기 전)
+  say "서버 헬스 체크(컨테이너 안)"
+  ok=0
+  for _ in $(seq 1 12); do
+    if body=$(game_health) && [[ $body == *'"ok":true'* ]]; then
+      ok=1
+      break
+    fi
+    sleep "$HEALTH_SLEEP"
+  done
+  if [ "$ok" != 1 ]; then
+    echo "서버 헬스 체크 실패. 컨테이너 로그:" >&2
+    dc logs --tail 30 game >&2 || true
+    print_rollback
+    die "갱신한 서버가 응답하지 않습니다. 정적 파일은 바꾸지 않고 멈춥니다."
+  fi
+  echo "응답: $body"
+
+  # ---------------------------------------------------------------- 8. best 다시 만들기(서버 코드가 바뀐 때)
+  # 스키마 이전이 best를 비웠을 수 있다. runs에서 다시 만드는 일은 여러 번 해도 같은 결과다. 실패해도 설치는 계속한다.
+  if [ "$CODE_CHANGED" = 1 ]; then
+    say "rebuild-best"
+    if dc exec -T game python /app/game_api.py rebuild-best; then
+      :
+    else
+      echo "경고: rebuild-best 실패. 나중에 직접 실행하세요: sudo docker compose -f $COMPOSE exec -T game python /app/game_api.py rebuild-best" >&2
+    fi
+  fi
+
+  # ---------------------------------------------------------------- 9. Caddyfile의 game 사이트
+  say "Caddy"
+  # Caddyfile은 단일 파일 바인드 마운트라서, 새 파일로 바꾸지 않고 내용만 덮어쓴다(HANDOFF.md 13장).
+  site_re=${DOMAIN//./\\.}
+  if grep -q "^$site_re[ {]" "$CADDYFILE"; then
+    echo "Caddyfile에 $DOMAIN 사이트가 이미 있습니다."
+  else
+    [ -f "$HERE/stack/game.Caddyfile" ] \
+      || die "Caddyfile에 game 사이트가 없고 묶음에도 블록이 없습니다. OwL-server 레포를 찾지 못한 채 deploy.sh를 돌렸는지 확인하세요."
+    mkdir -p "$BACKUPS/$stamp"
+    cp -a "$CADDYFILE" "$BACKUPS/$stamp/Caddyfile"
+    new=$(mktemp "$CADDYFILE.XXXXXX")
+    TMPFILES+=("$new")
+    cat "$CADDYFILE" > "$new"
+    if [ -n "$(tail -c 1 "$new")" ]; then echo >> "$new"; fi
+    echo >> "$new"
+    cat "$HERE/stack/game.Caddyfile" >> "$new"
+    cat "$new" > "$CADDYFILE"
+    rm -f "$new"
+    echo "Caddyfile에 $DOMAIN 사이트를 덧붙였습니다. 원본 백업: $BACKUPS/$stamp/Caddyfile"
+  fi
+  # 검사에 실패하면 가장 최근 백업이 아니라 이번에 만든 백업으로 되돌린다. 백업이 없으면(이미 있던 경우) 되돌릴 것이 없다.
+  if ! check_out=$(dc exec -T caddy caddy validate --config /etc/caddy/Caddyfile 2>&1); then
+    if [ -f "$BACKUPS/$stamp/Caddyfile" ]; then
+      cat "$BACKUPS/$stamp/Caddyfile" > "$CADDYFILE"
+      die "Caddyfile 검사 실패, 원래 내용으로 되돌렸습니다: $check_out"
+    fi
+    die "Caddyfile 검사 실패(이번 실행에서 바꾼 것은 없음): $check_out"
+  fi
+  # reload가 실패하면 Caddy는 옛 설정으로 계속 돌지만, 디스크에 남은 새 블록은 재시작 때 읽힌다. 이번에 만든 백업으로 되돌린다.
+  if ! reload_out=$(dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>&1); then
+    if [ -f "$BACKUPS/$stamp/Caddyfile" ]; then
+      cat "$BACKUPS/$stamp/Caddyfile" > "$CADDYFILE"
+      die "Caddy reload 실패, Caddyfile을 원래 내용으로 되돌렸습니다: $reload_out"
+    fi
+    die "Caddy reload 실패(이번 실행에서 바꾼 Caddyfile은 없음): $reload_out"
+  fi
+
+  # ---------------------------------------------------------------- 10. 정적 파일(서버가 새 코드로 정상 동작한 뒤에 바꾼다)
   say "정적 파일"
-  VER=$(tr -d '\r\n ' < "$HERE/VERSION")
-  SHA=$(tr -d '\r\n ' < "$HERE/static.sha256")
-  [[ $VER =~ ^[0-9A-Za-z._-]+$ ]] || die "버전 형식이 이상합니다: $VER"
-  [[ $SHA =~ ^[0-9a-f]{64}$ ]] || die "static.sha256 형식이 이상합니다."
   install -d -m 755 "$WEB" "$WEB/releases"
   rm -rf "$WEB"/releases/.*.tmp "$WEB"/current.new
   REL=$VER
@@ -212,134 +496,18 @@ if [ "$FULL" = 1 ]; then
     echo "옛 릴리스 삭제: ${d##*/}"
   done < <(ls -1dt "$WEB"/releases/*/ 2> /dev/null || true)
 
-  # ---------------------------------------------------------------- 3. 서버 코드
-  say "서버 코드"
-  for f in game_api.py bounds.json; do
-    if cmp -s "$HERE/server/$f" "$CODE/$f"; then
-      echo "$f 변경 없음"
-    else
-      install -m 644 "$HERE/server/$f" "$CODE/$f.new"
-      mv -f "$CODE/$f.new" "$CODE/$f"
-      CODE_CHANGED=1
-      echo "$f 갱신"
-    fi
-  done
-  # --client-id만 바꿀 때 쓰도록 이 스크립트도 같이 둔다.
-  if ! cmp -s "$SELF" "$CODE/install-game.sh"; then
-    install -m 755 "$SELF" "$CODE/install-game.sh"
-  fi
-
-  # ---------------------------------------------------------------- 4. compose의 game 서비스
-  say "compose"
-  stamp=$(date +%Y%m%d-%H%M%S)
-  if grep -q '^  game:' "$COMPOSE"; then
-    echo "compose에 game 서비스가 이미 있습니다."
-  else
-    [ -f "$HERE/stack/game.compose.yml" ] \
-      || die "compose에 game 서비스가 없고 묶음에도 블록이 없습니다. OwL-server 레포를 찾지 못한 채 deploy.sh를 돌렸는지 확인하세요."
-    mkdir -p "$BACKUPS/$stamp"
-    cp -a "$COMPOSE" "$BACKUPS/$stamp/docker-compose.yml"
-    new=$COMPOSE.new
-    TMPFILES+=("$new")
-    # services 아래 마지막 서비스 뒤(다음 최상위 키 앞)에 game 블록을 끼운다. 다른 줄은 그대로다.
-    awk -v blockfile="$HERE/stack/game.compose.yml" '
-      function emit(   l) { while ((getline l < blockfile) > 0) print l; close(blockfile); done = 1 }
-      /^services:/ { ins = 1 }
-      ins && !done && /^[A-Za-z_]/ && !/^services:/ { emit(); print "" }
-      { print }
-      END { if (!done) { print ""; emit() } }
-    ' "$COMPOSE" > "$new"
-    if ! dc_check=$(docker compose -f "$new" config -q 2>&1); then
-      rm -f "$new"
-      die "game 블록을 넣은 compose가 올바르지 않습니다(원본은 그대로): $dc_check"
-    fi
-    cat "$new" > "$COMPOSE"
-    rm -f "$new"
-    echo "compose에 game 서비스를 덧붙였습니다. 원본 백업: $BACKUPS/$stamp/docker-compose.yml"
-  fi
-fi
-
-# ---------------------------------------------------------------- game 컨테이너
-say "game 컨테이너"
-EXISTED=$(dc ps -q game 2> /dev/null || true)
-if [ "$ENV_CHANGED" = 1 ]; then
-  dc up -d --force-recreate game
-elif [ "$CODE_CHANGED" = 1 ] && [ -n "$EXISTED" ]; then
-  dc up -d game
-  dc restart game
-else
-  dc up -d game
-fi
-
-if [ "$FULL" = 1 ]; then
-  # ---------------------------------------------------------------- 5. Caddyfile의 game 사이트
-  say "Caddy"
-  # Caddyfile은 단일 파일 바인드 마운트라서, 새 파일로 바꾸지 않고 내용만 덮어쓴다(HANDOFF.md 13장).
-  site_re=${DOMAIN//./\\.}
-  if grep -q "^$site_re[ {]" "$CADDYFILE"; then
-    echo "Caddyfile에 $DOMAIN 사이트가 이미 있습니다."
-  else
-    [ -f "$HERE/stack/game.Caddyfile" ] \
-      || die "Caddyfile에 game 사이트가 없고 묶음에도 블록이 없습니다. OwL-server 레포를 찾지 못한 채 deploy.sh를 돌렸는지 확인하세요."
-    mkdir -p "$BACKUPS/$stamp"
-    cp -a "$CADDYFILE" "$BACKUPS/$stamp/Caddyfile"
-    new=$(mktemp "$CADDYFILE.XXXXXX")
-    TMPFILES+=("$new")
-    cat "$CADDYFILE" > "$new"
-    if [ -n "$(tail -c 1 "$new")" ]; then echo >> "$new"; fi
-    echo >> "$new"
-    cat "$HERE/stack/game.Caddyfile" >> "$new"
-    cat "$new" > "$CADDYFILE"
-    rm -f "$new"
-    echo "Caddyfile에 $DOMAIN 사이트를 덧붙였습니다. 원본 백업: $BACKUPS/$stamp/Caddyfile"
-  fi
-  # 검사에 실패하면 가장 최근 백업이 아니라 이번에 만든 백업으로 되돌린다. 백업이 없으면(이미 있던 경우) 되돌릴 것이 없다.
-  if ! check_out=$(dc exec -T caddy caddy validate --config /etc/caddy/Caddyfile 2>&1); then
-    if [ -f "$BACKUPS/$stamp/Caddyfile" ]; then
-      cat "$BACKUPS/$stamp/Caddyfile" > "$CADDYFILE"
-      die "Caddyfile 검사 실패, 원래 내용으로 되돌렸습니다: $check_out"
-    fi
-    die "Caddyfile 검사 실패(이번 실행에서 바꾼 것은 없음): $check_out"
-  fi
-  # reload가 실패하면 Caddy는 옛 설정으로 계속 돌지만, 디스크에 남은 새 블록은 재시작 때 읽힌다. 이번에 만든 백업으로 되돌린다.
-  if ! reload_out=$(dc exec -T caddy caddy reload --config /etc/caddy/Caddyfile 2>&1); then
-    if [ -f "$BACKUPS/$stamp/Caddyfile" ]; then
-      cat "$BACKUPS/$stamp/Caddyfile" > "$CADDYFILE"
-      die "Caddy reload 실패, Caddyfile을 원래 내용으로 되돌렸습니다: $reload_out"
-    fi
-    die "Caddy reload 실패(이번 실행에서 바꾼 Caddyfile은 없음): $reload_out"
-  fi
-
-  # ---------------------------------------------------------------- 게임 백업 스크립트
-  say "백업(owl-backup)"
-  if [ -f "$HERE/stack/owl-backup" ]; then
-    backup_bin=$PREFIX/usr/local/sbin/owl-backup
-    if cmp -s "$HERE/stack/owl-backup" "$backup_bin"; then
-      echo "owl-backup 변경 없음"
-    else
-      install -d -m 755 "$(dirname "$backup_bin")"
-      install -m 755 "$HERE/stack/owl-backup" "$backup_bin.new"
-      mv -f "$backup_bin.new" "$backup_bin"
-      echo "owl-backup을 $backup_bin 에 설치했습니다(game.db와 pepper 포함)."
-    fi
+  # ---------------------------------------------------------------- 11. 백업 실행
+  # 서버를 갱신하기 전에 이미 실행했으면 다시 하지 않는다. 처음 설치처럼 갱신 전 백업이 없던 경우에만 여기서 한 번 돌린다.
+  if [ "$PRE_BACKED" = 1 ]; then
+    echo "owl-backup은 서버 갱신 전에 실행했습니다."
+  elif [ "$HAVE_BACKUP" = 1 ]; then
     # 백업이 실패해도 게임 설치는 성공으로 둔다. 원인은 마지막에 출력하는 journal로 본다.
-    if command -v systemctl > /dev/null; then
-      if systemctl start owl-backup; then
-        echo "systemctl start owl-backup 성공"
-      else
-        echo "경고: systemctl start owl-backup 실패. 게임 설치는 계속합니다." >&2
-        BACKUP_WARN=1
-      fi
+    if run_owl_backup; then
+      echo "systemctl start owl-backup 성공"
     else
-      echo "경고: systemctl이 없어 백업을 실행하지 못했습니다." >&2
+      echo "경고: systemctl start owl-backup 실패. 게임 설치는 계속합니다." >&2
       BACKUP_WARN=1
     fi
-  elif grep -qs 'game-data/pepper' "$PREFIX/usr/local/sbin/owl-backup"; then
-    # 공개 릴리스 묶음에는 owl-backup(비공개 레포 내용)을 넣지 않는다. 서버에 게임 백업이 든 판이 이미 있으면 그대로 쓴다.
-    echo "묶음에 owl-backup이 없어 서버에 있는 것을 그대로 씁니다(게임 백업 포함)."
-  else
-    echo "경고: 묶음에 owl-backup이 없어 게임 백업이 설치되지 않았습니다. OwL-server 레포를 찾아 deploy.sh를 다시 돌리세요." >&2
-    BACKUP_WARN=1
   fi
 fi
 

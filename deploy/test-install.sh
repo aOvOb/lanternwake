@@ -54,11 +54,14 @@ printf '{\n\tlog default {\n\t\tlevel WARN\n\t}\n}\n\naovob7.duckdns.org {\n\tre
 
 # 가짜 docker: 인자를 기록한다. ps -q game은 $T/running 파일이 있을 때만 값을 낸다.
 # FAIL_VALIDATE, FAIL_RELOAD 파일이 있으면 caddy validate, caddy reload가 실패한다.
+# FAIL_HEALTH 파일이 있으면 컨테이너 안 헬스 체크가, FAIL_REBUILD 파일이 있으면 rebuild-best가 실패한다.
 cat > "$STUBS/docker" <<EOF
 #!/usr/bin/env bash
 echo "docker \$*" >> "$LOG"
 case "\$*" in
   *"ps -q game"*) [ -f "$T/running" ] && echo abc123 ;;
+  *"rebuild-best"*) [ -f "$T/FAIL_REBUILD" ] && { echo "rebuild failed" >&2; exit 1; } ;;
+  *"exec -T game python -c"*) [ -f "$T/FAIL_HEALTH" ] && exit 1; echo '{"ok":true,"version":"1.0.0"}' ;;
   *"caddy validate"*) [ -f "$T/FAIL_VALIDATE" ] && { echo "bad caddyfile" >&2; exit 1; } ;;
   *"caddy reload"*) [ -f "$T/FAIL_RELOAD" ] && { echo "reload refused" >&2; exit 1; } ;;
   *"up -d"*) touch "$T/running" ;;
@@ -294,6 +297,113 @@ rc=$?
 set -e
 check "owl-backup이 없어도 설치는 끝난다" test "$rc" -eq 0
 check "경고가 나온다" grep -q '묶음에 owl-backup이 없어' "$T/run10.out"
+
+# ---------------------------------------------------------------- 서버 갱신 순서(백업, 서버, 헬스 체크, 정적 파일)
+echo "[서버 코드가 바뀌면 백업, 서버 갱신, 헬스 체크 뒤에 정적 파일을 바꾼다]"
+BK=$S/backups
+PY=python3
+python3 -c 'import sqlite3' 2> /dev/null || PY=python
+"$PY" -c '
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("PRAGMA journal_mode=WAL")
+c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY, nickname TEXT)")
+c.execute("INSERT INTO users(nickname) VALUES(?)", ("real-row",))
+c.commit()
+c.close()
+' "$S/game-data/game.db"
+check "시험용 game.db가 있다" test -s "$S/game-data/game.db"
+
+new_server_bundle() { # 이름, 버전
+  make_bundle "$1" "$2" "서버 변경 $2"
+  printf '\n# test change %s\n' "$2" >> "$T/bundles/$1/server/game_api.py"
+}
+firstline() { grep -n -e "$1" "$2" | head -1 | cut -d: -f1; }
+
+sleep 1
+new_server_bundle sv1 9.2.0
+: > "$LOG"
+: > "$SYSLOG"
+run "$T/bundles/sv1" > "$T/run11.out" 2>&1 || { cat "$T/run11.out"; exit 1; }
+check "갱신 전에 game.db 안전 사본이 backups/ 에 남았다" bash -c "ls '$BK'/game-*.db"
+# 윈도우 python은 /tmp 경로를 몰라서 backups 폴더 안에서 상대 경로로 연다.
+check "사본에 실제 행이 들어 있다" bash -c "cd '$BK' && '$PY' -c \"
+import sqlite3, glob
+c = sqlite3.connect(glob.glob('game-*.db')[0])
+assert c.execute('select nickname from users').fetchone()[0] == 'real-row'\""
+check "옛 서버 코드 사본이 남았다" bash -c "ls '$BK'/game-code-*/game_api.py"
+check "owl-backup을 서버 갱신 전에 한 번만 실행했다" bash -c "[ \$(grep -c '^systemctl start owl-backup' '$SYSLOG') -eq 1 ] && grep -q 'owl-backup은 서버 갱신 전에 실행했습니다' '$T/run11.out'"
+a=$(firstline 'game.db 사본:' "$T/run11.out")
+b=$(firstline '^game_api.py 갱신$' "$T/run11.out")
+c=$(firstline '서버 헬스 체크' "$T/run11.out")
+d=$(firstline '== rebuild-best' "$T/run11.out")
+e=$(firstline 'current -> releases/9.2.0' "$T/run11.out")
+check "출력 순서: 사본, 서버 코드 갱신, 서버 헬스 체크, rebuild-best, 정적 파일 교체" test "${a:-99}" -lt "${b:-0}" -a "${b:-99}" -lt "${c:-0}" -a "${c:-99}" -lt "${d:-0}" -a "${d:-99}" -lt "${e:-0}"
+check "컨테이너를 재시작했다" grep -q 'restart game' "$LOG"
+check "rebuild-best를 한 번 실행했다" test "$(grep -c 'rebuild-best' "$LOG")" -eq 1
+check "정적 링크가 새 버전이다" test "$(readlink "$W/current")" = "releases/9.2.0"
+check "서버 코드가 새 것이다" grep -q 'test change 9.2.0' "$S/game/game_api.py"
+check "game.db 원본이 그대로 있다" test -s "$S/game-data/game.db"
+check "다른 서비스를 건드리는 명령이 없다" bash -c "! grep -E 'compose.* (down|rm|kill)( |$)|restart caddy|stop (caddy|yubal)' '$LOG'"
+
+echo "[서버 변경 없이 정적만 바뀌면 백업, 재시작, rebuild-best 없이 링크만 교체한다]"
+sleep 1
+make_bundle st1 9.2.1 "정적만"
+cp -a "$S/game/game_api.py" "$T/bundles/st1/server/game_api.py"
+cp -a "$S/game/bounds.json" "$T/bundles/st1/server/bounds.json"
+rm -rf "$BK"
+: > "$LOG"
+run "$T/bundles/st1" > "$T/run12.out" 2>&1
+check "정적 링크가 바뀌었다" test "$(readlink "$W/current")" = "releases/9.2.1"
+check "backups/ 를 새로 만들지 않았다" test ! -e "$BK"
+check "재시작과 rebuild-best가 없다" bash -c "! grep -E 'restart game|rebuild-best' '$LOG'"
+
+echo "[헬스 체크 실패면 정적 링크를 바꾸지 않고 되돌리는 방법을 출력한다]"
+sleep 1
+new_server_bundle sv2 9.3.0
+touch "$T/FAIL_HEALTH"
+set +e
+run "$T/bundles/sv2" > "$T/run13.out" 2>&1
+rc=$?
+set -e
+rm -f "$T/FAIL_HEALTH"
+check "종료 코드가 0이 아니다" test "$rc" -ne 0
+check "정적 링크는 그대로다" test "$(readlink "$W/current")" = "releases/9.2.1"
+check "9.3.0 릴리스 폴더를 만들지 않았다" test ! -e "$W/releases/9.3.0"
+check "되돌리는 방법에 백업 파일 경로와 명령이 있다" bash -c "bk=\$(ls '$BK'/game-*.db | head -1) && grep -qF \"\$bk\" '$T/run13.out' && grep -q 'stop game' '$T/run13.out' && grep -q 'up -d game' '$T/run13.out'"
+check "되돌리는 방법에 옛 코드 복사가 있다" grep -q 'game-code-' "$T/run13.out"
+run "$T/bundles/sv2" > "$T/run14.out" 2>&1
+check "원인을 고친 뒤 다시 실행하면 정적 링크가 바뀐다" test "$(readlink "$W/current")" = "releases/9.3.0"
+
+echo "[갱신 전 owl-backup이 실패하면 서버도 정적 파일도 바꾸지 않는다]"
+sleep 1
+new_server_bundle sv3 9.4.0
+CODE_BEFORE=$(sha256sum < "$S/game/game_api.py")
+NBK=$(ls "$BK"/game-*.db | wc -l)
+touch "$T/FAIL_BACKUP"
+set +e
+run "$T/bundles/sv3" > "$T/run15.out" 2>&1
+rc=$?
+set -e
+rm -f "$T/FAIL_BACKUP"
+check "종료 코드가 0이 아니다" test "$rc" -ne 0
+check "서버 코드가 그대로다" test "$CODE_BEFORE" = "$(sha256sum < "$S/game/game_api.py")"
+check "정적 링크가 그대로다" test "$(readlink "$W/current")" = "releases/9.3.0"
+check "오류 메시지에 owl-backup 실패가 나온다" grep -q 'owl-backup 실행에 실패했습니다' "$T/run15.out"
+check "DB 사본은 새로 만들지 않았다" test "$(ls "$BK"/game-*.db | wc -l)" -eq "$NBK"
+
+echo "[rebuild-best가 실패해도 설치는 계속된다]"
+sleep 1
+new_server_bundle sv4 9.5.0
+touch "$T/FAIL_REBUILD"
+set +e
+run "$T/bundles/sv4" > "$T/run16.out" 2>&1
+rc=$?
+set -e
+rm -f "$T/FAIL_REBUILD"
+check "종료 코드가 0이다" test "$rc" -eq 0
+check "정적 링크가 바뀌었다" test "$(readlink "$W/current")" = "releases/9.5.0"
+check "경고가 나온다" grep -q '경고: rebuild-best 실패' "$T/run16.out"
 
 echo
 echo "통과 $pass, 실패 $fail"
