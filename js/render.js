@@ -1298,7 +1298,9 @@
       if (a.kind === K.SWING) {
         // 같은 그림을 1.08배, 가산으로 한 번 더(사라지며 옅어짐)
         var swr = a.flag ? a.r * (0.5 + 0.5 * p) : a.r * (0.7 + 0.3 * p), swz = swr * 2 * 64 / 60 * 1.08;
-        drawArt(ctx, 'swing', a.flag ? 1 : 0, a.x, a.y, swz, swz, a.flag ? 0 : a.ang, (1 - p) * 0.7);
+        // 지속해서 깔리는 겹침이라 LOW에서는 건너뛰고, 그 밖에서는 면적 예산 안에서만 그린다
+        if (LW.quality.fxLevel < 2 && fxArea + swz * swz <= fxBudget * CAP_PART1) drawArt(ctx, 'swing', a.flag ? 1 : 0, a.x, a.y, swz, swz, a.flag ? 0 : a.ang, (1 - p) * 0.7);
+        else LW.effects.stats.areaSkip++;
       } else if (a.kind === K.BOLT) {
         if (a.x + 60 < l || a.x - 60 > r || a.y + 20 < t || a.y - 170 > b) continue;
         var ba = Math.min(1, a.life / 0.12);
@@ -1358,10 +1360,10 @@
   var wmK = 1, wmX = 0, wmY = 0;
   var fxCount = false;               // drawArt가 그린 면적을 fxArea에 더하는가(가산 묶음 안에서만 켠다)
   var fxArea = 0;                    // 이번 프레임의 가산 그리기 면적(논리 단위 제곱). drawWorld가 프레임 처음에 0으로 되돌린다
-  var fxBudget = 0;                  // 이번 프레임의 면적 예산(quality.areaBudget x 화면 넓이)
+  var fxBudget = 0;                  // 이번 프레임의 면적 예산(quality.areaBudget / DPR x 화면 넓이)
   // 우선순위가 낮은 것부터 건너뛴다(F.2). 값은 예산에 대한 비율이고, 누적 면적이 이 값을 넘으면 그 종류를 건너뛴다.
   // 투사체 밑 빛 번짐이 가장 먼저 그려지므로 낮은 비율로 막아 뒤에 오는 스킬과 고리가 쓸 여유를 남긴다.
-  var CAP_BLOOM = 0.6;               // 투사체 밑 빛 번짐, 줄기
+  var CAP_BLOOM = 0.3;               // 투사체 밑 빛 번짐, 줄기
   var CAP_ORBIT = 0.75;              // 등롱 빛과 잔상, 궤도와 성역의 빛 띠
   var CAP_PART0 = 1;                 // 우선순위 0 가산 파티클, 바닥 장식 빛(늪, 보스 밑)
   var CAP_PART1 = 1.6;               // 우선순위 1 가산 파티클(처치, 무기 폭발). 우선순위 2(보스, 스킬, 레벨업)는 건너뛰지 않는다
@@ -1487,7 +1489,7 @@
     var tx = v.w / 2 - cam.x + fx.shX, ty = v.h / 2 - cam.y + fx.shY;
     var k = v.scale * v.dprUsed;
     wmK = k; wmX = k * tx + v.offX * v.dprUsed; wmY = k * ty + v.offY * v.dprUsed;
-    fxArea = 0; fxBudget = LW.quality.areaBudget * v.w * v.h;       // 가산 면적 예산은 프레임 처음부터 센다(바닥 빛, 투사체 빛, 줄기, 고리 모두)
+    fxArea = 0; fxBudget = LW.quality.areaBudget / v.dprUsed * v.w * v.h;       // 가산 면적 예산은 프레임 처음부터 센다(바닥 빛, 투사체 빛, 줄기, 고리 모두). 래스터 비용은 장치 화소에 비례하므로 DPR이 크면 논리 면적을 줄인다
     ctx.save();
     ctx.translate(tx, ty);
     if (!NF.bg) drawBg(ctx);

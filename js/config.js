@@ -105,11 +105,11 @@ window.LW = window.LW || {};
   // 이펙트 단계 fxLevel(DESIGN-110-TIME-FX.md F.2). 해상도 단계와 따로 내려간다.
   // parts, glow: 일반, 가산 파티클 동시 수. spawn: 프레임당 새 파티클. rings: 충격파 고리 동시 수.
   // sparks: 스텝당 명중 불똥. trail: 투사체 잔상 겹. bloom: 투사체 밑 빛 번짐(2 전부, 1 진화 무기만, 0 없음).
-  // area: 프레임당 가산 면적 예산(화면 넓이의 배수). count: 프리셋 개수 배율.
+  // area: 프레임당 가산 면적 예산(화면 넓이의 배수, DPR 1 기준이고 render.js가 DPR로 나눈다). count: 프리셋 개수 배율.
   LW.FXQ = [
-    { name: 'HIGH', parts: 200, glow: 240, spawn: 60, rings: 24, sparks: 10, trail: 2, bloom: 2, area: 1.5, count: 1 },
-    { name: 'MID', parts: 110, glow: 130, spawn: 30, rings: 12, sparks: 5, trail: 1, bloom: 1, area: 0.8, count: 0.6 },
-    { name: 'LOW', parts: 50, glow: 60, spawn: 12, rings: 6, sparks: 0, trail: 0, bloom: 0, area: 0.3, count: 0.3 }
+    { name: 'HIGH', parts: 200, glow: 240, spawn: 60, rings: 24, sparks: 10, trail: 2, bloom: 2, area: 0.8, count: 1 },
+    { name: 'MID', parts: 110, glow: 130, spawn: 30, rings: 12, sparks: 5, trail: 1, bloom: 1, area: 0.6, count: 0.6 },
+    { name: 'LOW', parts: 36, glow: 28, spawn: 8, rings: 4, sparks: 0, trail: 0, bloom: 0, area: 0.15, count: 0.3 }
   ];
 
   // 조이스틱(CSS px)
