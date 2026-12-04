@@ -13,7 +13,8 @@
     // 판 요약 버퍼(계정 제출용). 분마다 처치 수와 레벨, 엘리트와 보스 처치 수. 갱신 중에는 새 객체를 만들지 않는다.
     runStat: { kpm: new Uint16Array(15), lvm: new Uint8Array(15), minute: 0, elites: 0, bosses: 0 },
     prevBest: { time: 0, kills: 0, level: 0, runs: 0 },
-    newBest: { time: false, kills: false, level: false }
+    newBest: { time: false, kills: false, level: false },
+    metaGain: { coins: 0, lux: 0, lvBefore: 1, lvAfter: 1 }     // 판 끝에 로컬로 받은 불씨와 빛(결과 화면용, 지급하지 않은 판은 0)
   };
   var perf = LW.perf = {
     updSum: 0, updN: 0, rndSum: 0, rndN: 0, updLast: 0, rndLast: 0, fps: 60, maxEnemies: 0, maxNormal: 0, maxAreas: 0
@@ -66,6 +67,10 @@
 
   // 새 판 시작: 모든 풀과 상태를 처음으로 돌린다
   g.newRun = function () {
+    // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
+    // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다.
+    if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
+    else LW.meta.begin(null, !!LW.settings.pure);
     g.time = 0; g.kills = 0; g.level = 1; g.xp = 0; g.xpNeed = LW.xpReq(1); g.pending = 0;
     g.won = false;
     g.god = LW.params.stress || LW.params.god;
@@ -90,6 +95,8 @@
     LW.platform.resize();
     LW.spawner.reset();
     g.weapons = [LW.makeWeapon(LW.curChar().weapon, 0)];
+    if (LW.meta.snap.has('a6')) g.weapons[0].lv = LW.META.TREE_BY_ID.a6.fx.startLv;     // 재주 "첫 불길": 시작 무기를 Lv2로
+    LW.levelup.rerollsLeft = LW.meta.snap.rerolls; LW.levelup.rerollsUsed = 0;
     perf.maxEnemies = 0; perf.maxNormal = 0; perf.maxAreas = 0;
     LW.account.onRunStart();
     last = performance.now(); acc = 0;
@@ -129,6 +136,20 @@
   }
 
   // 판 종료. 승리는 승리 시각까지 생존이고, 마지막 보스를 처치했으면 "완전한 새벽"이다.
+  // 판 끝 지급(로컬, DESIGN-META.md 1.2, 3장). 시험 매개변수 판과 자동 검사 판은 주지 않는다.
+  // 판이 끝날 때 한 번만 부르므로 객체를 만들어도 된다. 로그인 계정의 서버 지급은 G3에서 붙인다.
+  function payout(won) {
+    var mg = g.metaGain, M = LW.META;
+    mg.coins = 0; mg.lux = 0; mg.lvBefore = mg.lvAfter = 1;
+    if (LW.params.cheat || LW.autotest.active) return;
+    var st = LW.meta.cur(), rn = g.runStat;
+    var s = { timeMs: won ? LW.WIN_TIME * 1000 : Math.max(1, Math.round(g.time * 1000)), kills: g.kills, elites: rn.elites, bosses: rn.bosses, won: won, fullDawn: g.full };
+    mg.coins = M.coinsOf(s, LW.meta.coinMul()); mg.lux = M.luxOf(s);
+    mg.lvBefore = M.levelOf(st.xp);
+    LW.meta.setGuest({ coins: st.coins + mg.coins, xp: st.xp + mg.lux, up: st.up, tree: st.tree, treeRev: st.treeRev });
+    mg.lvAfter = M.levelOf(st.xp + mg.lux);
+  }
+
   g.end = function (won) {
     g.won = !!won;
     g.full = g.won && g.lastBossKilled;
@@ -138,6 +159,7 @@
     nb.kills = pb.runs > 0 && g.kills > pb.kills;
     nb.level = pb.runs > 0 && g.level > pb.level;
     LW.finishRun(g, g.won, g.full);
+    payout(g.won);
     LW.account.onRunEnd(g);
     LW.ui.refreshBest();
     if (g.won) vanishAll();
