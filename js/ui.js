@@ -833,8 +833,16 @@
     text(ctx, label, x0 + 8, cy, 11.5, UC.bone, 'left', '600');
   }
 
+  // 새 무기 카드의 설명줄. 무기 데이터(weapons.js)에 설명 글이 없어서 여기에 둔다(levelup.js는 "레벨 1"만 준다).
+  var WEAPON_DESC = {
+    ember: '가장 가까운 적에게 불씨를 쏜다', orbit: '등불이 몸 둘레를 돌며 적을 벤다', halo: '몸 둘레의 빛 고리가 적을 지진다',
+    scythe: '앞쪽 부채꼴을 서리 낫으로 벤다', bell: '시야 안의 적에게 번개를 내린다', disc: '튕기며 적을 꿰뚫는 원반을 던진다',
+    flask: '병을 던져 독 장판을 만든다', seed: '발밑에 씨앗을 심어 터뜨린다'
+  };
+  function cardDesc(c) { return c.type === 'weapon' && c.tag === '새로 얻음' && WEAPON_DESC[c.id] ? WEAPON_DESC[c.id] : c.desc; }
+
   function drawCard(ctx, b, c, i, csc) {
-    var lu = LW.levelup, port = LW.view.portrait, label = cardTag(c), plain = c.tag.indexOf('Lv') === 0;
+    var lu = LW.levelup, port = LW.view.portrait, label = cardTag(c), plain = c.tag.indexOf('Lv') === 0, desc = cardDesc(c);
     var kind = c.type === 'weapon' ? 'weapon' : 'passive';
     if (csc < 1) {
       var mx = b.x + b.w / 2, my = b.y + b.h / 2;
@@ -848,13 +856,13 @@
       UIK.itemIcon(ctx, c.id, kind, b.x + 42, b.y + b.h / 2, 56);
       text(ctx, c.name, tx, b.y + b.h * 0.25, 17, UC.text, 'left', '600', b.w - 84 - 32);
       drawTag(ctx, label, plain, tx, b.y + b.h * 0.5, false);
-      text(ctx, c.desc, tx, b.y + b.h * 0.77, 13, UC.muted, 'left', 'normal', b.w - 84 - 14);
+      text(ctx, desc, tx, b.y + b.h * 0.77, 13, UC.muted, 'left', 'normal', b.w - 84 - 14);
     } else {
       var cx = b.x + b.w / 2;
       UIK.itemIcon(ctx, c.id, kind, cx, b.y + 42, 56);
       text(ctx, c.name, cx, b.y + 96, 17, UC.text, 'center', '600', b.w - 40);
       drawTag(ctx, label, plain, cx, b.y + 118, true);
-      text(ctx, c.desc, cx, b.y + 139, 13, UC.muted, 'center', 'normal', b.w - 20);
+      text(ctx, desc, cx, b.y + 139, 13, UC.muted, 'center', 'normal', b.w - 20);
     }
     text(ctx, LW.numStr[i + 1], b.x + b.w - 12, b.y + 16, 12, UC.faint, 'right', 'normal');
     if (csc < 1) { ctx.restore(); curFont = ''; }
