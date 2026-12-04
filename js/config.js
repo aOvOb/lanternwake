@@ -122,7 +122,7 @@ window.LW = window.LW || {};
   LW.WEAPON_SLOTS = 6;
   LW.SKILL_SLOT = LW.WEAPON_SLOTS;    // 스킬 피해는 g.dmgBySlot 의 마지막 칸(무기 칸 뒤)에 모은다
   LW.PASSIVE_SLOTS = 6;
-  LW.FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 
   // 질의 결과 공용 버퍼
   LW.qbuf = new Int32Array(512);

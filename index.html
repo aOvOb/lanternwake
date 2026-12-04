@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0b1418">
+<meta name="theme-color" content="#0c0809">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,15 +18,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1418;overscroll-beh
 body{position:fixed;inset:0}
 canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;touch-action:none}
 /* 닉네임 입력 폼: 캔버스 UI 중 유일한 DOM. 입력 글자는 16px 이상(iOS 가 작은 입력란에 초점이 가면 화면을 확대한다) */
-#nick{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.72);
-  touch-action:manipulation;-webkit-user-select:text;user-select:text;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;margin:0}
-#nick .box{width:min(320px,86vw);background:#16303a;border:2px solid #ffd34d;border-radius:14px;padding:16px;box-sizing:border-box;color:#ffe9a8;text-align:center}
-#nick .tt{font-size:18px;font-weight:bold;margin-bottom:10px}
-#nick input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:8px;border:1px solid #6a8a94;background:#0b1418;color:#fff;
+#nick{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);
+  touch-action:manipulation;-webkit-user-select:text;user-select:text;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;margin:0}
+#nick .box{width:min(360px,92vw);background:rgba(44,32,35,.96);border:1px solid rgba(239,226,211,.09);border-radius:14px;padding:16px;box-sizing:border-box;color:#f3e9dd;text-align:center}
+#nick .tt{font-size:17px;font-weight:600;margin-bottom:12px}
+#nick input{width:100%;height:46px;box-sizing:border-box;font-size:17px;padding:0 12px;border-radius:10px;border:1px solid rgba(239,226,211,.09);background:rgba(0,0,0,.25);color:#f3e9dd;outline:none;font-family:inherit;
   -webkit-user-select:text;user-select:text;touch-action:manipulation}
-#nick .er{min-height:34px;margin:8px 0;font-size:13px;color:#ff9a8a;line-height:1.3}
+#nick input:focus{border-color:#e0414a}
+#nick .er{min-height:34px;margin:8px 0;font-size:13px;color:#ff5a5f;line-height:1.3}
 #nick .bt{display:flex;gap:10px}
-#nick button{flex:1;font-size:16px;padding:11px 0;border-radius:8px;border:1px solid #ffe9a8;background:#28403f;color:#ffe9a8;touch-action:manipulation}
+#nick button{flex:1;height:48px;font-size:17px;font-weight:600;font-family:inherit;border-radius:12px;border:0;background:#201719;color:#f3e9dd;touch-action:manipulation}
+#nick button[type=submit]{background:#e0414a;color:#fff}
 #safe{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden;pointer-events:none}
 </style>
 </head>
@@ -75,6 +77,8 @@ canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height
 <script src="./js/render.js"></script>
 <script src="./js/ui.js"></script>
 <script src="./js/game.js"></script>
+<script src="./js/ui-icons.js"></script>
+<script src="./js/ui-kit.js"></script>
 <script src="./js/main.js"></script>
 </body>
 </html>

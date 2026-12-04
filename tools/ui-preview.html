@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Lanternwake UI 부품 미리보기</title>
+<style>
+body{margin:0;background:#0b1418;color:#c9d6da;font:12px sans-serif}
+canvas{display:block}
+pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
+</style>
+</head>
+<body>
+<canvas id="sheet"></canvas>
+<pre id="ui-report"></pre>
+<pre id="ui-png"></pre>
+<script>window.LW = {}; LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';</script>
+<script src="../js/art/kit.js"></script>
+<script src="../js/art/icons.js"></script>
+<script src="../js/ui-icons.js"></script>
+<script src="../js/ui-kit.js"></script>
+<script>
+// UI 부품(js/ui-kit.js)의 보통, 눌림, 선택, 비활성 상태를 한 장에 그린다. 게임 코드는 불러오지 않는다.
+// 사용법: ui-preview.html?ppu=2 (기본 2). 끝나면 #ui-png 에 PNG data URL을 쓴다.
+(function () {
+  var UI = LW.UI, C = UI.C, F = UI.F;
+  var ppu = +((location.search.match(/[?&]ppu=(\d+(?:\.\d+)?)/) || [0, 2])[1]);
+  UI.ppuOverride = ppu;
+  var W = 900, PAD = 20;
+  var cv = document.getElementById('sheet'), ctx = cv.getContext('2d');
+  var y = 0;
+
+  // 나중에 높이를 알 수 있도록 먼저 크게 잡고, 그린 뒤 잘라 낸다
+  var H_MAX = 2000;
+  cv.width = W * ppu; cv.height = H_MAX * ppu;
+  cv.style.width = W + 'px'; cv.style.height = H_MAX + 'px';
+  ctx.scale(ppu, ppu);
+
+  // 배경: 청록 월드 띠와 따뜻한 검정 띠를 번갈아 놓아 반투명 표면이 어떻게 보이는지 본다
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H_MAX);
+  function band(h, world) {
+    ctx.fillStyle = world ? '#1d3a44' : C.elev; ctx.fillRect(0, y, W, h);
+  }
+  function title(s) {
+    UI.text(ctx, s, PAD, y + 14, 13, C.muted, UI.WT.m, 'left');
+    y += 28;
+  }
+  function label(s, x, yy) { UI.text(ctx, s, x, yy, 11, C.faint, UI.WT.r, 'center'); }
+
+  // 1. 알약 버튼: 보통, 눌림, 비활성
+  band(250, true);
+  y += 8; title('알약 버튼 (보통 / 눌림 / 비활성). 위 줄은 월드 색 바탕');
+  var kinds = [['primary', '시작', 'play'], ['glass', '설정', 'settings'], ['ghost', '앱 설치', 'install'], ['dangerOn', '정말 나갈까요? 한 번 더', null], ['glass', '홈으로', 'home']];
+  var states = [['보통', {}], ['눌림', { pressed: true }], ['비활성', { disabled: true }]];
+  var bx0 = PAD, sy;
+  for (var si = 0; si < states.length; si++) {
+    sy = y + si * 64;
+    var bx = bx0;
+    for (var ki = 0; ki < kinds.length; ki++) {
+      var k = kinds[ki], o = { pressed: states[si][1].pressed, disabled: states[si][1].disabled, icon: k[2] };
+      var bw = ki === 0 ? 150 : (ki === 3 ? 230 : 130);
+      UI.button(ctx, k[0], bx, sy, bw, ki === 0 ? 52 : 44, k[1], o);
+      bx += bw + 16;
+    }
+    label(states[si][0], W - 40, sy + 22);
+  }
+  y += 3 * 64 + 6;
+
+  // 2. 둥근 버튼
+  band(98, false);
+  title('둥근 버튼 40 / 52, roundFlat (보통, 선택, 눌림, 비활성)');
+  var rx = PAD;
+  var rset = [['account', {}], ['settings', {}], ['settings', { selected: true }], ['settings', { pressed: true }], ['settings', { disabled: true }]];
+  for (var ri = 0; ri < rset.length; ri++) {
+    var ro = rset[ri][1]; ro.icon = rset[ri][0];
+    UI.button(ctx, 'glass', rx, y, 40, 40, '', ro);
+    rx += 56;
+  }
+  UI.button(ctx, 'glass', rx, y - 6, 52, 52, '', { icon: 'play' }); rx += 72;
+  UI.button(ctx, 'roundFlat', rx, y, 40, 40, '', { icon: 'pause' }); rx += 56;
+  UI.button(ctx, 'roundFlat', rx, y, 40, 40, '', { icon: 'pause', pressed: true }); rx += 56;
+  y += 60;
+
+  // 3. 선 아이콘
+  band(142, false);
+  title('선 아이콘 (LW.UI_ICONS ' + (LW.UI_ICONS ? Object.keys(LW.UI_ICONS).length : 0) + '개). 22 뼈색 / 44 흰색 / 22 진홍');
+  var ids = LW.UI_ICONS ? Object.keys(LW.UI_ICONS) : [];
+  var cw = Math.floor((W - PAD * 2) / Math.max(ids.length, 1)), ix;
+  for (var ii = 0; ii < ids.length; ii++) {
+    ix = PAD + ii * cw + cw / 2;
+    UI.icon(ctx, ids[ii], ix, y + 14, 22, C.text);
+    UI.icon(ctx, ids[ii], ix, y + 52, 44, C.white);
+    UI.icon(ctx, ids[ii], ix, y + 90, 22, C.accent);
+    label(ids[ii], ix, y + 114);
+  }
+  UI.icon(ctx, 'no_such_id', 10, 10, 22, C.text);   // 없는 id는 조용히 건너뛴다
+  y += 126;
+
+  // 4. 아이템 원판
+  band(112, true);
+  title('아이템 원판: 무기(원), 패시브(둥근 사각형), 진화(금색 두 줄), 스킬(금색 고리), bare');
+  var aids = Object.keys((LW.ART && LW.ART.icons) || {});
+  var kk = ['weapon', 'passive', 'evo', 'skill', 'bare'], ax = PAD + 30;
+  for (var ai = 0; ai < kk.length; ai++) {
+    UI.itemIcon(ctx, aids[ai] || 'x', kk[ai], ax, y + 28, 56);
+    label(kk[ai], ax, y + 72);
+    UI.itemIcon(ctx, aids[ai + 5] || 'x', kk[ai], ax + 52, y + 28, 30);
+    UI.itemIcon(ctx, 'no_such_item', kk[ai], ax + 52, y + 62, 22);   // 그림이 없으면 원판만
+    ax += 104;
+  }
+  // 슬롯 칸
+  var sx = PAD + 560, slots = [['slotEmpty', null], ['slotUsed', 'weapon'], ['slotUsed', 'passive'], ['slotEvo', 'evo']];
+  for (var sk = 0; sk < slots.length; sk++) {
+    UI.drawSurface(ctx, slots[sk][0], sx + sk * 38, y + 12, 30, 30, 8);
+    if (slots[sk][1]) UI.itemIcon(ctx, aids[sk + 1] || 'x', 'bare', sx + sk * 38 + 15, y + 27, 22);
+  }
+  label('슬롯 30: 빈 칸, 든 칸, 든 칸, 진화', sx + 76, y + 62);
+  y += 104;
+
+  // 5. 스위치, 구획 선택
+  band(120, false);
+  title('스위치 46x28 (꺼짐, 켜짐, 비활성) / 구획 선택 36 (보통, 비활성)');
+  UI.drawSwitch(ctx, PAD, y, false, false);
+  UI.drawSwitch(ctx, PAD + 62, y, true, false);
+  UI.drawSwitch(ctx, PAD + 124, y, true, true);
+  UI.drawSwitch(ctx, PAD + 186, y, false, true);
+  UI.drawSegmented(ctx, PAD + 270, y - 4, 190, ['자동', '높음', '낮음'], 0, false);
+  UI.drawSegmented(ctx, PAD + 480, y - 4, 190, ['왼쪽', '오른쪽'], 1, false);
+  UI.drawSegmented(ctx, PAD + 690, y - 4, 170, ['자동', '높음', '낮음'], 2, true);
+  // 행: 눌림과 강조
+  var rowW = 400;
+  ctx.fillStyle = F.surface; ctx.fillRect(PAD, y + 40, rowW, 56);
+  UI.text(ctx, '데미지 숫자', PAD + 20, y + 54, 16, C.text, UI.WT.r, 'left');
+  ctx.fillStyle = C.line; ctx.fillRect(PAD + 20, y + 67, rowW - 20, 1);
+  ctx.fillStyle = F.press; ctx.fillRect(PAD, y + 68, rowW, 28);
+  UI.text(ctx, '눌린 행', PAD + 20, y + 82, 16, C.text, UI.WT.r, 'left');
+  UI.drawSurface(ctx, 'rowHi', PAD + 440, y + 44, 400, 48, 0);
+  UI.text(ctx, '17   나 (강조 행)', PAD + 460, y + 68, 15, C.accent, UI.WT.m, 'left');
+  UI.text(ctx, '08:02', PAD + 820, y + 68, 15, C.text, UI.WT.m, 'right');
+  y += 112;
+
+  // 6. 카드와 꼬리표
+  band(380, true);
+  title('카드 (보통 / 선택 / 진화 / 눌림 / 비활성) 폭 418, 높이 104 와 꼬리표');
+  var cards = [['card', '불씨 화살', '새 무기', 'weapon', 'tag', {}], ['cardSel', '돋보기', 'Lv 2에서 3', 'passive', null, {}],
+               ['cardEvo', '햇살 화살비', '진화', 'evo', 'tagEvo', {}], ['card', '서리 낫', '새 무기', 'weapon', 'tag', { pressed: true }]];
+  for (var ci = 0; ci < cards.length; ci++) {
+    var cc = cards[ci], cx0 = PAD + (ci % 2) * 436, cy0 = y + Math.floor(ci / 2) * 120;
+    UI.drawSurface(ctx, cc[0], cx0, cy0, 418, 104, 14, cc[5].pressed, false);
+    if (cc[5].pressed) { ctx.fillStyle = F.press; ctx.fillRect(cx0 + 4, cy0 + 4, 410, 96); }
+    UI.itemIcon(ctx, aids[ci * 2] || 'x', cc[3], cx0 + 14 + 28, cy0 + 52, 56);
+    UI.text(ctx, cc[1], cx0 + 90, cy0 + 28, 17, C.text, UI.WT.m, 'left');
+    if (cc[4]) {
+      var tw = UI.measure(cc[2], UI.WT.m, 11.5) + 16;
+      UI.drawSurface(ctx, cc[4], cx0 + 90, cy0 + 42, tw, 20, 10);
+      UI.text(ctx, cc[2], cx0 + 98, cy0 + 52, 11.5, cc[4] === 'tagEvo' ? C.gold : C.bone, UI.WT.m, 'left');
+    } else UI.text(ctx, cc[2], cx0 + 90, cy0 + 52, 11.5, C.muted, UI.WT.m, 'left');
+    UI.text(ctx, '가장 가까운 적에게 불씨를 쏜다', cx0 + 90, cy0 + 78, 13, C.muted, UI.WT.r, 'left');
+    UI.text(ctx, String(ci + 1), cx0 + 418 - 14, cy0 + 16, 12, C.faint, UI.WT.m, 'right');
+    if (ci === 1) UI.drawFocus(ctx, cx0, cy0, 418, 104, 14);
+  }
+  // 비활성 카드와 기록 카드
+  UI.drawSurface(ctx, 'card', PAD, y + 248, 418, 104, 14, false, true);
+  UI.text(ctx, '비활성(0.45)', PAD + 20, y + 300, 15, C.text, UI.WT.m, 'left');
+  UI.drawSurface(ctx, 'surface', PAD + 436, y + 260, 418, 68, 14);
+  var rec = [['07:42', '최고 시간', false], ['1,284', '처치', false], ['Lv 31', '레벨', true]];
+  for (var rc = 0; rc < 3; rc++) {
+    var rcx = PAD + 436 + 418 / 6 + rc * 418 / 3;
+    UI.text(ctx, rec[rc][0], rcx, y + 284, 20, rec[rc][2] ? C.gold : C.text, UI.WT.m, 'center');
+    UI.text(ctx, rec[rc][1], rcx, y + 310, 12, C.muted, UI.WT.r, 'center');
+    if (rc < 2) { ctx.fillStyle = C.line; ctx.fillRect(PAD + 436 + (rc + 1) * 418 / 3, y + 274, 1, 40); }
+  }
+  y += 372;
+
+  // 7. 토스트와 시트
+  band(330, true);
+  title('토스트 (보통, 보상) 와 시트 (일시정지, 눌림, 닫기 primary)');
+  UI.drawToast(ctx, '자석종: 보석을 끌어온다', 200, y, 360, 1, false);
+  UI.drawToast(ctx, '새 등불지기: 하늬', 200, y + 56, 360, 1, true);
+  UI.drawToast(ctx, '사라지는 중(투명도 0.4)', 200, y + 112, 360, 0.4, false);
+  UI.drawSheet(ctx, 440, y, 420, {
+    title: '일시정지', sub: '04:45   Lv 4   처치 63',
+    items: [{ label: '설정', tone: 'accent', pressed: true }, { label: '홈으로 나가기', tone: 'danger' }],
+    close: { label: '계속', primary: true }
+  });
+  UI.text(ctx, 'sheetSlide(0)=' + UI.sheetSlide(0).toFixed(2) + ' (0.13)=' + UI.sheetSlide(0.13).toFixed(2) + ' (0.3)=' + UI.sheetSlide(0.3).toFixed(2), 200, y + 190, 12, C.faint, UI.WT.r, 'center');
+  y += 310;
+
+  // 8. 글자 색과 바탕
+  band(110, false);
+  title('글자 색: text / muted / faint / bone / accent(굵게) / danger / gold / goldSoft');
+  var tcs = [['본문 text', C.text], ['보조 muted', C.muted], ['faint', C.faint], ['bone', C.bone], ['accent 18', C.accent], ['danger', C.danger], ['gold', C.gold], ['goldSoft', C.goldSoft]];
+  for (var ti = 0; ti < tcs.length; ti++) UI.text(ctx, tcs[ti][0], PAD + (ti % 4) * 220, y + 8 + Math.floor(ti / 4) * 30, ti === 4 ? 18 : 16, tcs[ti][1], ti === 4 ? UI.WT.b : UI.WT.m, 'left');
+  y += 70;
+  UI.text(ctx, '표면 캐시 ' + UI.surfaceCount() + '장, ppu ' + ppu + ', 글꼴 ' + UI.FONT, PAD, y + 8, 11, C.faint, UI.WT.r, 'left');
+  y += 30;
+
+  // 그린 만큼만 남긴다
+  var out = document.createElement('canvas');
+  out.width = W * ppu; out.height = Math.ceil(y * ppu);
+  out.getContext('2d').drawImage(cv, 0, 0);
+  cv.width = out.width; cv.height = out.height;
+  cv.style.height = y + 'px';
+  cv.getContext('2d').drawImage(out, 0, 0);
+  document.getElementById('ui-report').textContent = JSON.stringify({ icons: ids.length, surfaces: UI.surfaceCount(), height: y });
+  document.getElementById('ui-png').textContent = out.toDataURL('image/png');
+  document.title = 'ui-preview-done';
+})();
+</script>
+</body>
+</html>
