@@ -1147,14 +1147,9 @@
     if (st === 'TITLE') return titleScene(ctx, g);
     if (st === 'SELECT') return drawSelect(ctx, g);
     if (st === 'RANKING') return drawRanking(ctx, g);
-    // 설정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경). 계정은 다음 단계에서 바꾼다.
-    if (st === 'ACCOUNT') {
-      ctx.fillStyle = LW.render.bgPat;
-      ctx.fillRect(0, 0, LW.view.w, LW.view.h);
-      dim(ctx, 0.82);
-      return drawAccount(ctx);
-    }
+    // 설정과 계정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경)
     drawMenuBg(ctx);
+    if (st === 'ACCOUNT') return drawAccount(ctx);
     drawSettings(ctx);
   };
 
@@ -1176,11 +1171,6 @@
     { t: 1, id: 'set_auto', label: '스킬 자동 사용', key: 'skillAuto', lc: 0 }
   ];
   for (var si = 0; si < SET_ITEMS.length; si++) { SET_ITEMS[si].x = SET_ITEMS[si].y = SET_ITEMS[si].w = SET_ITEMS[si].h = 0; }
-  // 목록 행 바탕: 누르고 있으면 press 한 겹, line이 참이면 아래에 구분선(왼쪽 20에서 시작해 오른쪽 끝까지)
-  function rowBase(ctx, x, y, w, h, id, line) {
-    if (id && nPress > 0 && isPressed(id)) { ctx.fillStyle = UF.press; ctx.fillRect(x, y, w, h); }
-    if (line) { ctx.fillStyle = UC.line; ctx.fillRect(x + 20, y + h - 1, w - 20, 1); }
-  }
   function layoutSettings(MIN) {
     var v = LW.view, s = LW.safe, avail = v.w - s.l - s.r, top = s.t + 48, i, it, c, n, j, cw, bs = Math.max(MIN, 44);
     var compact = v.h < 620, rowH = compact ? 44 : 52, secH = compact ? 28 : 36, rh = Math.max(MIN, rowH);
@@ -1427,11 +1417,11 @@
   }
 
   // ===== 계정과 순위표 화면 =====
-  // 배경은 타이틀의 바닥 무늬를 어둡게 깐 것이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
+  // 배경은 메뉴 배경(drawMenuBg)이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
   var nickOpen = false, delLabel = '';
   var rank = { board: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, stripX: 0, stripY: 0, stripW: 0 };
   var ROW_H = 48;                      // 순위표 줄 높이(화면 높이가 620보다 낮으면 44)
-  var ac = { cx: 0, statusY: 0, nickY: 0, infoY: 0, textX: 0, textY: 0, textW: 0, backY: 0 };
+  var ac = { cx: 0, cs: 64, circY: 0, nameY: 0, statusY: 0, hw: 0, gx: 0, gy: 0, gw: 0, rx: 0, rw: 0, rowH: 52, ry: [0, 0, 0, 0, 0], textX: 0, textY: 0, textW: 0, toastY: 0 };
   var confirmDelete = false;
   var acctLabel = '', lastNick = null;
   var mctx = document.createElement('canvas').getContext('2d');
@@ -1463,39 +1453,40 @@
   var HELP_GUEST = '로그인하면 기록과 설정이 다른 기기와 이어지고 순위표에 오를 수 있어요. 구글에서는 계정 번호만 받고, 이메일과 이름은 받지 않아요.';
   var HELP_PRIVACY = '저장하는 것은 계정 번호의 해시, 닉네임, 판 기록, 설정 3가지예요. 순위표에는 닉네임과 기록, 달성일만 나와요. 구글 쪽 연결은 구글 계정 설정의 "서드 파티 연결"에서 끊을 수 있어요.';
 
+  // 세로 화면은 머리(원, 닉네임)와 목록을 위아래로, 가로 화면은 왼쪽에 머리, 오른쪽에 목록과 안내문을 둔다
   function layoutAccount(MIN) {
-    var v = LW.view, s = LW.safe, A = LW.account;
-    var bh = Math.max(MIN, v.portrait ? 50 : 44);
-    var bw, bx, y;
+    var v = LW.view, s = LW.safe, A = LW.account, avail = v.w - s.l - s.r, top = s.t + 48;
+    var low = v.h < 620, rowH = low ? 44 : 52, rh = Math.max(MIN, rowH), bs = Math.max(MIN, 44), hy, hEnd, hcx, y, x, w, gh = Math.max(MIN, 50);
+    var cs = low ? 48 : 64, gap = low ? 16 : 20;      // 낮은 화면은 머리 원을 줄이고 간격을 좁힌다
+    ac.rowH = rowH; ac.cs = cs;
+    addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
     if (v.portrait) {
-      bw = Math.min(300, v.w - 40 - s.l - s.r); bx = (v.w - bw) / 2;
-      ac.cx = v.w / 2;
+      w = Math.min(avail, 520); x = s.l + (avail - w) / 2;
+      hcx = x + w / 2; ac.hw = w - 40; hy = top + (low ? 8 : 12);
     } else {
-      bw = Math.min(260, v.w * 0.4); bx = Math.max(s.l + 24, v.w * 0.27 - bw / 2);
-      ac.cx = bx + bw / 2;
+      hcx = s.l + avail * 0.27; ac.hw = Math.min(380, avail * 0.42); hy = top + 24;
+      x = s.l + avail * 0.5; w = Math.min(440, v.w - s.r - 20 - x);
     }
-    ac.statusY = s.t + 70;
-    y = s.t + 92;
-    if (!A.loggedIn) {
-      addBtn('glogin', bx, y, bw, bh, 'Google 계정으로 로그인', 6);
-      y += bh + 16;
+    ac.cx = hcx; ac.circY = hy + cs / 2;
+    if (A.loggedIn) {
+      ac.nameY = hy + cs + gap + 2; ac.statusY = ac.nameY + 24; hEnd = ac.statusY + 10;
     } else {
-      ac.nickY = y + 26;
-      y += 52;
-      addBtn('nick_edit', bx, y, bw, bh, '닉네임 바꾸기', 3); y += bh + 8;
-      ac.infoY = y + 8; y += 50;
-      addBtn('logout', bx, y, bw, bh, '로그아웃', 3); y += bh + 8;
-      addBtn('delete', bx, y, bw, bh, confirmDelete ? delLabel : '계정 삭제', 3); y += bh + 8;
+      ac.statusY = hy + cs + gap; ac.gy = ac.statusY + gap; hEnd = ac.gy + 50;
+      ac.gw = Math.min(300, ac.hw); ac.gx = hcx - ac.gw / 2;
+      addBtn('glogin', ac.gx, ac.gy + 25 - gh / 2, ac.gw, gh, 'Google 계정으로 로그인', 6);
     }
-    ac.backY = v.h - s.b - 16 - bh;
-    if (v.portrait) {
-      addBtn('back', bx, ac.backY, bw, bh, '뒤로', 3);
-      ac.textX = v.w / 2 - Math.min(v.w - 48, 360) / 2; ac.textW = Math.min(v.w - 48, 360); ac.textY = y + 6;
-    } else {
-      // 가로 화면은 높이가 모자라 "뒤로"를 오른쪽 열 아래에 둔다
-      ac.textX = Math.max(v.w * 0.56, bx + bw + 24); ac.textW = v.w - s.r - 24 - ac.textX; ac.textY = s.t + 92;
-      addBtn('back', ac.textX, ac.backY, Math.min(260, ac.textW), bh, '뒤로', 3);
-    }
+    ac.rx = x; ac.rw = w;
+    y = v.portrait ? hEnd + gap - 4 : top + 8;
+    if (A.loggedIn) {
+      ac.ry[0] = y; ac.ry[1] = y + rowH; ac.ry[2] = y + rowH * 2;
+      ac.ry[3] = y + rowH * 3 + 16; ac.ry[4] = ac.ry[3] + rowH;
+      addBtn('nick_edit', x, ac.ry[0] + rowH / 2 - rh / 2, w, rh, '닉네임 바꾸기', 3);
+      addBtn('logout', x, ac.ry[3] + rowH / 2 - rh / 2, w, rh, '로그아웃', 3);
+      addBtn('delete', x, ac.ry[4] + rowH / 2 - rh / 2, w, rh, confirmDelete ? delLabel : '계정 삭제', 3);
+      y = ac.ry[4] + rowH + gap - 4;
+    } else y = v.portrait ? hEnd + gap + 4 : top + 24;
+    ac.textX = x + 20; ac.textW = w - 40; ac.textY = y;
+    ac.toastY = v.h - s.b - 22 - UIK.H.toast;
   }
 
   var statusStrs = {
@@ -1516,36 +1507,62 @@
   }
 
   function drawAccount(ctx) {
-    var v = LW.view, s = LW.safe, A = LW.account, i;
-    text(ctx, '계정', v.w / 2, s.t + 38, 28, '#ffe9a8');
+    var v = LW.view, s = LW.safe, A = LW.account, rh = ac.rowH, x = ac.rx, w = ac.rw;
+    mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
+    text(ctx, '계정', v.w / 2, s.t + 25, 17, UC.text, 'center', '600');
+    // 머리: 원 64에 사람 아이콘, 닉네임, 연결 상태
+    UIK.drawSurface(ctx, 'card', ac.cx - ac.cs / 2, ac.circY - ac.cs / 2, ac.cs, ac.cs, ac.cs / 2, false, false);
+    UIK.icon(ctx, 'account', ac.cx, ac.circY, ac.cs / 2, UC.bone);
     var st = A.status, str = st === 'off' ? statusStrs.off : (st === 'checking' ? statusStrs.checking
       : (st === 'offline' ? (A.loggedIn ? statusStrs.offlineIn : statusStrs.offlineGuest) : (A.loggedIn ? statusStrs.onlineIn : '')));
-    if (str) text(ctx, str, ac.cx, ac.statusY, 12, st === 'offline' ? '#ff9a8a' : '#9fd0ff', 'center', 'normal');
-    for (i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
-    var y = ac.textY, q = 0;
+    if (A.loggedIn) text(ctx, A.nickname, ac.cx, ac.nameY, 22, UC.text, 'center', '800', ac.hw);
+    if (str) text(ctx, str, ac.cx, ac.statusY, 12, st === 'offline' ? UC.danger : UC.muted, 'center', 'normal', ac.hw);
+    var y, k, lines, maxY = v.h - s.b - 12;
     if (A.loggedIn) {
-      text(ctx, '닉네임', ac.cx, ac.nickY - 20, 12, '#c9d6da', 'center', 'normal');
-      text(ctx, A.nickname, ac.cx, ac.nickY + 2, 22, '#ffffff');
-      var r = A.records();
-      q = A.queueCount();
+      var r = A.records(), q = A.queueCount();
       if (accInfo.t !== r.bestTimeMs || accInfo.k !== r.bestKills || accInfo.l !== r.bestLevel || accInfo.q !== q) {
         accInfo.t = r.bestTimeMs; accInfo.k = r.bestKills; accInfo.l = r.bestLevel; accInfo.q = q;
-        accInfo.rec = '서버 기록  ' + LW.fmtTime(r.bestTimeMs / 1000) + '   처치 ' + r.bestKills + '   레벨 ' + r.bestLevel;
-        accInfo.up = q > 0 ? '올리지 못한 기록 ' + q + '개' : '올리지 못한 기록 없음';
+        accInfo.rec = LW.fmtTime(r.bestTimeMs / 1000) + ', 처치 ' + r.bestKills + ', Lv ' + r.bestLevel;
+        accInfo.up = q > 0 ? q + '개' : '없음';
       }
-      text(ctx, accInfo.rec, ac.cx, ac.infoY, 13, '#ffe9a8', 'center', 'normal');
-      text(ctx, accInfo.up, ac.cx, ac.infoY + 20, 13, q > 0 ? '#ffd34d' : '#c9d6da', 'center', 'normal');
+      var rv = accInfo.rec, uv = accInfo.up, rW = meas(rv, '400', 13), uW = meas(uv, '400', 13);
+      y = ac.ry[0]; rowBase(ctx, x, y, w, rh, 'nick_edit', true);
+      rowLabel(ctx, x, y, w, rh, '닉네임 바꾸기', UC.text, 'normal', 24);
+      UIK.icon(ctx, 'chevron', x + w - 30, y + rh / 2, 20, UC.muted);
+      y = ac.ry[1]; rowBase(ctx, x, y, w, rh, '', true);
+      rowLabel(ctx, x, y, w, rh, '서버 기록', UC.text, 'normal', rW);
+      text(ctx, rv, x + w - 20, y + rh / 2 + 1, 13, UC.muted, 'right', 'normal');
+      y = ac.ry[2]; rowBase(ctx, x, y, w, rh, '', false);
+      rowLabel(ctx, x, y, w, rh, '올리지 못한 기록', UC.text, 'normal', uW);
+      text(ctx, uv, x + w - 20, y + rh / 2 + 1, 13, q > 0 ? UC.gold : UC.muted, 'right', 'normal');
+      y = ac.ry[3]; rowBase(ctx, x, y, w, rh, 'logout', true);
+      rowLabel(ctx, x, y, w, rh, '로그아웃', UC.accent, '600', 0);
+      y = ac.ry[4]; rowBase(ctx, x, y, w, rh, 'delete', false);
+      rowLabel(ctx, x, y, w, rh, confirmDelete ? delLabel : '계정 삭제', UC.danger, confirmDelete ? '600' : 'normal', 0);
+    } else {
+      // 구글 로그인 버튼은 구글 표기 관례대로 흰 바탕이다. 서버에 연결할 수 없으면 흐리게 한다.
+      var gx = ac.gx, gy = ac.gy, gw = ac.gw, pr = nPress > 0 && isPressed('glogin');
+      ctx.globalAlpha = !LW.net.up ? UIK.A.disabled : (pr ? UIK.A.pressed : 1);
+      rrect(ctx, gx, gy, gw, 50, 25);
+      ctx.fillStyle = UC.white; ctx.fill();
+      text(ctx, 'G', gx + 26, gy + 26, 22, '#4285f4', 'center', '800');
+      text(ctx, 'Google 계정으로 로그인', gx + gw / 2 + 12, gy + 26, 17, '#1f1f1f', 'center', '600', gw - 90);
+      ctx.globalAlpha = 1;
     }
     // 안내문: 게스트면 로그인 안내와 개인정보, 로그인 상태면 개인정보만
-    var maxY = ac.backY - 26, lines, k;
+    y = ac.textY;
     if (!A.loggedIn) {
       lines = wrap('guest', HELP_GUEST, 13, ac.textW);
-      for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 13, '#e8e8f0', 'left', 'normal'); y += 18; }
+      for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 13, UC.muted, 'left', 'normal'); y += 18; }
       y += 8;
     }
     lines = wrap('priv', HELP_PRIVACY, 12, ac.textW);
-    for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 12, '#9fb2b8', 'left', 'normal'); y += 17; }
-    if (A.msg && performance.now() - A.msgAt < 4000) text(ctx, A.msg, v.w / 2, ac.backY - 14, 14, '#ffd34d');
+    for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 12, UC.faint, 'left', 'normal'); y += 17; }
+    // 알림(닉네임 저장, 로그아웃 등)은 토스트로 4초 보이고 마지막 0.5초에 투명도만 줄인다
+    if (A.msg) {
+      var left = 4000 - (performance.now() - A.msgAt);
+      if (left > 0) { UIK.drawToast(ctx, A.msg, v.w / 2, ac.toastY, v.w - 48, left > 500 ? 1 : left / 500, false); curFont = ''; }
+    }
   }
 
   // 닉네임 입력: 캔버스 UI 에서 유일한 DOM 폼. 열려 있는 동안 캔버스 입력은 무시한다.
