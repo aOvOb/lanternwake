@@ -57,7 +57,7 @@
     if (align === 1) x -= s.w / 2; else if (align === 2) x -= s.w;
     ctx.drawImage(s.cv, x, y, s.w, s.h);
   }
-  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr();
+  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr(), sprPure = makeSpr();
   var sprG = makeSpr();
 
   // ===== 글자 도우미(오버레이와 타이틀용) =====
@@ -590,6 +590,11 @@
     var sec = Math.floor(g.time);
     if (spChg(sprTime, sec)) setSpr(sprTime, sec, LW.fmtTime(sec), 20, UC.white, '600');
     drawSpr(ctx, sprTime, v.w / 2, s.t + 11, 1);
+    // 맨몸 도전 판: 시간 오른쪽에 작은 글자(문자 캐시 한 장, 바뀌지 않으므로 처음 한 번만 그린다)
+    if (g.pureRun) {
+      if (spChg(sprPure, 'pure')) setSpr(sprPure, 'pure', '맨몸', 12, UC.bone, '600');
+      drawSpr(ctx, sprPure, v.w / 2 + sprTime.w / 2 + 2, s.t + 18, 0);
+    }
     if (spChg(sprKills, g.kills)) setSpr(sprKills, g.kills, '처치 ' + g.kills, 13, UC.text, '600');
     drawSpr(ctx, sprKills, v.w - s.r - 60, s.t + 15, 2);
 
@@ -1091,8 +1096,8 @@
       addBtn('account', mn.x0 + 14, hm.topY + 22 - h44 / 2, 40 + 8 + hm.lblW + 12, h44, lbl, 11);
     }
     addBtn('settings', mn.x1 - 16 - 20 - h44 / 2, hm.topY + 22 - h44 / 2, h44, h44, '', 11);
-    // 재화 칩(폭 96)은 설정 버튼 왼쪽. 누르면 성장 화면으로 간다.
-    hm.chipX = mn.x1 - 16 - 40 - 8 - 96;
+    // 재화 칩(폭 96)은 설정 버튼 왼쪽, 두 터치 영역 사이는 8 이상 띄운다. 누르면 성장 화면으로 간다.
+    hm.chipX = mn.x1 - 16 - 20 - h44 / 2 - 8 - 96;
     addBtn('growth', hm.chipX, hm.topY + 22 - h44 / 2, 96, h44, '', 11);
 
     var inst = LW.pwa.canInstall(), ios = !inst && LW.pwa.showIosHint();
@@ -1798,7 +1803,7 @@
     cx: 0, cnx: [0, 0, 0], cny: 0, cns: 56, dx: 0, dy: 0, dw: 0, dh: 0, bty: 0, bth: 44, lblX: 0, lblY: 0, cSegX: 0, cSegY: 0, cSegW: 0
   };
   var confirmTree = false;                 // "모두 되돌리기"를 한 번 눌렀는지
-  var UP_BTN = [], TN_BTN = Object.create(null), GC_BTN = ['gc0', 'gc1', 'gc2', 'gc3'];
+  var UP_BTN = [], TN_BTN = Object.create(null), TR_KEY = Object.create(null), GC_BTN = ['gc0', 'gc1', 'gc2', 'gc3'];
   var UP_COLOR = ['#e08a7a', '#e6b35a', '#7ec8e3', '#9bd68f', '#f2d36b', '#d98fc4', '#8fa8e6', '#ffb14d'];   // 그림이 생기기 전까지 쓰는 색 판
   var BR_NAMES = { a: '불꽃', b: '깃', c: '살림' }, BR_COL = { a: 0, b: 1, c: 2 };
   var GC_NAMES = [], GR_TABS = ['강화', '재주'];
@@ -1806,7 +1811,7 @@
   (function () {
     var i;
     for (i = 0; i < UPK.length; i++) { UP_BTN.push('up_' + UPK[i].id); gr.ux.push(0); gr.uy.push(0); }
-    for (i = 0; i < TREEK.length; i++) { TN_BTN[TREEK[i].id] = 'tn_' + TREEK[i].id; gr.nx[TREEK[i].id] = 0; gr.ny[TREEK[i].id] = 0; }
+    for (i = 0; i < TREEK.length; i++) { TN_BTN[TREEK[i].id] = 'tn_' + TREEK[i].id; TR_KEY[TREEK[i].id] = 'tr_' + TREEK[i].id; gr.nx[TREEK[i].id] = 0; gr.ny[TREEK[i].id] = 0; }
     for (i = 0; i < LW.CHARACTERS.length; i++) GC_NAMES.push(LW.CHARACTERS[i].name);
   })();
 
@@ -2104,7 +2109,7 @@
     if (!t) text(ctx, '칸을 눌러 효과를 확인해요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32);
     else {
       text(ctx, t.name, x + 16, y + 24, 17, UC.text, 'left', '600', w - 32);
-      lines = wrap('tr_' + t.id, t.desc, 13, w - 32);
+      lines = wrap(TR_KEY[t.id], t.desc, 13, w - 32);
       for (k = 0; k < lines.length && ly < by - 22; k++, ly += 18) text(ctx, lines[k], x + 16, ly, 13, UC.muted, 'left', 'normal');
       if (why === 4) text(ctx, '해금 조건: ' + c.cond, x + 16, ly + 2, 12, UC.bone, 'left', '600', w - 32);
       else if (LEARN_NOTE[why]) text(ctx, LEARN_NOTE[why], x + 16, ly + 2, 12, UC.faint, 'left', 'normal', w - 32);

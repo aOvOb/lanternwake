@@ -14,7 +14,8 @@
     runStat: { kpm: new Uint16Array(15), lvm: new Uint8Array(15), minute: 0, elites: 0, bosses: 0 },
     prevBest: { time: 0, kills: 0, level: 0, runs: 0 },
     newBest: { time: false, kills: false, level: false },
-    metaGain: { coins: 0, lux: 0, xpBefore: 0, lvBefore: 1, lvAfter: 1 }     // 판 끝에 로컬로 받은 불씨와 빛(결과 화면용, 지급하지 않은 판은 0)
+    metaGain: { coins: 0, lux: 0, xpBefore: 0, lvBefore: 1, lvAfter: 1 },     // 판 끝에 로컬로 받은 불씨와 빛(결과 화면용, 지급하지 않은 판은 0)
+    pureRun: false     // 이번 판이 맨몸 도전 판인가(판 시작 때 정함, HUD에 "맨몸"을 보인다)
   };
   var perf = LW.perf = {
     updSum: 0, updN: 0, rndSum: 0, rndN: 0, updLast: 0, rndLast: 0, fps: 60, maxEnemies: 0, maxNormal: 0, maxAreas: 0
@@ -72,6 +73,7 @@
     // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다.
     if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
     else LW.meta.begin(null, !!LW.settings.pure);
+    g.pureRun = !!LW.settings.pure;
     g.time = 0; g.kills = 0; g.level = 1; g.xp = 0; g.xpNeed = LW.xpReq(1); g.pending = 0;
     g.won = false;
     g.god = LW.params.stress || LW.params.god;
