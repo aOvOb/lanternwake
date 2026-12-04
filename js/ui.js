@@ -112,6 +112,7 @@
   ui.bestStr = '';                        // 타이틀의 최고 기록 한 줄
   ui.onState = function (s) {
     confirmTitle = false; confirmDelete = false;
+    if (s === 'PAUSED') ui.pausedAt = performance.now();
     if (s === 'RANKING') rank.scroll = 0;
     if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
@@ -120,6 +121,7 @@
     if (s === 'ACCOUNT' && LW.account.enabled && LW.account.status !== 'online') LW.account.onOnline();
   };
   var cardN = 0;
+  ui.pausedAt = 0;                        // 일시정지 시트가 열린 시각(올라오는 움직임에 쓴다)
   ui.layout = function () {
     var g = LW.game, v = LW.view, s = LW.safe;
     var MIN = 44 / v.scale;
@@ -167,10 +169,7 @@
     } else if (st === 'RANKING') {
       layoutRanking(MIN);
     } else if (st === 'PAUSED') {
-      var bh = Math.max(MIN, 52), y1 = v.h / 2 - bh * 1.5 - 12;
-      addBtn('resume', v.w / 2 - 110, y1, 220, bh, '계속', 3);
-      addBtn('settings', v.w / 2 - 110, y1 + bh + 12, 220, bh, '설정', 3);
-      addBtn('title', v.w / 2 - 110, y1 + (bh + 12) * 2, 220, bh, confirmTitle ? '정말 나갈까요? 한 번 더' : '타이틀로', 3);
+      layoutPause(v, s);
     } else if (st === 'SETTINGS') {
       var sh = Math.max(MIN, 48), cfg = LW.settings;
       var sideKey = cfg.skillSide === 'left' ? 'left' : 'right';
@@ -782,6 +781,44 @@
     }
   }
 
+  // ===== 일시정지 시트 =====
+  // 아래에서 올라오는 시트(가로 화면은 가운데 창). 항목 id는 settings, title, resume이다.
+  var L_TITLE = '홈으로 나가기', L_TITLE2 = '정말 나갈까요? 한 번 더';
+  var pauseSpec = {
+    title: '일시정지', sub: '',
+    items: [{ label: '설정', tone: 'accent', pressed: false }, { label: L_TITLE, tone: 'danger', pressed: false }],
+    close: { label: '계속', primary: true, pressed: false }
+  };
+  var pz = { x: 0, y: 0, w: 0, h: 0 };
+  var pauseSub = { sec: -1, lv: -1, kills: -1, str: '' };
+  function layoutPause(v, s) {
+    var total = UIK.sheetHeight(pauseSpec), hi = UIK.H.sheetItem, head = UIK.SHEET_HEAD;
+    if (v.portrait) { pz.w = Math.min(v.w - 16, 520); pz.y = v.h - s.b - 8 - total; }
+    else { pz.w = 420; pz.y = Math.max(s.t + 8, (v.h - total) / 2); }
+    pz.x = (v.w - pz.w) / 2; pz.h = total;
+    addBtn('settings', pz.x, pz.y + head, pz.w, hi, '설정', 3);
+    addBtn('title', pz.x, pz.y + head + hi, pz.w, hi, confirmTitle ? L_TITLE2 : L_TITLE, 3);
+    addBtn('resume', pz.x, pz.y + head + hi * 2 + 8, pz.w, hi, '계속', 3);
+  }
+  function drawPaused(ctx, g) {
+    var v = LW.view, off = 0, sec = Math.floor(g.time);
+    fillDim(ctx, UF.dim);
+    if (v.portrait) off = UIK.sheetSlide((performance.now() - ui.pausedAt) / 1000) * (v.h - pz.y);
+    if (pauseSub.sec !== sec || pauseSub.lv !== g.level || pauseSub.kills !== g.kills) {
+      pauseSub.sec = sec; pauseSub.lv = g.level; pauseSub.kills = g.kills;
+      pauseSub.str = LW.fmtTime(sec) + '   Lv ' + g.level + '   처치 ' + g.kills;
+    }
+    pauseSpec.sub = pauseSub.str;
+    pauseSpec.items[1].label = confirmTitle ? L_TITLE2 : L_TITLE;
+    pauseSpec.items[0].pressed = nPress > 0 && isPressed('settings');
+    pauseSpec.items[1].pressed = nPress > 0 && isPressed('title');
+    pauseSpec.close.pressed = nPress > 0 && isPressed('resume');
+    // 시트가 아래를 덮는 세로 화면에서는 무기 칸을 시트 머리 바로 위로 옮겨 그린다
+    drawSlots(ctx, g, LW.safe.l + 8, v.portrait ? pz.y + off - 8 - SLOT_SHORT : LW.safe.t + 48);
+    UIK.drawSheet(ctx, pz.x, pz.y + off, pz.w, pauseSpec);
+    curFont = '';
+  }
+
   function dim(ctx, a) {
     var v = LW.view;
     ctx.fillStyle = 'rgba(5,10,14,' + a + ')';
@@ -1020,11 +1057,8 @@
       }
     } else if (st === 'LEVELUP') drawCards(ctx);
     else if (st === 'CHEST') drawChest(ctx);
-    else if (st === 'PAUSED') {
-      dim(ctx, 0.6);
-      text(ctx, '일시정지', v.w / 2, btns[0].y - 40, 30, '#ffe9a8');
-      for (i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
-    } else if (st === 'SETTINGS') drawSettings(ctx);
+    else if (st === 'PAUSED') drawPaused(ctx, g);
+    else if (st === 'SETTINGS') drawSettings(ctx);
     else if (st === 'RESULT') drawResult(ctx, g);
     if (ui.dbgOverlay && LW.params.debug) drawDebug(ctx);
   };
