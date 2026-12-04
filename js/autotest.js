@@ -4,7 +4,7 @@
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
 //           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
-//           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
+//           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
@@ -500,6 +500,7 @@
     if (SNAP_META && !metaSeeded) {
       metaSeeded = true;
       LW.meta.setGuest({ coins: 1240, xp: 1500, up: { hp: 3, might: 2, cool: 1, magnet: 5 }, tree: ['a1', 'a2', 'b1', 'c1'], treeRev: 1 });
+      if (QS.get('pure') === '1') LW.settings.pure = true;     // 홈의 맨몸 도전 표시 확인용(저장하지 않는다)
     }
     if (g.state === 'TITLE') {
       if (LW.params.acct && !acctReady(now)) return;
