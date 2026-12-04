@@ -3,6 +3,7 @@
   var ui = LW.ui = { dbgOverlay: LW.params.debug && LW.params.autotest > 0 };
   var FONT = LW.FONT;
   var TAU = Math.PI * 2;
+  var UIK = LW.UI, UC = UIK.C, UF = UIK.F;      // 토큰과 부품(js/ui-kit.js)
 
   // ===== 버튼 목록(프레임마다 layout으로 다시 만든다) =====
   var btns = [];
@@ -56,17 +57,16 @@
     if (align === 1) x -= s.w / 2; else if (align === 2) x -= s.w;
     ctx.drawImage(s.cv, x, y, s.w, s.h);
   }
-  var sprLv = makeSpr(), sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr();
+  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr();
   var sprG = makeSpr();
-  var sprW = [], sprP = [];
-  for (var si = 0; si < 6; si++) { sprW.push(makeSpr()); sprP.push(makeSpr()); }
 
   // ===== 글자 도우미(오버레이와 타이틀용) =====
   // 폰트 문자열은 (굵기, 크기)마다 한 번만 만들고, 같은 폰트면 ctx.font를 다시 지정하지 않는다
-  var FONTS = { bold: {}, normal: {} }, curFont = '';
+  // 굵기는 'normal', 'bold'(기본), '400', '600', '800' 중 하나다
+  var FONTS = {}, curFont = '';
   function fontOf(size, weight) {
-    var t = weight === 'normal' ? FONTS.normal : FONTS.bold;
-    return t[size] || (t[size] = (weight === 'normal' ? 'normal ' : 'bold ') + size + 'px ' + FONT);
+    var w = weight || 'bold', t = FONTS[w] || (FONTS[w] = {});
+    return t[size] || (t[size] = w + ' ' + size + 'px ' + FONT);
   }
   // '이(가)'를 앞 글자의 받침에 맞춰 '이' 또는 '가'로 바꾼다(보스 경고 문구는 spawner.js가 만든다)
   var josaCache = { src: '', out: '' };
@@ -82,13 +82,14 @@
     return out;
   }
 
-  function text(ctx, str, x, y, size, color, align, weight) {
+  // maxW가 있으면 그 폭을 넘는 글자를 줄여 그린다
+  function text(ctx, str, x, y, size, color, align, weight, maxW) {
     var f = fontOf(size, weight);
     if (f !== curFont) { ctx.font = f; curFont = f; }
     ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
-    ctx.fillText(str, x, y);
+    if (maxW) ctx.fillText(str, x, y, maxW); else ctx.fillText(str, x, y);
   }
   function rrect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -125,24 +126,25 @@
     nBtn = 0;
     var st = g.state;
     if (st === 'PLAYING') {
+      // 일시정지 버튼: 그림 40(중심은 safe.t + 24), 터치 영역은 max(44 CSS px, 44 단위)로 그림 중심에 맞춘다
       var bs = Math.max(MIN, 44);
-      addBtn('pause', v.w - s.r - 8 - bs, s.t + 14, bs, bs, 'II', 1);
+      addBtn('pause', v.w - s.r - 28 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 1);
       // 스킬 버튼(kind 8): 크기 max(44 CSS px, 60 단위). 오른쪽이면 오른쪽 아래.
-      // 왼쪽이면 세로 화면은 왼쪽 아래 무기와 패시브 칸 묶음(위쪽 끝이 아래에서 68) 바로 위에서 12 띄운다.
+      // 왼쪽이면 세로 화면은 왼쪽 아래 무기와 패시브 칸 묶음(위쪽 끝이 아래에서 72) 바로 위에서 12 띄운다.
       // 가로 화면은 그 칸들이 왼쪽 위에 세로로 서 있어 왼쪽 아래 구석에 둔다.
       if (LW.skill.def) {
         var ks = Math.max(MIN, 60), kx, ky = v.h - s.b - 12 - ks;
         if (LW.settings.skillSide === 'left') {
           kx = s.l + 12;
-          if (v.portrait) ky = v.h - s.b - 68 - 12 - ks;
+          if (v.portrait) ky = v.h - s.b - 72 - 12 - ks;
         } else kx = v.w - s.r - 12 - ks;
         addBtn('skill', kx, ky, ks, ks, '', 8);
       }
       if (LW.params.debug) {
-        var ds = Math.max(MIN, 40);
-        addBtn('d_time', v.w - s.r - 8 - ds, s.t + 14 + bs + 8, ds, ds, '+60', 2);
-        addBtn('d_lvl', v.w - s.r - 8 - ds, s.t + 14 + bs + 8 + (ds + 6), ds, ds, 'LV', 2);
-        addBtn('d_ovl', v.w - s.r - 8 - ds, s.t + 14 + bs + 8 + (ds + 6) * 2, ds, ds, 'F2', 2);
+        var ds = Math.max(MIN, 40), dx = v.w - s.r - 28 - ds / 2, dy = s.t + 24 + bs / 2 + 8;
+        addBtn('d_time', dx, dy, ds, ds, '+60', 2);
+        addBtn('d_lvl', dx, dy + (ds + 6), ds, ds, 'LV', 2);
+        addBtn('d_ovl', dx, dy + (ds + 6) * 2, ds, ds, 'F2', 2);
       }
     } else if (st === 'TITLE') {
       var th = Math.max(MIN, 44), tcx = v.portrait ? v.w / 2 : v.w * 0.7;
@@ -469,57 +471,157 @@
   };
 
   // ===== 그리기 =====
-  function drawHud(ctx, g) {
-    var v = LW.view, s = LW.safe, P = LW.player;
-    var k = LW.render.ppu;
-    // 경험치 바
-    var bx = 0, bw = v.w, by = s.t, bh = 8;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.fillStyle = '#4fc3f7';
-    var ratio = g.xpNeed > 0 ? g.xp / g.xpNeed : 0;
-    ctx.fillRect(bx, by, bw * Math.min(1, ratio), bh);
+  // 판 중 HUD는 매 프레임 drawImage와 fillRect만 쓴다(DESIGN-UI-OWL.md 7절).
+  // 그라데이션, 경로, 글자는 build로 시작하는 함수가 캐시를 만들 때만 쓰고, 캐시는 ppu가 바뀌면 다시 만든다.
+  var STRIP_H = 56, XP_H = 4, SLOT_SZ = 30, SLOT_GAP = 4, SLOT_LONG = SLOT_SZ * 6 + SLOT_GAP * 5, SLOT_SHORT = SLOT_SZ * 2 + SLOT_GAP;
+  // 색 문자열은 상수로 둔다(프레임마다 만들지 않는다)
+  var K_STRIP = 'rgba(12,8,9,0.55)', K_STRIP0 = 'rgba(12,8,9,0)', K_BOSS_BG = 'rgba(12,8,9,0.7)';
+  var K_BANNER = 'rgba(158,31,39,0.86)', K_SECTOR = 'rgba(12,8,9,0.66)', K_SKILL_BG = 'rgba(22,16,18,0.82)';
+  var K_JOY_FILL = 'rgba(234,215,191,0.08)', K_JOY_LINE = 'rgba(234,215,191,0.3)', K_OUTLINE = 'rgba(0,0,0,0.7)';
+  var K_DIM70 = 'rgba(12,8,9,0.70)';
+  function mkCv(w, h) {
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
+    return c;
+  }
+  function isPressed(id) { for (var i = 0; i < nPress; i++) if (pressBid[i] === id) return true; return false; }
+  function fillDim(ctx, style) { var v = LW.view; ctx.fillStyle = style; ctx.fillRect(0, 0, v.w, v.h); }
 
-    // 레벨, 타이머, 처치 수
-    var ty = s.t + 14;
-    if (spChg(sprLv, g.level)) setSpr(sprLv, g.level, 'Lv ' + g.level, 15, '#ffe9a8');
-    drawSpr(ctx, sprLv, s.l + 8, ty, 0);
-    var sec = Math.floor(g.time);
-    if (spChg(sprTime, sec)) setSpr(sprTime, sec, LW.fmtTime(sec), 18, '#ffffff');
-    drawSpr(ctx, sprTime, v.w / 2, ty, 1);
-    var pauseW = Math.max(44 / v.scale, 44);
-    if (spChg(sprKills, g.kills)) setSpr(sprKills, g.kills, '처치 ' + g.kills, 14, '#e8e8f0');
-    drawSpr(ctx, sprKills, v.w - s.r - 8 - pauseW - 8, ty, 2);
+  // 위쪽 띠: 검정에서 투명으로 가는 1x56 그림 한 장을 늘려 그린다
+  var strip = { cv: null, k: 0 };
+  function buildStrip(k) {
+    var c = mkCv(1, STRIP_H * k), x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, c.height);
+    gr.addColorStop(0, K_STRIP); gr.addColorStop(1, K_STRIP0);
+    x.fillStyle = gr; x.fillRect(0, 0, 1, c.height);
+    strip.cv = c; strip.k = k;
+  }
 
-    // 무기와 패시브 칸(표시 전용)
-    var sz = 28, gap = 4, i, sx, sy;
-    for (i = 0; i < LW.WEAPON_SLOTS; i++) {
-      if (v.portrait) { sx = s.l + 8 + i * (sz + gap); sy = v.h - s.b - 8 - sz * 2 - gap; }
-      else { sx = s.l + 8; sy = s.t + 48 + i * (sz + gap); }
-      slot(ctx, sx, sy, sz, g.weapons[i], sprW[i]);
-      if (v.portrait) { sx = s.l + 8 + i * (sz + gap); sy = v.h - s.b - 8 - sz; }
-      else { sx = s.l + 8 + sz + gap; sy = s.t + 48 + i * (sz + gap); }
-      slot(ctx, sx, sy, sz, g.passives[i], sprP[i]);
+  // 레벨 알약: 칩과 글자를 한 장으로 그린다. 레벨이 바뀔 때만 다시 만든다.
+  var lvChip = { val: -1, k: 0, cv: document.createElement('canvas'), w: 0 };
+  function buildLvChip(level, k) {
+    var str = 'Lv ' + level, w = Math.ceil(UIK.measure(str, UIK.WT.m, 13)) + 20, c = lvChip.cv, x;
+    c.width = Math.ceil(w * k); c.height = Math.ceil(24 * k);
+    x = c.getContext('2d');
+    x.scale(k, k);
+    x.fillStyle = UF.chip; rrect(x, 0, 0, w, 24, 12); x.fill();
+    x.font = UIK.font(UIK.WT.m, 13); x.fillStyle = UC.gold; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(str, w / 2, 12.5);
+    lvChip.val = level; lvChip.k = k; lvChip.w = w;
+  }
+
+  // 일시정지 버튼: 둥근 칸과 아이콘을 한 장으로 그린다(40x40)
+  var pauseBtn = { cv: document.createElement('canvas'), k: 0 };
+  function buildPauseBtn(k) {
+    var c = pauseBtn.cv, x;
+    c.width = c.height = Math.ceil(40 * k);
+    x = c.getContext('2d');
+    x.scale(k, k);
+    UIK.drawSurface(x, 'roundFlat', 0, 0, 40, 40, 20, false, false);
+    UIK.icon(x, 'pause', 20, 20, 22, UC.white);
+    pauseBtn.k = k;
+  }
+
+  // 무기와 패시브 12칸을 한 장으로 그린다. 무기, 패시브, 레벨, 진화가 바뀌거나 화면 방향이 바뀔 때만 다시 만든다.
+  var slotC = { cv: document.createElement('canvas'), k: 0, portrait: null,
+    wd: [null, null, null, null, null, null], wl: [0, 0, 0, 0, 0, 0], pd: [null, null, null, null, null, null], pl: [0, 0, 0, 0, 0, 0] };
+  function slotsDirty(g, portrait, k) {
+    var d = slotC.k !== k || slotC.portrait !== portrait, i, w, p, wd, pd, wl, pl;
+    for (i = 0; i < 6; i++) {
+      w = g.weapons[i]; p = g.passives[i];
+      wd = w ? (w.evo || w.def) : null; pd = p ? p.def : null;
+      wl = w ? w.lv : 0; pl = p ? p.lv : 0;
+      if (slotC.wd[i] !== wd || slotC.wl[i] !== wl || slotC.pd[i] !== pd || slotC.pl[i] !== pl) {
+        d = true;
+        slotC.wd[i] = wd; slotC.wl[i] = wl; slotC.pd[i] = pd; slotC.pl[i] = pl;
+      }
     }
+    return d;
+  }
+  function slotCell(x, px, py, item, lv, evolved) {
+    UIK.drawSurface(x, item ? (evolved ? 'slotEvo' : 'slotUsed') : 'slotEmpty', px, py, SLOT_SZ, SLOT_SZ, 8, false, false);
+    if (!item) return;
+    UIK.itemIcon(x, item.id, 'bare', px + SLOT_SZ / 2, py + SLOT_SZ / 2 - 1, 22);
+    var t = String(lv);
+    x.strokeText(t, px + SLOT_SZ - 3, py + SLOT_SZ - 3);
+    x.fillText(t, px + SLOT_SZ - 3, py + SLOT_SZ - 3);
+  }
+  function buildSlots(g, portrait, k) {
+    var c = slotC.cv, x, i, step = SLOT_SZ + SLOT_GAP;
+    c.width = Math.ceil((portrait ? SLOT_LONG : SLOT_SHORT) * k); c.height = Math.ceil((portrait ? SLOT_SHORT : SLOT_LONG) * k);
+    x = c.getContext('2d');
+    x.scale(k, k);
+    x.font = UIK.font(UIK.WT.m, 10); x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+    x.lineJoin = 'round'; x.lineWidth = 2.4; x.strokeStyle = K_OUTLINE; x.fillStyle = UC.text;
+    for (i = 0; i < 6; i++) {
+      var wp = g.weapons[i], pp = g.passives[i];
+      slotCell(x, portrait ? i * step : 0, portrait ? 0 : i * step, wp ? (wp.evo || wp.def) : null, wp ? wp.lv : 0, !!(wp && wp.evolved));
+      slotCell(x, portrait ? i * step : step, portrait ? step : i * step, pp ? pp.def : null, pp ? pp.lv : 0, false);
+    }
+    slotC.k = k; slotC.portrait = portrait;
+  }
+  function drawSlots(ctx, g, x, y) {
+    var v = LW.view, k = LW.render.ppu;
+    if (slotsDirty(g, v.portrait, k)) buildSlots(g, v.portrait, k);
+    ctx.drawImage(slotC.cv, x, y, v.portrait ? SLOT_LONG : SLOT_SHORT, v.portrait ? SLOT_SHORT : SLOT_LONG);
+  }
+
+  // 보스 HP 바 바탕(둥근 막대)
+  var bossBg = { cv: document.createElement('canvas'), w: 0, k: 0 };
+  function buildBossBg(bw, k) {
+    var c = bossBg.cv, x;
+    c.width = Math.ceil(bw * k); c.height = Math.ceil(6 * k);
+    x = c.getContext('2d');
+    x.scale(k, k);
+    x.fillStyle = K_BOSS_BG; rrect(x, 0, 0, bw, 6, 3); x.fill();
+    bossBg.w = bw; bossBg.k = k;
+  }
+
+  function drawHud(ctx, g) {
+    var v = LW.view, s = LW.safe, k = LW.render.ppu;
+    // 위쪽 띠와 노치 영역
+    if (strip.k !== k) buildStrip(k);
+    if (s.t > 0) { ctx.fillStyle = K_STRIP; ctx.fillRect(0, 0, v.w, s.t); }
+    ctx.drawImage(strip.cv, 0, s.t, v.w, STRIP_H);
+    // 경험치 바
+    ctx.fillStyle = UF.track;
+    ctx.fillRect(0, s.t, v.w, XP_H);
+    ctx.fillStyle = UC.gold;
+    ctx.fillRect(0, s.t, g.xpNeed > 0 ? v.w * Math.min(1, g.xp / g.xpNeed) : 0, XP_H);
+
+    // 레벨, 시간, 처치 수(글자 가운데가 safe.t + 24에 오게 놓는다)
+    if (lvChip.val !== g.level || lvChip.k !== k) buildLvChip(g.level, k);
+    ctx.drawImage(lvChip.cv, s.l + 8, s.t + 12, lvChip.w, 24);
+    var sec = Math.floor(g.time);
+    if (spChg(sprTime, sec)) setSpr(sprTime, sec, LW.fmtTime(sec), 20, UC.white, '600');
+    drawSpr(ctx, sprTime, v.w / 2, s.t + 11, 1);
+    if (spChg(sprKills, g.kills)) setSpr(sprKills, g.kills, '처치 ' + g.kills, 13, UC.text, '600');
+    drawSpr(ctx, sprKills, v.w - s.r - 60, s.t + 15, 2);
+
+    // 무기와 패시브 칸(표시 전용). 일시정지 중에는 시트 위에서 따로 그린다.
+    if (g.state !== 'PAUSED') drawSlots(ctx, g, s.l + 8, v.portrait ? v.h - s.b - 8 - SLOT_SHORT : s.t + 48);
   }
 
   // 보스 HP 바(경험치 바 아래)와 경고 배너
   function drawBoss(ctx, g) {
-    var v = LW.view, s = LW.safe, b = LW.enemies.boss;
+    var v = LW.view, s = LW.safe, b = LW.enemies.boss, k = LW.render.ppu;
     if (b && b.active && b.boss) {
-      var bw = Math.min(v.w - 150, 300), bx = (v.w - bw) / 2, by = s.t + 44;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
-      ctx.fillStyle = '#c0392b'; ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 8);
-      setSpr(sprBoss, b.def.name, b.def.name, 12, '#ffd9d9');
-      drawSpr(ctx, sprBoss, v.w / 2, by + 11, 1);
+      var bw = Math.min(v.w - 150, 300), bx = (v.w - bw) / 2, by = s.t + 48;
+      if (bossBg.w !== bw || bossBg.k !== k) buildBossBg(bw, k);
+      ctx.drawImage(bossBg.cv, bx, by, bw, 6);
+      ctx.fillStyle = UC.accent;
+      ctx.fillRect(bx, by, bw * Math.max(0, b.hp / b.maxHp), 6);
+      setSpr(sprBoss, b.def.name, b.def.name, 12, UC.bone, '600');
+      drawSpr(ctx, sprBoss, v.w / 2, by + 9, 1);
     }
     if (g.bannerT > 0) {
       var by2 = v.h * 0.22, h = 54;
-      var a = Math.min(1, g.bannerT / 0.4) * (0.75 + 0.25 * Math.sin(performance.now() / 90));
+      // 깜빡임은 강한 효과 줄이기에서 끈다
+      var a = Math.min(1, g.bannerT / 0.4) * (LW.settings.reduceFx ? 1 : 0.75 + 0.25 * Math.sin(performance.now() / 90));
       ctx.globalAlpha = a;
-      ctx.fillStyle = 'rgba(150,20,30,0.8)'; ctx.fillRect(0, by2, v.w, h);
-      ctx.fillStyle = '#ff6a6a'; ctx.fillRect(0, by2, v.w, 3); ctx.fillRect(0, by2 + h - 3, v.w, 3);
-      text(ctx, josa(g.bannerText), v.w / 2, by2 + h / 2, 20, '#ffffff');
+      ctx.fillStyle = K_BANNER; ctx.fillRect(0, by2, v.w, h);
+      ctx.fillStyle = UC.bone; ctx.fillRect(0, by2, v.w, 1); ctx.fillRect(0, by2 + h - 1, v.w, 1);
+      if (spChg(sprBanner, g.bannerText)) setSpr(sprBanner, g.bannerText, josa(g.bannerText), 20, UC.white, '800', true);
+      drawSpr(ctx, sprBanner, v.w / 2, by2 + h / 2 - sprBanner.h / 2 + 1, 1);
       ctx.globalAlpha = 1;
     }
   }
@@ -537,23 +639,7 @@
     }
     // 알림은 게임이 진행될 때만 보인다(레벨업, 상자 창 위에 겹치지 않게). 남은 시간은 진행이 다시 시작되면 이어진다
     if (g.toastT > 0 && g.state === 'PLAYING') {
-      ctx.globalAlpha = g.toastT > 0.5 ? 1 : g.toastT / 0.5;
-      text(ctx, g.toastText, v.w / 2, v.h * 0.3, 18, '#ffe9a8');
-      ctx.globalAlpha = 1;
-    }
-  }
-
-  function slot(ctx, x, y, sz, w, spr) {
-    rrect(ctx, x, y, sz, sz, 5);
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fill();
-    ctx.strokeStyle = w ? (w.evolved ? '#ffd34d' : 'rgba(255,233,168,0.8)') : 'rgba(255,255,255,0.2)';
-    ctx.lineWidth = w && w.evolved ? 3 : 1.5;
-    ctx.stroke();
-    if (w) {
-      LW.drawIcon(ctx, w.evo ? w.evo.id : w.def.id, x + sz / 2, y + sz / 2 - 2, 14, w.evo ? w.evo.color : w.def.color, 0);
-      if (spChg(spr, w.lv)) setSpr(spr, w.lv, String(w.lv), 10, '#ffffff');
-      drawSpr(ctx, spr, x + sz - spr.w + 2, y + sz - spr.h + 3, 0);
+      UIK.drawToast(ctx, g.toastText, v.w / 2, LW.safe.t + 92, v.w - 48, g.toastT > 0.5 ? 1 : g.toastT / 0.5, true);
     }
   }
 
@@ -582,33 +668,68 @@
     } else drawSpr(ctx, sp, b.x + b.w / 2, b.y + b.h / 2 - sp.h / 2 + 1, 1);
   }
 
-  // 스킬 버튼: 둥근 칸, 스킬 아이콘, 남은 쿨다운은 위에서 시계 방향으로 줄어드는 어두운 부채꼴과 남은 초(값이 바뀔 때만 문자를 다시 그린다)
+  // 스킬 버튼: 칸, 아이콘, 고리를 한 장으로 캐시한다(준비됨은 금색 고리, 쿨다운은 옅은 고리).
+  // 쿨다운 중에는 위에서 시계 방향으로 줄어드는 어두운 부채꼴(경로 1개)과 남은 초를 더한다.
   var sprSkill = makeSpr();
+  var skillC = { id: '', size: 0, k: 0, ready: document.createElement('canvas'), cd: document.createElement('canvas') };
+  function skillFace(c, id, size, k, ring, rw) {
+    var x, r = size / 2;
+    c.width = c.height = Math.ceil(size * k);
+    x = c.getContext('2d');
+    x.scale(k, k);
+    x.beginPath(); x.arc(r, r, r, 0, TAU);
+    x.fillStyle = K_SKILL_BG; x.fill();
+    UIK.itemIcon(x, id, 'bare', r, r, Math.round(size * 0.7));
+    x.beginPath(); x.arc(r, r, r - rw / 2, 0, TAU);
+    x.lineWidth = rw; x.strokeStyle = ring; x.stroke();
+  }
+  function buildSkillBtn(id, size, k) {
+    skillFace(skillC.ready, id, size, k, UC.gold, 3);
+    skillFace(skillC.cd, id, size, k, UC.lineStrong, 2);
+    skillC.id = id; skillC.size = size; skillC.k = k;
+  }
   function drawSkillBtn(ctx, b) {
-    var S = LW.skill, d = S.def, cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = S.cdT, ready = cd <= 0;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU);
-    ctx.fillStyle = 'rgba(22,48,58,0.9)'; ctx.fill();
-    LW.drawIcon(ctx, S.icon, cx, cy, b.w * 0.74, '#ffe9a8', 2);
-    if (!ready) {
+    var S = LW.skill, d = S.def, size = Math.round(b.w), k = LW.render.ppu;
+    var cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = S.cdT;
+    if (skillC.id !== S.icon || skillC.size !== size || skillC.k !== k) buildSkillBtn(S.icon, size, k);
+    if (cd <= 0) {
+      ctx.drawImage(skillC.ready, b.x, b.y, b.w, b.h);
+      // 준비됐다는 표시: 바깥 고리가 천천히 숨 쉰다(강한 효과 줄이기에서는 그리지 않는다)
+      if (!LW.settings.reduceFx) {
+        ctx.globalAlpha = 0.25 + 0.25 * Math.sin(performance.now() / 220);
+        ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, TAU);
+        ctx.strokeStyle = UC.gold; ctx.lineWidth = 2; ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.drawImage(skillC.cd, b.x, b.y, b.w, b.h);
       ctx.beginPath(); ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, r - 1, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, cd / d.cd));
+      ctx.arc(cx, cy, r - 2, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, cd / d.cd));
       ctx.closePath();
-      ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill();
+      ctx.fillStyle = K_SECTOR; ctx.fill();
       var sec = Math.ceil(cd);
-      if (spChg(sprSkill, sec)) setSpr(sprSkill, sec, sec < 1000 ? LW.numStr[sec] : String(sec), 22, '#ffffff');
+      if (spChg(sprSkill, sec)) setSpr(sprSkill, sec, sec < 1000 ? LW.numStr[sec] : String(sec), 22, UC.white, '600');
       drawSpr(ctx, sprSkill, cx, cy - sprSkill.h / 2 + 1, 1);
     }
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU);
-    ctx.strokeStyle = ready ? '#ffd34d' : 'rgba(255,233,168,0.5)';
-    ctx.lineWidth = ready ? 3.5 : 2;
-    ctx.stroke();
-    if (ready) {
-      // 준비됐다는 표시: 바깥 고리가 천천히 숨 쉰다
-      ctx.globalAlpha = 0.25 + 0.25 * Math.sin(performance.now() / 220);
-      ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, TAU);
-      ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  // 일시정지 버튼(그림 40, 눌리면 0.97배와 투명도 0.85)
+  function drawPauseBtn(ctx, b) {
+    var k = LW.render.ppu, x = b.x + b.w / 2 - 20, y = b.y + b.h / 2 - 20;
+    if (pauseBtn.k !== k) buildPauseBtn(k);
+    if (nPress > 0 && isPressed('pause')) {
+      ctx.globalAlpha = UIK.A.pressed;
+      ctx.drawImage(pauseBtn.cv, x + 0.6, y + 0.6, 38.8, 38.8);
       ctx.globalAlpha = 1;
-    }
+    } else ctx.drawImage(pauseBtn.cv, x, y, 40, 40);
+  }
+
+  // 디버그 버튼(+60, LV, F2): 둥근 칸에 글자 12
+  function drawDbgBtn(ctx, b, i) {
+    UIK.drawSurface(ctx, 'roundFlat', b.x + b.w / 2 - 20, b.y + b.h / 2 - 20, 40, 40, 20, nPress > 0 && isPressed(b.id), false);
+    var sp = sprBtn[i];
+    if (spChg(sp, b.label)) setSpr(sp, b.label, b.label, 12, UC.text, '600');
+    drawSpr(ctx, sp, b.x + b.w / 2, b.y + b.h / 2 - sp.h / 2 + 1, 1);
   }
 
   function drawJoystick(ctx) {
@@ -617,10 +738,10 @@
     var cx = (j.cx - v.offX) / v.scale, cy = (j.cy - v.offY) / v.scale;
     var kx = (j.x - v.offX) / v.scale, ky = (j.y - v.offY) / v.scale;
     ctx.beginPath(); ctx.arc(cx, cy, LW.JOY.R / v.scale, 0, TAU);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = K_JOY_FILL; ctx.fill();
+    ctx.strokeStyle = K_JOY_LINE; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.arc(kx, ky, LW.JOY.knob / v.scale, 0, TAU);
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill();
+    ctx.fillStyle = K_JOY_LINE; ctx.fill();
   }
 
   function drawDebug(ctx) {
@@ -890,7 +1011,13 @@
     if (st !== 'RESULT') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }
     if (st === 'PLAYING') {
       drawJoystick(ctx);
-      for (i = 0; i < nBtn; i++) { if (btns[i].kind === 8) drawSkillBtn(ctx, btns[i]); else drawButton(ctx, btns[i], i); }
+      for (i = 0; i < nBtn; i++) {
+        var bk = btns[i].kind;
+        if (bk === 8) drawSkillBtn(ctx, btns[i]);
+        else if (bk === 1) drawPauseBtn(ctx, btns[i]);
+        else if (bk === 2) drawDbgBtn(ctx, btns[i], i);
+        else drawButton(ctx, btns[i], i);
+      }
     } else if (st === 'LEVELUP') drawCards(ctx);
     else if (st === 'CHEST') drawChest(ctx);
     else if (st === 'PAUSED') {
