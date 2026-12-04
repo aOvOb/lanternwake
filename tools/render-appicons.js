@@ -9,7 +9,7 @@ const { execFile } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const CHROME = process.env.CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const SHEET = 'C:/Users/junys/AppData/Local/Temp/claude/44e39f185a1c1994/400eefbf-5006-423f-a95a-21f2e92c0d39/scratchpad/appicon-sheet.png';
+const SHEET = process.env.APPICON_SHEET || path.join(os.tmpdir(), 'lw-appicon-sheet.png');
 const ICONS = [
   ['favicon-32.png', 32],
   ['apple-touch-icon-180.png', 180],
@@ -43,7 +43,7 @@ function renderPage(icons) {
 
   const gap = 20;
   const width = images.reduce((sum, image) => sum + image.width + gap, gap);
-  const sheet = canvas(width, 760);
+  const sheet = canvas(width, 870);
   const ctx = sheet.getContext('2d');
   ctx.fillStyle = '#223036';
   ctx.fillRect(0, 0, width, sheet.height);
@@ -86,6 +86,23 @@ function renderPage(icons) {
       ctx.fillText(column ? 'Maskable' : 'Regular', previewX, 730);
     }
   }
+  ctx.fillStyle = '#1c1c1e';
+  ctx.fillRect(gap, 760, width - gap * 2, 90);
+  const preview = canvas(60);
+  drawAppIcon(preview.getContext('2d'), 60);
+  const left = gap + 14;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(left, 775, 60, 60, 13);
+  ctx.clip();
+  ctx.drawImage(preview, left, 775);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.roundRect(left + 74, 775, 60, 60, 13);
+  ctx.fillStyle = '#9e1f27';
+  ctx.fill();
+  ctx.fillStyle = '#fff6d0';
+  ctx.fillText('Home screen / 60 px', left + 154, 811);
   output('appicon-sheet', sheet);
 }
 
@@ -163,7 +180,7 @@ async function main() {
     ));
     const icons = ICONS.map(([name, size]) => [name, readPng(outputs, name, size)]);
     const sheetWidth = ICONS.reduce((sum, [, size]) => sum + size + 20, 20);
-    const sheet = readPng(outputs, 'appicon-sheet', sheetWidth, 760);
+    const sheet = readPng(outputs, 'appicon-sheet', sheetWidth, 870);
     await fs.promises.mkdir(path.dirname(SHEET), { recursive: true });
     await fs.promises.writeFile(SHEET, sheet);
     for (const [name, png] of icons) {
