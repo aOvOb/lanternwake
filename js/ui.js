@@ -195,16 +195,7 @@
         addBtn('back', v.w / 2 - 120, sy2 + (sh + 14) * 4, 240, sh, '뒤로', 3);
       }
     } else if (st === 'RESULT') {
-      var rh = Math.max(MIN, 52);
-      if (v.portrait) {
-        var ry = v.h - s.b - 20 - rh * 2 - 12;
-        addBtn('retry', v.w / 2 - 100, ry, 200, rh, '다시 하기', 3);
-        addBtn('title', v.w / 2 - 100, ry + rh + 12, 200, rh, '타이틀', 3);
-      } else {
-        var ry2 = v.h - s.b - 16 - rh, cx2 = v.w * 0.22;
-        addBtn('retry', cx2 - 155, ry2, 150, rh, '다시 하기', 3);
-        addBtn('title', cx2 + 5, ry2, 150, rh, '타이틀', 3);
-      }
+      layoutResult(MIN);
     } else if (st === 'CHEST') {
       addBtn('chest_ok', 0, 0, v.w, v.h, '', 5);
     } else if (st === 'LEVELUP') {
@@ -317,22 +308,21 @@
     o.time = LW.fmtTime(r.bestTime); o.kills = fmtNum(r.bestKills); o.lvl = 'Lv ' + r.bestLevel;
   };
 
-  // 결과 화면에 보일 문자열과 무기별 누적 피해 줄을 판이 끝날 때 한 번 만든다
-  var res = ui.res = { head: '', sub: '', stat: '', best: '', unlock: '', rows: [], total: 0 };
+  // 결과 화면에 보일 문자열과 무기별 누적 피해 줄을 판이 끝날 때 한 번 만든다.
+  // vals와 best는 기록 카드의 세 칸(생존, 레벨, 처치) 순서다. best가 참인 칸은 금색과 "최고" 칩으로 보인다.
+  var RES_NAMES = ['생존', '레벨', '처치'];
+  var res = ui.res = { head: '', sub: '', vals: ['', '', ''], best: [false, false, false], unlock: '', rows: [], total: 0 };
   ui.buildResult = function (g) {
     var won = g.won;
     res.head = won ? (g.full ? '완전한 새벽' : '새벽이 밝았다') : '등불이 꺼졌다';
     res.sub = won && g.full ? '마지막 그림자를 쓰러뜨렸다' : '';
-    res.stat = '생존 ' + LW.fmtTime(g.time) + '   레벨 ' + g.level + '   처치 ' + g.kills;
-    var nb = g.newBest, parts = '';
-    if (nb.time) parts += '시간';
-    if (nb.kills) parts += (parts ? ', ' : '') + '처치';
-    if (nb.level) parts += (parts ? ', ' : '') + '레벨';
-    res.best = parts ? '최고 기록 갱신: ' + parts : '';
+    res.vals[0] = LW.fmtTime(g.time); res.vals[1] = 'Lv ' + g.level; res.vals[2] = fmtNum(g.kills);
+    var nb = g.newBest;
+    res.best[0] = !!nb.time; res.best[1] = !!nb.level; res.best[2] = !!nb.kills;
     // 이번 판으로 새로 열린 캐릭터
     var nm = LW.charUnlockMask() & ~g.unlockMask, names = '';
     for (var ci = 0; ci < LW.CHARACTERS.length; ci++) if (nm & (1 << ci)) names += (names ? ', ' : '') + LW.CHARACTERS[ci].name;
-    res.unlock = names ? '새 등불지기 해금: ' + names : '';
+    res.unlock = names ? '새 등불지기: ' + names : '';
     res.rows.length = 0;
     var max = 1, i;
     res.total = 0;
@@ -341,10 +331,11 @@
     if (showSk) { if (sd > max) max = sd; res.total += sd; }
     for (i = 0; i < g.weapons.length; i++) {
       var w = g.weapons[i], d = Math.round(g.dmgBySlot[i]);
-      res.rows.push({ name: LW.weaponName(w) + ' Lv' + w.lv, color: LW.weaponColor(w), str: String(d), ratio: g.dmgBySlot[i] / max });
+      res.rows.push({ name: LW.weaponName(w) + ' Lv' + w.lv, color: LW.weaponColor(w), str: fmtNum(d), ratio: g.dmgBySlot[i] / max,
+        id: (w.evo || w.def).id, kind: w.evolved ? 'evo' : 'weapon' });
     }
     // 스킬 줄: 이름과 사용 횟수, 누적 피해
-    if (showSk) res.rows.push({ name: sk.def.name + ' x' + sk.uses, color: '#ffe9a8', str: String(Math.round(sd)), ratio: sd / max });
+    if (showSk) res.rows.push({ name: sk.def.name + ' x' + sk.uses, color: UC.goldSoft, str: fmtNum(Math.round(sd)), ratio: sd / max, id: sk.icon, kind: 'skill' });
   };
 
   // 디버그 W키: 무기 8종의 Lv1과 Lv8을 하나씩 차례로 단독 장착한다
@@ -1191,6 +1182,49 @@
   }
 
   // ===== 결과 =====
+  // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, lineY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
+  function layoutResult(MIN) {
+    var v = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
+    var line = LW.account.resultLine, L = 0, R = 0, leftW = 0;
+    rz.size = Math.min(v.w, v.h) * 0.2;
+    if (v.portrait) {
+      rz.cx = v.w / 2;
+      rz.cardW = Math.min(v.w - 40, 400);
+      var titleY = v.h - s.b - 20 - hg;
+      retryY = titleY - 12 - hb;
+      addBtn('retry', rz.cx - 120, retryY, 240, hb, '다시 하기', 11);
+      addBtn('title', rz.cx - 120, titleY, 240, hg, '홈으로', 11);
+      bottom = retryY - 16;
+    } else {
+      L = s.l + 24; R = v.w - s.r - 24; leftW = (R - L) * 0.5;
+      rz.cx = L + leftW / 2;
+      rz.cardW = Math.min(380, leftW - 24);
+      retryY = v.h - s.b - 16 - hb;
+      addBtn('retry', rz.cx - 195, retryY, 190, hb, '다시 하기', 11);
+      addBtn('title', rz.cx + 5, retryY + (hb - hg) / 2, 190, hg, '홈으로', 11);
+      bottom = v.h - s.b - 16;
+    }
+    rz.cardX = rz.cx - rz.cardW / 2;
+    // 올빼미 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다
+    rz.owlY = s.t + 10 + rz.size * 0.85;
+    rz.headY = rz.owlY + rz.size * 0.73 + 24;
+    rz.subY = rz.headY + 26;
+    rz.cardY = (res.sub ? rz.subY : rz.headY) + 24;
+    y = rz.cardY + 68 + 12;
+    if (res.unlock) { rz.unlockY = y + 14; y += 36; }
+    if (line) { rz.lineY = y + 8; y += 24; }
+    if (v.portrait) {
+      rz.listX = rz.cardX; rz.listW = rz.cardW;
+      rz.hdrY = y + 22;
+    } else {
+      rz.listX = L + leftW + 24; rz.listW = Math.min(340, R - rz.listX);
+      rz.hdrY = s.t + 40;
+    }
+    rz.listY = rz.hdrY + 18;
+    rz.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - rz.listY) / n)) : 34;
+  }
+
   // 승리 플래시: 따뜻한 빛이 1초 동안 천천히 사라진다(한 번). 플래시 제한기를 거치고, 강한 효과 줄이기에서는 옅다.
   var winAt = 0, winAl = 0;
   ui.winFlash = function () {
@@ -1198,50 +1232,39 @@
     winAt = performance.now(); winAl = LW.settings.reduceFx ? 0.12 : 0.5;
   };
   function drawResult(ctx, g) {
-    var v = LW.view, s = LW.safe, i, n = res.rows.length, won = g.won;
-    dim(ctx, 0.85);
-    // 승리하면 배경 위쪽에서 빛살이 천천히 돈다
+    var v = LW.view, i, n = res.rows.length, won = g.won, rowH = rz.rowH, r, ry, by;
+    fillDim(ctx, UF.dimHeavy);
+    // 승리하면 올빼미 뒤에서 빛살이 천천히 돈다
     if (won) {
       var rfan = Math.min(v.w + 80, 380);           // 화면 폭 정도(매 프레임 가산하는 면적을 줄인다)
       ctx.globalCompositeOperation = 'lighter';
-      LW.render.drawArt(ctx, 'ray_fan', 0, v.w / 2, v.h * 0.1, rfan, rfan, LW.settings.reduceFx ? 0 : performance.now() / 1000 * 0.18, 0.5);
+      LW.render.drawArt(ctx, 'ray_fan', 0, rz.cx, rz.owlY, rfan, rfan, LW.settings.reduceFx ? 0 : performance.now() / 1000 * 0.18, 0.5);
       ctx.globalCompositeOperation = 'source-over';
-    }
-    var cx, owlY, owlSize = Math.min(v.w, v.h) * (v.portrait ? 0.24 : 0.3);
-    var hy, listX, listY, listW;
-    if (v.portrait) {
-      cx = v.w / 2; owlY = v.h * 0.14; hy = v.h * 0.27;
-      listW = Math.min(v.w - 48, 360); listX = (v.w - listW) / 2; listY = v.h * 0.43;
-    } else {
-      cx = v.w * 0.22; owlY = v.h * 0.26; hy = v.h * 0.5;
-      listW = Math.min(300, v.w * 0.42); listX = v.w * 0.5; listY = Math.max(s.t + 56, v.h * 0.2);
     }
     // 승리면 불꽃이 밝고, 패배면 꺼진 등불
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = won ? 0.6 : 0.12;
-    ctx.drawImage(LW.render.glow, cx - owlSize * 1.2, owlY + owlSize * 0.2 - owlSize * 1.2, owlSize * 2.4, owlSize * 2.4);
+    ctx.drawImage(LW.render.glow, rz.cx - rz.size * 1.2, rz.owlY + rz.size * 0.2 - rz.size * 1.2, rz.size * 2.4, rz.size * 2.4);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    drawOwlBig(ctx, cx, owlY, owlSize, won ? 1 : 0, 0, 0);
-    text(ctx, res.head, cx, hy, 30, won ? (g.full ? '#fff0b0' : '#ffe9a8') : '#c9d6da');
-    var ly = hy + 34;
-    if (res.sub) { text(ctx, res.sub, cx, ly, 14, '#ffd34d', 'center', 'normal'); ly += 24; }
-    text(ctx, res.stat, cx, ly, 16, '#ffffff');
-    if (res.best) text(ctx, res.best, cx, ly + 28, 15, '#7be38d');
-    if (LW.account.resultLine) text(ctx, LW.account.resultLine, cx, ly + (res.best ? 54 : 28), 14, '#9fd0ff', 'center', 'normal');
-    if (res.unlock) text(ctx, res.unlock, cx, v.portrait ? listY - 46 : ly + 28 + (res.best ? 26 : 0) + (LW.account.resultLine ? 26 : 0), 14, '#ffd34d');
-    // 무기별 누적 피해
-    text(ctx, '무기와 스킬 누적 피해', listX + listW / 2, listY - 22, 14, '#ffe9a8');
+    drawOwlBig(ctx, rz.cx, rz.owlY, rz.size, won ? 1 : 0, 0, 0);
+    text(ctx, res.head, rz.cx, rz.headY, 30, won ? (g.full ? UC.gold : UC.goldSoft) : UC.muted, 'center', '800');
+    if (res.sub) text(ctx, res.sub, rz.cx, rz.subY, 13, UC.muted, 'center', 'normal');
+    drawStatCard(ctx, rz.cardX, rz.cardY, rz.cardW, res.vals, RES_NAMES, res.best);
+    if (res.unlock) text(ctx, res.unlock, rz.cx, rz.unlockY, 17, UC.accent, 'center', '600', rz.cardW);
+    if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
+    // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
+    text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');
     for (i = 0; i < n; i++) {
-      var r = res.rows[i], ry = listY + i * 30;
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fillRect(listX, ry + 16, listW, 5);
-      ctx.fillStyle = r.color;
-      ctx.fillRect(listX, ry + 16, listW * r.ratio, 5);
-      text(ctx, r.name, listX, ry + 6, 13, '#ffffff', 'left', 'normal');
-      text(ctx, r.str, listX + listW, ry + 6, 13, '#ffe9a8', 'right');
+      r = res.rows[i]; ry = rz.listY + i * rowH; by = ry + rowH - 8;
+      UIK.itemIcon(ctx, r.id, r.kind, rz.listX + 12, ry + 10, 24);
+      text(ctx, r.name, rz.listX + 32, ry + 10, 13, UC.text, 'left', 'normal', rz.listW - 32 - 80);
+      text(ctx, r.str, rz.listX + rz.listW, ry + 10, 13, UC.text, 'right', '600');
+      ctx.fillStyle = UF.track; ctx.fillRect(rz.listX, by, rz.listW, 3);
+      ctx.fillStyle = r.color; ctx.fillRect(rz.listX, by, rz.listW * r.ratio, 3);
     }
-    for (i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
+    mbtn(ctx, 'primary', btns[0].x, btns[0].y, btns[0].w, btns[0].h, '다시 하기', 'retry', 'restart');
+    mbtn(ctx, 'glass', btns[1].x, btns[1].y, btns[1].w, btns[1].h, '홈으로', 'title', null);
     var wf = 1 - (performance.now() - winAt) / 1000;
     if (won && wf > 0 && winAl > 0) {
       ctx.globalAlpha = winAl * wf;
