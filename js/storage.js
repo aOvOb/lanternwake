@@ -7,7 +7,10 @@
   var DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0, era: 0 };
   // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide, shake, reduceFx, fxInit는 이 기기에만 저장한다(syncSig에 넣지 않는다).
   // shake는 화면 흔들림, reduceFx는 강한 효과 줄이기, fxInit는 첫 실행 때 시스템의 "동작 줄이기" 설정을 한 번 반영했는지다.
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false };
+  // pure는 맨몸 도전(성장을 끄고 하는 판, 순위에 오른다)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다.
+  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false };
+  var KEY_META = 'lanternwake.v1.meta';
+  var KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
   var KEY_ACC = 'lanternwake.v1.account';
   var KEY_QUEUE = 'lanternwake.v1.queue';
   var KEY_TICKETS = 'lanternwake.v1.tickets';
@@ -15,7 +18,9 @@
   // 계정 정보: uid 0이면 게스트. records는 서버 기록(ms 단위)의 사본이다.
   var DEF_ACC = {
     uid: 0, nickname: '', nicknameSet: false, imported: false, importDone: false,
-    records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 }
+    records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
+    // meta는 서버 성장 상태의 사본, metaWant는 아직 못 올린 구매 상태(없으면 null). G3에서 쓴다.
+    meta: null, metaWant: null
   };
 
   function load(key, def) {
@@ -83,6 +88,12 @@
     saveQueue: function (q) { save(KEY_QUEUE, q); },
     loadTickets: function () { return loadRaw(KEY_TICKETS, []); },
     saveTickets: function (t) { save(KEY_TICKETS, t); },
+    // 게스트 성장(DESIGN-META.md 7.2). 읽을 때 LW.META.clean으로 모르는 id와 범위 밖 값을 걸러 낸다.
+    loadMeta: function () { var m = loadRaw(KEY_META, {}); return LW.META ? LW.META.clean(m) : m; },
+    saveMeta: function (m) { save(KEY_META, m); },
+    // 게스트로 한 최근 판의 요약 배열(G3에서 로그인 때 제출한다)
+    loadGuestRuns: function () { return loadRaw(KEY_GUESTRUNS, []); },
+    saveGuestRuns: function (r) { save(KEY_GUESTRUNS, r); },
     loadBoard: function () { return loadRaw(KEY_BOARD, {}); },
     saveBoard: function (b) { save(KEY_BOARD, b); }
   };

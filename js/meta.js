@@ -1,0 +1,89 @@
+// 성장 상태와 판 적용 계산(DESIGN-META.md). 데이터와 공식은 js/data/meta.js(LW.META)에 있다.
+// G0 단계: 상태 읽기와 쓰기, 판 시작 때 쓰는 값(snap), 능력치 적용(applyStats)만 둔다.
+// 판 진행 코드는 아직 이 모듈을 부르지 않는다. snap.on이 거짓이면 applyStats는 아무것도 바꾸지 않는다.
+(function () {
+  var M = LW.META;
+  var guest = null;   // 게스트 성장 사본(저장소에서 한 번 읽는다)
+
+  // 성장 0일 때의 판 값. 기본값은 지금 게임의 값과 같다(등잔 기름 30, 무적 LW.INVULN, 촛대 40초, 엘리트 기름 50%).
+  // 값은 판 시작 때만 채우므로 갱신 루프에서 할당하지 않는다.
+  var snap = {
+    on: false, grow: 0, up: {}, tree: {},
+    has: function (id) { return this.tree[id] === true; },
+    oilHeal: 30, invuln: 0.4, candleEvery: 40, eliteOil: 0.5, rerolls: 0
+  };
+
+  function clear() {
+    var k;
+    for (k in snap.up) delete snap.up[k];
+    for (k in snap.tree) delete snap.tree[k];
+    snap.on = false; snap.grow = 0;
+    snap.oilHeal = 30; snap.invuln = LW.INVULN || 0.4; snap.candleEvery = 40; snap.eliteOil = 0.5; snap.rerolls = 0;
+  }
+
+  LW.meta = {
+    snap: snap,
+
+    // 지금 쓰는 성장 상태. G3에서 로그인 상태면 계정 사본을 돌려주도록 넓힌다. 지금은 게스트 성장이다.
+    cur: function () {
+      if (!guest) guest = M.clean(LW.storage.loadMeta());
+      return guest;
+    },
+    // 게스트 성장을 바꾸고 저장한다(정리한 사본을 쓴다)
+    setGuest: function (st) {
+      guest = M.clean(st);
+      LW.storage.saveMeta(guest);
+      return guest;
+    },
+
+    // 판 시작 때 성장을 snap에 복사한다. 판 도중 상태가 바뀌어도 능력치는 변하지 않는다.
+    // pure가 참(맨몸 도전)이거나 성장이 0이면 on은 거짓이고 값은 성장 0과 같다. st를 안 주면 cur()를 쓴다.
+    begin: function (st, pure) {
+      clear();
+      var c = M.clean(st || LW.meta.cur()), k, t, fx, i;
+      var grow = M.growOf(c);
+      if (pure || grow === 0) return snap;
+      snap.on = true; snap.grow = grow;
+      for (k in c.up) snap.up[k] = c.up[k];
+      for (i = 0; i < c.tree.length; i++) {
+        t = M.TREE_BY_ID[c.tree[i]]; fx = t.fx;
+        snap.tree[t.id] = true;
+        if (fx.oil) snap.oilHeal += fx.oil;
+        if (fx.invuln && t.br === 'b') snap.invuln += fx.invuln;
+        if (fx.candleEvery) snap.candleEvery = fx.candleEvery;
+        if (fx.eliteOil) snap.eliteOil = fx.eliteOil;
+        if (fx.rerolls) snap.rerolls = fx.rerolls;
+      }
+      snap.oilHeal += snap.up.oil || 0;
+      return snap;
+    },
+
+    // 판 끝에 받는 불씨 배율(알뜰한 손). 성장이 꺼진 판은 재주가 없으므로 1이다.
+    coinMul: function () { return snap.tree.c2 === true ? M.coinMul.c2 : 1; },
+
+    // recomputeStats가 캐릭터 기본값을 넣은 직후, 패시브 앞에서 부른다. 피해, 쿨다운, 범위는 패시브처럼 더한다(곱하지 않는다).
+    applyStats: function (P) {
+      if (!snap.on) return;
+      var s = P.stats, up = snap.up, id, t, fx;
+      P.maxHp += 4 * (up.hp || 0);
+      s.might += 0.02 * (up.might || 0);
+      s.cooldown -= 0.01 * (up.cool || 0);
+      P.moveMul += 0.01 * (up.speed || 0);
+      s.area += 0.02 * (up.area || 0);
+      P.regen += 0.01 * (up.regen || 0);
+      P.magnet += 60 * 0.04 * (up.magnet || 0);
+      for (id in snap.tree) {
+        t = M.TREE_BY_ID[id]; fx = t.fx;
+        if (t.char) continue;   // 캐릭터 가지는 스킬 사본에서 쓴다(G1)
+        if (fx.might) s.might += fx.might;
+        if (fx.cool) s.cooldown -= fx.cool;
+        if (fx.area) s.area += fx.area;
+        if (fx.duration) s.duration += fx.duration;
+        if (fx.hp) P.maxHp += fx.hp;
+        if (fx.speed) P.moveMul += fx.speed;
+        if (fx.regen) P.regen += fx.regen;
+        if (fx.magnet) P.magnet += 60 * fx.magnet;
+      }
+    }
+  };
+})();
