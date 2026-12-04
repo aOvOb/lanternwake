@@ -535,7 +535,8 @@
       ctx.fillRect(0, 0, v.w, v.h);
       ctx.globalAlpha = 1;
     }
-    if (g.toastT > 0) {
+    // 알림은 게임이 진행될 때만 보인다(레벨업, 상자 창 위에 겹치지 않게). 남은 시간은 진행이 다시 시작되면 이어진다
+    if (g.toastT > 0 && g.state === 'PLAYING') {
       ctx.globalAlpha = g.toastT > 0.5 ? 1 : g.toastT / 0.5;
       text(ctx, g.toastText, v.w / 2, v.h * 0.3, 18, '#ffe9a8');
       ctx.globalAlpha = 1;
