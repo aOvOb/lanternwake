@@ -102,11 +102,6 @@
   }
 
   // ===== 레이아웃 =====
-  // 설정 버튼 라벨은 상수로 두어 프레임마다 문자열을 만들지 않는다
-  var L_SOUND = ['소리: 꺼짐', '소리: 켜짐'], L_VIB = ['진동: 꺼짐', '진동: 켜짐'], L_DMG = ['데미지 숫자: 꺼짐', '데미지 숫자: 켜짐'];
-  var L_SHAKE = ['화면 흔들림: 꺼짐', '화면 흔들림: 켜짐'], L_RFX = ['강한 효과 줄이기: 꺼짐', '강한 효과 줄이기: 켜짐'];
-  var L_SIDE = { right: '스킬 버튼 위치: 오른쪽', left: '스킬 버튼 위치: 왼쪽' }, L_SAUTO = ['스킬 자동 사용: 꺼짐', '스킬 자동 사용: 켜짐'];
-  var L_Q = { auto: '화질: 자동', high: '화질: 높음', low: '화질: 낮음' };
   var confirmTitle = false;               // 일시정지에서 "타이틀로"를 한 번 눌렀는지
   ui.settingsFrom = 'TITLE';              // 설정 화면을 연 곳(TITLE 또는 PAUSED)
   ui.acctFrom = 'TITLE';                  // 계정 화면을 연 곳(TITLE 또는 RANKING)
@@ -161,39 +156,7 @@
     } else if (st === 'PAUSED') {
       layoutPause(v, s);
     } else if (st === 'SETTINGS') {
-      var sh = Math.max(MIN, 48), cfg = LW.settings;
-      var sideKey = cfg.skillSide === 'left' ? 'left' : 'right';
-      if (v.portrait) {
-        // 세로 화면: 한 줄에 하나씩 아홉 개(간격 8, 높이 496). 높이가 620보다 낮으면 간격 4와 버튼 높이를 줄인 한 열로 둔다(폭 500의 두 열은 논리 폭 450 밖으로 나간다)
-        var sgap = 8, sy, sx = v.w / 2 - 120, sg;
-        if (v.h < 620) {
-          sgap = 4;
-          sh = Math.max(32, Math.min(sh, (v.h - s.t - s.b - 96 - sgap * 8) / 9));
-          sy = Math.max(s.t + 56, v.h / 2 - (sh * 9 + sgap * 8) / 2 + 20);
-        } else sy = v.h / 2 - (sh * 9 + sgap * 8) / 2 + 20;
-        sg = sh + sgap;
-        addBtn('set_sound', sx, sy, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
-        addBtn('set_vib', sx, sy + sg, 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
-        addBtn('set_dmg', sx, sy + sg * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
-        addBtn('set_q', sx, sy + sg * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
-        addBtn('set_shake', sx, sy + sg * 4, 240, sh, L_SHAKE[cfg.shake ? 1 : 0], 3);
-        addBtn('set_rfx', sx, sy + sg * 5, 240, sh, L_RFX[cfg.reduceFx ? 1 : 0], 3);
-        addBtn('set_side', sx, sy + sg * 6, 240, sh, L_SIDE[sideKey], 3);
-        addBtn('set_auto', sx, sy + sg * 7, 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
-        addBtn('back', sx, sy + sg * 8, 240, sh, '뒤로', 3);
-      } else {
-        // 낮은 화면(가로): 왼쪽 줄 넷, 오른쪽 줄 넷, 뒤로는 아래 가운데
-        var sy2 = v.h / 2 - (sh * 5 + 14 * 4) / 2 + 20, lx = v.w / 2 - 250, rx = v.w / 2 + 10;
-        addBtn('set_sound', lx, sy2, 240, sh, L_SOUND[cfg.sound ? 1 : 0], 3);
-        addBtn('set_vib', lx, sy2 + (sh + 14), 240, sh, L_VIB[cfg.vibrate ? 1 : 0], 3);
-        addBtn('set_dmg', lx, sy2 + (sh + 14) * 2, 240, sh, L_DMG[cfg.dmgNumbers ? 1 : 0], 3);
-        addBtn('set_q', lx, sy2 + (sh + 14) * 3, 240, sh, L_Q[cfg.quality] || L_Q.auto, 3);
-        addBtn('set_side', rx, sy2, 240, sh, L_SIDE[sideKey], 3);
-        addBtn('set_auto', rx, sy2 + (sh + 14), 240, sh, L_SAUTO[cfg.skillAuto ? 1 : 0], 3);
-        addBtn('set_shake', rx, sy2 + (sh + 14) * 2, 240, sh, L_SHAKE[cfg.shake ? 1 : 0], 3);
-        addBtn('set_rfx', rx, sy2 + (sh + 14) * 3, 240, sh, L_RFX[cfg.reduceFx ? 1 : 0], 3);
-        addBtn('back', v.w / 2 - 120, sy2 + (sh + 14) * 4, 240, sh, '뒤로', 3);
-      }
+      layoutSettings(MIN);
     } else if (st === 'RESULT') {
       layoutResult(MIN);
     } else if (st === 'CHEST') {
@@ -280,9 +243,18 @@
       case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
       case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
+      case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); break;
       case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
       case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); break;
       case 'set_rfx': cfg.reduceFx = !cfg.reduceFx; LW.saveSettings(); LW.quality.fxApply(LW.quality.fxLevel); break;
+      case 'set_q_auto': case 'set_q_high': case 'set_q_low':
+        if (cfg.quality !== id.slice(6)) {
+          cfg.quality = id.slice(6);
+          LW.saveSettings();
+          LW.quality.reset();
+          LW.platform.resize();
+        }
+        break;
       case 'set_q':
         cfg.quality = cfg.quality === 'auto' ? 'high' : (cfg.quality === 'high' ? 'low' : 'auto');
         LW.saveSettings();
@@ -1167,7 +1139,7 @@
     drawTabBar(ctx, g);
   }
 
-  // 탭 화면과 설정, 계정이 타이틀 쪽 배경 위에 그려질 때 부른다(설정을 홈에서 열었을 때도 포함)
+  // 탭 화면과 설정, 계정이 메뉴 배경 위에 그려질 때 부른다(홈에서 연 설정도 포함)
   ui.drawTitleScene = function (ctx, g) {
     curFont = '';
     ui.layout();
@@ -1175,21 +1147,82 @@
     if (st === 'TITLE') return titleScene(ctx, g);
     if (st === 'SELECT') return drawSelect(ctx, g);
     if (st === 'RANKING') return drawRanking(ctx, g);
-    // 아래는 아직 이전 모양이다(다음 단계에서 차례로 바꾼다)
-    ctx.fillStyle = LW.render.bgPat;
-    ctx.fillRect(0, 0, LW.view.w, LW.view.h);
+    // 설정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경). 계정은 다음 단계에서 바꾼다.
     if (st === 'ACCOUNT') {
+      ctx.fillStyle = LW.render.bgPat;
+      ctx.fillRect(0, 0, LW.view.w, LW.view.h);
       dim(ctx, 0.82);
       return drawAccount(ctx);
     }
+    drawMenuBg(ctx);
     drawSettings(ctx);
   };
 
+  // ===== 설정 =====
+  // 구획 제목, 행(스위치), 구획 선택(화질, 스킬 버튼 위치). t는 0 구획 제목, 1 스위치 행, 2 구획 선택.
+  // lc는 가로 화면의 열(0 왼쪽, 1 오른쪽). 스위치 행은 행 전체가 버튼이고, 구획 선택은 칸마다 버튼이다.
+  var SEG_W = 190;
+  var SET_ITEMS = [
+    { t: 0, label: '소리와 진동', lc: 0 },
+    { t: 1, id: 'set_sound', label: '소리', key: 'sound', lc: 0 },
+    { t: 1, id: 'set_vib', label: '진동', key: 'vibrate', lc: 0 },
+    { t: 0, label: '화면', lc: 1 },
+    { t: 2, label: '화질', key: 'quality', ids: ['set_q_auto', 'set_q_high', 'set_q_low'], opts: ['자동', '높음', '낮음'], vals: ['auto', 'high', 'low'], lc: 1 },
+    { t: 1, id: 'set_dmg', label: '데미지 숫자', key: 'dmgNumbers', lc: 1 },
+    { t: 1, id: 'set_shake', label: '화면 흔들림', key: 'shake', lc: 1 },
+    { t: 1, id: 'set_rfx', label: '강한 효과 줄이기', key: 'reduceFx', lc: 1 },
+    { t: 0, label: '조작', lc: 0 },
+    { t: 2, label: '스킬 버튼 위치', key: 'skillSide', ids: ['set_side_left', 'set_side_right'], opts: ['왼쪽', '오른쪽'], vals: ['left', 'right'], lc: 0 },
+    { t: 1, id: 'set_auto', label: '스킬 자동 사용', key: 'skillAuto', lc: 0 }
+  ];
+  for (var si = 0; si < SET_ITEMS.length; si++) { SET_ITEMS[si].x = SET_ITEMS[si].y = SET_ITEMS[si].w = SET_ITEMS[si].h = 0; }
+  // 목록 행 바탕: 누르고 있으면 press 한 겹, line이 참이면 아래에 구분선(왼쪽 20에서 시작해 오른쪽 끝까지)
+  function rowBase(ctx, x, y, w, h, id, line) {
+    if (id && nPress > 0 && isPressed(id)) { ctx.fillStyle = UF.press; ctx.fillRect(x, y, w, h); }
+    if (line) { ctx.fillStyle = UC.line; ctx.fillRect(x + 20, y + h - 1, w - 20, 1); }
+  }
+  function layoutSettings(MIN) {
+    var v = LW.view, s = LW.safe, avail = v.w - s.l - s.r, top = s.t + 48, i, it, c, n, j, cw, bs = Math.max(MIN, 44);
+    var compact = v.h < 620, rowH = compact ? 44 : 52, secH = compact ? 28 : 36, rh = Math.max(MIN, rowH);
+    var colW, colX = [0, 0], colY = [top, top];
+    addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
+    if (v.portrait) { colW = Math.min(avail, 520); colX[0] = s.l + (avail - colW) / 2; }
+    else {
+      colW = Math.min(440, (avail - 64) / 2);
+      colX[0] = s.l + avail / 2 - colW - 12; colX[1] = s.l + avail / 2 + 12;
+    }
+    for (i = 0; i < SET_ITEMS.length; i++) {
+      it = SET_ITEMS[i]; c = v.portrait ? 0 : it.lc;
+      it.x = colX[c]; it.w = colW; it.y = colY[c]; it.h = it.t === 0 ? secH : rowH;
+      colY[c] += it.h;
+      if (it.t === 1) addBtn(it.id, it.x, it.y + rowH / 2 - rh / 2, colW, rh, it.label, 3);
+      else if (it.t === 2) {
+        n = it.ids.length; cw = Math.floor((SEG_W - 4) / n);
+        for (j = 0; j < n; j++) addBtn(it.ids[j], it.x + colW - 20 - cw * n - 2 + j * cw, it.y + rowH / 2 - rh / 2, cw, rh, it.opts[j], 3);
+      }
+    }
+  }
   function drawSettings(ctx) {
-    var v = LW.view;
-    dim(ctx, 0.78);
-    text(ctx, '설정', v.w / 2, btns[0].y - 38, 28, '#ffe9a8');
-    for (var i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
+    var v = LW.view, s = LW.safe, cfg = LW.settings, i, it, nx, mid, val, sel, j;
+    mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
+    text(ctx, '설정', v.w / 2, s.t + 25, 17, UC.text, 'center', '600');
+    for (i = 0; i < SET_ITEMS.length; i++) {
+      it = SET_ITEMS[i];
+      if (it.t === 0) { text(ctx, it.label, it.x + 20, it.y + it.h - 11, 13, UC.muted, 'left', '600'); continue; }
+      nx = SET_ITEMS[i + 1];
+      mid = it.y + it.h / 2;
+      rowBase(ctx, it.x, it.y, it.w, it.h, it.t === 1 ? it.id : '', !!nx && nx.t !== 0);
+      text(ctx, it.label, it.x + 20, mid + 1, 16, UC.text, 'left', 'normal', it.w - 40 - (it.t === 2 ? SEG_W : 46) - 12);
+      val = cfg[it.key];
+      if (it.t === 1) UIK.drawSwitch(ctx, it.x + it.w - 20 - 46, mid - 14, !!val, false);
+      else {
+        sel = 0;
+        for (j = 0; j < it.vals.length; j++) if (it.vals[j] === val) sel = j;
+        if (it.key === 'skillSide' && val !== 'left') sel = 1;
+        UIK.drawSegmented(ctx, it.x + it.w - 20 - SEG_W, mid - UIK.H.seg / 2, SEG_W, it.opts, sel, false);
+        curFont = '';
+      }
+    }
   }
 
   // ===== 결과 =====
@@ -1289,7 +1322,7 @@
     curFont = '';
     ui.layout();
     var v = LW.view, i, st = g.state;
-    if (st !== 'RESULT') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }
+    if (st !== 'RESULT' && st !== 'SETTINGS') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }   // 설정은 HUD 글자가 비치지 않게 월드만 깐다
     if (st === 'PLAYING') {
       drawJoystick(ctx);
       for (i = 0; i < nBtn; i++) {
@@ -1302,7 +1335,7 @@
     } else if (st === 'LEVELUP') drawCards(ctx);
     else if (st === 'CHEST') drawChest(ctx);
     else if (st === 'PAUSED') drawPaused(ctx, g);
-    else if (st === 'SETTINGS') drawSettings(ctx);
+    else if (st === 'SETTINGS') { fillDim(ctx, UF.dimHeavy); drawSettings(ctx); }       // 판 중에 연 설정은 월드 위에 dimHeavy
     else if (st === 'RESULT') drawResult(ctx, g);
     if (ui.dbgOverlay && LW.params.debug) drawDebug(ctx);
   };
@@ -1471,6 +1504,16 @@
     offlineIn: '오프라인: 기록은 연결되면 올라가요', onlineIn: '온라인'
   };
   var accInfo = { t: -1, k: -1, l: -1, q: -1, rec: '', up: '' };
+
+  // 목록 행 바탕: 누르고 있으면 press 한 겹, line이 참이면 아래에 구분선(왼쪽 20에서 시작해 오른쪽 끝까지)
+  function rowBase(ctx, x, y, w, h, id, line) {
+    if (id && nPress > 0 && isPressed(id)) { ctx.fillStyle = UF.press; ctx.fillRect(x, y, w, h); }
+    if (line) { ctx.fillStyle = UC.line; ctx.fillRect(x + 20, y + h - 1, w - 20, 1); }
+  }
+  // 오른쪽 값의 폭을 뺀 만큼만 제목을 그린다
+  function rowLabel(ctx, x, y, w, h, label, color, wt, valW) {
+    text(ctx, label, x + 20, y + h / 2 + 1, 16, color, 'left', wt, w - 40 - valW - 12);
+  }
 
   function drawAccount(ctx) {
     var v = LW.view, s = LW.safe, A = LW.account, i;
