@@ -22,10 +22,35 @@
     dashOn: false, oX: new Float32Array(8), oY: new Float32Array(8), oL: new Float32Array(8), oF: new Int8Array(8), oI: 0, oT: 0, trT: 0
   };
   var fxe = LW.effects, FXI = LW.FX.ID;
+  var copy = {};                  // 스킬 수치 사본. 판 시작 때만 채운다(characters.js 원본은 바꾸지 않는다)
+
+  // 원본 수치를 사본에 복사하고 캐릭터 가지 재주(DESIGN-META.md 4.3)를 반영한다. 성장 0이면 값은 원본과 같다(dmgMul 1).
+  function makeDef(ch) {
+    var src = ch.skill, k, sn = LW.meta.snap, id, fx;
+    for (k in copy) delete copy[k];
+    for (k in src) copy[k] = src[k];
+    copy.dmgMul = 1;
+    if (sn.on) {
+      for (id in sn.tree) {
+        var t = LW.META.TREE_BY_ID[id];
+        if (t.char !== ch.id) continue;
+        fx = t.fx;
+        if (fx.radius) copy.radius = fx.radius;
+        if (fx.invuln) copy.invuln = fx.invuln;
+        if (fx.cd) copy.cd = fx.cd;
+        if (fx.freeze) copy.freeze = fx.freeze;
+        if (fx.freezeElite) copy.freezeElite = fx.freezeElite;
+        if (fx.dmgMul) copy.dmgMul = fx.dmgMul;
+        if (fx.dashDur) copy.dashDur = fx.dashDur;
+        if (fx.dur) copy.dur = fx.dur;
+      }
+    }
+    return copy;
+  }
 
   // 새 판: 스킬을 고르고 준비된 상태로 시작한다
   S.reset = function () {
-    S.def = LW.params.noskill ? null : LW.curChar().skill;
+    S.def = LW.params.noskill ? null : makeDef(LW.curChar());
     S.icon = 'skill_' + LW.curChar().id;
     S.cdT = 0; S.request = false; S.uses = 0;
     S.dashUntil = 0; S.featherT = 0; S.fxKind = 0; S.fxT = 0; S.fIdx = 0;
@@ -49,7 +74,7 @@
     e.slowMul = mul; e.slowT = t;
   }
 
-  function dmgOf(d) { return (d.dmgBase + d.dmgPerLv * LW.game.level) * LW.player.stats.might; }
+  function dmgOf(d) { return (d.dmgBase + d.dmgPerLv * LW.game.level) * LW.player.stats.might * d.dmgMul; }
 
   // ===== 새벽 섬광(오렌) =====
   function dawn(d) {
