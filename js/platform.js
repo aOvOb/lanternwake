@@ -36,12 +36,8 @@
     var sr = safeEl.getBoundingClientRect();
     var cssW = Math.max(1, window.innerWidth, Math.round(sr.width));
     var cssH = Math.max(1, window.innerHeight, Math.round(sr.height));
-    // iOS 홈 화면 앱은 화면 전체를 쓰는데도 innerHeight와 #safe 둘 다 짧게 알려 줄 때가 있다(아래 빈 띠).
-    // 이때는 화면 크기(screen, iOS는 항상 세로 기준 값)와 폭이 같으면 화면 높이를 쓴다.
-    if (navigator.standalone === true && window.screen) {
-      var land = cssW > cssH, fw = land ? screen.height : screen.width, fh = land ? screen.width : screen.height;
-      if (Math.abs(cssW - fw) <= 2 && fh > cssH) cssH = fh;
-    }
+    // screen 크기로 높이를 늘리면 안 된다(1.1.2에서 시도): iOS 홈 화면 앱은 화면 아래 일부를 웹 화면에 주지 않아
+    // 늘린 만큼 HUD 아래쪽이 잘렸다. innerHeight와 #safe가 실제로 보이는 높이다.
     var short = Math.min(cssW, cssH);
     var scale = short / LW.SHORT;
     var longU = Math.min(LW.MAX_LONG, Math.max(cssW, cssH) / scale);
