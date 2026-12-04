@@ -4,7 +4,7 @@
 설계는 DESIGN-ACCOUNT.md를 따른다.
   serve [--dev] [--static <폴더>] [--host H] [--port N]   (`--dev ...`만 써도 serve)
   stats | suspects | hide <runId> | unhide <runId> | ban <userId> | unban <userId>
-  rename <userId> <닉네임> | rebuild-best
+  rename <userId> <닉네임> | rebuild-best | rebuild-meta [userId]
 환경 변수: GOOGLE_CLIENT_ID(serve 필수, --dev는 없어도 됨), PUBLIC_ORIGIN, DATA, BOUNDS
 """
 import base64
@@ -47,6 +47,7 @@ LIMITS = {
     "runs": (30, 3600),
     "tickets": (30, 3600),
     "settings": (10, 60),
+    "meta": (20, 60),
 }
 RUNS_PER_DAY = 300
 
@@ -210,13 +211,35 @@ UPDATE records SET v1_best_time_ms=best_time_ms, v1_best_kills=best_kills,
 DELETE FROM best;
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 성장 요소(DESIGN-META.md 7.5). 사용자당 한 행. 불씨와 빛은 판 결과로만 늘어난다.
+# 표와 열을 더하기만 하고 기존 값은 건드리지 않는다. 옛 코드로 되돌려도 남는 열과 표는 무시된다.
+# 기존 판의 소급 지급은 CLI rebuild-meta 가 한다(이전만으로는 runs.coins, runs.lux 가 0이다).
+SCHEMA_V4 = """
+CREATE TABLE meta (
+  user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  coins       INTEGER NOT NULL DEFAULT 0,
+  coins_total INTEGER NOT NULL DEFAULT 0,
+  xp          INTEGER NOT NULL DEFAULT 0,
+  up          TEXT    NOT NULL DEFAULT '{}',
+  tree        TEXT    NOT NULL DEFAULT '[]',
+  tree_rev    INTEGER NOT NULL DEFAULT 0,
+  guest_runs  INTEGER NOT NULL DEFAULT 0,
+  updated_at  INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO meta(user_id) SELECT id FROM users;
+ALTER TABLE runs ADD COLUMN grow  INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE runs ADD COLUMN coins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE runs ADD COLUMN lux   INTEGER NOT NULL DEFAULT 0;
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
     """연결 하나를 Lock으로 감싼다. 동시 사용자가 적어서 이것으로 충분하다."""
 
     def __init__(self, path):
+        self.path = path
         self.lock = threading.Lock()
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
@@ -226,12 +249,29 @@ class Db:
         c.execute("PRAGMA busy_timeout=3000")
         self.migrate()
 
+    def backup_before_migrate(self, ver):
+        """기존 데이터가 있는 DB(ver >= 1)를 올리기 전에 SQLite 안전 사본을 한 번 남긴다(<DB>.v<ver>.bak).
+        이미 있으면 덮어쓰지 않는다. 배포 스크립트의 백업과 별개로, 이전 코드 자체가 안전하도록 둔 장치다."""
+        if ver < 1 or self.path in (":memory:", ""):
+            return
+        dst = "%s.v%d.bak" % (self.path, ver)
+        if os.path.exists(dst):
+            return
+        out = sqlite3.connect(dst)
+        try:
+            self.conn.backup(out)
+        finally:
+            out.close()
+
     def migrate(self):
         c = self.conn
         ver = c.execute("PRAGMA user_version").fetchone()[0]
+        if ver < len(MIGRATIONS):
+            self.backup_before_migrate(ver)
         for i in range(ver, len(MIGRATIONS)):
             try:
-                c.executescript("BEGIN;\n" + MIGRATIONS[i] + "\nPRAGMA user_version=%d;\nCOMMIT;" % (i + 1))
+                # 단계 하나가 통째로 한 트랜잭션이다. 중간에 실패하면 되돌려서 DB가 반쯤 올라간 채로 남지 않는다.
+                c.executescript("BEGIN IMMEDIATE;\n" + MIGRATIONS[i] + "\nPRAGMA user_version=%d;\nCOMMIT;" % (i + 1))
             except Exception:
                 if c.in_transaction:
                     c.execute("ROLLBACK")
@@ -953,6 +993,7 @@ def login_user(app, ip, sub, limit=True):
             "INSERT INTO users(sub_hash, nickname, nickname_key, nickname_set, created_at, last_seen_at)"
             " VALUES(?,?,?,0,?,?)", (sub_hash, name, name.lower(), now, now))
         c.execute("INSERT INTO records(user_id, updated_at) VALUES(?,?)", (cur.lastrowid, now))
+        c.execute("INSERT INTO meta(user_id, updated_at) VALUES(?,?)", (cur.lastrowid, now))
         return cur.lastrowid
 
 
@@ -1055,17 +1096,22 @@ DEFAULT_SETTINGS = {"sound": True, "vibrate": True, "dmgNumbers": True}
 @route("GET", "/api/me", login="required")
 def h_me(app, req):
     u = req.user
+    m = app.bounds.meta
     with app.db.read() as c:
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (u["id"],)).fetchone()
         st = c.execute("SELECT json, rev FROM settings WHERE user_id=?", (u["id"],)).fetchone()
-    return Resp(200, {
+        mrow = c.execute("SELECT * FROM meta WHERE user_id=?", (u["id"],)).fetchone() if m is not None else None
+    out = {
         "user": {"id": u["id"], "nickname": u["nickname"], "nicknameSet": bool(u["nickname_set"]),
                  "createdAt": u["created_at"]},
         "records": records_json(rec),
         "settings": json.loads(st["json"]) if st else dict(DEFAULT_SETTINGS),
         "settingsRev": st["rev"] if st else 0,
         "imported": bool(u["imported"]),
-    })
+    }
+    if m is not None:      # 성장 기능이 꺼진 bounds.json이면 이 키를 내지 않는다(클라이언트는 게스트 성장으로 동작)
+        out["meta"] = meta_json(m, meta_state(m, mrow))
+    return Resp(200, out)
 
 
 @route("DELETE", "/api/me", login="required", allow_banned=True)
@@ -1098,7 +1144,9 @@ class Bounds:
             if not isinstance(chars, list) or not all(isinstance(x, str) for x in chars):
                 raise ValueError("chars")
             self.chars = frozenset(chars)
-        except (KeyError, TypeError, ValueError) as e:
+            # meta 영역이 없으면 성장 기능을 끈 것으로 읽는다(옛 고정본으로 도는 시험이 그대로 통과해야 한다)
+            self.meta = MetaRules(d["meta"]) if "meta" in d else None
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
         if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES:
             raise ValueError("bounds.json 값 오류")
@@ -1116,6 +1164,118 @@ class Bounds:
         return bisect.bisect_right(self.boss_times, t_ms)
 
 
+class MetaRules:
+    """bounds.json의 meta 영역(DESIGN-META.md 7.5). 서버는 효과 수치를 모르고 비용, 앞 칸, 불씨 배율만 안다."""
+
+    EARN_KEYS = ("timeDiv", "killDiv", "killCap", "elite", "boss", "win", "dawn")
+    LUX_KEYS = ("timeDiv", "win", "dawn")
+
+    def __init__(self, d):
+        self.min_version = parse_version(d["minVersion"])
+        self.earn = {k: int(d["earn"][k]) for k in self.EARN_KEYS}
+        self.lux = {k: int(d["lux"][k]) for k in self.LUX_KEYS}
+        self.lv_max, self.lv_base, self.lv_step = int(d["lvMax"]), int(d["lvBase"]), int(d["lvStep"])
+        self.up = {str(k): [int(x) for x in v] for k, v in d["up"].items()}      # 강화 id -> 단계별 비용(JSON 순서가 구매 순서)
+        self.tree = {str(k): str(v) for k, v in d["tree"].items()}               # 재주 id -> 앞 칸 id(없으면 "")
+        self.coin_mul = {str(k): float(v) for k, v in d["coinMul"].items()}
+        self.daily_cap = int(d["dailyCoinCap"])
+        self.guest_cap = int(d["guestRunCap"])
+        if self.min_version is None or self.earn["timeDiv"] < 1 or self.earn["killDiv"] < 1 \
+                or self.lux["timeDiv"] < 1 or self.lv_max < 1 or self.daily_cap < 0 or self.guest_cap < 0 \
+                or any(not v or min(v) < 0 for v in self.up.values()) \
+                or any(v <= 0 for v in self.coin_mul.values()):
+            raise ValueError("meta 값 오류")
+        for k in self.tree:
+            if not self.chain_ok(k, self.tree):
+                raise ValueError("meta.tree 앞 칸 오류: " + k)
+
+    def chain_ok(self, tid, have):
+        """tid의 앞 칸을 거슬러 올라가며 모두 have 안에 있고 끝(빈 문자열)에 닿는지."""
+        for _ in range(len(self.tree) + 1):
+            if tid not in have or tid not in self.tree:
+                return False
+            tid = self.tree[tid]
+            if tid == "":
+                return True
+        return False
+
+    def coins_of(self, r, pct=100):
+        """불씨(1.2). r은 time_ms, kills, elites, bosses, won, full_dawn을 가진 dict나 Row. pct는 배율의 100분율 정수."""
+        e = self.earn
+        base = (r["time_ms"] // 1000) // e["timeDiv"] + min(e["killCap"], r["kills"] // e["killDiv"]) \
+            + e["elite"] * r["elites"] + e["boss"] * r["bosses"] \
+            + (e["win"] if r["won"] else 0) + (e["dawn"] if r["full_dawn"] else 0)
+        return base * pct // 100
+
+    def lux_of(self, r):
+        l = self.lux
+        return (r["time_ms"] // 1000) // l["timeDiv"] + (l["win"] if r["won"] else 0) \
+            + (l["dawn"] if r["full_dawn"] else 0)
+
+    def xp_to_level(self, lv):
+        n = max(1, min(self.lv_max, lv))
+        return (n - 1) * self.lv_base + self.lv_step * (n - 1) * n // 2
+
+    def level_of(self, xp):
+        lv = 1
+        while lv < self.lv_max and xp >= self.xp_to_level(lv + 1):
+            lv += 1
+        return lv
+
+    def coin_pct(self, tree):
+        """가진 재주의 불씨 배율(알뜰한 손 1.1 등)을 100분율 정수로. 서버는 제출 시점의 재주 상태로 정한다."""
+        mul = 1.0
+        for t in tree:
+            mul *= self.coin_mul.get(t, 1.0)
+        return int(round(mul * 100))
+
+    def clean_up(self, obj):
+        """모르는 id, 범위 밖 단계를 거른 {id: 단계}. 0단계는 뺀다."""
+        out = {}
+        if isinstance(obj, dict):
+            for k, costs in self.up.items():
+                lv = obj.get(k)
+                if is_int(lv) and lv > 0:
+                    out[k] = min(lv, len(costs))
+        return out
+
+    def clean_tree(self, ids):
+        """모르는 id, 중복, 앞 칸 없는 칸을 거른 재주 목록(표 순서)."""
+        have = set(x for x in ids if isinstance(x, str)) if isinstance(ids, list) else set()
+        return [k for k in self.tree if k in have and self.chain_ok(k, have)]
+
+    def up_cost(self, up):
+        return sum(sum(self.up[k][:lv]) for k, lv in up.items() if k in self.up)
+
+
+def load_json_as(text, default):
+    try:
+        v = json.loads(text)
+    except (TypeError, ValueError):
+        return default
+    return v if isinstance(v, type(default)) else default
+
+
+def meta_state(m, row):
+    """meta 행(없으면 None)을 정리된 상태 dict로 바꾼다. DB 값이 깨져 있어도 규칙 안의 값만 남긴다."""
+    if row is None:
+        return {"coins": 0, "coins_total": 0, "xp": 0, "up": {}, "tree": [], "tree_rev": 0, "guest_runs": 0}
+    return {"coins": row["coins"], "coins_total": row["coins_total"], "xp": row["xp"],
+            "up": m.clean_up(load_json_as(row["up"], {})), "tree": m.clean_tree(load_json_as(row["tree"], [])),
+            "tree_rev": row["tree_rev"], "guest_runs": row["guest_runs"]}
+
+
+def read_meta(c, m, user_id, now):
+    """쓰기 트랜잭션 안에서 meta 행을 읽는다. 행이 없으면 만든다."""
+    c.execute("INSERT OR IGNORE INTO meta(user_id, updated_at) VALUES(?,?)", (user_id, now))
+    return meta_state(m, c.execute("SELECT * FROM meta WHERE user_id=?", (user_id,)).fetchone())
+
+
+def meta_json(m, st):
+    return {"coins": st["coins"], "coinsTotal": st["coins_total"], "xp": st["xp"], "up": st["up"],
+            "tree": st["tree"], "treeRev": st["tree_rev"], "guestLeft": max(0, m.guest_cap - st["guest_runs"])}
+
+
 def load_bounds(path):
     with open(path, encoding="utf-8") as f:
         return Bounds(json.load(f))
@@ -1129,6 +1289,7 @@ TICKET_MAX_UNUSED = 6
 TICKET_MAX_COUNT = 5
 RUN_BATCH_MAX = 20
 INT_CAP = 2 ** 62
+GROW_MAX = 70                    # 강화 8종 x 5단계 + 재주 30칸
 
 
 def parse_version(text):
@@ -1204,6 +1365,14 @@ def parse_run(raw):
         r[name] = raw.get(key)
         if not isinstance(r[name], bool):
             r["bad"] = "range"
+    # 성장 판 표시(DESIGN-META.md 6.1). 없으면 0(1.1.x 클라이언트). 0~70 정수가 아니면 형식 오류다.
+    grow = raw.get("grow", 0)
+    if is_int(grow) and 0 <= grow <= GROW_MAX:
+        r["grow"] = grow
+    else:
+        r["grow"] = 0
+        r["bad"] = "range"
+    r["guest"] = raw.get("guest") is True
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")
     r["char"] = raw.get("char", "oren")      # 판정에는 쓰지 않는다. 목록 확인은 저장 때 한다
     if r["bad"] is None and parse_version(r["ver"]) is None:
@@ -1280,6 +1449,52 @@ def rebuild_best(app, user_id=None):
     app.boards.clear()
 
 
+def rebuild_meta(app, user_id=None):
+    """runs에서 불씨와 빛을 다시 계산한다(DESIGN-META.md 7.5). runs.coins, runs.lux, meta.coins_total, meta.xp,
+    meta.guest_runs를 채우고 coins = coins_total - 산 강화의 비용 합(0 미만이면 0)으로 맞춘다.
+    강화, 재주, treeRev, updated_at은 건드리지 않는다. 같은 DB에 여러 번 돌려도 결과가 같다.
+    배율은 지금 가진 재주로, 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다."""
+    m = app.bounds.meta
+    if m is None:
+        raise ValueError("bounds.json에 meta 영역이 없어 성장 기능이 꺼져 있음")
+    now = app.now()
+    with app.db.tx() as c:
+        if user_id is None:
+            ids = [row[0] for row in c.execute("SELECT id FROM users ORDER BY id")]
+        else:
+            if c.execute("SELECT 1 FROM users WHERE id=?", (user_id,)).fetchone() is None:
+                raise KeyError("사용자 %d 없음" % user_id)
+            ids = [user_id]
+        for uid in ids:
+            st = read_meta(c, m, uid, now)
+            pct = m.coin_pct(st["tree"])
+            window = []                  # (제출 시각, 준 불씨): 게스트가 아닌 판의 최근 24시간
+            total = lux_total = guests = 0
+            rows = c.execute(
+                "SELECT id, ver, time_ms, kills, elites, bosses, won, full_dawn, status, reason, submitted_at,"
+                " coins, lux FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
+            for row in rows:
+                coins = lux = 0
+                guest = row["reason"] == "guest"
+                guests += 1 if guest else 0
+                ver = parse_version(row["ver"])
+                if row["status"] != "rejected" and row["reason"] != "guest_limit" \
+                        and ver is not None and ver >= m.min_version:
+                    coins, lux = m.coins_of(row, pct), m.lux_of(row)
+                    if not guest:
+                        t = row["submitted_at"]
+                        window = [(ts, cn) for ts, cn in window if ts > t - 86400]
+                        coins = min(coins, max(0, m.daily_cap - sum(cn for _, cn in window)))
+                        window.append((t, coins))
+                if (coins, lux) != (row["coins"], row["lux"]):
+                    c.execute("UPDATE runs SET coins=?, lux=? WHERE id=?", (coins, lux, row["id"]))
+                total += coins
+                lux_total += lux
+            c.execute("UPDATE meta SET coins=?, coins_total=?, xp=?, guest_runs=? WHERE user_id=?",
+                      (max(0, total - m.up_cost(st["up"])), total, lux_total, guests, uid))
+    return len(ids)
+
+
 def run_result(cid, status, reason=None, rank=None, first=None):
     out = {"clientRunId": cid, "status": status}
     if first is not None:
@@ -1305,14 +1520,28 @@ def process_run(app, c, user_id, raw, now):
         return run_result(cid, "duplicate", old["reason"], rank, first=old["status"])
 
     b = app.bounds
+    m = b.meta
     status, reason, ticket_age = None, None, None
+    guest_slot = False
     reason = r["bad"] or check_run(b, r)
     if reason:
         status = "rejected"
+    elif r["guest"]:
+        # 게스트로 한 판(DESIGN-META.md 7.4). 표와 순위를 쓰지 않고 개인 기록도 올리지 않는다(기록은 /api/me/import가 합친다).
+        # 불씨와 빛은 준다. 계정당 평생 guestRunCap판까지만 받고, 넘는 판은 저장만 하고 주지 않는다.
+        status, reason = "unranked", "guest"
+        if m is not None:
+            if read_meta(c, m, user_id, now)["guest_runs"] >= m.guest_cap:
+                reason = "guest_limit"
+            else:
+                guest_slot = True
     elif parse_version(r["ver"]) < b.min_ranked:
         status, reason = "unranked", "old_version"
     elif r["time_ms"] < MIN_RANKED_MS:
         status, reason = "unranked", "too_short"
+    elif r["grow"] > 0:
+        # 성장 판은 순위에 올리지 않는다(DESIGN-META.md 6.1). 표를 쓰지 않으므로 표는 그대로 남는다.
+        status, reason = "unranked", "grown"
     elif r["ticket"] is None:
         status, reason = "unranked", "no_ticket"
     else:
@@ -1336,27 +1565,54 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
          clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
-         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else ""))
+         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"]))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
-    # old_version 판은 최고 시간과 처치를 올리지 않는다(판 수와 레벨만). 옛 기준의 값이 새 기준 기록을 덮지 않게 한다.
-    old_ver = reason == "old_version"
-    c.execute(
-        "UPDATE records SET best_time_ms=MAX(best_time_ms,?), best_kills=MAX(best_kills,?),"
-        " best_level=MAX(best_level,?), wins=wins+?, runs=runs+1, full_dawns=full_dawns+?, updated_at=?"
-        " WHERE user_id=?",
-        (0 if old_ver else r["time_ms"], 0 if old_ver else r["kills"], r["level"], int(r["won"]),
-         int(r["full_dawn"]), now, user_id))
+    if not r["guest"]:
+        # old_version 판은 최고 시간과 처치를 올리지 않는다(판 수와 레벨만). 옛 기준의 값이 새 기준 기록을 덮지 않게 한다.
+        old_ver = reason == "old_version"
+        c.execute(
+            "UPDATE records SET best_time_ms=MAX(best_time_ms,?), best_kills=MAX(best_kills,?),"
+            " best_level=MAX(best_level,?), wins=wins+?, runs=runs+1, full_dawns=full_dawns+?, updated_at=?"
+            " WHERE user_id=?",
+            (0 if old_ver else r["time_ms"], 0 if old_ver else r["kills"], r["level"], int(r["won"]),
+             int(r["full_dawn"]), now, user_id))
+    if guest_slot:
+        c.execute("UPDATE meta SET guest_runs=guest_runs+1, updated_at=? WHERE user_id=?", (now, user_id))
+    # 불씨와 빛은 rejected가 아니고 meta.minVersion 이상인 판에만, 서버가 식으로 계산해 준다. duplicate는 위에서 이미 돌아갔다.
+    paid = None
+    if m is not None and reason != "guest_limit" and parse_version(r["ver"]) >= m.min_version:
+        paid = pay_run(c, m, user_id, run_id, r, now)
     if status == "ranked":
         update_best(c, user_id, run_id, r["time_ms"], r["kills"], now)
-        return run_result(cid, status, None, user_ranks(c, user_id))
-    return run_result(cid, status, reason)
+        out = run_result(cid, status, None, user_ranks(c, user_id))
+    else:
+        out = run_result(cid, status, reason)
+    if paid is not None:
+        out["coins"], out["lux"] = paid
+    return out
+
+
+def pay_run(c, m, user_id, run_id, r, now):
+    """판 하나의 불씨와 빛을 계산해 runs와 meta에 적는다. (불씨, 빛)을 돌려준다.
+    불씨는 최근 24시간의 지급 합이 dailyCoinCap을 넘으면 넘는 만큼 깎는다. 게스트 판(reason=guest)은 합에서 뺀다."""
+    st = read_meta(c, m, user_id, now)
+    coins = m.coins_of(r, m.coin_pct(st["tree"]))
+    lux = m.lux_of(r)
+    if r["guest"] is not True:
+        got = c.execute("SELECT COALESCE(SUM(coins),0) FROM runs WHERE user_id=? AND submitted_at>?"
+                        " AND (reason IS NULL OR reason<>'guest')", (user_id, now - 86400)).fetchone()[0]
+        coins = min(coins, max(0, m.daily_cap - got))
+    c.execute("UPDATE runs SET coins=?, lux=? WHERE id=?", (coins, lux, run_id))
+    c.execute("UPDATE meta SET coins=coins+?, coins_total=coins_total+?, xp=xp+?, updated_at=? WHERE user_id=?",
+              (coins, coins, lux, now, user_id))
+    return coins, lux
 
 
 @route("POST", "/api/runs", login="required")
@@ -1375,7 +1631,66 @@ def h_runs_submit(app, req):
             raise rate_limited(max(1, (row["first"] or now) + 86400 - now))
         results = [process_run(app, c, uid, raw, now) for raw in runs]
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (uid,)).fetchone()
-    return Resp(200, {"results": results, "records": records_json(rec)})
+        m = app.bounds.meta
+        mj = meta_json(m, read_meta(c, m, uid, now)) if m is not None else None
+    out = {"results": results, "records": records_json(rec)}
+    if mj is not None:
+        out["meta"] = mj
+    return Resp(200, out)
+
+
+# ---------------------------------------------------------------- 성장 상태 동기화(DESIGN-META.md 7.3)
+
+META_REQ_MAX = 64          # 요청의 강화, 재주 항목 수 상한
+REV_MAX = 2 ** 53
+
+
+@route("PUT", "/api/me/meta", login="required")
+def h_meta_put(app, req):
+    """원하는 상태를 받고 서버가 살 수 있는 만큼만 산다. 클라이언트의 불씨, 빛 값은 받지 않는다.
+    강화는 id마다 max(서버 단계, 요청 단계)이고 내려가는 요청은 무시한다. 같은 요청을 되풀이해도 결과가 같다.
+    재주는 treeRev가 저장된 값보다 클 때만, 검사를 통과하면 바꾼다. 응답은 항상 서버의 최종 상태다."""
+    m = app.bounds.meta
+    if m is None:
+        raise ApiError(404, "not_found")
+    body = req.json()
+    want_up = body.get("up", {})
+    want_tree = body.get("tree")
+    rev = body.get("treeRev")
+    if not isinstance(want_up, dict) or len(want_up) > META_REQ_MAX \
+            or any(not isinstance(k, str) or not is_int(v) for k, v in want_up.items()):
+        raise ApiError(400, "bad_request")
+    if want_tree is not None:
+        if not isinstance(want_tree, list) or len(want_tree) > META_REQ_MAX \
+                or any(not isinstance(t, str) for t in want_tree) \
+                or not is_int(rev) or not 0 <= rev <= REV_MAX:
+            raise ApiError(400, "bad_request")
+    uid = req.user["id"]
+    app.limit(uid, "meta")
+    now = app.now()
+    with app.db.tx() as c:
+        st = read_meta(c, m, uid, now)
+        coins, up = st["coins"], dict(st["up"])
+        for k, costs in m.up.items():        # 정해진 id 순서로, 단계는 낮은 쪽부터 산다
+            want = min(want_up.get(k, 0), len(costs))
+            lv = up.get(k, 0)
+            while lv < want and coins >= costs[lv]:
+                coins -= costs[lv]
+                lv += 1
+            if lv > 0:
+                up[k] = lv
+        tree, tree_rev = st["tree"], st["tree_rev"]
+        if want_tree is not None and rev > tree_rev:
+            have = set(want_tree)
+            if len(have) == len(want_tree) and all(t in m.tree for t in want_tree) \
+                    and all(m.chain_ok(t, have) for t in want_tree) \
+                    and len(want_tree) <= m.level_of(st["xp"]):
+                tree, tree_rev = [t for t in m.tree if t in have], rev
+        c.execute("UPDATE meta SET coins=?, up=?, tree=?, tree_rev=?, updated_at=? WHERE user_id=?",
+                  (coins, json.dumps(up, separators=(",", ":")), json.dumps(tree, separators=(",", ":")),
+                   tree_rev, now, uid))
+        st.update(coins=coins, up=up, tree=tree, tree_rev=tree_rev)
+    return Resp(200, {"meta": meta_json(m, st)})
 
 
 @route("POST", "/api/runs/tickets", login="required")
@@ -1762,9 +2077,16 @@ def cmd_rebuild_best(args):
     print("best를 다시 만듦")
 
 
+def cmd_rebuild_meta(args):
+    if len(args) > 1 or (args and not is_uint(args[0], 12)):
+        sys.exit("사용법: rebuild-meta [userId]")
+    n = with_admin_app(lambda app: rebuild_meta(app, int(args[0]) if args else None))
+    print("사용자 %d명의 불씨와 빛을 다시 계산함" % n)
+
+
 COMMANDS = {"serve": cmd_serve, "stats": cmd_stats, "suspects": cmd_suspects, "hide": cmd_hide,
             "unhide": cmd_unhide, "ban": cmd_ban, "unban": cmd_unban, "rename": cmd_rename,
-            "rebuild-best": cmd_rebuild_best}
+            "rebuild-best": cmd_rebuild_best, "rebuild-meta": cmd_rebuild_meta}
 
 
 def main(argv=None):
