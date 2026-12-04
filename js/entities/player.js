@@ -6,6 +6,7 @@
     hurtFx: 0, gemGlow: 0,      // 그리기 전용: 피격 테두리 남은 시간(초), 보석 흡수로 커진 등불 빛(1에서 0으로 감쇠)
     // 스킬: dashT 질주 남은 시간(양수면 입력 대신 질주), dashDx, dashDy 질주 방향, dashSp 질주 속도, dashStep 이번 스텝에 질주로 움직였는지, skillInv 스킬 무적 표시용 남은 시간
     dashT: 0, dashDx: 1, dashDy: 0, dashSp: 0, dashStep: false, skillInv: 0,
+    surviveUsed: false,         // 재주 "꺼지지 않는 불씨"를 이번 판에 썼는지(판마다 초기화)
     stats: { might: 1, cooldown: 1, area: 1, duration: 1, projSpeed: 1, amount: 0 }
   };
 
@@ -18,6 +19,7 @@
     var cb = LW.curChar().base;
     P.maxHp = cb.maxHp; P.speed = cb.speed; P.magnet = cb.magnet; P.armor = 0; P.regen = 0;
     s.might = cb.might;
+    LW.meta.applyStats(P);      // 성장(강화, 재주): 캐릭터 기본값 뒤, 패시브 앞. 성장 0이면 아무것도 바꾸지 않는다
     var list = LW.game ? LW.game.passives : null;
     if (list) for (var i = 0; i < list.length; i++) list[i].def.apply(P, list[i].lv);
     if (P.maxHp > old) P.hp += P.maxHp - old;
@@ -37,6 +39,7 @@
     P.x = 0; P.y = 0;
     P.invuln = 0; P.facing = 1; P.lastDx = 1; P.lastDy = 0; P.animT = 0;
     P.dashT = 0; P.dashStep = false; P.skillInv = 0; P.hurtFx = 0; P.gemGlow = 0;
+    P.surviveUsed = false;
     P.maxHp = LW.curChar().base.maxHp;
     P.recomputeStats();
     P.hp = P.maxHp;
@@ -72,12 +75,21 @@
     }
   };
 
-  // 받는 피해는 max(1, 피해 - armor). 맞은 뒤 0.4초 무적
+  // 받는 피해는 max(1, 피해 - armor). 맞은 뒤 무적(기본 0.4초, 재주로 0.45초)
   P.hurt = function (dmg) {
     var a = dmg - P.armor;
     if (a < 1) a = 1;
     P.hp -= a;
-    P.invuln = LW.INVULN;
+    var sn = LW.meta.snap;
+    P.invuln = sn.invuln;
+    // 꺼지지 않는 불씨(재주 b6): 판마다 한 번, 쓰러질 피해를 받으면 HP 20%로 버티고 2초 무적
+    if (P.hp <= 0 && !P.surviveUsed && sn.tree.b6 === true) {
+      P.surviveUsed = true;
+      P.hp = Math.ceil(P.maxHp * 0.2);
+      P.invuln = 2;
+      LW.effects.ring(P.x, P.y, 12, 160, 0.45, 0);      // 새벽 섬광의 고리를 다시 쓴다(피해 없음)
+      LW.game.toast('꺼지지 않는 불씨');
+    }
     // 피격 연출: 붉은 테두리는 플래시 제한기를 거친다(거부되면 흔들림만). 깃털과 불똥.
     var fxe = LW.effects, FXI = LW.FX.ID;
     if (fxe.flashGate()) P.hurtFx = 0.3;
