@@ -114,7 +114,8 @@
     lu.rerollsLeft--; lu.rerollsUsed++;
     rollCards();
     lu.focus = 0;
-    lu.openedAt = performance.now();      // 새 카드가 뜬 뒤에도 입력 잠금 시간을 다시 둔다
+    lu.openedAt = performance.now();
+    LW.input.onOverlayOpen();             // 새 카드가 뜬 뒤에도 입력 잠금 시간을 다시 둔다(버튼, R 키 어느 경로든 걸린다)
     return true;
   };
 

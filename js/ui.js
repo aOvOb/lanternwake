@@ -278,7 +278,7 @@
         LW.quality.reset();
         LW.platform.resize();
         break;
-      case 'reroll': if (LW.levelup.reroll()) LW.input.onOverlayOpen(); break;     // 새 카드가 뜬 뒤에도 입력 잠금 0.4초를 다시 둔다
+      case 'reroll': LW.levelup.reroll(); break;     // 입력 잠금은 lu.reroll 안에서 다시 건다
       case 'c0': LW.levelup.choose(0); break;
       case 'c1': LW.levelup.choose(1); break;
       case 'c2': LW.levelup.choose(2); break;
