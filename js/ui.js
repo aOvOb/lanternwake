@@ -7,7 +7,7 @@
 
   // ===== 버튼 목록(프레임마다 layout으로 다시 만든다) =====
   var btns = [];
-  for (var bi = 0; bi < 12; bi++) btns.push({ id: '', x: 0, y: 0, w: 0, h: 0, label: '', kind: 0 });
+  for (var bi = 0; bi < 24; bi++) btns.push({ id: '', x: 0, y: 0, w: 0, h: 0, label: '', kind: 0 });
   var nBtn = 0;
   var pressId = new Int32Array(8), pressBid = ['', '', '', '', '', '', '', ''], nPress = 0;   // 누른 포인터와 누른 버튼 id
   var CARD_IDS = ['c0', 'c1', 'c2'];
@@ -109,7 +109,8 @@
   var L_Q = { auto: '화질: 자동', high: '화질: 높음', low: '화질: 낮음' };
   var confirmTitle = false;               // 일시정지에서 "타이틀로"를 한 번 눌렀는지
   ui.settingsFrom = 'TITLE';              // 설정 화면을 연 곳(TITLE 또는 PAUSED)
-  ui.bestStr = '';                        // 타이틀의 최고 기록 한 줄
+  ui.acctFrom = 'TITLE';                  // 계정 화면을 연 곳(TITLE 또는 RANKING)
+  ui.rec = { has: false, time: '', kills: '', lvl: '' };   // 홈의 기록 카드 문구
   ui.onState = function (s) {
     confirmTitle = false; confirmDelete = false;
     if (s === 'PAUSED') ui.pausedAt = performance.now();
@@ -150,19 +151,7 @@
         addBtn('d_ovl', dx, dy + (ds + 6) * 2, ds, ds, 'F2', 2);
       }
     } else if (st === 'TITLE') {
-      var th = Math.max(MIN, 44), tcx = v.portrait ? v.w / 2 : v.w * 0.7;
-      // 아래 줄: 등불지기 선택(왼쪽)과 설정(오른쪽)
-      addBtn('select', tcx - 150, v.h - s.b - 16 - th, 170, th, '등불지기 선택', 3);
-      addBtn('settings', tcx + 30, v.h - s.b - 16 - th, 120, th, '설정', 3);
-      // Android Chrome에서 설치 이벤트를 받았을 때만 "앱 설치" 버튼을 보인다
-      if (LW.pwa.canInstall()) addBtn('install', tcx - 80, v.h - s.b - 16 - th * 2 - 10, 160, th, '앱 설치', 3);
-      // 계정과 순위표(서버 기능이 켜진 환경에서만). 왼쪽 위 계정, 오른쪽 위 순위표.
-      if (LW.account.enabled) {
-        var nk = LW.account.nickname;
-        if (nk !== lastNick) { lastNick = nk; acctLabel = nk.length > 7 ? nk.slice(0, 7) + '…' : nk; }
-        addBtn('account', s.l + 12, s.t + 12, 124, th, LW.account.loggedIn && acctLabel ? acctLabel : '로그인', 7);
-        addBtn('ranking', v.w - s.r - 12 - 100, s.t + 12, 100, th, '순위표', 7);
-      }
+      layoutHome(MIN);
     } else if (st === 'SELECT') {
       layoutSelect(MIN);
     } else if (st === 'ACCOUNT') {
@@ -259,11 +248,16 @@
         g.setState('TITLE');
         break;
       case 'install': LW.pwa.install(); break;
-      case 'account': if (g.state === 'TITLE') g.setState('ACCOUNT'); break;
-      case 'select': if (g.state === 'TITLE') g.setState('SELECT'); break;
+      case 'start': if (g.state === 'TITLE') g.start(); break;
+      case 'account':
+        if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
+        break;
+      // 아래 탭 바. 탭 화면(홈, 등불지기, 순위)끼리 오간다. 성장 탭(growth)은 아직 화면이 없다.
+      case 'tab_home': if (g.state === 'SELECT' || g.state === 'RANKING') g.setState('TITLE'); break;
+      case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING') g.setState('SELECT'); break;
       case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
       case 'ranking':
-        if (g.state !== 'TITLE') break;
+        if (g.state !== 'TITLE' && g.state !== 'SELECT') break;
         rank.board = 'time';
         g.setState('RANKING');
         LW.account.fetchBoard('time');
@@ -287,7 +281,10 @@
         LW.account.deleteAccount().then(function (ok) { if (ok) say('계정을 삭제했어요'); });
         break;
       case 'settings': ui.settingsFrom = g.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; g.setState('SETTINGS'); break;
-      case 'back': g.setState(g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT' ? 'TITLE' : ui.settingsFrom); break;
+      case 'back':
+        if (g.state === 'ACCOUNT') g.setState(ui.acctFrom);
+        else g.setState(g.state === 'RANKING' || g.state === 'SELECT' ? 'TITLE' : ui.settingsFrom);
+        break;
       case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
       case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
@@ -311,12 +308,13 @@
     }
   };
 
-  // 타이틀의 최고 기록 한 줄을 다시 만든다(저장된 기록이 바뀔 때만 부른다)
+  // 천 단위에 쉼표를 넣는다(기록 카드용, 문구를 만들 때만 부른다)
+  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // 홈의 기록 카드 문구를 다시 만든다(저장된 기록이 바뀔 때만 부른다)
   ui.refreshBest = function () {
-    var r = LW.records;
-    ui.bestStr = r.runs > 0 || r.bestTime > 0
-      ? '최고 기록  ' + LW.fmtTime(r.bestTime) + '   처치 ' + r.bestKills + '   레벨 ' + r.bestLevel + (r.wins > 0 ? '   승리 ' + r.wins : '')
-      : '';
+    var r = LW.records, o = ui.rec;
+    o.has = r.runs > 0 || r.bestTime > 0;
+    o.time = LW.fmtTime(r.bestTime); o.kills = fmtNum(r.bestKills); o.lvl = 'Lv ' + r.bestLevel;
   };
 
   // 결과 화면에 보일 문자열과 무기별 누적 피해 줄을 판이 끝날 때 한 번 만든다
@@ -440,6 +438,7 @@
     // 로그인 직후 닉네임을 아직 안 정했으면 한 번 입력을 연다(자동 검사 중에는 열지 않는다)
     if (LW.account.promptNick && g.state === 'TITLE' && !nickOpen && !LW.autotest.active) {
       LW.account.promptNick = false;
+      ui.acctFrom = 'TITLE';
       g.setState('ACCOUNT');
       ui.openNick();
     }
@@ -466,8 +465,6 @@
           // 누른 버튼과 같은 버튼(id) 위에서 뗐을 때만 눌린 것으로 본다. 배열 위치는 레이아웃이 바뀌면 달라질 수 있다.
           var cur = btnAt(x, y);
           if (cur >= 0 && btns[cur].id === bid) { ui.act(bid); ui.layout(); }
-        } else if (g.state === 'TITLE') {
-          g.start();
         }
       }
     }
@@ -651,7 +648,7 @@
 
   // 버튼 라벨은 칸마다 문자 캐시를 쓴다(그릴 때 폰트를 바꾸지 않는다)
   var sprBtn = [];
-  for (var sb = 0; sb < 12; sb++) sprBtn.push(makeSpr());
+  for (var sb = 0; sb < 24; sb++) sprBtn.push(makeSpr());
   function drawButton(ctx, b, i) {
     var k = b.kind, google = k === 6;
     rrect(ctx, b.x, b.y, b.w, b.h, 10);
@@ -945,12 +942,175 @@
     LW.drawOwl(ctx, cx, cy, size / 30, { facing: 0, bob: bob, flame: flame, blink: blink });
   }
 
-  // ===== 타이틀 =====
+  // ===== 메뉴 공통: 배경, 아래 탭 바 =====
+  // 탭 목록은 배열 하나다. on이 꺼진 탭은 그리지 않고, acct가 참인 탭은 계정 기능이 켜진 환경에서만 보인다.
+  var TABS = [
+    { id: 'tab_home', st: 'TITLE', icon: 'home', label: '홈', on: true, acct: false },
+    { id: 'select', st: 'SELECT', icon: 'owl', label: '등불지기', on: true, acct: false },
+    { id: 'growth', st: 'GROWTH', icon: 'growth', label: '성장', on: false, acct: false },   // 성장 화면(G2)이 생기면 켠다
+    { id: 'ranking', st: 'RANKING', icon: 'rank', label: '순위', on: true, acct: true }
+  ];
+  var tabOn = [null, null, null, null], nTab = 0;
+  var tabCell = [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }];
+  // 탭 화면이 쓸 수 있는 영역: x0, x1은 좌우, top, bottom은 위(안전 영역 아래)와 탭 바 위. bar는 탭 바의 두께.
+  var mn = { x0: 0, x1: 0, top: 0, bottom: 0, w: 0, cx: 0, bar: 0 };
+
+  // 세로 화면은 아래 탭 바(56 + 안전 영역), 가로 화면은 왼쪽 세로 줄(폭 72 + 안전 영역)이다
+  function layoutMenu() {
+    var v = LW.view, s = LW.safe, i, t, c, bh, cw, th, y0;
+    nTab = 0;
+    for (i = 0; i < TABS.length; i++) {
+      t = TABS[i];
+      if (t.on && (!t.acct || LW.account.enabled)) tabOn[nTab++] = t;
+    }
+    if (v.portrait) {
+      bh = 56 + s.b;
+      mn.x0 = s.l; mn.x1 = v.w - s.r; mn.top = s.t; mn.bottom = v.h - bh; mn.bar = bh;
+      for (i = 0; i < nTab; i++) { c = tabCell[i]; c.x = v.w * i / nTab; c.w = v.w / nTab; c.y = v.h - bh; c.h = bh; }
+    } else {
+      cw = 72 + s.l;
+      mn.x0 = cw; mn.x1 = v.w - s.r; mn.top = s.t; mn.bottom = v.h - s.b; mn.bar = cw;
+      th = Math.min(72, (v.h - s.t - s.b) / nTab);
+      y0 = s.t + (v.h - s.t - s.b - th * nTab) / 2;
+      for (i = 0; i < nTab; i++) { c = tabCell[i]; c.x = 0; c.w = cw; c.y = y0 + th * i; c.h = th; }
+    }
+    mn.w = mn.x1 - mn.x0; mn.cx = (mn.x0 + mn.x1) / 2;
+    for (i = 0; i < nTab; i++) { c = tabCell[i]; addBtn(tabOn[i].id, c.x, c.y, c.w, c.h, '', 10); }
+  }
+
+  function drawTabBar(ctx, g) {
+    var v = LW.view, s = LW.safe, i, c, t, col, cx, cy;
+    ctx.fillStyle = UF.tabbar;
+    if (v.portrait) {
+      ctx.fillRect(0, v.h - mn.bar, v.w, mn.bar);
+      ctx.fillStyle = UC.line; ctx.fillRect(0, v.h - mn.bar, v.w, 1);
+    } else {
+      ctx.fillRect(0, 0, mn.bar, v.h);
+      ctx.fillStyle = UC.line; ctx.fillRect(mn.bar - 1, 0, 1, v.h);
+    }
+    for (i = 0; i < nTab; i++) {
+      c = tabCell[i]; t = tabOn[i];
+      if (nPress > 0 && isPressed(t.id)) { ctx.fillStyle = UF.press; ctx.fillRect(c.x, c.y, c.w, c.h); }
+      col = t.st === g.state ? UC.accent : UC.faint;
+      cx = v.portrait ? c.x + c.w / 2 : s.l + 36;
+      cy = v.portrait ? c.y + 20 : c.y + c.h / 2 - 9;
+      UIK.icon(ctx, t.icon, cx, cy, 24, col);
+      text(ctx, t.label, cx, cy + 22, 12, col, 'center', '600');
+    }
+  }
+
+  // 메뉴 배경: 바닥 무늬, 따뜻한 막, 위에서 내려오는 진홍 빛(256x256 한 장을 늘려 그린다)
+  var menuGlow = null;
+  function buildMenuGlow() {
+    var c = mkCv(256, 256), x = c.getContext('2d'), gr = x.createRadialGradient(128, 0, 0, 128, 0, 128);
+    gr.addColorStop(0, 'rgba(224,65,74,0.30)'); gr.addColorStop(1, 'rgba(224,65,74,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+    menuGlow = c;
+  }
+  function drawMenuBg(ctx) {
+    var v = LW.view;
+    ctx.fillStyle = LW.render.bgPat;
+    ctx.fillRect(0, 0, v.w, v.h);
+    ctx.fillStyle = UF.dim;
+    ctx.fillRect(0, 0, v.w, v.h);
+    if (!menuGlow) buildMenuGlow();
+    ctx.drawImage(menuGlow, -v.w * 0.1, 0, v.w * 1.2, v.h * 0.5);
+  }
+
+  // 글자 폭은 한 번만 잰다
+  var mwMemo = {};
+  function meas(str, wt, size) {
+    var k = wt + size + str;
+    return mwMemo[k] || (mwMemo[k] = UIK.measure(str, wt, size));
+  }
+
+  // 기록 카드(홈과 결과가 같이 쓴다): 폭을 3칸으로 나누고 값 20, 이름 12. best[i]가 참이면 값이 금색이고 이름 옆에 "최고" 칩이 붙는다.
+  function drawStatCard(ctx, x, y, w, vals, names, best) {
+    var cw = w / 3, i, cx, tw, sx;
+    UIK.drawSurface(ctx, 'surface', x, y, w, 68, UIK.R.md, false, false);
+    ctx.fillStyle = UC.line;
+    ctx.fillRect(x + cw, y + 14, 1, 40);
+    ctx.fillRect(x + cw * 2, y + 14, 1, 40);
+    for (i = 0; i < 3; i++) {
+      cx = x + cw * i + cw / 2;
+      text(ctx, vals[i], cx, y + 27, 20, best && best[i] ? UC.gold : UC.text, 'center', '600', cw - 12);
+      if (best && best[i]) {
+        tw = meas(names[i], '400', 12);
+        sx = cx - (tw + 6 + 34) / 2;
+        text(ctx, names[i], sx, y + 52, 12, UC.muted, 'left', 'normal');
+        UIK.drawSurface(ctx, 'tagEvo', sx + tw + 6, y + 43, 34, 18, 9, false, false);
+        text(ctx, '최고', sx + tw + 6 + 17, y + 52, 11.5, UC.gold, 'center', '600');
+      } else text(ctx, names[i], cx, y + 52, 12, UC.muted, 'center', 'normal');
+    }
+  }
+
+  // 메뉴 버튼은 UIK.button이 글꼴을 직접 바꾸므로 부른 뒤 글꼴 기억을 지운다
+  function mbtn(ctx, kind, x, y, w, h, label, id, icon) {
+    UIK.button(ctx, kind, x, y, w, h, label, { icon: icon, pressed: nPress > 0 && isPressed(id) });
+    curFont = '';
+  }
+
+  // ===== 홈(TITLE) =====
   // 불꽃 크기는 0.1초마다 목표값(+-6%)을 새로 고르고 보간한다. 눈은 3~5초마다 0.12초 감는다.
   var tl = { flame: 1, target: 1, nextT: 0, lastT: 0, blinkAt: -1 };
   var VERSION_STR = 'v' + LW.VERSION;
+  var COARSE = false;                      // 터치 기기면 키보드 안내를 숨긴다(기기 구분이 맞는지는 실기기 확인 필요)
+  try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
+  var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
+  var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
+    rowY: 0, hasRow: false, iosY: 0, ios: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '' };
+
+  function layoutHome(MIN) {
+    var v = LW.view, s = LW.safe, A = LW.account, portrait = v.portrait, h44 = Math.max(MIN, 44), yb, startY;
+    layoutMenu();
+    // 위 줄: 왼쪽 계정(서버 기능이 켜진 환경에서만), 오른쪽 설정. 그림은 40, 터치 영역은 44 이상.
+    hm.topY = s.t + 8;
+    if (A.enabled) {
+      var nk = A.nickname;
+      if (nk !== lastNick) { lastNick = nk; acctLabel = nk.length > 7 ? nk.slice(0, 7) + '…' : nk; }
+      var lbl = A.loggedIn && acctLabel ? acctLabel : '로그인';
+      if (hm.lbl !== lbl) { hm.lbl = lbl; hm.lblW = Math.ceil(UIK.measure(lbl, '600', 13)); }
+      addBtn('account', mn.x0 + 14, hm.topY + 22 - h44 / 2, 40 + 8 + hm.lblW + 12, h44, lbl, 11);
+    }
+    addBtn('settings', mn.x1 - 16 - 20 - h44 / 2, hm.topY + 22 - h44 / 2, h44, h44, '', 11);
+
+    var inst = LW.pwa.canInstall(), ios = !inst && LW.pwa.showIosHint();
+    var colW = Math.min(portrait ? mn.w - 40 : mn.w * 0.46, 400);
+    hm.cx = portrait ? mn.cx : mn.x0 + mn.w * 0.7;
+    hm.cardW = colW; hm.cardX = hm.cx - colW / 2;
+    hm.hasRow = false; hm.ios = ios; hm.size = Math.min(v.w, v.h) * 0.32;
+    if (portrait) {
+      hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
+      yb = hm.hintY - 18;
+      if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
+      else if (ios) { hm.iosY = yb - 8; yb -= 30; }
+      if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
+      startY = yb - 56;
+      hm.cardY = startY - 16 - 68;
+      // 올빼미는 화면 높이의 24%에 두고, 글자 두 줄이 카드와 겹치면 위로 올린다
+      hm.ox = mn.cx; hm.oy = v.h * 0.24;
+      hm.titleY = hm.oy + hm.size * 0.9; hm.subY = hm.titleY + 32;
+      var over = hm.subY + 14 - (hm.cardY - 10);
+      if (over > 0) { hm.oy -= over; hm.titleY -= over; hm.subY -= over; }
+    } else {
+      // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
+      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : (ios ? 26 : 0)) + 28;
+      var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
+      hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
+      startY = hm.cardY + 68 + 16;
+      yb = startY + 56 + 12;
+      if (inst) { hm.instY = yb; yb += 36 + 12; } else if (ios) { hm.iosY = yb + 6; yb += 26; }
+      hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
+      hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
+    }
+    addBtn('start', hm.cx - 120, startY, 240, 56, '시작', 11);
+    if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
+    if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), '앱 설치', 11);
+    hm.startY = startY;
+  }
+
   function titleScene(ctx, g) {
-    var v = LW.view, s = LW.safe, R = LW.render;
+    var v = LW.view, s = LW.safe, R = LW.render, A = LW.account, i;
     var t = performance.now() / 1000;
     var dt = t - tl.lastT; tl.lastT = t;
     if (dt > 0.2) dt = 0.2;
@@ -959,55 +1119,66 @@
     if (tl.blinkAt < 0) tl.blinkAt = t + 3;
     else if (t >= tl.blinkAt + 0.12) tl.blinkAt = t + 3 + LW.fxRand() * 2;
     var blink = t >= tl.blinkAt && t < tl.blinkAt + 0.12 ? 1 : 0;
-    var bob = Math.sin(t * Math.PI) * 2;        // 2초 주기, 2 단위
+    var bob = LW.settings.reduceFx ? 0 : Math.sin(t * Math.PI) * 2;        // 2초 주기, 2 단위
 
-    ctx.fillStyle = R.bgPat;
-    ctx.fillRect(0, 0, v.w, v.h);
-    dim(ctx, 0.5);
-    var size = Math.min(v.w, v.h) * 0.35;
-    var ox, oy, tx, ty;
-    if (v.portrait) { ox = v.w / 2; oy = v.h * 0.2; tx = v.w / 2; ty = v.h * 0.42; }
-    else { ox = v.w * 0.25; oy = v.h / 2; tx = v.w * 0.7; ty = v.h * 0.28; }
+    drawMenuBg(ctx);
+    // 올빼미와 등불 빛(금색은 빛에만 쓴다)
+    var size = hm.size;
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.7;
-    ctx.drawImage(R.glow, ox - size * 1.3, oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
+    ctx.drawImage(R.glow, hm.ox - size * 1.3, hm.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    drawOwlBig(ctx, ox, oy, size, tl.flame, blink, bob);
-    text(ctx, 'Lanternwake', tx, ty, 38, '#ffe9a8');
-    text(ctx, '등불지기', tx, ty + 36, 22, '#ffffff');
-    ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 2.5));
-    text(ctx, '탭하여 시작', tx, ty + 88, 20, '#ffd34d');
-    ctx.globalAlpha = 1;
-    if (ui.bestStr) text(ctx, ui.bestStr, tx, ty + 122, 14, '#ffe9a8', 'center', 'normal');
-    text(ctx, '터치: 화면을 누르고 끌어 이동', tx, ty + 154, 13, '#c9d6da', 'center', 'normal');
-    text(ctx, '키보드: WASD 또는 방향키, Enter 시작, M 소리', tx, ty + 174, 13, '#c9d6da', 'center', 'normal');
-    text(ctx, VERSION_STR, v.w - s.r - 8, v.h - s.b - 10, 11, '#8aa0a6', 'right', 'normal');
+    drawOwlBig(ctx, hm.ox, hm.oy, size, tl.flame, blink, bob);
+    text(ctx, 'Lanternwake', hm.cx, hm.titleY, 30, UC.bone, 'center', '800');
+    text(ctx, '등불지기', hm.cx, hm.subY, 17, UC.muted, 'center', '600');
+
+    // 기록 카드(기록이 없으면 한 줄 안내)
+    var rec = ui.rec;
+    if (rec.has) drawStatCard(ctx, hm.cardX, hm.cardY, hm.cardW, [rec.time, rec.kills, rec.lvl], ['최고 시간', '처치', '레벨'], null);
+    else text(ctx, '첫 판을 시작해 보세요', hm.cx, hm.cardY + 34, 13, UC.muted, 'center', 'normal');
+
+    mbtn(ctx, 'primary', hm.cx - 120, hm.startY, 240, 56, '시작', 'start', 'play');
+    if (hm.hasRow) {
+      var c = LW.curChar(), w = LW.WEAPON_BY_ID[c.weapon], rcy = hm.rowY + 26;
+      UIK.drawSurface(ctx, 'surface', hm.cardX, hm.rowY, hm.cardW, 52, UIK.R.md, nPress > 0 && isPressed('pick'), false);
+      UIK.itemIcon(ctx, c.weapon, 'weapon', hm.cardX + 34, rcy, 34);
+      text(ctx, c.name + ', ' + (w ? w.name : c.weapon), hm.cardX + 62, rcy, 16, UC.text, 'left', 'normal', hm.cardW - 62 - 44);
+      UIK.icon(ctx, 'chevron', hm.cardX + hm.cardW - 24, rcy, 20, UC.muted);
+    }
+    // 앱 설치(Android Chrome은 버튼, iOS Safari는 안내 한 줄)
+    if (LW.pwa.canInstall()) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, '앱 설치', 'install', 'install');
+    else if (hm.ios) text(ctx, '공유 버튼, 홈 화면에 추가', hm.cx, hm.iosY, 13, UC.muted, 'center', 'normal');
+
+    // 위 줄 버튼
+    var ty = hm.topY + 2;
+    if (A.enabled) {
+      mbtn(ctx, 'glass', mn.x0 + 16, ty, 40, 40, '', 'account', 'account');
+      var offline = A.status === 'offline', ly = hm.topY + 22;
+      text(ctx, hm.lbl, mn.x0 + 64, offline ? ly - 7 : ly, 13, UC.text, 'left', '600');
+      if (offline) text(ctx, '오프라인', mn.x0 + 64, ly + 9, 12, UC.danger, 'left', 'normal');
+    }
+    mbtn(ctx, 'glass', mn.x1 - 16 - 40, ty, 40, 40, '', 'settings', 'settings');
+
+    text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, v.portrait ? 'left' : 'center', 'normal');
+    text(ctx, VERSION_STR, hm.verX, hm.verY, 12, UC.faint, 'right', 'normal');
+    drawTabBar(ctx, g);
   }
 
-  // 타이틀 화면(설정을 타이틀에서 열었을 때는 설정도 이 위에 그린다)
+  // 탭 화면과 설정, 계정이 타이틀 쪽 배경 위에 그려질 때 부른다(설정을 홈에서 열었을 때도 포함)
   ui.drawTitleScene = function (ctx, g) {
     curFont = '';
     ui.layout();
-    // 계정과 순위표는 타이틀의 배경만 어둡게 깔고 그 위에 그린다(올빼미와 안내 글은 그리지 않는다)
-    if (g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT') {
-      ctx.fillStyle = LW.render.bgPat;
-      ctx.fillRect(0, 0, LW.view.w, LW.view.h);
-      dim(ctx, g.state === 'SELECT' ? 0.7 : 0.82);
-      return g.state === 'ACCOUNT' ? drawAccount(ctx) : (g.state === 'SELECT' ? drawSelect(ctx) : drawRanking(ctx));
+    var st = g.state;
+    if (st === 'TITLE') return titleScene(ctx, g);
+    // 아래는 아직 이전 모양이다(다음 단계에서 차례로 바꾼다)
+    ctx.fillStyle = LW.render.bgPat;
+    ctx.fillRect(0, 0, LW.view.w, LW.view.h);
+    if (st === 'ACCOUNT' || st === 'RANKING' || st === 'SELECT') {
+      dim(ctx, st === 'SELECT' ? 0.7 : 0.82);
+      return st === 'ACCOUNT' ? drawAccount(ctx) : (st === 'SELECT' ? drawSelect(ctx) : drawRanking(ctx));
     }
-    titleScene(ctx, g);
-    if (g.state === 'TITLE') {
-      for (var bi2 = 0; bi2 < nBtn; bi2++) drawButton(ctx, btns[bi2], bi2);
-      if (LW.account.enabled && LW.account.status === 'offline') {
-        text(ctx, '오프라인', LW.safe.l + 12 + 62, LW.safe.t + 12 + Math.max(44 / LW.view.scale, 44) + 10, 11, '#ff9a8a', 'center', 'normal');
-      }
-      // iOS Safari는 설치 이벤트가 없어 안내 한 줄만 보인다(홈 화면에 추가한 앱 안에서는 숨김)
-      if (LW.pwa.showIosHint()) {
-        var vw = LW.view, sf = LW.safe;
-        text(ctx, '공유 버튼, 홈 화면에 추가', vw.portrait ? vw.w / 2 : vw.w * 0.7, vw.h - sf.b - 16 - Math.max(44 / vw.scale, 44) - 18, 13, '#ffe9a8', 'center', 'normal');
-      }
-    } else drawSettings(ctx);
+    drawSettings(ctx);
   };
 
   function drawSettings(ctx) {
