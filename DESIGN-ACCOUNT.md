@@ -158,13 +158,14 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 | `GET /api/auth/start` | X | 없음 | 302, 구글 인증 주소. 로그인 상태 쿠키 발급 |
 | `POST /api/auth/callback` | X | form: `id_token`, `state` (또는 `error`) | 303, `/?login=ok` 또는 `/?login=fail&r=<state, token, aud, exp, nonce, google, rate>`. 세션 쿠키 발급 |
 | `POST /api/auth/logout` | O | `{}` | `{ "ok": true }`, 세션 쿠키 삭제 |
-| `GET /api/me` | O | 없음 | `{ "user": { "id": 12, "nickname": "오렌", "nicknameSet": true, "createdAt": 1764100000 }, "records": { "bestTimeMs": 512300, "bestKills": 1500, "bestLevel": 33, "wins": 0, "runs": 14, "fullDawns": 0 }, "settings": { "sound": true, "vibrate": true, "dmgNumbers": true }, "settingsRev": 1764100123456, "imported": false }` |
+| `GET /api/me` | O | 없음 | `{ "user": { "id": 12, "nickname": "오렌", "nicknameSet": true, "createdAt": 1764100000 }, "records": { "bestTimeMs": 512300, "bestKills": 1500, "bestLevel": 33, "wins": 0, "runs": 14, "fullDawns": 0 }, "settings": { "sound": true, "vibrate": true, "dmgNumbers": true }, "settingsRev": 1764100123456, "imported": false, "meta": { "coins": 1240, "coinsTotal": 3100, "xp": 2500, "up": {"hp":3}, "tree": ["a1","a2"], "treeRev": 1764100123456, "guestLeft": 50 } }`. `meta`는 성장 요소(DESIGN-META.md)가 켜진 서버에서만 온다 |
 | `PUT /api/me/nickname` | O | `{ "nickname": "오렌" }` | `{ "nickname": "오렌" }` 또는 `invalid_nickname`, `nickname_taken`, `too_soon`(24시간에 1회. 첫 설정은 예외) |
 | `PUT /api/me/settings` | O | `{ "settings": {...}, "rev": 1764100123456 }` | `{ "settings": {...}, "rev": <저장된 rev> }`. 받은 rev가 저장된 rev보다 클 때만 덮어쓴다 |
+| `PUT /api/me/meta` | O | `{ "up": { "hp": 3 }, "tree": ["a1","a2"], "treeRev": 1764100123456 }` | `{ "meta": {...서버의 최종 상태...} }`. 성장 요소가 꺼진 서버는 404 `not_found`. 서버는 클라이언트의 재화 값을 받지 않는다. 강화는 id마다 `max(서버 단계, 요청 단계)`로 서버가 살 수 있는 만큼만 사고(비용은 정해진 id 순서로 빼고 모자라면 거기서 멈춘다), 재주는 `treeRev`가 저장된 값보다 크고 검사(표에 있는 id, 앞 칸, 중복 없음, 칸 수가 밝기 이하)를 통과할 때만 바꾼다. 같은 요청을 되풀이해도 결과가 같다 |
 | `POST /api/me/import` | O | `{ "records": { "bestTime": 412.5, "bestKills": 980, "bestLevel": 31, "wins": 0, "runs": 14, "fullDawns": 0 } }` | `{ "records": {...합친 결과...} }`. 계정당 1회(`imported` 표시). 두 번째부터 409 `already_imported` |
 | `DELETE /api/me` | O | `{ "confirm": "DELETE" }` | `{ "ok": true }`. 사용자와 관련 행 전부 삭제, 쿠키 삭제 |
 | `POST /api/runs/tickets` | O | `{ "count": 1 }` (1~5) | `{ "tickets": [ { "id": "b64url 22자", "issuedAt": 1764100000, "expiresAt": 1765309600 } ] }`. 미사용 표가 6장을 넘으면 넘는 만큼 가장 오래된 미사용 표를 지우고 준다 |
-| `POST /api/runs` | O | `{ "runs": [ RunSummary, ... ] }` (최대 20개) | `{ "results": [ { "clientRunId": "...", "status": "ranked", "rank": { "time": 14, "kills": 3 } } ], "records": {...} }` |
+| `POST /api/runs` | O | `{ "runs": [ RunSummary, ... ] }` (최대 20개) | `{ "results": [ { "clientRunId": "...", "status": "ranked", "rank": { "time": 14, "kills": 3 } } ], "records": {...} }` 항목마다 `coins`, `lux`(성장 요소가 켜져 있고 `ver >= meta.minVersion`인 `rejected` 아닌 판), 응답에 `meta`(`GET /api/me`의 `meta`와 같은 모양) |
 | `GET /api/leaderboard?board=time\|kills&limit=50` | X | 없음 | `{ "board": "time", "updatedAt": 1764100000, "entries": [ { "rank": 1, "nickname": "오렌", "timeMs": 900000, "kills": 4120, "level": 52, "fullDawn": true, "at": 1764000000 } ], "me": { "rank": 37, "timeMs": 512300, "kills": 1500 } }`. `me`는 로그인했고 기록이 있을 때만. 서버가 보드별로 30초 캐시 |
 
 `RunSummary` 형식:
@@ -188,7 +189,11 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 - `kpm[i]`: i분째(i*60초 이상 (i+1)*60초 미만) 처치 수. 길이는 `ceil(timeMs / 60000)`이고 최대 15다.
 - `lvm[i]`: i분째가 끝났을 때(또는 판이 끝났을 때)의 레벨.
 - `endedAt`: 기기 시각(초). 표시용이고 검증에 쓰지 않는다.
-- 결과 `status`: `ranked`(순위 반영), `unranked`(개인 기록만 반영, `reason`: `no_ticket`, `ticket_expired`, `old_version`), `duplicate`(이미 받은 `clientRunId`, 처음 결과를 다시 돌려줌), `rejected`(값이 말이 안 됨, 개인 기록에도 넣지 않음, `reason`에 검사 이름).
+- 결과 `status`: `ranked`(순위 반영), `unranked`(개인 기록만 반영, `reason`: `no_ticket`, `ticket_expired`, `old_version`, `too_short`, `grown`, `guest`, `guest_limit`), `duplicate`(이미 받은 `clientRunId`, 처음 결과를 다시 돌려줌), `rejected`(값이 말이 안 됨, 개인 기록에도 넣지 않음, `reason`에 검사 이름).
+- 성장 요소(DESIGN-META.md)를 위해 판 요약에 선택 항목 둘을 더한다. 둘 다 `check_run`에는 쓰지 않는다.
+  - `grow`: 그 판에 적용된 강화 단계 수와 재주 칸 수의 합(0~70 정수, 없으면 0). 0이 아니면 `unranked`(`grown`)이고 표를 쓰지 않는다. 0~70 정수가 아니면 `rejected`(`range`)다.
+  - `guest`: `true`이면 게스트로 한 판을 로그인 뒤 올리는 것이다. `unranked`(`guest`)로 저장하고 표와 `records`를 쓰지 않는다. 불씨와 빛은 준다. 계정당 평생 `meta.guestRunCap`(50)판까지 받고, 넘는 판은 `unranked`(`guest_limit`)로 저장만 하고 주지 않는다.
+- 불씨와 빛(`coins`, `lux`)은 서버가 판 요약으로 계산한다(식은 DESIGN-META.md 1.2, 3장, 값은 `bounds.json`의 `meta`). 최근 24시간의 `runs.coins` 합이 `dailyCoinCap`(10000)을 넘으면 넘는 만큼 깎는다(게스트 판은 합에서 뺀다). "알뜰한 손" 배율은 제출 시점의 서버 재주 상태로 정한다. `rejected`, `duplicate`, `guest_limit`과 `ver < meta.minVersion` 판에는 주지 않는다.
 - 같은 `clientRunId`를 다시 보내도 결과가 같다(멱등). 대기열이 같은 판을 두 번 올려도 안전하다.
 
 ---
@@ -253,6 +258,7 @@ Caddy 기본 이미지(`caddy:2`)에는 요청 제한 기능이 없다(플러그
 | `POST /api/runs/tickets` | 사용자 | 시간당 30회 |
 | `PUT /api/me/nickname` | 사용자 | DB 기준 24시간 1회 |
 | `PUT /api/me/settings` | 사용자 | 분당 10 |
+| `PUT /api/me/meta` | 사용자 | 분당 20 (형식이 틀린 요청은 세지 않음) |
 
 - 초과하면 429와 `Retry-After`를 돌려준다. 버킷은 10분마다 오래된 항목을 지운다. IP는 메모리에만 두고 DB나 로그에 남기지 않는다.
 
@@ -353,6 +359,20 @@ CREATE TABLE best (
   PRIMARY KEY (user_id, board)
 );
 CREATE INDEX best_rank ON best(board, v1 DESC, v2 DESC, achieved_at ASC);
+
+-- SCHEMA_V4(성장 요소, DESIGN-META.md 7.5): 사용자당 한 행, 불씨와 빛은 판 결과로만 늘어난다
+CREATE TABLE meta (
+  user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  coins       INTEGER NOT NULL DEFAULT 0,       -- 쓸 수 있는 불씨
+  coins_total INTEGER NOT NULL DEFAULT 0,       -- 지금까지 받은 불씨(coins = coins_total - 산 강화 비용 합)
+  xp          INTEGER NOT NULL DEFAULT 0,       -- 누적 빛(밝기는 식으로 계산)
+  up          TEXT    NOT NULL DEFAULT '{}',    -- 강화 단계 {"hp":3}
+  tree        TEXT    NOT NULL DEFAULT '[]',    -- 배운 재주 id 목록
+  tree_rev    INTEGER NOT NULL DEFAULT 0,       -- 재주를 마지막으로 바꾼 클라이언트 시각(ms)
+  guest_runs  INTEGER NOT NULL DEFAULT 0,       -- 받은 게스트 판 수(평생 50까지)
+  updated_at  INTEGER NOT NULL DEFAULT 0
+);
+-- runs에 열 추가: grow(성장 칸 수), coins(준 불씨), lux(준 빛). 모두 기본값 0
 ```
 
 - `v2`에 `-time_ms`를 넣어 두 보드 모두 "v1 내림차순, v2 내림차순, 달성 시각 오름차순" 하나의 규칙으로 정렬한다.
@@ -449,6 +469,7 @@ CREATE INDEX best_rank ON best(board, v1 DESC, v2 DESC, achieved_at ASC);
   - `suspects`: 6.2의 의심 기록
   - `hide <runId>`, `unhide <runId>`, `ban <userId>`, `unban <userId>`, `rename <userId> <닉네임>`
   - `rebuild-best`: `ranked`이고 숨기지 않았고 `minRankedVersion` 이상인 판으로 `best`를 다시 만든다
+  - `rebuild-meta [userId]`: `runs`에서 불씨와 빛을 다시 계산해 `runs.coins`, `runs.lux`, `meta.coins_total`, `meta.xp`, `meta.guest_runs`를 채우고 `meta.coins = coins_total - 산 강화의 비용 합`(0 미만이면 0)으로 맞춘다. 강화, 재주, `tree_rev`는 건드리지 않는다. 여러 번 돌려도 결과가 같다. 배율은 지금 가진 재주로, 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다. `bounds.json`에 `meta`가 없으면 오류로 끝난다
 - 테스트(`server/test_game_api.py`, `python -m unittest`):
   - RS256 검증: `server/fixtures/`의 시험용 키(JWK)와 서명된 토큰. 고정 파일은 `openssl`로 한 번 만들어 커밋한다(만드는 명령을 테스트 파일 머리 주석에 적음). 정상 토큰 통과, 서명 1비트 변경, `alg=none`, `alg=HS256`, `aud` 다름, `iss` 다름, 만료, `nonce` 다름이 모두 거부되어야 한다
   - 판 검사: 정상 판, 각 검사 실패, 중복 `clientRunId`, 표 재사용, 표 없음

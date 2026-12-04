@@ -67,3 +67,18 @@ DESIGN-ACCOUNT.md에서 모호했던 부분을 구현하면서 정한 내용이�
 - `--dev`의 기본 host는 `127.0.0.1`이다(`--host`로 바꿀 수 있다). `--dev`이면서 `PUBLIC_ORIGIN`이 `https://`로 시작하면 종료한다(운영 설정에 `--dev`가 잘못 들어가는 것을 막는 이중 방어, 리뷰 3 R7).
 - `serve --dev`는 `GOOGLE_CLIENT_ID`가 없으면 자리표시 값(`DEV_CLIENT_ID`)으로 뜬다. 운영 모드는 그대로 종료한다. `game_api.py --dev`처럼 첫 인자가 `--`로 시작하면 `serve`로 본다.
 
+
+## 성장 요소 서버 (S1, DESIGN-META.md 7장, 10장)
+
+- 시험은 자기 고정본 `tests/fixtures/bounds-meta-design.json`(`bounds-design.json`에 `meta` 영역을 더한 것)을 쓴다. `meta` 값은 `server/bounds.json`에서 한 번 옮겼고 자동으로 다시 만들지 않는다. 시험 판의 `ver`가 0.1.0이라 `minVersion`만 0.1.0으로 바꿨다. `server/bounds.json`은 이 단계에서 고치지 않는다. 식은 `fixtures/meta-cases.json`(Node 시험과 같은 파일)으로 실제 `server/bounds.json`과도 대조한다(`test_meta_api.py`의 `FormulaTest`).
+- `bounds.json`에 `meta`가 없으면 `Bounds.meta`가 `None`이다. 이때 `GET /api/me`는 `meta` 키를 내지 않고, `POST /api/runs`는 `coins`, `lux`, `meta`를 내지 않고 지급하지 않으며, `PUT /api/me/meta`는 404 `not_found`, `rebuild-meta`는 오류로 끝난다. 순위표를 지키는 `grown`과 개인 기록을 지키는 `guest` 처리는 `meta`가 없어도 유지한다(성장을 켠 판이 순위에 오르면 안 되기 때문이다). 형식이 깨진 `meta`(앞 칸이 없는 재주 등)는 서버 시작 때 `bounds.json 형식 오류`로 멈춘다.
+- 검사 순서가 이렇게 바뀐다: 형식, `range` ... `xp`(`rejected`) -> `guest` -> `old_version` -> `too_short` -> `grown` -> 표. `guest` 판은 `old_version`, `too_short`보다 먼저 보고 사유를 `guest`로 둔다(이 판들은 기록과 순위에 쓰이지 않으므로 버전과 길이는 지급 조건에서만 본다).
+- `grow`는 0~70 정수가 아니면(음수, 71 이상, 실수, 문자열, 불리언, null) `rejected`(`range`)다. 없으면 0이다. `guest`는 JSON `true`일 때만 게스트 판이다(`"true"`, `1`은 일반 판).
+- 게스트 판: `unranked`(`guest`)로 저장하고 `records`를 올리지 않으며 표를 쓰지 않는다. `meta.guest_runs`가 `guestRunCap`(50)에 닿은 뒤의 판은 `unranked`(`guest_limit`)로 저장만 하고 지급하지 않으며 `guest_runs`도 올리지 않는다. 저장하므로 같은 `clientRunId`를 다시 보내면 `duplicate`다. `rejected` 판은 칸을 쓰지 않는다. 하루 지급 상한의 합에서는 `reason = 'guest'`인 행을 뺀다(별도 열을 만들지 않았다).
+- 지급 조건: `rejected`가 아니고, `guest_limit`이 아니고, `ver >= meta.minVersion`인 판. `too_short`와 `grown`, `guest` 판도 준다. 지급액은 `runs.coins`, `runs.lux`에 적고 결과 항목에 `coins`, `lux`로 돌려준다. 하루 상한은 `submitted_at > 지금 - 86400`인 행의 `SUM(coins)`로 센다. 같은 요청 안의 앞선 판도 합에 들어간다.
+- 불씨 배율은 100분율 정수(`round(배율 x 100)`)로 곱하고 `// 100`으로 내린다. JS의 `Math.floor(base x pct / 100)`과 같다.
+- `PUT /api/me/meta`: 본문 검사에 실패하면(`up`이 객체가 아님, 값이 정수가 아님, `tree`가 문자열 목록이 아님, `tree`가 있는데 `treeRev`가 0~2^53 정수가 아님, 항목 64개 초과) 400이고 요청 제한을 쓰지 않는다. 모르는 강화 id와 0 이하 단계는 무시하고 5단계 초과는 5로 줄인다. 구매는 `bounds.json`의 강화 순서(`hp`, `might`, ...)대로, id 안에서는 낮은 단계부터 하며, 한 id에서 불씨가 모자라 멈춰도 다음 id의 더 싼 단계는 계속 산다. 불씨는 줄기만 하므로 같은 요청을 되풀이해도 결과가 같다. `tree`가 없으면 재주는 그대로다. 재주 검사에 실패하면 `treeRev`도 올리지 않는다. 캐릭터 가지의 해금은 서버가 확인하지 않는다(클라이언트만, 설계 4.1).
+- DB에 깨진 JSON이나 규칙 밖 값이 들어 있어도 읽을 때 `clean_up`, `clean_tree`로 걸러 낸다. `meta` 행이 없는 계정은 `GET /api/me`에서 빈 상태로 보이고, 쓰기 요청(`POST /api/runs`, `PUT /api/me/meta`, `rebuild-meta`)이 행을 만든다.
+- 스키마 이전: 단계 하나를 `BEGIN IMMEDIATE`로 통째로 한 트랜잭션에 넣어, 실패하면 되돌려서 `user_version`과 데이터가 그대로 남는다(시험: 일부러 실패시킨 이전 뒤에도 옛 DB가 온전함). 기존 데이터가 있는 DB(`user_version >= 1`)를 올리기 전에 SQLite `backup` API로 `<game.db>.v<옛 버전>.bak`을 한 번 남기고 이미 있으면 덮어쓰지 않는다. 배포 스크립트의 백업(`install-game.sh`)과 별개의 두 번째 안전장치이고, 사본을 못 남기면 이전하지 않고 멈춘다. 컨테이너의 쓰기 가능한 곳은 `/data`뿐이라 사본도 `/data`에 생긴다(`owl-backup`이 이 파일까지 가져가는지는 확인 필요, 용량은 DB와 같다).
+- `rebuild-meta [userId]`: 판을 `submitted_at, id` 순으로 다시 계산한다. 배율은 지금 가진 재주로 정하고(제출 시점의 재주는 남아 있지 않다), 하루 상한은 같은 순서로 24시간 창을 다시 세어 적용한다. 그래서 알뜰한 손을 배운 뒤에 돌리면 전체 판이 1.1배로 다시 계산된다. `meta.guest_runs`는 `reason = 'guest'` 행 수다. 강화, 재주, `tree_rev`, `updated_at`은 건드리지 않아 두 번 돌려도 같다. 정상 운영 중 쌓인 상태에 돌리면 원래 상태와 같아지는 것을 시험으로 확인했다(알뜰한 손이 없을 때).
+- 확인 필요: `tools/balance.js`의 `rows`에는 `summary`가 없다(`bot.summary`는 한 판짜리 결과에만 있다). `tools/check-bot-runs.py`는 한 판 결과 파일과 `rows[].summary`를 모두 읽지만, MM6에서 `balance.js` 출력을 그대로 넣으려면 `rows`에 `summary`를 싣도록 `tools/balance.js`를 고쳐야 한다(G1 담당 파일이라 이 단계에서 고치지 않았다).
