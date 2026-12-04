@@ -1,0 +1,235 @@
+{
+ "_comment": "불씨, 빛, 밝기의 고정 사례. DESIGN-META.md 1.2, 3장의 식을 손으로 계산한 값이다. tools/test-meta.js와 서버 테스트가 같은 파일을 읽는다. mul은 알뜰한 손 배율.",
+ "earn": [
+  {
+   "name": "0초 사망",
+   "summary": {
+    "timeMs": 0,
+    "kills": 0,
+    "elites": 0,
+    "bosses": 0,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 0,
+   "lux": 0
+  },
+  {
+   "name": "9.999초는 10초 단위에 못 닿음",
+   "summary": {
+    "timeMs": 9999,
+    "kills": 39,
+    "elites": 0,
+    "bosses": 0,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 0,
+   "lux": 3
+  },
+  {
+   "name": "29.999초와 40마리 미만",
+   "summary": {
+    "timeMs": 29999,
+    "kills": 79,
+    "elites": 0,
+    "bosses": 0,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 3,
+   "lux": 9
+  },
+  {
+   "name": "3:00 사망",
+   "summary": {
+    "timeMs": 180000,
+    "kills": 170,
+    "elites": 1,
+    "bosses": 0,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 30,
+   "lux": 60
+  },
+  {
+   "name": "5:00 사망",
+   "summary": {
+    "timeMs": 300000,
+    "kills": 520,
+    "elites": 3,
+    "bosses": 1,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 92,
+   "lux": 100
+  },
+  {
+   "name": "7:30 사망",
+   "summary": {
+    "timeMs": 450000,
+    "kills": 1400,
+    "elites": 7,
+    "bosses": 2,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 186,
+   "lux": 150
+  },
+  {
+   "name": "완주",
+   "summary": {
+    "timeMs": 600000,
+    "kills": 3400,
+    "elites": 10,
+    "bosses": 2,
+    "won": true,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 335,
+   "lux": 250
+  },
+  {
+   "name": "완전한 새벽",
+   "summary": {
+    "timeMs": 600000,
+    "kills": 3600,
+    "elites": 12,
+    "bosses": 3,
+    "won": true,
+    "fullDawn": true
+   },
+   "mul": 1,
+   "coins": 421,
+   "lux": 280
+  },
+  {
+   "name": "처치 상한 100",
+   "summary": {
+    "timeMs": 600000,
+    "kills": 4000,
+    "elites": 12,
+    "bosses": 3,
+    "won": true,
+    "fullDawn": true
+   },
+   "mul": 1,
+   "coins": 431,
+   "lux": 280
+  },
+  {
+   "name": "알뜰한 손 배율 1.1",
+   "summary": {
+    "timeMs": 600000,
+    "kills": 4000,
+    "elites": 12,
+    "bosses": 3,
+    "won": true,
+    "fullDawn": true
+   },
+   "mul": 1.1,
+   "coins": 474,
+   "lux": 280
+  },
+  {
+   "name": "알뜰한 손 반올림 내림",
+   "summary": {
+    "timeMs": 180000,
+    "kills": 170,
+    "elites": 1,
+    "bosses": 0,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1.1,
+   "coins": 33,
+   "lux": 60
+  },
+  {
+   "name": "처치가 매우 많아도 상한",
+   "summary": {
+    "timeMs": 120000,
+    "kills": 99999,
+    "elites": 0,
+    "bosses": 0,
+    "won": false,
+    "fullDawn": false
+   },
+   "mul": 1,
+   "coins": 112,
+   "lux": 40
+  }
+ ],
+ "levels": [
+  {
+   "xp": 0,
+   "level": 1
+  },
+  {
+   "xp": 39,
+   "level": 1
+  },
+  {
+   "xp": 40,
+   "level": 2
+  },
+  {
+   "xp": 99,
+   "level": 2
+  },
+  {
+   "xp": 100,
+   "level": 3
+  },
+  {
+   "xp": 279,
+   "level": 4
+  },
+  {
+   "xp": 280,
+   "level": 5
+  },
+  {
+   "xp": 1079,
+   "level": 9
+  },
+  {
+   "xp": 1080,
+   "level": 10
+  },
+  {
+   "xp": 2380,
+   "level": 15
+  },
+  {
+   "xp": 4180,
+   "level": 20
+  },
+  {
+   "xp": 6480,
+   "level": 25
+  },
+  {
+   "xp": 9279,
+   "level": 29
+  },
+  {
+   "xp": 9280,
+   "level": 30
+  },
+  {
+   "xp": 99999,
+   "level": 30
+  }
+ ]
+}

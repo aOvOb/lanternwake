@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // server/bounds.json의 자동 영역을 게임 데이터에서 다시 만든다. Node 기본 모듈만 쓴다.
 //
-//   node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일]
+//   node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일]
 //
 // 읽는 값
 //   js/config.js        LW.WIN_TIME(초), LW.VERSION
 //   js/util.js          LW.xpReq(n)(레벨 n에서 n+1로 가는 경험치)
 //   js/data/waves.js    LW.EVENTS 중 type이 'elite', 'boss'인 항목(t는 초)
 //   js/data/characters.js  LW.CHARACTERS의 id 목록(chars)
-// 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach, chars
+//   js/data/meta.js     LW.META의 성장 요소 비용, 앞 칸, 불씨와 빛 공식(meta, DESIGN-META.md 7.5)
+// 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach, chars, meta
 // 손으로 정하는 값(kpmMax, minRankedVersion)은 기존 파일의 값을 그대로 둔다.
 // 파일이 없으면 kpmMax는 분당 1200, minRankedVersion은 LW.VERSION으로 시작한다.
 'use strict';
@@ -28,12 +29,13 @@ function parseArgs(argv) {
     config: path.join(ROOT, 'js', 'config.js'),
     util: path.join(ROOT, 'js', 'util.js'),
     waves: path.join(ROOT, 'js', 'data', 'waves.js'),
-    chars: path.join(ROOT, 'js', 'data', 'characters.js')
+    chars: path.join(ROOT, 'js', 'data', 'characters.js'),
+    meta: path.join(ROOT, 'js', 'data', 'meta.js')
   };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i] && argv[i].replace(/^--/, '');
     if (!(key in opt) || argv[i + 1] === undefined) {
-      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일]');
+      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일]');
     }
     opt[key] = path.resolve(argv[i + 1]);
   }
@@ -95,7 +97,37 @@ function buildAuto(LW) {
     bosses: bosses,
     lastBossT: bosses.length ? bosses[bosses.length - 1] : 0,
     xpToReach: xpToReach,
-    chars: chars
+    chars: chars,
+    meta: buildMeta(LW.META)
+  };
+}
+
+// 서버가 아는 성장 값: 비용, 앞 칸, 불씨 배율, 지급 공식. 효과 수치는 서버에 필요 없어 싣지 않는다.
+function buildMeta(M) {
+  if (!M || !Array.isArray(M.UP) || !Array.isArray(M.TREE)) throw new Error('LW.META가 없다(js/data/meta.js)');
+  const up = {};
+  for (const u of M.UP) {
+    if (!/^[a-z0-9_]{1,16}$/.test(u.id) || up[u.id] || u.costs.length !== M.UP_MAX ||
+        u.costs.some((c) => !Number.isInteger(c) || c <= 0)) throw new Error('강화 표가 틀렸다: ' + u.id);
+    up[u.id] = u.costs.slice();
+  }
+  const tree = {};
+  for (const t of M.TREE) {
+    // 앞 칸은 표에서 먼저 나와야 한다(서버가 순서대로 검사한다)
+    if (!/^[a-z0-9_]{1,16}$/.test(t.id) || t.id in tree || (t.prev !== '' && !(t.prev in tree))) {
+      throw new Error('재주 표가 틀렸다: ' + t.id);
+    }
+    tree[t.id] = t.prev;
+  }
+  return {
+    minVersion: M.minVersion,
+    earn: M.earn,
+    lux: M.lux,
+    lvMax: M.lvMax, lvBase: M.lvBase, lvStep: M.lvStep,
+    up: up,
+    tree: tree,
+    coinMul: M.coinMul,
+    dailyCoinCap: M.dailyCoinCap, guestRunCap: M.guestRunCap
   };
 }
 
@@ -116,11 +148,11 @@ function format(obj) {
 
 function main() {
   const opt = parseArgs(process.argv.slice(2));
-  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars]);
+  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars, opt.meta]);
   const auto = buildAuto(LW);
   const manual = readManual(opt.out, LW);
   const out = Object.assign(
-    { _comment: '자동 영역(winMs부터 chars까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수].' },
+    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5.' },
     auto, manual);
   const text = format(out);
   const same = fs.existsSync(opt.out) && fs.readFileSync(opt.out, 'utf8') === text;
