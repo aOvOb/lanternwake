@@ -251,23 +251,24 @@ class Db:
 
     def backup_before_migrate(self, ver):
         """기존 데이터가 있는 DB(ver >= 1)를 올리기 전에 SQLite 안전 사본을 한 번 남긴다(<DB>.v<ver>.bak).
-        이미 있으면 덮어쓰지 않는다. 배포 스크립트의 백업과 별개로, 이전 코드 자체가 안전하도록 둔 장치다."""
+        이미 있으면 덮어쓰지 않는다. 배포 스크립트의 백업과 별개로, 이전 코드 자체가 안전하도록 둔 장치다.
+        사본 경로를 돌려준다(남기지 않는 DB면 None). 이전이 끝나면 migrate가 지운다."""
         if ver < 1 or self.path in (":memory:", ""):
-            return
+            return None
         dst = "%s.v%d.bak" % (self.path, ver)
         if os.path.exists(dst):
-            return
+            return dst
         out = sqlite3.connect(dst)
         try:
             self.conn.backup(out)
         finally:
             out.close()
+        return dst
 
     def migrate(self):
         c = self.conn
         ver = c.execute("PRAGMA user_version").fetchone()[0]
-        if ver < len(MIGRATIONS):
-            self.backup_before_migrate(ver)
+        bak = self.backup_before_migrate(ver) if ver < len(MIGRATIONS) else None
         for i in range(ver, len(MIGRATIONS)):
             try:
                 # 단계 하나가 통째로 한 트랜잭션이다. 중간에 실패하면 되돌려서 DB가 반쯤 올라간 채로 남지 않는다.
@@ -276,6 +277,13 @@ class Db:
                 if c.in_transaction:
                     c.execute("ROLLBACK")
                 raise
+        # 이전이 모두 커밋된 뒤에만 사본을 지운다. 실패하면 위에서 예외로 빠져나가 사본이 남는다.
+        # 배포 스크립트(install-game.sh)가 이전 전에 /srv/stack/backups/ 로 따로 사본을 만들어 둔다.
+        if bak is not None:
+            try:
+                os.remove(bak)
+            except OSError:
+                pass
 
     @property
     def version(self):

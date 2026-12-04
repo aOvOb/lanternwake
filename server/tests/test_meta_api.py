@@ -126,16 +126,28 @@ class MigrationTest(unittest.TestCase):
         finally:
             db.close()
 
-    def test_upgrade_leaves_a_safety_copy_at_the_old_version(self):
+    def test_safety_copy_is_removed_after_successful_upgrade(self):
         build_v3_db(self.path).close()
-        game_api.Db(self.path).close()
+        db = game_api.Db(self.path)
+        try:
+            self.assertEqual(db.version, 4)
+        finally:
+            db.close()
+        self.assertFalse(os.path.exists(self.path + ".v3.bak"))
+
+    def test_failed_upgrade_keeps_a_safety_copy_at_the_old_version(self):
+        conn = build_v3_db(self.path)
+        conn.execute("CREATE TABLE meta(x)")          # V4의 CREATE TABLE meta가 실패하게 만든다
+        conn.close()
+        with self.assertRaises(sqlite3.OperationalError):
+            game_api.Db(self.path)
         bak = self.path + ".v3.bak"
         self.assertTrue(os.path.exists(bak))
         old = sqlite3.connect(bak)
         try:
             self.assertEqual(old.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(old.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 3)
-            self.assertEqual(old.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='meta'").fetchone()[0], 0)
+            self.assertNotIn("grow", [r[1] for r in old.execute("PRAGMA table_info(runs)")])
         finally:
             old.close()
 
