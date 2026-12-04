@@ -507,6 +507,7 @@
   var pauseBtn = { cv: document.createElement('canvas'), k: 0 };
   function buildPauseBtn(k) {
     var c = pauseBtn.cv, x;
+    UIK.markBuild();
     c.width = c.height = Math.ceil(40 * k);
     x = c.getContext('2d');
     x.scale(k, k);
@@ -541,6 +542,7 @@
   }
   function buildSlots(g, portrait, k) {
     var c = slotC.cv, x, i, step = SLOT_SZ + SLOT_GAP;
+    UIK.markBuild();
     c.width = Math.ceil((portrait ? SLOT_LONG : SLOT_SHORT) * k); c.height = Math.ceil((portrait ? SLOT_SHORT : SLOT_LONG) * k);
     x = c.getContext('2d');
     x.scale(k, k);
@@ -665,7 +667,8 @@
   // 스킬 버튼: 칸, 아이콘, 고리를 한 장으로 캐시한다(준비됨은 금색 고리, 쿨다운은 옅은 고리).
   // 쿨다운 중에는 위에서 시계 방향으로 줄어드는 어두운 부채꼴(경로 1개)과 남은 초를 더한다.
   var sprSkill = makeSpr();
-  var skillC = { id: '', size: 0, k: 0, ready: document.createElement('canvas'), cd: document.createElement('canvas') };
+  var skillC = { id: '', size: 0, k: 0, ready: document.createElement('canvas'), cd: document.createElement('canvas'), pulse: document.createElement('canvas') };
+  var PULSE_PAD = 5;      // 숨 쉬는 바깥 고리(반지름 r + 4, 선 두께 2)가 들어갈 여백
   function skillFace(c, id, size, k, ring, rw) {
     var x, r = size / 2;
     c.width = c.height = Math.ceil(size * k);
@@ -680,6 +683,13 @@
   function buildSkillBtn(id, size, k) {
     skillFace(skillC.ready, id, size, k, UC.gold, 3);
     skillFace(skillC.cd, id, size, k, UC.lineStrong, 2);
+    var pc = skillC.pulse, px, pr = size / 2 + 4, pd = size + PULSE_PAD * 2;
+    pc.width = pc.height = Math.ceil(pd * k);
+    px = pc.getContext('2d');
+    px.scale(k, k);
+    px.beginPath(); px.arc(pd / 2, pd / 2, pr, 0, TAU);
+    px.strokeStyle = UC.gold; px.lineWidth = 2; px.stroke();
+    UIK.markBuild();
     skillC.id = id; skillC.size = size; skillC.k = k;
   }
   function drawSkillBtn(ctx, b) {
@@ -691,8 +701,7 @@
       // 준비됐다는 표시: 바깥 고리가 천천히 숨 쉰다(강한 효과 줄이기에서는 그리지 않는다)
       if (!LW.settings.reduceFx) {
         ctx.globalAlpha = 0.25 + 0.25 * Math.sin(performance.now() / 220);
-        ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, TAU);
-        ctx.strokeStyle = UC.gold; ctx.lineWidth = 2; ctx.stroke();
+        ctx.drawImage(skillC.pulse, b.x - PULSE_PAD, b.y - PULSE_PAD, b.w + PULSE_PAD * 2, b.h + PULSE_PAD * 2);
         ctx.globalAlpha = 1;
       }
     } else {
