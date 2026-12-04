@@ -54,13 +54,14 @@ printf '{\n\tlog default {\n\t\tlevel WARN\n\t}\n}\n\naovob7.duckdns.org {\n\tre
 
 # 가짜 docker: 인자를 기록한다. ps -q game은 $T/running 파일이 있을 때만 값을 낸다.
 # FAIL_VALIDATE, FAIL_RELOAD 파일이 있으면 caddy validate, caddy reload가 실패한다.
-# FAIL_HEALTH 파일이 있으면 컨테이너 안 헬스 체크가, FAIL_REBUILD 파일이 있으면 rebuild-best가 실패한다.
+# FAIL_HEALTH 파일이 있으면 컨테이너 안 헬스 체크가, FAIL_REBUILD 파일이 있으면 rebuild-best가, FAIL_META 파일이 있으면 rebuild-meta가 실패한다.
 cat > "$STUBS/docker" <<EOF
 #!/usr/bin/env bash
 echo "docker \$*" >> "$LOG"
 case "\$*" in
   *"ps -q game"*) [ -f "$T/running" ] && echo abc123 ;;
   *"rebuild-best"*) [ -f "$T/FAIL_REBUILD" ] && { echo "rebuild failed" >&2; exit 1; } ;;
+  *"rebuild-meta"*) [ -f "$T/FAIL_META" ] && { echo "meta failed" >&2; exit 1; } ;;
   *"exec -T game python -c"*) [ -f "$T/FAIL_HEALTH" ] && exit 1; echo '{"ok":true,"version":"1.0.0"}' ;;
   *"caddy validate"*) [ -f "$T/FAIL_VALIDATE" ] && { echo "bad caddyfile" >&2; exit 1; } ;;
   *"caddy reload"*) [ -f "$T/FAIL_RELOAD" ] && { echo "reload refused" >&2; exit 1; } ;;
@@ -341,6 +342,9 @@ e=$(firstline 'current -> releases/9.2.0' "$T/run11.out")
 check "출력 순서: 사본, 서버 코드 갱신, 서버 헬스 체크, rebuild-best, 정적 파일 교체" test "${a:-99}" -lt "${b:-0}" -a "${b:-99}" -lt "${c:-0}" -a "${c:-99}" -lt "${d:-0}" -a "${d:-99}" -lt "${e:-0}"
 check "컨테이너를 재시작했다" grep -q 'restart game' "$LOG"
 check "rebuild-best를 한 번 실행했다" test "$(grep -c 'rebuild-best' "$LOG")" -eq 1
+check "rebuild-meta를 한 번 실행했다" test "$(grep -c 'rebuild-meta' "$LOG")" -eq 1
+f=$(firstline '== rebuild-meta' "$T/run11.out")
+check "출력 순서: rebuild-best, rebuild-meta, 정적 파일 교체" test "${d:-99}" -lt "${f:-0}" -a "${f:-99}" -lt "${e:-0}"
 check "정적 링크가 새 버전이다" test "$(readlink "$W/current")" = "releases/9.2.0"
 check "서버 코드가 새 것이다" grep -q 'test change 9.2.0' "$S/game/game_api.py"
 check "game.db 원본이 그대로 있다" test -s "$S/game-data/game.db"
@@ -356,7 +360,7 @@ rm -rf "$BK"
 run "$T/bundles/st1" > "$T/run12.out" 2>&1
 check "정적 링크가 바뀌었다" test "$(readlink "$W/current")" = "releases/9.2.1"
 check "backups/ 를 새로 만들지 않았다" test ! -e "$BK"
-check "재시작과 rebuild-best가 없다" bash -c "! grep -E 'restart game|rebuild-best' '$LOG'"
+check "재시작과 rebuild-best, rebuild-meta가 없다" bash -c "! grep -E 'restart game|rebuild-best|rebuild-meta' '$LOG'"
 
 echo "[헬스 체크 실패면 정적 링크를 바꾸지 않고 되돌리는 방법을 출력한다]"
 sleep 1
@@ -404,6 +408,21 @@ rm -f "$T/FAIL_REBUILD"
 check "종료 코드가 0이다" test "$rc" -eq 0
 check "정적 링크가 바뀌었다" test "$(readlink "$W/current")" = "releases/9.5.0"
 check "경고가 나온다" grep -q '경고: rebuild-best 실패' "$T/run16.out"
+
+echo "[rebuild-meta가 실패하면 정적 파일을 바꾸지 않고 되돌리는 방법을 출력하며 멈춘다]"
+sleep 1
+new_server_bundle sv5 9.6.0
+touch "$T/FAIL_META"
+set +e
+run "$T/bundles/sv5" > "$T/run17.out" 2>&1
+rc=$?
+set -e
+rm -f "$T/FAIL_META"
+check "종료 코드가 0이 아니다" test "$rc" -ne 0
+check "정적 링크가 그대로다" test "$(readlink "$W/current")" = "releases/9.5.0"
+check "새 릴리스 폴더가 없다" test ! -e "$W/releases/9.6.0"
+check "되돌리는 방법이 나온다" grep -q '서버를 이전 상태로 되돌리려면' "$T/run17.out"
+check "중단 이유가 나온다" grep -q '정적 파일은 바꾸지 않고 멈춥니다' "$T/run17.out"
 
 echo
 echo "통과 $pass, 실패 $fail"

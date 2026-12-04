@@ -13,6 +13,7 @@
 #   6. compose에 game 서비스가 없으면 그 블록만 덧붙이고, game 컨테이너 올리기(코드가 바뀌면 재시작)
 #   7. 컨테이너 안에서 /api/health 확인. 실패하면 정적 파일을 바꾸지 않고 되돌리는 방법을 출력하고 중단
 #   8. 서버 코드가 바뀌었으면 rebuild-best 한 번(스키마 이전이 비운 best를 runs에서 다시 만듦, 실패해도 계속)
+#      이어서 rebuild-meta 한 번(기존 판의 불씨와 빛을 소급 지급). 이것은 실패하면 정적 파일을 바꾸지 않고 되돌리는 방법을 출력하고 중단
 #   9. Caddyfile에 game 사이트가 없으면 그 블록만 덧붙이고, 검사한 뒤 reload
 #  10. 정적 파일을 /srv/owl-web/game/releases/<버전>/ 에 풀고 current 링크를 한 번에 교체, 옛 릴리스는 3개만 유지
 #  11. 4번에서 owl-backup을 못 돌렸으면(처음 설치 등) 여기서 한 번 실행(실패해도 설치는 성공으로 둔다)
@@ -411,6 +412,16 @@ if [ "$FULL" = 1 ]; then
       :
     else
       echo "경고: rebuild-best 실패. 나중에 직접 실행하세요: sudo docker compose -f $COMPOSE exec -T game python /app/game_api.py rebuild-best" >&2
+    fi
+
+    # 소급 지급(rebuild-meta)은 rebuild-best와 달리 실패를 넘기지 않는다. 새 클라가 소급 지급 전의 0 불씨 상태에서
+    # 게스트 성장을 올리면 그 값이 지워질 수 있으므로, 끝난 것을 확인한 뒤에만 정적 파일을 바꾼다(여러 번 돌려도 결과가 같다).
+    say "rebuild-meta"
+    if ! dc exec -T game python /app/game_api.py rebuild-meta; then
+      echo "rebuild-meta 실패." >&2
+      print_rollback
+      echo "원인을 고친 뒤 같은 명령을 다시 실행해도 됩니다. 직접 돌릴 때: sudo docker compose -f $COMPOSE exec -T game python /app/game_api.py rebuild-meta" >&2
+      die "불씨와 빛 소급 지급에 실패했습니다. 정적 파일은 바꾸지 않고 멈춥니다."
     fi
   fi
 
