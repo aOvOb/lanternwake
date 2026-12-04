@@ -3,7 +3,7 @@
 // 결과 JSON: ok는 "수집된 오류가 없음", reached는 "목표 시각에 도달했거나 승리", died는 "사망으로 끝남"이다.
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
-//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT(그 화면이 그려진 뒤 스냅샷), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
+//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
@@ -546,16 +546,21 @@
       }
       return;
     } else if (g.state === 'LEVELUP') {
-      if (performance.now() - LW.levelup.openedAt >= 500) { if (BOT) botLevelup(g); else LW.levelup.choose(0); }
+      var luAge = performance.now() - LW.levelup.openedAt;
+      // 레벨업 창 스냅샷: 스냅샷 시각이 지났다면 카드가 다 커진 뒤(0.3초) 찍는다
+      if (sst === 'LEVELUP' && snapIdx < snaps.length && g.time >= snaps[snapIdx] && luAge >= 300) takeSnap(snaps[snapIdx++]);
+      if (luAge >= 500 && !(sst === 'LEVELUP' && snapIdx < snaps.length && g.time >= snaps[snapIdx])) { if (BOT) botLevelup(g); else LW.levelup.choose(0); }
     } else if (g.state === 'CHEST') {
       var age = performance.now() - LW.chest.openedAt;
       // 상자 창이 열려 있을 때 스냅샷 시각이 지났다면(&snapchest=1이면 시각과 상관없이 다음 스냅샷을) 창이 그려진 뒤에 찍는다
       if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || g.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
       if (age >= 500) LW.chest.close();
     }
-    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT') {
+    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'LEVELUP') {
       while (snapIdx < snaps.length && g.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
     }
+    // 레벨업 스냅샷: 스냅샷 시각이 되면 경험치를 채워 레벨업 창을 연다
+    if (g.state === 'PLAYING' && sst === 'LEVELUP' && snapIdx < snaps.length && g.time >= snaps[snapIdx] && g.pending === 0) g.addXp(g.xpNeed - g.xp);
     // 일시정지, 설정 화면 스냅샷: 스냅샷 시각이 되면 일시정지를 연다
     if (g.state === 'PLAYING' && (sst === 'PAUSED' || sst === 'SETTINGS') && snapIdx < snaps.length && g.time >= snaps[snapIdx]) {
       sceneAt = 0; scene = sst === 'SETTINGS' ? 0 : 1;

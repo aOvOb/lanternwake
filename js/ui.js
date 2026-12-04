@@ -121,6 +121,7 @@
     if (s === 'ACCOUNT' && LW.account.enabled && LW.account.status !== 'online') LW.account.onOnline();
   };
   var cardN = 0;
+  var kbMode = false;                     // 마지막 입력이 키보드면 레벨업 카드에 초점 고리를 보인다
   ui.pausedAt = 0;                        // 일시정지 시트가 열린 시각(올라오는 움직임에 쓴다)
   ui.layout = function () {
     var g = LW.game, v = LW.view, s = LW.safe;
@@ -221,10 +222,14 @@
       var n = LW.levelup.n;
       cardN = n;
       if (v.portrait) {
-        var cw = Math.min(v.w - 32, 400), gap = 12;
-        var avail = v.h - s.t - s.b - 120;
-        var ch = Math.min(120, (avail - gap * (n - 1)) / n);
-        var y0 = v.h / 2 - (ch * n + gap * (n - 1)) / 2 + 24;
+        // 카드 묶음의 세로 중심은 화면 높이의 54%(엄지가 닿는 범위). 3장이 안 들어가면 높이를 줄인다.
+        var cw = Math.min(v.w - 32, 418), gap = 12;
+        var ctop = s.t + 96, cbot = v.h - s.b - 16;
+        var ch = Math.max(72, Math.min(104, (cbot - ctop - gap * (n - 1)) / n));
+        var gh = ch * n + gap * (n - 1);
+        var y0 = v.h * 0.54 - gh / 2;
+        if (y0 + gh > cbot) y0 = cbot - gh;
+        if (y0 < ctop) y0 = ctop;
         for (var i = 0; i < n; i++) addBtn(CARD_IDS[i], (v.w - cw) / 2, y0 + i * (ch + gap), cw, ch, '', 4);
       } else {
         var gap2 = 14;
@@ -374,6 +379,7 @@
 
   function handleKey(code) {
     var g = LW.game, st = g.state, lu = LW.levelup;
+    kbMode = true;
     if (LW.params.debug && code === 'F2') { ui.dbgOverlay = !ui.dbgOverlay; return; }
     if (code === 'KeyM' && st !== 'LEVELUP' && st !== 'CHEST') {
       LW.settings.sound = !LW.settings.sound; LW.saveSettings(); LW.audio.applySettings();
@@ -442,6 +448,7 @@
     for (i = 0; i < inp.evN; i++) {
       var type = inp.evType[i], id = inp.evId[i], x = inp.evX[i], y = inp.evY[i];
       if (type === 0) {
+        kbMode = false;
         if (nPress < 8) {
           var bi0 = btnAt(x, y), bid0 = bi0 >= 0 ? btns[bi0].id : '';
           // 스킬 버튼은 누르는 순간 발동 요청을 세운다. 뗄 때는 아무 버튼도 아닌 표시('-')로 남겨 다시 발동하지 않게 한다.
@@ -819,62 +826,89 @@
     curFont = '';
   }
 
+  // ===== 레벨업 =====
   function dim(ctx, a) {
     var v = LW.view;
     ctx.fillStyle = 'rgba(5,10,14,' + a + ')';
     ctx.fillRect(0, 0, v.w, v.h);
   }
 
-  function drawCards(ctx) {
-    var lu = LW.levelup, n = lu.n, v = LW.view;
-    dim(ctx, 0.7);
-    var titleY = btns[0] ? btns[0].y - 34 : v.h * 0.2;
-    if (titleY < LW.safe.t + 20) titleY = LW.safe.t + 20;
-    // 제목 뒤에서 천천히 도는 빛살(강한 효과 줄이기에서는 돌지 않는다)
-    var now = performance.now(), fan = Math.min(v.w + 80, 380);
-    ctx.globalCompositeOperation = 'lighter';
-    LW.render.drawArt(ctx, 'ray_fan', 0, v.w / 2, titleY, fan, fan, LW.settings.reduceFx ? 0 : now / 1000 * 0.22, 0.55);
-    ctx.globalCompositeOperation = 'source-over';
-    text(ctx, '레벨 업!', v.w / 2, titleY, 28, '#ffe9a8');
-    // 카드는 0.12초 동안 0.9배에서 1배로 커진다
-    var csc = 0.9 + 0.1 * Math.min(1, (now - lu.openedAt) / 120);
-    for (var i = 0; i < n && i < nBtn; i++) {
-      var b = btns[i], c = lu.cands[i];
-      ctx.save();
-      ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
-      ctx.scale(csc, csc);
-      ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
-      rrect(ctx, b.x, b.y, b.w, b.h, 12);
-      ctx.fillStyle = 'rgba(22,48,58,0.97)';
-      ctx.fill();
-      ctx.strokeStyle = i === lu.focus ? '#ffd34d' : 'rgba(255,233,168,0.35)';
-      ctx.lineWidth = i === lu.focus ? 3 : 1.5;
-      ctx.stroke();
-      var ix = b.x + 34, iy = b.y + b.h / 2;
-      LW.drawIcon(ctx, c.id, ix, iy, 40, c.color, 2);
-      var tx = b.x + 66;
-      text(ctx, (i + 1) + '. ' + c.name, tx, b.y + b.h * 0.28, 17, '#ffffff', 'left');
-      text(ctx, c.tag, tx, b.y + b.h * 0.5, 14, '#ffd34d', 'left');
-      text(ctx, c.desc, tx, b.y + b.h * 0.72, 12, '#c9d6da', 'left', 'normal');
-      ctx.restore();
-    }
+  var tagW = {};
+  function tagWidth(str) { return tagW[str] || (tagW[str] = Math.ceil(UIK.measure(str, UIK.WT.m, 11.5)) + 16); }
+  // 꼬리표 문구: 새 항목은 무기와 패시브를 가르고, 레벨 올림은 levelup.js의 문구 그대로
+  function cardTag(c) { return c.tag === '새로 얻음' ? (c.type === 'weapon' ? '새 무기' : '새 패시브') : c.tag; }
+  // x는 칩의 왼쪽(center면 가운데), cy는 세로 가운데. plain이면 칩 없이 muted 글자만 둔다.
+  function drawTag(ctx, label, plain, x, cy, center) {
+    if (plain) { text(ctx, label, x, cy, 12, UC.muted, center ? 'center' : 'left', '600'); return; }
+    var w = tagWidth(label), x0 = center ? x - w / 2 : x;
+    UIK.drawSurface(ctx, 'tag', x0, cy - 10, w, 20, 10, false, false);
+    text(ctx, label, x0 + 8, cy, 11.5, UC.bone, 'left', '600');
   }
 
-  // 상자 창: 결과 목록. 탭이나 Enter로 닫는다.
+  function drawCard(ctx, b, c, i, csc) {
+    var lu = LW.levelup, port = LW.view.portrait, label = cardTag(c), plain = c.tag.indexOf('Lv') === 0;
+    var kind = c.type === 'weapon' ? 'weapon' : 'passive';
+    if (csc < 1) {
+      var mx = b.x + b.w / 2, my = b.y + b.h / 2;
+      ctx.save();
+      ctx.translate(mx, my); ctx.scale(csc, csc); ctx.translate(-mx, -my);
+    }
+    UIK.drawSurface(ctx, 'card', b.x, b.y, b.w, b.h, UIK.R.md, nPress > 0 && isPressed(b.id), false);
+    if (kbMode && i === lu.focus) UIK.drawFocus(ctx, b.x, b.y, b.w, b.h, UIK.R.md);
+    if (port) {
+      var tx = b.x + 84;
+      UIK.itemIcon(ctx, c.id, kind, b.x + 42, b.y + b.h / 2, 56);
+      text(ctx, c.name, tx, b.y + b.h * 0.25, 17, UC.text, 'left', '600', b.w - 84 - 32);
+      drawTag(ctx, label, plain, tx, b.y + b.h * 0.5, false);
+      text(ctx, c.desc, tx, b.y + b.h * 0.77, 13, UC.muted, 'left', 'normal', b.w - 84 - 14);
+    } else {
+      var cx = b.x + b.w / 2;
+      UIK.itemIcon(ctx, c.id, kind, cx, b.y + 42, 56);
+      text(ctx, c.name, cx, b.y + 96, 17, UC.text, 'center', '600', b.w - 40);
+      drawTag(ctx, label, plain, cx, b.y + 118, true);
+      text(ctx, c.desc, cx, b.y + 139, 13, UC.muted, 'center', 'normal', b.w - 20);
+    }
+    text(ctx, LW.numStr[i + 1], b.x + b.w - 12, b.y + 16, 12, UC.faint, 'right', 'normal');
+    if (csc < 1) { ctx.restore(); curFont = ''; }
+  }
+
+  function drawCards(ctx) {
+    var lu = LW.levelup, n = lu.n, v = LW.view, now = performance.now(), rfx = LW.settings.reduceFx;
+    fillDim(ctx, K_DIM70);
+    var titleY = btns[0] ? btns[0].y - 44 : v.h * 0.2;
+    if (titleY < LW.safe.t + 30) titleY = LW.safe.t + 30;
+    // 제목 뒤에서 천천히 도는 빛살(강한 효과 줄이기에서는 돌지 않는다)
+    var fan = Math.min(v.w + 80, 380);
+    ctx.globalCompositeOperation = 'lighter';
+    LW.render.drawArt(ctx, 'ray_fan', 0, v.w / 2, titleY, fan, fan, rfx ? 0 : now / 1000 * 0.22, 0.55);
+    ctx.globalCompositeOperation = 'source-over';
+    text(ctx, '레벨 업!', v.w / 2, titleY, 30, UC.gold, 'center', '800');
+    // 카드는 0.12초 동안 0.9배에서 1배로 커진다(강한 효과 줄이기에서는 바로 1배)
+    var csc = rfx ? 1 : 0.9 + 0.1 * Math.min(1, (now - lu.openedAt) / 120);
+    for (var i = 0; i < n && i < nBtn; i++) drawCard(ctx, btns[i], lu.cands[i], i, csc);
+  }
+
+  // ===== 상자 =====
+  // 보상 창: 가운데 창에 결과 목록과 확인 버튼. 화면 어디를 눌러도(chest_ok) 닫힌다.
+  var EVO_IDS = {};
+  for (var ei = 0; ei < LW.EVOLUTIONS.length; ei++) EVO_IDS[LW.EVOLUTIONS[ei].id] = true;
+  function chestKind(r) {
+    if (r.evo || EVO_IDS[r.id]) return 'evo';
+    return LW.PASSIVE_BY_ID[r.id] || r.id === 'oil' ? 'passive' : 'weapon';
+  }
   function drawChest(ctx) {
-    var ch = LW.chest, v = LW.view, res = ch.results, n = ch.n;
-    dim(ctx, 0.7);
-    var rowH = 46, cw = Math.min(v.w - 32, 400);
-    var h = 70 + n * rowH + 40, x = (v.w - cw) / 2, y = v.h / 2 - h / 2;
+    var ch = LW.chest, v = LW.view, s = LW.safe, res = ch.results, n = ch.n;
+    fillDim(ctx, K_DIM70);
+    var rowH = 52, head = 56, cw = Math.min(v.w - 32, 400), bh = 48;
+    var h = head + n * rowH + 12 + bh + 16, x = (v.w - cw) / 2, y = v.h / 2 - h / 2;
+    if (y < s.t + 64) y = s.t + 64;
     var now = performance.now(), et = (now - ch.openedAt) / 1000, R = LW.render, ccy = y - 22, i;
     // 창 위쪽 상자 그림 뒤에서 도는 빛살(일반 금색, 보스 보라). 창이 위에 그려져 아래쪽 절반은 가려진다
     ctx.globalCompositeOperation = 'lighter';
     var fan = Math.min(v.w + 60, 340);
     R.drawArt(ctx, 'ray_fan', ch.boss ? 1 : 0, v.w / 2, ccy, fan, fan, LW.settings.reduceFx ? 0 : now / 1000 * 0.3, 0.7);
     ctx.globalCompositeOperation = 'source-over';
-    rrect(ctx, x, y, cw, h, 14);
-    ctx.fillStyle = 'rgba(22,48,58,0.97)'; ctx.fill();
-    ctx.strokeStyle = ch.boss ? '#c48cf0' : '#ffd34d'; ctx.lineWidth = 2.5; ctx.stroke();
+    UIK.drawSurface(ctx, ch.boss ? 'chestBoss' : 'chest', x, y, cw, h, UIK.R.lg, false, false);
     // 상자 그림과 반짝임 12개(인덱스와 시간으로 위치를 계산, 풀 없음)
     var csz = Math.min(1, et / 0.2 + 0.4);
     R.drawArt(ctx, 'chest', ch.boss ? 1 : 0, v.w / 2, ccy + 6, 28 * 2.3 * csz, 24 * 2.3 * csz, 0, 1);
@@ -884,11 +918,14 @@
       R.drawArt(ctx, 'star', ch.boss ? (i & 1 ? 1 : 2) : (i & 1), v.w / 2 + Math.cos(sa) * sr * 1.5, ccy + 6 + Math.sin(sa) * sr * 0.7, ss, ss, et * 1.5 + i, 0.85);
     }
     ctx.globalCompositeOperation = 'source-over';
-    text(ctx, ch.boss ? '보스 상자' : '상자', v.w / 2, y + 32, 26, ch.boss ? '#e6c8ff' : '#ffe9a8');
+    text(ctx, ch.boss ? '보스 상자' : '상자', v.w / 2, y + 30, 22, ch.boss ? '#e6c8ff' : UC.goldSoft, 'center', '800');
+    ctx.fillStyle = UC.line;
+    ctx.fillRect(x, y + head - 1, cw, 1);
     for (i = 0; i < n; i++) {
-      var r = res[i], ry = y + 70 + i * rowH + rowH / 2;
-      LW.drawIcon(ctx, r.id, x + 28, ry, 26, r.color, 2);
-      text(ctx, r.text, x + 52, ry, 16, r.evo ? '#ffd34d' : '#ffffff', 'left');
+      var r = res[i], ry = y + head + i * rowH + rowH / 2;
+      if (i > 0) { ctx.fillStyle = UC.line; ctx.fillRect(x + 16, ry - rowH / 2, cw - 32, 1); }
+      UIK.itemIcon(ctx, r.id, chestKind(r), x + 34, ry, 36);
+      text(ctx, r.text, x + 64, ry, 16, r.evo ? UC.gold : UC.text, 'left', r.evo ? '600' : 'normal', cw - 80);
       // 진화 줄: 금빛 띠가 한 번 지나간다
       var bs = (et - 0.25 - i * 0.15) / 0.7;
       if (r.evo && bs > 0 && bs < 1) {
@@ -897,11 +934,11 @@
         ctx.globalCompositeOperation = 'lighter';
         R.drawArt(ctx, 'streak', 1, x - 90 + bs * (cw + 180), ry, 200, rowH * 0.9, 0, 0.85);
         ctx.restore();
+        curFont = '';
       }
     }
-    ctx.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 400));
-    text(ctx, '탭하여 닫기', v.w / 2, y + h - 22, 14, '#c9d6da', 'center', 'normal');
-    ctx.globalAlpha = 1;
+    UIK.button(ctx, 'glass', v.w / 2 - 70, y + h - 16 - bh, 140, bh, '확인', { pressed: nPress > 0 && isPressed('chest_ok') });
+    curFont = '';
   }
 
   function drawOwlBig(ctx, cx, cy, size, flame, blink, bob) {
