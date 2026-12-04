@@ -413,6 +413,18 @@ class GuestTest(MetaBase):
         self.assertEqual((res["status"], res["first"]), ("duplicate", "unranked"))
         self.assertEqual(self.meta()["guestLeft"], 0)
 
+    def test_guest_run_below_meta_min_version_does_not_use_a_slot(self):
+        res = self.submit(make_run(**R3, guest=True, ver="0.0.9"))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "guest"))
+        self.assertNotIn("coins", res)
+        self.assertEqual(self.meta()["guestLeft"], 50)
+        self.assertEqual(self.db("SELECT guest_runs FROM meta"), [(0,)])
+        res = self.submit(make_run(**R3, guest=True, ver="0.1.0"))[0]
+        self.assertEqual(res["coins"], 30)
+        self.assertEqual(self.meta()["guestLeft"], 49)
+        game_api.rebuild_meta(self.srv.app)                 # 다시 계산해도 같은 칸 수
+        self.assertEqual(self.db("SELECT guest_runs FROM meta"), [(1,)])
+
     def test_rejected_guest_run_does_not_use_a_slot(self):
         res = self.submit(make_run(300000, 99999999, guest=True))[0]
         self.assertEqual(res["status"], "rejected")

@@ -367,7 +367,7 @@ API 변경(새 경로는 하나):
 - 게스트도 판이 끝나면 `buildSummary` 결과에 `guest: true`를 붙여 `lanternwake.v1.guestruns`에 넣는다(50개 초과면 오래된 것부터 버림, 약 15KB).
 - 로그인 뒤 `importOnce` 다음에 `flushGuestRuns()`가 20개씩 `POST /api/runs`로 올린다. 기존 대기열(`LW.QUEUE_MAX` 50)과 섞지 않는다.
 - 서버는 `guest: true` 판을 `check_run`으로 검사하고 불씨와 빛을 주되 `unranked`(사유 `guest`)로 저장한다. `records`는 올리지 않는다. 기록은 기존 `/api/me/import`가 합치므로 판 수가 두 번 더해지지 않게 한다.
-- 계정당 평생 50판까지만 받는다(`meta.guest_runs`). 이 판들은 하루 지급 상한에서 뺀다.
+- 계정당 평생 50판까지만 받는다(`meta.guest_runs`). 이 판들은 하루 지급 상한에서 뺀다. `ver < meta.minVersion`인 게스트 판은 불씨를 주지 않으므로 이 칸도 쓰지 않는다.
 - 판이 다 올라가면 게스트의 강화와 재주를 `PUT /api/me/meta`로 보낸다. 서버가 계정 것과 합쳐(강화는 큰 쪽) 살 수 있는 만큼 산다. 끝나면 게스트 성장과 판 기록을 비우고 "게스트 성장을 계정에 합쳤어요"를 보인다.
 - `/api/me/import`와 설정 동기화(`PUT /api/me/settings`, `rev`)는 바꾸지 않는다. 성장은 설정 JSON에 넣지 않는다. 설정은 "나중에 바꾼 쪽이 이김"이고 성장은 "서버가 계산"이라 규칙이 다르기 때문이다.
 - 로그아웃하면 그 기기는 빈 게스트 성장으로 돌아간다. 계정 삭제는 `ON DELETE CASCADE`로 `meta` 행도 지운다.

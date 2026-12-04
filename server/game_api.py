@@ -1476,8 +1476,9 @@ def rebuild_meta(app, user_id=None):
             for row in rows:
                 coins = lux = 0
                 guest = row["reason"] == "guest"
-                guests += 1 if guest else 0
                 ver = parse_version(row["ver"])
+                # 평생 칸은 meta.minVersion 이상인 게스트 판만 쓴다(process_run과 같다).
+                guests += 1 if guest and ver is not None and ver >= m.min_version else 0
                 if row["status"] != "rejected" and row["reason"] != "guest_limit" \
                         and ver is not None and ver >= m.min_version:
                     coins, lux = m.coins_of(row, pct if row["grow"] else 100), m.lux_of(row)
@@ -1530,7 +1531,8 @@ def process_run(app, c, user_id, raw, now):
         # 게스트로 한 판(DESIGN-META.md 7.4). 표와 순위를 쓰지 않고 개인 기록도 올리지 않는다(기록은 /api/me/import가 합친다).
         # 불씨와 빛은 준다. 계정당 평생 guestRunCap판까지만 받고, 넘는 판은 저장만 하고 주지 않는다.
         status, reason = "unranked", "guest"
-        if m is not None:
+        # 버전이 meta.minVersion 미만이면 불씨를 주지 않으므로 평생 칸도 쓰지 않는다.
+        if m is not None and parse_version(r["ver"]) >= m.min_version:
             if read_meta(c, m, user_id, now)["guest_runs"] >= m.guest_cap:
                 reason = "guest_limit"
             else:
