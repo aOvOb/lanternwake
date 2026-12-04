@@ -397,15 +397,16 @@
   }
   // 순위표 줄에 쓰는 캐릭터 정면 그림(축소). 캐릭터마다 한 번만 캔버스에 그려 두고 이후 drawImage 로 쓴다.
   // 없는 id 나 빈 문자열이면 null.
-  var CHAR_ICON = 22, charIcons = {};
+  // 논리 크기 28. 선명하게 보이도록 2배 크기로 한 번 그려 두고 화면에는 줄여 그린다(ui.js가 charIconSize로 줄인다).
+  var CHAR_ICON = 28, CHAR_RES = 2, charIcons = {};
   A.charIcon = function (id) {
     if (!id) return null;
     var c = charIcons[id];
     if (c) return c;
     if (!LW.ART || !LW.ART.chars || !LW.ART.chars[id]) return null;   // 그림이 아직 없으면 캐시하지 않는다
     c = document.createElement('canvas');
-    c.width = c.height = CHAR_ICON;
-    LW.drawOwl(c.getContext('2d'), CHAR_ICON / 2, CHAR_ICON / 2, CHAR_ICON / 30, { facing: 0, flame: -1, char: id });
+    c.width = c.height = CHAR_ICON * CHAR_RES;
+    LW.drawOwl(c.getContext('2d'), CHAR_ICON * CHAR_RES / 2, CHAR_ICON * CHAR_RES / 2, CHAR_ICON * CHAR_RES / 30, { facing: 0, flame: -1, char: id });
     charIcons[id] = c;
     return c;
   };

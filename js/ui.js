@@ -1172,12 +1172,13 @@
     var st = g.state;
     if (st === 'TITLE') return titleScene(ctx, g);
     if (st === 'SELECT') return drawSelect(ctx, g);
+    if (st === 'RANKING') return drawRanking(ctx, g);
     // 아래는 아직 이전 모양이다(다음 단계에서 차례로 바꾼다)
     ctx.fillStyle = LW.render.bgPat;
     ctx.fillRect(0, 0, LW.view.w, LW.view.h);
-    if (st === 'ACCOUNT' || st === 'RANKING') {
+    if (st === 'ACCOUNT') {
       dim(ctx, 0.82);
-      return st === 'ACCOUNT' ? drawAccount(ctx) : drawRanking(ctx);
+      return drawAccount(ctx);
     }
     drawSettings(ctx);
   };
@@ -1360,8 +1361,8 @@
   // ===== 계정과 순위표 화면 =====
   // 배경은 타이틀의 바닥 무늬를 어둡게 깐 것이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
   var nickOpen = false, delLabel = '';
-  var rank = { board: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, statusY: 0, meY: 0 };
-  var ROW_H = 30;
+  var rank = { board: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, stripX: 0, stripY: 0, stripW: 0 };
+  var ROW_H = 48;                      // 순위표 줄 높이(화면 높이가 620보다 낮으면 44)
   var ac = { cx: 0, statusY: 0, nickY: 0, infoY: 0, textX: 0, textY: 0, textW: 0, backY: 0 };
   var confirmDelete = false;
   var acctLabel = '', lastNick = null;
@@ -1509,18 +1510,22 @@
   }
 
   function layoutRanking(MIN) {
-    var v = LW.view, s = LW.safe, A = LW.account;
-    var cw = Math.min(v.w - 24 - s.l - s.r, 420), cx = (v.w - cw) / 2;
-    var th = Math.max(MIN, 40), ty = s.t + 56, bh = Math.max(MIN, 46);
-    addBtn('tab_time', cx, ty, cw / 2 - 4, th, '생존 시간', rank.board === 'time' ? 9 : 3);
-    addBtn('tab_kills', cx + cw / 2 + 4, ty, cw / 2 - 4, th, '처치 수', rank.board === 'kills' ? 9 : 3);
-    var by = v.h - s.b - 14 - bh;
-    addBtn('back', cx, by, cw, bh, '뒤로', 3);
-    rank.left = cx; rank.w = cw;
-    rank.statusY = ty + th + 14;
-    rank.top = ty + th + 28;
-    rank.meY = by - 22;
-    rank.bottom = rank.meY - 14;
+    var v = LW.view, A = LW.account, h44 = Math.max(MIN, 44);
+    layoutMenu();
+    var cw = Math.min(mn.w - 40, 520);
+    rank.left = mn.cx - cw / 2; rank.w = cw;
+    rank.titleY = mn.top + 34;
+    rank.segY = mn.top + 62;
+    ROW_H = v.h < 620 ? 44 : 48;
+    // 생존 시간과 처치 수: 그림 높이는 36, 터치 영역은 44 이상
+    var sy = rank.segY + 18 - h44 / 2;
+    addBtn('tab_time', rank.left, sy, cw / 2, h44, '생존 시간', 12);
+    addBtn('tab_kills', rank.left + cw / 2, sy, cw / 2, h44, '처치 수', 12);
+    rank.stripW = Math.min(mn.w - 16, cw + 24); rank.stripX = mn.cx - rank.stripW / 2;
+    rank.stripY = mn.bottom - 8 - 56;
+    if (!A.loggedIn) addBtn('account', rank.stripX, rank.stripY, rank.stripW, 56, '', 12);
+    rank.top = rank.segY + 36 + 8;
+    rank.bottom = rank.stripY - 8;
     var n = A.boards[rank.board].rows.length;
     rank.maxScroll = Math.max(0, n * ROW_H - (rank.bottom - rank.top));
     if (rank.scroll > rank.maxScroll) rank.scroll = rank.maxScroll;
@@ -1541,43 +1546,73 @@
     return rkStat.str;
   }
 
-  function drawRanking(ctx) {
-    var v = LW.view, s = LW.safe, A = LW.account, i;
-    var b = A.boards[rank.board], rows = b.rows, n = rows.length;
-    text(ctx, '순위표', v.w / 2, s.t + 30, 26, '#ffe9a8');
-    for (i = 0; i < nBtn; i++) drawButton(ctx, btns[i], i);
-    text(ctx, rankStatus(b), v.w / 2, rank.statusY, 12, b.stale ? '#ff9a8a' : '#9fd0ff', 'center', 'normal');
+  var K_ROWHI = 'rgba(224,65,74,0.10)';
+  var rkMe = { raw: null, board: '', rank: '', val: '', rankW: 0 };
+  function drawRanking(ctx, g) {
+    var A = LW.account, i, b = A.boards[rank.board], rows = b.rows, n = rows.length;
+    var cx = rank.left, cw = rank.w, top = rank.top, h = rank.bottom - rank.top;
+    drawMenuBg(ctx);
+    text(ctx, '순위', cx, rank.titleY, 30, UC.bone, 'left', '800');
+    text(ctx, rankStatus(b), cx + cw, rank.titleY + 6, 12, b.stale ? UC.danger : UC.muted, 'right', 'normal', cw - 90);
+    UIK.drawSegmented(ctx, cx, rank.segY, cw, ['생존 시간', '처치 수'], rank.board === 'time' ? 0 : 1, false);
+    curFont = '';
 
-    var top = rank.top, h = rank.bottom - rank.top, cx = rank.left, cw = rank.w;
     if (n === 0) {
-      text(ctx, b.loading ? '불러오는 중' : (b.stale ? '오프라인이에요' : '아직 기록이 없어요'), v.w / 2, top + h / 2, 16, '#c9d6da', 'center', 'normal');
+      text(ctx, b.loading ? '불러오는 중' : (b.stale ? '오프라인이에요' : '아직 기록이 없어요'), mn.cx, top + h / 2, 15, UC.muted, 'center', 'normal');
     } else {
       ctx.save();
       ctx.beginPath(); ctx.rect(cx, top, cw, h); ctx.clip();
       var first = Math.max(0, Math.floor(rank.scroll / ROW_H)), last = Math.min(n - 1, Math.ceil((rank.scroll + h) / ROW_H));
-      var ry;
+      var ry, mid;
       for (i = first; i <= last; i++) {
         ry = top + i * ROW_H - rank.scroll;
-        ctx.fillStyle = rows[i].mine ? 'rgba(255,211,77,0.22)' : (i & 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)');
-        ctx.fillRect(cx, ry, cw, ROW_H - 2);
+        if (rows[i].mine) { ctx.fillStyle = K_ROWHI; ctx.fillRect(cx, ry, cw, ROW_H); }
+        ctx.fillStyle = UC.line; ctx.fillRect(cx, ry + ROW_H - 1, cw, 1);
       }
       // 칸(열)마다 모아서 그려 글꼴 전환을 줄인다
-      for (i = first; i <= last; i++) text(ctx, rows[i].rank, cx + 30, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 13, '#ffe9a8', 'right');
+      for (i = first; i <= last; i++) text(ctx, rows[i].rank, cx + 28, top + i * ROW_H - rank.scroll + ROW_H / 2, 15, UC.text, 'right', '800');
       var ico, isz = A.charIconSize;
       for (i = first; i <= last; i++) {
         ico = A.charIcon(rows[i].char);
-        if (ico) ctx.drawImage(ico, cx + 36, top + i * ROW_H - rank.scroll + (ROW_H - 2 - isz) / 2);
+        if (ico) ctx.drawImage(ico, cx + 38, top + i * ROW_H - rank.scroll + (ROW_H - isz) / 2, isz, isz);
       }
-      for (i = first; i <= last; i++) text(ctx, rows[i].name, cx + (rows[i].char ? 62 : 42), top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 14, rows[i].mine ? '#ffd34d' : '#ffffff', 'left');
-      for (i = first; i <= last; i++) text(ctx, rows[i].sub, cx + cw - 82, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 11, rows[i].dawn ? '#ffe9a8' : '#9fb2b8', 'right', 'normal');
-      for (i = first; i <= last; i++) text(ctx, rows[i].val, cx + cw - 10, top + i * ROW_H - rank.scroll + ROW_H / 2 - 1, 15, '#ffd34d', 'right');
+      for (i = first; i <= last; i++) {
+        mid = top + i * ROW_H - rank.scroll + ROW_H / 2;
+        text(ctx, rows[i].name, cx + (rows[i].char ? 76 : 40), mid - 8, 15, rows[i].mine ? UC.accent : UC.text, 'left', rows[i].mine ? '600' : 'normal', cw - (rows[i].char ? 76 : 40) - 90);
+      }
+      for (i = first; i <= last; i++) {
+        mid = top + i * ROW_H - rank.scroll + ROW_H / 2;
+        text(ctx, rows[i].sub, cx + (rows[i].char ? 76 : 40), mid + 10, 12, rows[i].dawn ? UC.gold : UC.muted, 'left', 'normal', cw - (rows[i].char ? 76 : 40) - 90);
+      }
+      for (i = first; i <= last; i++) text(ctx, rows[i].val, cx + cw, top + i * ROW_H - rank.scroll + ROW_H / 2, 15, UC.text, 'right', '600');
       ctx.restore();
       curFont = '';             // restore 가 ctx.font 를 되돌렸으니 text() 의 글꼴 기억도 지운다
     }
-    // 내 순위 고정 줄. 게스트는 로그인 안내.
-    var mine = A.loggedIn && b.hasMe;
-    var me = !A.loggedIn ? '로그인하면 순위에 오를 수 있어요' : (b.hasMe ? b.meStr : '아직 순위에 오른 기록이 없어요');
-    text(ctx, me, v.w / 2, rank.meY, 15, mine ? '#7be38d' : '#c9d6da', 'center', mine ? 'bold' : 'normal');
+    drawMeStrip(ctx, b);
+    drawTabBar(ctx, g);
+  }
+
+  // 내 순위 띠: 게스트는 로그인 안내(누르면 계정 화면), 기록이 있으면 순위, 캐릭터 그림, 이름, 값
+  function drawMeStrip(ctx, b) {
+    var A = LW.account, x = rank.stripX, y = rank.stripY, w = rank.stripW, cy = y + 28, me = b.raw && b.raw.me;
+    UIK.drawSurface(ctx, 'mini', x, y, w, 56, UIK.R.md, !A.loggedIn && nPress > 0 && isPressed('account'), false);
+    if (!A.loggedIn) {
+      text(ctx, '로그인하면 순위에 오를 수 있어요', x + 16, cy, 15, UC.text, 'left', 'normal', w - 60);
+      UIK.icon(ctx, 'chevron', x + w - 24, cy, 20, UC.muted);
+      return;
+    }
+    if (!b.hasMe || !me) { text(ctx, '아직 순위에 오른 기록이 없어요', x + 16, cy, 15, UC.muted, 'left', 'normal', w - 32); return; }
+    if (rkMe.raw !== b.raw || rkMe.board !== rank.board) {
+      rkMe.raw = b.raw; rkMe.board = rank.board;
+      rkMe.rank = me.rank + '위';
+      rkMe.val = rank.board === 'time' ? LW.fmtTime(me.timeMs / 1000) : String(me.kills);
+      rkMe.rankW = Math.ceil(UIK.measure(rkMe.rank, '800', 17));
+    }
+    text(ctx, rkMe.rank, x + 16, cy, 17, UC.text, 'left', '800');
+    var ix = x + 16 + rkMe.rankW + 10, ico = A.charIcon(LW.curChar().id);
+    if (ico) { ctx.drawImage(ico, ix, cy - A.charIconSize / 2, A.charIconSize, A.charIconSize); ix += A.charIconSize + 8; }
+    text(ctx, A.nickname, ix, cy, 15, UC.accent, 'left', '600', x + w - 16 - 80 - ix);
+    text(ctx, rkMe.val, x + w - 16, cy, 17, UC.text, 'right', '600');
   }
 
   ui.refreshBest();
