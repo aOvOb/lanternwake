@@ -24,7 +24,7 @@
   var guestRuns = LW.storage.loadGuestRuns();
   var flushing = false, refilling = false, runSeq = 0, settingsTimer = 0;
   var reserved = null, fresh = null;
-  var metaTimer = 0, metaFlushing = false, guestFlushing = false, view = null, viewDirty = true;
+  var metaTimer = 0, metaFlushing = false, metaSkipped = false, guestFlushing = false, view = null, viewDirty = true;
 
   function nowSec() { return Math.floor(Date.now() / 1000); }
   function say(m) { A.msg = m; A.msgAt = performance.now(); }
@@ -52,7 +52,8 @@
     A.nicknameSet = acc.nicknameSet = !!u.nicknameSet;
     acc.imported = !!d.imported;
     acc.records = recordsOf(d.records);
-    if (switched) acc.metaWant = null;                  // 다른 계정의 못 올린 구매는 버린다
+    // 못 올린 구매는 같은 계정으로 다시 로그인했을 때만 이어서 올린다(uid 가 없는 옛 저장본은 지금 계정 것으로 본다)
+    if (acc.metaWant && (acc.metaWant.uid || (switched ? 0 : u.id)) !== u.id) acc.metaWant = null;
     acc.meta = d.meta ? metaOf(d.meta) : null;          // meta 가 없는 옛 서버에서는 계정 성장을 쓰지 않는다
     viewDirty = true;
     LW.storage.saveAccount(acc);
@@ -62,12 +63,14 @@
     return { bestTimeMs: r.bestTimeMs | 0, bestKills: r.bestKills | 0, bestLevel: r.bestLevel | 0, wins: r.wins | 0, runs: r.runs | 0, fullDawns: r.fullDawns | 0 };
   }
   // 게스트로 돌아간다. 대기열은 uid 별로 남겨 두고(다시 로그인하면 올린다), 계정 정보와 그 계정의 표는 지운다.
-  function toGuest() {
-    var uid = A.uid;
+  // keepWant 가 참이면(세션 만료) 못 올린 구매를 uid 를 붙여 남긴다. 로그아웃과 탈퇴는 버린다.
+  function toGuest(keepWant) {
+    var uid = A.uid, want = keepWant && acc.metaWant && uid > 0 ? acc.metaWant : null;
+    if (want) want.uid = uid;
     A.loggedIn = false; A.verified = false; A.uid = 0; A.nickname = ''; A.nicknameSet = false;
     acc.uid = 0; acc.nickname = ''; acc.nicknameSet = false; acc.imported = false; acc.importDone = false;
     acc.records = recordsOf({});
-    acc.meta = null; acc.metaWant = null; viewDirty = true;     // 이 기기는 게스트 성장으로 돌아간다
+    acc.meta = null; acc.metaWant = want; viewDirty = true;     // 이 기기는 게스트 성장으로 돌아간다
     clearTimeout(metaTimer);
     LW.storage.saveAccount(acc);
     tickets = tickets.filter(function (t) { return t.uid !== uid; });
@@ -90,7 +93,7 @@
           flushAll();
         });
       }
-      if (r.status === 401) { if (A.loggedIn) toGuest(); return; }
+      if (r.status === 401) { if (A.loggedIn) toGuest(true); return; }
       if (r.status === 403 && r.data && r.data.error === 'banned') { say('이 계정은 이용할 수 없어요'); return; }
       if (r.netError || r.status >= 500) { net.up = false; A.status = 'offline'; }
     });
@@ -183,7 +186,7 @@
       if (e === 'nickname_taken') return { ok: false, error: '이미 쓰는 이름이에요' };
       if (e === 'too_soon') return { ok: false, error: '닉네임은 하루에 한 번 바꿀 수 있어요' };
       if (e === 'invalid_nickname') return { ok: false, error: '쓸 수 없는 이름이에요. ' + NICK_RULE };
-      if (r.status === 401) { toGuest(); return { ok: false, error: '다시 로그인해 주세요' }; }
+      if (r.status === 401) { toGuest(true); return { ok: false, error: '다시 로그인해 주세요' }; }
       return { ok: false, error: r.netError ? '서버에 연결할 수 없어요' : '저장하지 못했어요. 다시 시도해 주세요.' };
     });
   };
@@ -373,9 +376,29 @@
     return '기록이 받아들여지지 않았어요';
   }
 
+  // 서버가 받는 판 번호 형식(server/game_api.py CLIENT_RUN_ID_RE). 밖이면 서버가 무시하므로 보내지 않고 지운다.
+  var RUN_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+  function okRunId(s) { return typeof s === 'string' && RUN_ID_RE.test(s); }
+  function dropBadRuns() {
+    var q = queue.filter(function (x) { return x && x.run && okRunId(x.run.clientRunId); });
+    if (q.length !== queue.length) { queue = q; LW.storage.saveQueue(queue); viewDirty = true; }
+    var g = guestRuns.filter(function (x) { return x && okRunId(x.clientRunId); });
+    if (g.length !== guestRuns.length) { guestRuns = g; LW.storage.saveGuestRuns(guestRuns); }
+  }
+  // 서버 결과의 불씨와 빛이 오면 결과 화면의 값을 그 값으로 바꾸고 화면 문자열을 다시 만든다(DESIGN-META.md 8.4).
+  function applyGain(res) {
+    var g = LW.game, mg = g && g.metaGain, M = LW.META;
+    if (!mg || !M || typeof res.coins !== 'number' || typeof res.lux !== 'number') return;
+    if (mg.coins === res.coins && mg.lux === res.lux) return;
+    mg.coins = res.coins; mg.lux = res.lux;
+    mg.lvAfter = M.levelOf((mg.xpBefore | 0) + res.lux);
+    if (g.state === 'RESULT' && LW.ui && LW.ui.buildResult) LW.ui.buildResult(g);
+  }
+
   // 같은 uid 의 항목을 20개씩 올린다. 결과를 받은 항목은 지운다. 네트워크 오류와 5xx 는 남기고 다시 시도를 예약한다.
   function flushQueue() {
     if (flushing || !A.enabled || !A.loggedIn || !net.up) return Promise.resolve();
+    dropBadRuns();
     var items = [], uid = A.uid;
     for (var i = 0; i < queue.length && items.length < 20; i++) if (queue[i].uid === uid) items.push(queue[i]);
     if (!items.length) return Promise.resolve();
@@ -383,22 +406,28 @@
     return net.post('runs', { runs: items.map(function (q) { return q.run; }) }, 10000).then(function (r) {
       flushing = false;
       if (r.ok && r.data && r.data.results) {
-        var done = {}, k;
+        var done = {}, k, before;
         for (k = 0; k < r.data.results.length; k++) {
           var res = r.data.results[k];
           done[res.clientRunId] = true;
-          if (res.clientRunId === A.lastRunId) { A.lastStatus = res.status; A.resultLine = lineOf(res); }
+          if (res.clientRunId === A.lastRunId) { A.lastStatus = res.status; A.resultLine = lineOf(res); applyGain(res); }
         }
+        // 서버는 보낸 판마다 결과를 주고, 형식 오류로 무시한 판은 결과에 없다. 결과에 없는 판도 다시 보내도 같으므로 지운다.
+        for (k = 0; k < items.length; k++) done[items[k].run.clientRunId] = true;
+        before = queue.length;
         queue = queue.filter(function (q) { return !(q.uid === uid && done[q.run.clientRunId]); });
         LW.storage.saveQueue(queue);
         if (r.data.records) { acc.records = recordsOf(r.data.records); LW.storage.saveAccount(acc); }
-        if (r.data.meta && A.uid === uid) takeMeta(r.data.meta);      // 서버가 계산한 불씨와 빛이 들어온다
+        if (r.data.meta && A.uid === uid) {
+          // 구매 요청이 나가 있는 동안 온 응답은 더 오래된 상태일 수 있어 건너뛴다(구매 응답 뒤에 서버에서 다시 받는다)
+          if (metaFlushing) metaSkipped = true; else takeMeta(r.data.meta);      // 서버가 계산한 불씨와 빛이 들어온다
+        }
         viewDirty = true;
         invalidateBoards();
         net.resetBackoff('flush');
-        return flushQueue();
+        return queue.length < before ? flushQueue() : undefined;     // 이번에 지운 판이 없으면 다시 부르지 않는다
       }
-      if (r.status === 401) { toGuest(); say('다시 로그인해 주세요'); A.resultLine = '다시 로그인하면 기록이 올라가요'; return; }
+      if (r.status === 401) { toGuest(true); say('다시 로그인해 주세요'); A.resultLine = '다시 로그인하면 기록이 올라가요'; return; }
       if (r.netError || r.status >= 500 || r.status === 429) {
         if (r.netError) { net.up = false; A.status = 'offline'; }
         if (A.lastStatus === 'pending') A.resultLine = '오프라인: 연결되면 올라가요';
@@ -470,7 +499,10 @@
   // 마지막 변경 1.5초 뒤, 또는 성장 화면을 나갈 때 서버에 올린다.
   A.setMetaWant = function (st) {
     var c = LW.META.clean(st), old = acc.metaWant;
-    acc.metaWant = { up: c.up, tree: c.tree, treeRev: c.treeRev, guest: !!(old && old.guest) };
+    // 재주를 바꿨으면 treeRev 는 서버 값보다 반드시 커야 서버가 받는다(기기 시계가 느려도 된다)
+    var rev = c.treeRev, was = old ? old.treeRev : acc.meta ? acc.meta.treeRev : 0;
+    if (rev !== was && acc.meta) rev = Math.max(rev, acc.meta.treeRev + 1);
+    acc.metaWant = { up: c.up, tree: c.tree, treeRev: rev, guest: !!(old && old.guest), uid: A.uid };
     viewDirty = true;
     LW.storage.saveAccount(acc);
     clearTimeout(metaTimer);
@@ -509,9 +541,11 @@
         LW.storage.saveAccount(acc);
         if (partial) say('일부 강화가 되돌려졌어요');
         else if (w.guest) say('게스트 성장을 계정에 합쳤어요');
+        if (metaSkipped) { metaSkipped = false; return refreshMe(); }     // 건너뛴 판 응답의 불씨와 빛을 서버에서 다시 받는다
+        if (acc.metaWant) return flushMeta();             // 요청이 나가 있는 동안 더 산 것이 남았다(성공일 때만 다시 보내므로 끝없이 돌지 않는다)
         return;
       }
-      if (r.status === 401) { toGuest(); say('다시 로그인해 주세요'); return; }
+      if (r.status === 401) { toGuest(true); say('다시 로그인해 주세요'); return; }
       if (r.netError || r.status >= 500 || r.status === 429) {
         if (r.netError) { net.up = false; A.status = 'offline'; }
         net.schedule('meta', function () { recheck().then(flushAll); });
@@ -531,7 +565,9 @@
 
   // 게스트로 한 판의 요약을 20개씩 올린다. 결과를 받은 판은 어떤 상태든 지운다(서버가 검사하고 지급한다).
   function flushGuestRuns() {
-    if (guestFlushing || flushing || !A.metaActive() || !net.up || !guestRuns.length) return Promise.resolve();
+    if (guestFlushing || flushing || !A.metaActive() || !net.up) return Promise.resolve();
+    dropBadRuns();
+    if (!guestRuns.length) return Promise.resolve();
     guestFlushing = true;
     var uid = A.uid, items = guestRuns.slice(0, 20);
     return net.post('runs', { runs: items }, 10000).then(function (r) {
@@ -540,18 +576,20 @@
       var k, drop = {};
       if (r.ok && r.data && r.data.results) {
         for (k = 0; k < r.data.results.length; k++) drop[r.data.results[k].clientRunId] = true;
+        for (k = 0; k < items.length; k++) drop[items[k].clientRunId] = true;     // 결과에 없는 판(형식 오류로 무시됨)도 지운다
         if (r.data.meta) takeMeta(r.data.meta);
         net.resetBackoff('guest');
-      } else if (r.status === 401) { toGuest(); say('다시 로그인해 주세요'); return; }
+      } else if (r.status === 401) { toGuest(true); say('다시 로그인해 주세요'); return; }
       else if (r.netError || r.status >= 500 || r.status === 429) {
         if (r.netError) { net.up = false; A.status = 'offline'; }
         net.schedule('guest', function () { recheck().then(flushAll); });
         return;
       } else if (r.status === 403) return;
       else for (k = 0; k < items.length; k++) drop[items[k].clientRunId] = true;     // 그 밖의 4xx 는 다시 보내도 같다
+      var before = guestRuns.length;
       guestRuns = guestRuns.filter(function (q) { return !drop[q.clientRunId]; });
       LW.storage.saveGuestRuns(guestRuns);
-      return flushGuestRuns();
+      return guestRuns.length < before ? flushGuestRuns() : undefined;     // 이번에 지운 판이 없으면 다시 부르지 않는다
     });
   }
 
@@ -566,7 +604,7 @@
     for (k in v.up) up[k] = v.up[k];
     for (k in g.up) if (g.up[k] > (up[k] || 0)) up[k] = g.up[k];
     useG = g.tree.length > 0 && g.treeRev > v.treeRev;
-    acc.metaWant = { up: up, tree: useG ? g.tree : v.tree, treeRev: useG ? g.treeRev : v.treeRev, guest: true };
+    acc.metaWant = { up: up, tree: useG ? g.tree : v.tree, treeRev: useG ? g.treeRev : v.treeRev, guest: true, uid: A.uid };
     viewDirty = true;
     LW.storage.saveAccount(acc);
   }

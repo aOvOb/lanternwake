@@ -11,8 +11,8 @@ const assert = require('assert');
 const ROOT = path.join(__dirname, '..');
 
 // 가짜 서버: up 이 거짓이면 네트워크 오류, session 이 거짓이면 401. 받은 요청을 log 에 쌓는다.
-function makeEnv() {
-  const store = {};
+function makeEnv(seed) {
+  const store = Object.assign({}, seed || {});     // seed 는 미리 저장해 둘 localStorage 값
   const timers = [];
   const srv = { up: true, session: true, log: [], ticketSeq: 0, runs: {}, rev: 0 };
   // 가짜 서버의 성장 상태. metaOn 이 거짓이면 meta 를 모르는 옛 서버처럼 응답한다.
@@ -48,7 +48,7 @@ function makeEnv() {
     if (p === 'health') return reply(200, { ok: true, version: 'x' });
     if (!srv.session) return reply(401, { error: 'no_session' });
     if (p === 'me') {
-      return reply(200, { user: { id: 7, nickname: '테스터', nicknameSet: true, createdAt: 1 },
+      return reply(200, { user: { id: srv.uid || 7, nickname: '테스터', nicknameSet: true, createdAt: 1 },
         records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
         settings: { sound: true, vibrate: true, dmgNumbers: true }, settingsRev: 0, imported: srv.imported !== false,
         meta: srv.metaOn ? metaJson() : undefined });
@@ -65,7 +65,7 @@ function makeEnv() {
     }
     if (p === 'runs') {
       const M = sandbox.LW.META;
-      const results = body.runs.map((r) => {
+      const results = srv.omitResults ? [] : body.runs.map((r) => {
         if (srv.runs[r.clientRunId]) return { clientRunId: r.clientRunId, status: 'duplicate', first: 'ranked', rank: { time: 1, kills: 1 } };
         srv.runs[r.clientRunId] = r;
         let res;
@@ -82,10 +82,11 @@ function makeEnv() {
         }
         return res;
       });
-      return reply(200, { results, records: { bestTimeMs: 1000, bestKills: 5, bestLevel: 2, wins: 0, runs: body.runs.length, fullDawns: 0 }, meta: srv.metaOn ? metaJson() : undefined });
+      return reply(200, { results, records: { bestTimeMs: 1000, bestKills: 5, bestLevel: 2, wins: 0, runs: body.runs.length, fullDawns: 0 }, meta: srv.metaOn ? (srv.runMeta || metaJson()) : undefined });
     }
     if (p === 'me/meta') {
       if (!srv.metaOn) return reply(404, { error: 'not_found' });
+      if (srv.duringMeta) { const f = srv.duringMeta; srv.duringMeta = null; f(); }     // 요청이 나가 있는 동안 일어나는 일
       // 서버 규칙: 강화는 id 순서로 살 수 있는 데까지, 재주는 treeRev 가 더 클 때만 바꾼다
       const M = sandbox.LW.META, m = srv.m;
       for (const u of M.UP) {
@@ -213,8 +214,8 @@ async function test(name, fn) {
   });
 
   // 로그인 상태까지 만든다(me 확인과 표 채우기)
-  async function loggedIn() {
-    const env = makeEnv();
+  async function loggedIn(seed) {
+    const env = makeEnv(seed);
     await env.LW.account.init();
     await env.LW.net.health();
     await env.LW.account.onOnline();
@@ -633,6 +634,82 @@ async function test(name, fn) {
     assert.strictEqual(LW.meta.accountActive(), false);
     const a = JSON.parse(store['lanternwake.v1.account']);
     assert.strictEqual(a.meta, null); assert.strictEqual(a.metaWant, null);
+  });
+
+  const GOOD_ID = 'abcdef12-0000-4000-8000-000000000001';
+  const seedRun = (id) => ({ uid: 7, run: { clientRunId: id, ticket: null, ver: '1.2.0', timeMs: 400000, kills: 80, level: 5, won: false, fullDawn: false, elites: 0, bosses: 0,
+    kpm: [8, 8, 8, 8, 8, 8, 8, 8, 8, 8], lvm: [1, 1, 1, 2, 2, 3, 3, 4, 4, 5], endedAt: 1, char: 'oren', grow: 0 } });
+
+  await test('구매 요청이 나가 있는 동안 더 사면 응답 뒤에 남은 구매를 다시 올린다', async () => {
+    const { LW, srv } = await loggedIn();
+    srv.m.coins = 500; srv.m.coinsTotal = 500;
+    await LW.account.onOnline(); await settle();
+    LW.meta.set({ coins: 0, xp: 0, up: { hp: 1 }, tree: [], treeRev: 0 });
+    srv.duringMeta = () => LW.meta.set({ coins: 0, xp: 0, up: { hp: 1, might: 1 }, tree: [], treeRev: 0 });
+    srv.log.length = 0;
+    LW.account.onGrowthExit(); await settle();
+    assert.strictEqual(srv.log.filter((l) => l.path === 'me/meta').length, 2, '구매 요청이 두 번');
+    assert.strictEqual(srv.m.up.hp, 1); assert.strictEqual(srv.m.up.might, 1);
+    assert.strictEqual(LW.meta.cur().coins, srv.m.coins);
+  });
+
+  await test('형식 밖 판 번호는 보내지 않고 지우며, 서버가 결과를 주지 않은 판도 지우고 다시 보내지 않는다', async () => {
+    const q = JSON.stringify([seedRun('x'), seedRun(GOOD_ID)]);
+    const { LW, srv, store } = await loggedIn({ 'lanternwake.v1.queue': q });
+    const posts = srv.log.filter((l) => l.path === 'runs');
+    assert.ok(posts.every((l) => l.body.runs.every((r) => /^[A-Za-z0-9-]{8,64}$/.test(r.clientRunId))), '형식 밖 번호는 나가지 않는다');
+    assert.strictEqual(JSON.parse(store['lanternwake.v1.queue']).length, 0);
+    // 서버가 형식 오류로 무시해 결과가 비어 와도 한 번만 보낸다
+    const env = makeEnv({ 'lanternwake.v1.queue': JSON.stringify([seedRun(GOOD_ID)]) });
+    env.srv.omitResults = true;
+    await env.LW.account.init(); await env.LW.net.health(); await env.LW.account.onOnline(); await settle();
+    assert.strictEqual(env.srv.log.filter((l) => l.path === 'runs').length, 1, '끝없이 다시 보내지 않는다');
+    assert.strictEqual(JSON.parse(env.store['lanternwake.v1.queue']).length, 0, '결과에 없는 판도 지운다');
+  });
+
+  await test('구매 요청 중에 판 응답이 오면 그 meta 로 덮지 않고 구매 응답 뒤 서버에서 다시 받는다', async () => {
+    const { LW, srv } = await loggedIn();
+    srv.m.coins = 500; srv.m.coinsTotal = 500;
+    await LW.account.onOnline(); await settle();
+    LW.meta.set({ coins: 0, xp: 0, up: { hp: 1 }, tree: [], treeRev: 0 });
+    srv.runMeta = { coins: 1, coinsTotal: 1, xp: 0, up: {}, tree: [], treeRev: 0, guestLeft: 50 };    // 더 오래된 상태
+    srv.duringMeta = () => { LW.account.onRunStart(); LW.account.onRunEnd(fakeGame({ time: 400, kills: 80, level: 5 })); };
+    srv.log.length = 0;
+    LW.account.onGrowthExit(); await settle();
+    srv.runMeta = null;
+    assert.ok(srv.log.some((l) => l.path === 'runs'), '판이 올라갔다');
+    assert.ok(srv.log.some((l) => l.method === 'GET' && l.path === 'me'), '구매 응답 뒤 서버 상태를 다시 받는다');
+    assert.strictEqual(LW.meta.cur().coins, srv.m.coins, '오래된 상태로 덮이지 않는다');
+  });
+
+  await test('401 로 게스트가 돼도 못 올린 구매를 남기고, 같은 계정이 다시 오면 올리고 다른 계정이면 버린다', async () => {
+    for (const other of [false, true]) {
+      const { LW, srv, store } = await loggedIn();
+      srv.m.coins = 500; srv.m.coinsTotal = 500;
+      await LW.account.onOnline(); await settle();
+      LW.meta.set({ coins: 0, xp: 0, up: { hp: 1 }, tree: [], treeRev: 0 });
+      srv.session = false;
+      await LW.account.flushMeta(); await settle();
+      assert.strictEqual(LW.account.loggedIn, false);
+      const w = JSON.parse(store['lanternwake.v1.account']).metaWant;
+      assert.ok(w && w.uid === 7 && w.up.hp === 1, '구매가 uid 와 함께 남는다');
+      srv.session = true; if (other) srv.uid = 9;
+      srv.log.length = 0;
+      await LW.account.onOnline(); await settle();
+      const puts = srv.log.filter((l) => l.path === 'me/meta');
+      if (other) { assert.strictEqual(puts.length, 0, '다른 계정이면 올리지 않는다'); assert.strictEqual(JSON.parse(store['lanternwake.v1.account']).metaWant, null); }
+      else { assert.strictEqual(puts.length, 1); assert.strictEqual(srv.m.up.hp, 1); }
+    }
+  });
+
+  await test('재주 treeRev 는 서버 treeRev + 1 이상이다(기기 시계가 느려도 서버가 받는다)', async () => {
+    const { LW, srv, store } = await loggedIn();
+    srv.m.xp = 1500; srv.m.coinsTotal = 0; srv.m.treeRev = Date.now() + 1e9;
+    await LW.account.onOnline(); await settle();
+    LW.meta.set({ coins: 0, xp: 1500, up: {}, tree: ['a1'], treeRev: Date.now() });
+    assert.strictEqual(JSON.parse(store['lanternwake.v1.account']).metaWant.treeRev, srv.m.treeRev + 1);
+    LW.account.onGrowthExit(); await settle();
+    assert.deepStrictEqual(Array.from(srv.m.tree), ['a1'], '서버가 재주를 받았다');
   });
 
   console.log(passed + '개 통과');
