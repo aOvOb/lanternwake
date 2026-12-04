@@ -5,7 +5,9 @@
     cands: [mkCard(), mkCard(), mkCard()],   // 화면에 보이는 카드 {type, id, name, color, tag, desc}
     n: 0,                                    // 카드 수(1~3)
     focus: 0,
-    openedAt: 0
+    openedAt: 0,
+    rerollsLeft: 0,                          // 이번 판에 남은 다시 뽑기 횟수(재주 "다시 뽑기", 판 시작 때 정한다)
+    rerollsUsed: 0
   };
 
   function fmt(v) { return String(Math.round(v * 100) / 100); }
@@ -72,12 +74,13 @@
     }
   }
 
-  lu.open = function () {
-    var g = LW.game, i;
+  // 후보 풀을 다시 만들어 카드를 채운다(열 때와 다시 뽑을 때 같은 경로)
+  function rollCards() {
+    var i;
     buildPool();
     if (pn === 0) {
       var h = lu.cands[0];
-      h.type = 'heal'; h.id = 'oil'; h.name = '등잔 기름'; h.color = '#ffd34d'; h.tag = '회복'; h.desc = 'HP 30 회복';
+      h.type = 'heal'; h.id = 'oil'; h.name = '등잔 기름'; h.color = '#ffd34d'; h.tag = '회복'; h.desc = 'HP ' + LW.meta.snap.oilHeal + ' 회복';
       lu.n = 1;
     } else {
       // 중복 없이 최대 3개. 뽑은 항목은 맨 뒤 항목으로 덮어 뺀다.
@@ -92,11 +95,27 @@
         pType[pick] = pType[last]; pDef[pick] = pDef[last]; pLv[pick] = pLv[last]; pW[pick] = pW[last];
       }
     }
+  }
+
+  lu.open = function () {
+    var g = LW.game;
+    rollCards();
     lu.focus = 0;
     lu.openedAt = performance.now();
     g.setState('LEVELUP');
     LW.input.onOverlayOpen();
     LW.audio.levelup();
+  };
+
+  // 다시 뽑기(재주 c6): 같은 후보 풀에서 카드를 다시 뽑는다. 게임 난수(LW.rand)를 쓴다.
+  // 레벨업 창에서만, 횟수가 남았고 카드가 실제 후보일 때만 된다(후보가 없어 회복 카드만 있으면 안 된다). 성공하면 true.
+  lu.reroll = function () {
+    if (LW.game.state !== 'LEVELUP' || lu.rerollsLeft <= 0 || lu.cands[0].type === 'heal') return false;
+    lu.rerollsLeft--; lu.rerollsUsed++;
+    rollCards();
+    lu.focus = 0;
+    lu.openedAt = performance.now();      // 새 카드가 뜬 뒤에도 입력 잠금 시간을 다시 둔다
+    return true;
   };
 
   lu.choose = function (i) {
@@ -115,7 +134,7 @@
       else pl.push({ def: LW.PASSIVE_BY_ID[c.id], lv: 1 });
     } else if (c.type === 'heal') {
       var P = LW.player;
-      P.hp = Math.min(P.maxHp, P.hp + 30);
+      P.hp = Math.min(P.maxHp, P.hp + LW.meta.snap.oilHeal);
     }
     LW.player.recomputeStats();
     g.pending--;
@@ -183,8 +202,8 @@
       it.lv++;
       return;
     }
-    P.hp = Math.min(P.maxHp, P.hp + 30);
-    addResult('HP 30 회복', '#ffd34d', false, 'oil');
+    P.hp = Math.min(P.maxHp, P.hp + LW.meta.snap.oilHeal);
+    addResult('HP ' + LW.meta.snap.oilHeal + ' 회복', '#ffd34d', false, 'oil');
   }
 
   chest.open = function (boss) {
