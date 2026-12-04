@@ -1,10 +1,10 @@
-// 보석(경험치)과 맵 아이템 풀(상자, 촛대, 등잔 기름, 끌개 종, 정화의 빛)
+// 보석(경험치)과 맵 아이템 풀(상자, 촛대, 등잔 기름, 자석 종, 정화의 빛)
 (function () {
   var seq = 0;
   var gems = LW.gems = LW.makePool(LW.POOL.gems, function () {
     return { active: false, x: 0, y: 0, value: 0, homing: false, spd: 0, seq: 0, merged: false };
   });
-  // 맵 아이템 풀. kind: 0 상자, 1 보스 상자, 2 촛대, 3 등잔 기름, 4 끌개 종, 5 정화의 빛
+  // 맵 아이템 풀. kind: 0 상자, 1 보스 상자, 2 촛대, 3 등잔 기름, 4 자석 종, 5 정화의 빛
   // life는 남은 수명(초)이다. 0이면 사라지지 않는다(상자, 촛대).
   var pk = LW.pickups = LW.makePool(LW.POOL.pickups, function () {
     return { active: false, kind: 0, x: 0, y: 0, life: 0 };
@@ -47,7 +47,7 @@
     return it;
   };
 
-  // 촛대가 부서진다: 등잔 기름 60%, 끌개 종 25%, 정화의 빛 15% 중 하나가 같은 자리에 나온다.
+  // 촛대가 부서진다: 등잔 기름 60%, 자석 종 25%, 정화의 빛 15% 중 하나가 같은 자리에 나온다.
   function breakCandle(it) {
     var r = LW.rand();
     it.kind = r < 0.6 ? K.OIL : (r < 0.85 ? K.BELL : K.LIGHT);
@@ -117,7 +117,7 @@
         LW.effects.ring(LW.player.x, LW.player.y, 8, 58, 0.5, LW.FX.SOFT);
         break;
       case K.BELL:
-        gems.attractAll(); ms.bell++; g.toast('끌개 종  보석이 모여든다');
+        gems.attractAll(); ms.bell++; g.toast('자석 종  보석이 모여든다');
         LW.effects.ring(LW.player.x, LW.player.y, 10, 300, 0.5, 0);
         LW.effects.emit(LW.FX.ID.STAR_GOLD8, LW.player.x, LW.player.y, 0, 0);
         break;
@@ -140,7 +140,7 @@
     return gm;
   };
 
-  // 끌개 종(S9)에서도 쓴다: 모든 보석이 즉시 날아온다
+  // 자석 종(S9)에서도 쓴다: 모든 보석이 즉시 날아온다
   gems.attractAll = function () {
     for (var i = 0; i < gems.n; i++) gems.items[i].homing = true;
   };

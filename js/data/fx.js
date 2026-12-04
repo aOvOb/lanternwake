@@ -74,24 +74,24 @@
   def('HIT_MOTE_LANTERN', { art: 'mote', v: 0, col: '#ffe27a', fw: 2, n: 2, spd0: 30, spd1: 90, life0: 0.25, life1: 0.45, s0: 1.5, s1: 0.4, drag: 3, add: 1, pri: 0 });
   def('HIT_SLASH_FROST', { art: 'slash', v: 1, col: '#bfe9ff', fw: 3, n: 1, spd0: 0, spd1: 40, spread: 0.9, life0: 0.14, life1: 0.22, s0: 0.9, s1: 1.5, drag: 5, mode: 1, add: 1, pri: 0, al: 0.95 });
   def('HIT_PETAL_THORN', { art: 'petal', v: 2, col: '#7bd88f', fw: 2, n: 2, spd0: 50, spd1: 130, life0: 0.3, life1: 0.5, s0: 1.2, s1: 0.5, drag: 3, rot: 12, mode: 2, pri: 0 });
-  // 재의 원, 정화의 성역
+  // 불빛 고리, 성스러운 빛 고리
   def('MOTE_ASH', { art: 'mote', v: 5, col: '#c8baa8', fw: 2, n: 1, spd0: 4, spd1: 14, life0: 0.7, life1: 1.2, s0: 1.4, s1: 0.5, grav: -14, pri: 0 });
   def('MOTE_SANCT', { art: 'mote', v: 0, col: '#ffe9a8', fw: 2, n: 1, spd0: 6, spd1: 24, life0: 0.7, life1: 1.1, s0: 1.5, s1: 0.4, grav: -42, add: 1, pri: 0 });
   def('FLARE_SANCT', { art: 'flare', v: 2, col: '#ffd34d', fw: 4, n: 1, life0: 0.16, life1: 0.2, s0: 0.5, s1: 1.0, add: 1, pri: 0 });
-  // 서리 낫, 혹한의 반달
+  // 서리 낫, 얼음 반달
   def('SHARD_FROST', { art: 'shard', v: 0, col: '#8fd8ff', fw: 2.5, n: 1, spd0: 60, spd1: 170, spread: 0.7, life0: 0.3, life1: 0.55, s0: 1.3, s1: 0.5, drag: 2.5, rot: 10, mode: 2, pri: 1 });
   def('SHARD_FROST12', { art: 'shard', v: 0, col: '#8fd8ff', fw: 2.5, n: 12, spd0: 70, spd1: 200, life0: 0.35, life1: 0.65, s0: 1.4, s1: 0.5, drag: 2.5, rot: 10, mode: 2, pri: 1 });
   def('SNOW_BURST10', { art: 'snow', v: 0, col: '#e6f8ff', fw: 2, n: 10, spd0: 60, spd1: 170, life0: 0.5, life1: 0.9, s0: 1.0, s1: 0.5, drag: 2.2, grav: 12, rot: 4, mode: 2, pri: 1 });
   // 번개 종: 낙뢰 지점의 빛 번짐과 불똥
   def('GLOW_STRIKE', { art: 'glow', v: 1, col: '#fff7c0', fw: 6, n: 1, life0: 0.22, life1: 0.28, s0: 1.5, s1: 1.1, add: 1, pri: 1 });
   def('SPARK_BOLT', { art: 'spark_bit', v: 0, col: '#fff27a', fw: 1.5, n: 6, spd0: 120, spd1: 270, life0: 0.15, life1: 0.3, s0: 1.2, s1: 0.5, drag: 3.5, mode: 1, add: 1, pri: 1 });
-  // 늪안개 항아리, 탐식의 늪
+  // 독안개 병, 삼키는 늪
   def('MOTE_FLASK', { art: 'mote', v: 3, col: '#b98cf0', fw: 2, n: 1, spd0: 0, spd1: 14, life0: 0.3, life1: 0.45, s0: 1.5, s1: 0.4, add: 1, pri: 0 });
   def('FLASK_DROP', { art: 'drop', v: 0, col: '#a56bd8', fw: 2, n: 8, spd0: 70, spd1: 170, life0: 0.4, life1: 0.65, s0: 1.2, s1: 0.8, drag: 1.5, grav: 320, pri: 1 });
   def('PUFF_MIRE', { art: 'puff', v: 2, col: '#8a6aa8', fw: 5, n: 2, spd0: 8, spd1: 30, life0: 0.5, life1: 0.8, s0: 0.5, s1: 1.4, drag: 2, al: 0.65, pri: 1 });
   def('MOTE_POOL', { art: 'mote', v: 3, col: '#b98cf0', fw: 2, n: 1, spd0: 4, spd1: 16, life0: 0.7, life1: 1.1, s0: 1.4, s1: 0.4, grav: -28, add: 1, pri: 0 });
   def('MOTE_SWAMP_IN', { art: 'mote', v: 3, col: '#c9a0ff', fw: 2, n: 1, spd0: 70, spd1: 120, spread: 0.3, life0: 0.45, life1: 0.65, s0: 1.7, s1: 0.5, add: 1, pri: 0 });
-  // 폭화 씨앗, 폭화 정원
+  // 터지는 씨앗, 불꽃 정원
   def('FLARE_SEED', { art: 'flare', v: 0, col: '#fff1d6', fw: 4, n: 1, life0: 0.1, life1: 0.12, s0: 0.8, s1: 1.5, add: 1, pri: 1 });
   def('PETAL_LEAF6', { art: 'petal', v: 0, col: '#b6e04a', fw: 2.5, n: 6, spd0: 70, spd1: 190, life0: 0.4, life1: 0.7, s0: 1.4, s1: 0.6, drag: 2.2, grav: 30, rot: 10, mode: 2, pri: 1 });
   def('PETAL_FIRE4', { art: 'petal', v: 1, col: '#ffb347', fw: 2.5, n: 4, spd0: 80, spd1: 200, life0: 0.4, life1: 0.7, s0: 1.4, s1: 0.6, drag: 2.2, grav: 30, rot: 10, mode: 2, pri: 1 });

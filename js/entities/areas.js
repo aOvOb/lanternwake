@@ -40,12 +40,12 @@
     fxe.emit(FXI.PETAL_LEAF6, a.x, a.y, 0, 0);
     fxe.emit(FXI.PETAL_FIRE4, a.x, a.y, 0, 0);
     fxe.emit(FXI.PUFF_ASH2, a.x, a.y, 0, 0);
-    if (a.tick > 0) fxe.emit(FXI.GLOW_BIG, a.x, a.y, 0, 0);       // 폭화 정원의 큰 폭발
+    if (a.tick > 0) fxe.emit(FXI.GLOW_BIG, a.x, a.y, 0, 0);       // 불꽃 정원의 큰 폭발
     fxe.shake(2, 0.2);
     LW.damageCircle(a.x, a.y, a.r, a.dmg, a.slot, a.extra);
     pool.blast(a.x, a.y, a.r, 1);
     LW.effects.burst(a.x, a.y, 4, 1);
-    // 폭화 정원: 폭발마다 주변 3곳에 작은 폭발(tick 개수, sx 반경, sy 피해 배율)
+    // 불꽃 정원: 폭발마다 주변 3곳에 작은 폭발(tick 개수, sx 반경, sy 피해 배율)
     for (var i = 0; i < a.tick; i++) {
       var ang = LW.rand() * 6.2832, d = a.r * (0.5 + LW.rand() * 0.6);
       var mx = a.x + Math.cos(ang) * d, my = a.y + Math.sin(ang) * d;
@@ -55,7 +55,7 @@
     }
   }
 
-  // 독 장판 안의 적을 중심으로 끌어당긴다(탐식의 늪). 보스는 제외
+  // 독 장판 안의 적을 중심으로 끌어당긴다(삼키는 늪). 보스는 제외
   function pull(a, dt) {
     var buf = LW.qbuf, items = LW.enemies.items;
     var m = LW.grid.queryRadius(a.x, a.y, a.r, buf);
@@ -93,7 +93,7 @@
             LW.damageCircle(a.x, a.y, a.r, a.dmg, a.slot, 0);
           }
           if (a.flag === 1 && a.life > 0) pull(a, dt);
-          // 웅덩이에서 오르는 알갱이 초당 3개, 탐식의 늪은 가장자리에서 중심으로 도는 알갱이 초당 6개(sx는 그리기 전용 카운터)
+          // 웅덩이에서 오르는 알갱이 초당 3개, 삼키는 늪은 가장자리에서 중심으로 도는 알갱이 초당 6개(sx는 그리기 전용 카운터)
           if (a.life > 0) {
             a.sx += dt * (a.flag === 1 ? 6 : 3);
             if (a.sx >= 1) {

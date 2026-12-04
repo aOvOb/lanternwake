@@ -156,7 +156,7 @@
         if (dot > 0) score[k] += dot * f;
       }
     }
-    // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 끌개 종과 정화의 빛은 조금.
+    // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석 종과 정화의 빛은 조금.
     // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
     items = LW.pickups.items; n = LW.pickups.n;
     var K = LW.PK, low = P.hp < P.maxHp * 0.7;
@@ -232,7 +232,7 @@
   }
 
   // 레벨업 카드 점수. 높은 쪽을 고르고, 0 이하는 거절한다(무강화 봇만 거절이 나온다).
-  // 보유 무기 레벨업 > 진화 짝 패시브(새로 얻기) > 새 무기(슬롯 채우기) > 진화 짝 패시브 레벨업 > 빛샘 심장 > 그 밖의 새 패시브 > 그 밖의 패시브 레벨업
+  // 보유 무기 레벨업 > 진화 짝 패시브(새로 얻기) > 새 무기(슬롯 채우기) > 진화 짝 패시브 레벨업 > 빛나는 심장 > 그 밖의 새 패시브 > 그 밖의 패시브 레벨업
   function botCardScore(c) {
     var g = LW.game, i, w = null, p = null;
     if (c.type === 'heal') return 1;
@@ -252,7 +252,7 @@
       if (ev && ev.passive === c.id && !g.weapons[i].evolved) isPartner = true;
     }
     if (isPartner) return p ? 40 : 90;
-    if (c.id === 'P7') return p ? 25 : 45;   // 빛샘 심장(최대 HP와 재생): 회복 수단이 이것뿐이라 사람이 흔히 먼저 고른다
+    if (c.id === 'P7') return p ? 25 : 45;   // 빛나는 심장(최대 HP와 재생): 회복 수단이 이것뿐이라 사람이 흔히 먼저 고른다
     return p ? 20 : 30;
   }
   function botLevelup(g) {

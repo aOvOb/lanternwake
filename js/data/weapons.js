@@ -34,7 +34,7 @@
       ])
     },
     {
-      id: 'orbit', code: 'W2', name: '등롱 궤도', behavior: 'orbit', color: '#ffd34d', maxLv: 8,
+      id: 'orbit', code: 'W2', name: '맴도는 등불', behavior: 'orbit', color: '#ffd34d', maxLv: 8,
       base: { orbitR: 75, spin: 3.5, hitGap: 0.5, kb: 6, r: 9 },
       keys: ['dmg', 'n', 'dur', 'cd'],
       labels: { dmg: '피해', n: '개수', dur: '지속', cd: '쿨다운' },
@@ -50,7 +50,7 @@
       ])
     },
     {
-      id: 'halo', code: 'W3', name: '재의 원', behavior: 'halo', color: '#b9a99a', maxLv: 8,
+      id: 'halo', code: 'W3', name: '불빛 고리', behavior: 'halo', color: '#b9a99a', maxLv: 8,
       base: { kb: 1 },
       keys: ['dmg', 'r', 'tick'],
       labels: { dmg: '피해', r: '반경', tick: '틱' },
@@ -114,7 +114,7 @@
       ])
     },
     {
-      id: 'flask', code: 'W7', name: '늪안개 항아리', behavior: 'flask', color: '#a56bd8', maxLv: 8,
+      id: 'flask', code: 'W7', name: '독안개 병', behavior: 'flask', color: '#a56bd8', maxLv: 8,
       base: { range: 300, fly: 0.4, tick: 0.5 },
       keys: ['dmg', 'r', 'dur', 'n', 'cd'],
       labels: { dmg: '틱 피해', r: '반경', dur: '지속', n: '개수', cd: '쿨다운' },
@@ -130,7 +130,7 @@
       ])
     },
     {
-      id: 'seed', code: 'W8', name: '폭화 씨앗', behavior: 'seed', color: '#b6e04a', maxLv: 8,
+      id: 'seed', code: 'W8', name: '터지는 씨앗', behavior: 'seed', color: '#b6e04a', maxLv: 8,
       base: { arm: 0.5, trigger: 24, life: 4, kb: 10, scatter: 60 },
       keys: ['dmg', 'r', 'n', 'cd'],
       labels: { dmg: '피해', r: '폭발 반경', n: '개수', cd: '쿨다운' },

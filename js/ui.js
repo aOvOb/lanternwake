@@ -68,6 +68,20 @@
     var t = weight === 'normal' ? FONTS.normal : FONTS.bold;
     return t[size] || (t[size] = (weight === 'normal' ? 'normal ' : 'bold ') + size + 'px ' + FONT);
   }
+  // '이(가)'를 앞 글자의 받침에 맞춰 '이' 또는 '가'로 바꾼다(보스 경고 문구는 spawner.js가 만든다)
+  var josaCache = { src: '', out: '' };
+  function josa(s) {
+    if (s === josaCache.src) return josaCache.out;
+    var i = s.indexOf('이(가)'), out = s;
+    if (i > 0) {
+      var c = s.charCodeAt(i - 1);
+      var batchim = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+      out = s.slice(0, i) + (batchim ? '이' : '가') + s.slice(i + 4);
+    }
+    josaCache.src = s; josaCache.out = out;
+    return out;
+  }
+
   function text(ctx, str, x, y, size, color, align, weight) {
     var f = fontOf(size, weight);
     if (f !== curFont) { ctx.font = f; curFont = f; }
@@ -505,7 +519,7 @@
       ctx.globalAlpha = a;
       ctx.fillStyle = 'rgba(150,20,30,0.8)'; ctx.fillRect(0, by2, v.w, h);
       ctx.fillStyle = '#ff6a6a'; ctx.fillRect(0, by2, v.w, 3); ctx.fillRect(0, by2 + h - 3, v.w, 3);
-      text(ctx, g.bannerText, v.w / 2, by2 + h / 2, 20, '#ffffff');
+      text(ctx, josa(g.bannerText), v.w / 2, by2 + h / 2, 20, '#ffffff');
       ctx.globalAlpha = 1;
     }
   }

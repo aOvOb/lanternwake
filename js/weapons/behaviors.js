@@ -110,7 +110,7 @@
         w.burstT = 0;
         w.cdT += cdOf(L);
         w.volley++;
-        // 태양창 연사: 일정 연사마다 8방향 원형 탄 추가
+        // 햇살 화살비: 일정 연사마다 8방향 원형 탄 추가
         if (L.ring && w.volley % L.ring === 0) {
           fxe.ring(P.x, P.y, 6, 30, 0.28, 0);       // 고리 탄 발사: 플레이어 둘레의 작은 충격파
           for (var i = 0; i < 8; i++) {
@@ -132,7 +132,7 @@
     }
   };
 
-  // W2 등롱 궤도: 지속 시간 동안 켜졌다가 쿨다운 동안 꺼진다. 같은 적은 hitGap초에 한 번만 맞는다.
+  // W2 맴도는 등불: 지속 시간 동안 켜졌다가 쿨다운 동안 꺼진다. 같은 적은 hitGap초에 한 번만 맞는다.
   B.orbit = {
     update: function (w, dt) {
       var L = LW.weaponLevel(w), S = LW.player.stats, P = LW.player, b = w.def.base;
@@ -171,14 +171,14 @@
     }
   };
 
-  // W3 재의 원: 항상 켜져 있는 오라. 틱마다 반경 안의 적 전부에게 피해
+  // W3 불빛 고리: 항상 켜져 있는 오라. 틱마다 반경 안의 적 전부에게 피해
   B.halo = {
     update: function (w, dt) {
       var L = LW.weaponLevel(w), S = LW.player.stats, P = LW.player;
       var R = L.r * S.area;
       w.curR = R;
       if (w.pulse > 0) w.pulse -= dt;
-      // 원 안을 떠도는 불씨(그리기 전용): 재의 원은 초당 4개, 정화의 성역은 위로 오르는 빛 초당 6개
+      // 원 안을 떠도는 불씨(그리기 전용): 불빛 고리은 초당 4개, 성스러운 빛 고리은 위로 오르는 빛 초당 6개
       w.fxAcc += dt * (w.evolved ? 6 : 4);
       if (w.fxAcc >= 1) {
         w.fxAcc -= 1;
@@ -202,7 +202,7 @@
           var d = Math.sqrt(d2);
           LW.dealDamage(e, dmg, w.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, w.def.base.kb);
           cnt++;
-          // 정화의 성역: 범위 안 적 감속
+          // 성스러운 빛 고리: 범위 안 적 감속
           if (L.slow && e.active) { e.slowT = L.tick + 0.1; e.slowMul = 1 - L.slow; }
         }
         if (L.regen && cnt > 0) w.regenT = L.tick + 0.1;
@@ -239,7 +239,7 @@
         }
       }
       if (circle) {
-        // 혹한의 반달: 충격파, 서리 조각 12개, 눈송이 10개가 밖으로
+        // 얼음 반달: 충격파, 서리 조각 12개, 눈송이 10개가 밖으로
         fxe.ring(P.x, P.y, range * 0.3, range * 1.05, 0.38, 1);
         fxe.emit(FXI.SHARD_FROST12, P.x, P.y, 0, 0);
         fxe.emit(FXI.SNOW_BURST10, P.x, P.y, 0, 0);
@@ -340,7 +340,7 @@
     }
   };
 
-  // W7 늪안개 항아리: 300 단위 안의 무작위 적 위치로 던진다. 없으면 무작위 지점
+  // W7 독안개 병: 300 단위 안의 무작위 적 위치로 던진다. 없으면 무작위 지점
   B.flask = {
     update: function (w, dt) {
       var L = LW.weaponLevel(w), S = LW.player.stats, P = LW.player, b = w.def.base;
@@ -376,7 +376,7 @@
     }
   };
 
-  // W8 폭화 씨앗: 플레이어 위치에 떨군다. 2개 이상이면 반경 60 안에 흩뿌린다.
+  // W8 터지는 씨앗: 플레이어 위치에 떨군다. 2개 이상이면 반경 60 안에 흩뿌린다.
   B.seed = {
     update: function (w, dt) {
       var L = LW.weaponLevel(w), S = LW.player.stats, P = LW.player, b = w.def.base;

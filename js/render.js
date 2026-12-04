@@ -691,7 +691,7 @@
     circle(ctx, x - 2.2, y - 0.5, 1.6); ctx.fill();
   }
 
-  // 끌개 종: 금색 종
+  // 자석 종: 금색 종
   function drawBell(ctx, it, bob) {
     var x = it.x, y = it.y + bob;
     glowAt(ctx, x, y, 40, 0.5);
@@ -962,7 +962,7 @@
       switch (a.kind) {
         case K.POISON:
           ctx.globalAlpha = Math.min(1, a.life / 0.4);
-          var ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 탐식의 늪
+          var ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 삼키는 늪
           if (ps) {
             var psz = a.r * 2 * 64 / 62;                       // 그림의 늪 반경 62가 장판 반경에 맞는다
             ctx.drawImage(ps.c, a.x - psz / 2, a.y - psz / 2, psz, psz);
@@ -1158,7 +1158,7 @@
     }
   }
 
-  // 항상 켜진 무기 연출: 재의 원, 등롱 궤도
+  // 항상 켜진 무기 연출: 불빛 고리, 맴도는 등불
   function drawWeaponFx(ctx, g) {
     var P = LW.player, list = g.weapons;
     for (var i = 0; i < list.length; i++) {
@@ -1195,7 +1195,7 @@
   }
 
   // ===== 가산 빛 번짐(DESIGN-110-TIME-FX.md F.1 층 2, 4) =====
-  // 바닥 빛(적 밑): 무장한 씨앗, 탐식의 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
+  // 바닥 빛(적 밑): 무장한 씨앗, 삼키는 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
   function drawGround(ctx, g, l, r, t, b) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, on = false, i;
     fxCount = true;
@@ -1271,14 +1271,14 @@
             drawArt(ctx, 'lantern', 1, P.x + Math.cos(oa) * rr, P.y + Math.sin(oa) * rr, 13, 15, 0, 0.5 / j);
           }
         }
-        // 영원의 등롱환: 궤도 반경을 따라 옅은 빛 띠 한 장
+        // 꺼지지 않는 등불: 궤도 반경을 따라 옅은 빛 띠 한 장
         if (w.evolved) {
           var bs = 128 * rr / 53;
           if (fxArea + bs * bs <= capO) drawArt(ctx, 'ring_soft', 0, P.x, P.y, bs, bs, 0, 0.25);
           else LW.effects.stats.areaSkip++;
         }
       } else if (bh === 'halo' && w.evolved && q.fxLevel <= 1) {
-        // 정화의 성역: 반경 가장자리에 옅은 금빛 띠(HIGH, MID만)
+        // 성스러운 빛 고리: 반경 가장자리에 옅은 금빛 띠(HIGH, MID만)
         var hs = w.curR * 2 * 64 / 60;
         if (fxArea + hs * hs <= capO) drawArt(ctx, 'ring_soft', 0, P.x, P.y, hs, hs, 0, 0.38 + 0.1 * Math.sin(R.time * 4));
         else LW.effects.stats.areaSkip++;
