@@ -1086,11 +1086,14 @@
       if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
       startY = yb - 56;
       hm.cardY = startY - 16 - 68;
-      // 올빼미는 화면 높이의 24%에 두고, 글자 두 줄이 카드와 겹치면 위로 올린다
-      hm.ox = mn.cx; hm.oy = v.h * 0.24;
-      hm.titleY = hm.oy + hm.size * 0.9; hm.subY = hm.titleY + 32;
-      var over = hm.subY + 14 - (hm.cardY - 10);
-      if (over > 0) { hm.oy -= over; hm.titleY -= over; hm.subY -= over; }
+      // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
+      // 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다.
+      hm.ox = mn.cx;
+      var fit = (hm.cardY - 10 - 12 - 30 - 28 - (s.t + 12)) / 1.58;
+      if (hm.size > fit) hm.size = Math.max(60, fit);
+      var oyMin = s.t + 12 + hm.size * 0.85, oyMax = hm.cardY - 10 - 12 - 30 - 28 - hm.size * 0.73;
+      hm.oy = Math.max(oyMin, Math.min(v.h * 0.24, oyMax));
+      hm.titleY = hm.oy + hm.size * 0.73 + 28; hm.subY = hm.titleY + 30;
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
       var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : (ios ? 26 : 0)) + 28;
@@ -1335,7 +1338,7 @@
     var gap = 12, i, cw, ch, x0, top, bottom;
     layoutMenu();
     sel.b0 = nBtn;
-    top = mn.top + 68; bottom = mn.bottom - 12;
+    top = mn.top + 62; bottom = mn.bottom - 12;
     sel.tx = mn.x0 + 20; sel.cy = mn.top + 36;
     if (v.portrait) {
       cw = Math.min(210, (mn.w - 40 - gap) / 2);
@@ -1349,7 +1352,9 @@
       for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + i * (cw + gap), top, cw, ch, '', 4);
     }
   }
-  // 카드 안 줄 위치는 카드 높이에 따라 세 단계다(300 미만이면 종 줄, 280 미만이면 능력치 줄을 뺀다)
+  // 카드 안 줄 위치는 카드 높이에 따라 네 단계다. 300 미만이면 종 줄, 280 미만이면 능력치 줄을 빼고,
+  // 250 미만(낮은 화면)이면 올빼미를 작게 그려 이름과 무기, 스킬 줄만 남긴다.
+  var SEL_OWL = [80, 74, 66, 44], SEL_SC = [2.6, 2.4, 2.2, 1.5], SEL_NAME = [158, 148, 134, 96], SEL_ROW = [212, 186, 162, 124], SEL_GAP = [36, 36, 34, 30];
   function drawSelect(ctx, g) {
     var i, cur = LW.curChar().id, t = performance.now() / 1000, lock = UIK.A.locked;
     drawMenuBg(ctx);
@@ -1357,16 +1362,15 @@
     for (i = 0; i < LW.CHARACTERS.length; i++) {
       var c = LW.CHARACTERS[i], b = btns[sel.b0 + i], ok = LW.charUnlocked(c.id), on = ok && c.id === cur;
       var x = b.x, y = b.y, cw = b.w, ch = b.h, cx = x + cw / 2, lx = x + 16, tw = cw - 32;
-      var tall = ch >= 300, mid = ch >= 280;
-      var owlY = y + (tall ? 80 : (mid ? 74 : 66)), sc = tall ? 2.6 : (mid ? 2.4 : 2.2);
-      var nameY = y + (tall ? 158 : (mid ? 148 : 134)), wY = y + (tall ? 212 : (mid ? 186 : 162)), sY = wY + 36;
+      var tier = ch >= 300 ? 0 : (ch >= 280 ? 1 : (ch >= 250 ? 2 : 3));
+      var owlY = y + SEL_OWL[tier], sc = SEL_SC[tier], nameY = y + SEL_NAME[tier], wY = y + SEL_ROW[tier], sY = wY + SEL_GAP[tier];
       UIK.drawSurface(ctx, on ? 'cardSel' : 'card', x, y, cw, ch, UIK.R.md, nPress > 0 && isPressed(b.id), false);
       if (kbMode && i === sel.focus) UIK.drawFocus(ctx, x, y, cw, ch, UIK.R.md);
       if (!ok) ctx.globalAlpha = lock;
       // 정면 그림(눈은 3초마다 한 번 감는다)
       LW.drawOwl(ctx, cx, owlY, sc, { facing: 0, flame: ok ? 1 : 0, blink: ((t + i * 0.7) % 3) < 0.12 ? 1 : 0, char: c.id });
       text(ctx, c.name, cx, nameY, 20, UC.text, 'center', '600', tw);
-      if (tall) text(ctx, c.species, cx, y + 180, 13, UC.muted, 'center', 'normal', tw);
+      if (tier === 0) text(ctx, c.species, cx, y + 180, 13, UC.muted, 'center', 'normal', tw);
       if (!ok) {
         ctx.globalAlpha = 1;
         UIK.icon(ctx, 'lock', cx, owlY, 28, UC.bone);
@@ -1379,7 +1383,7 @@
       UIK.itemIcon(ctx, selIcon[i], 'skill', lx + 15, sY, 30);
       text(ctx, c.skill.name, lx + 38, sY, 13, UC.text, 'left', 'normal', tw - 38);
       // 성장 요소가 들어오면 능력치 줄 위(높이 18)에 강화 단계 표시를 둔다
-      if (mid) text(ctx, selStat[i], cx, y + ch - 24, 12, UC.muted, 'center', 'normal', tw);
+      if (tier <= 1) text(ctx, selStat[i], cx, y + ch - 24, 12, UC.muted, 'center', 'normal', tw);
       if (on) {
         ctx.beginPath(); ctx.arc(x + cw - 20, y + 20, 11, 0, TAU);
         ctx.fillStyle = UC.accent; ctx.fill();
