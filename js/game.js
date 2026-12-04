@@ -55,6 +55,7 @@
     var prev = g.state;
     if (prev === s) return;
     g.state = s;
+    if (prev === 'GROWTH') LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
     if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); }
     // 새 버전이 대기 중이었다면 타이틀로 돌아올 때 새로고침한다
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
@@ -137,7 +138,7 @@
 
   // 판 종료. 승리는 승리 시각까지 생존이고, 마지막 보스를 처치했으면 "완전한 새벽"이다.
   // 판 끝 지급(로컬, DESIGN-META.md 1.2, 3장). 시험 매개변수 판과 자동 검사 판은 주지 않는다.
-  // 판이 끝날 때 한 번만 부르므로 객체를 만들어도 된다. 로그인 계정의 서버 지급은 G3에서 붙인다.
+  // 판이 끝날 때 한 번만 부르므로 객체를 만들어도 된다. 로그인 계정은 서버가 지급한다(js/account.js).
   function payout(won) {
     var mg = g.metaGain, M = LW.META;
     mg.coins = 0; mg.lux = 0; mg.lvBefore = mg.lvAfter = 1;
@@ -146,7 +147,8 @@
     var s = LW.account.buildSummary(g);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
     mg.coins = M.coinsOf(s, LW.meta.coinMul()); mg.lux = M.luxOf(s);
     mg.lvBefore = M.levelOf(st.xp);
-    LW.meta.setGuest({ coins: st.coins + mg.coins, xp: st.xp + mg.lux, up: st.up, tree: st.tree, treeRev: st.treeRev });
+    // 계정 성장을 쓰는 상태는 서버가 지급한다(판 대기열에 올라가고, 화면의 예상 불씨는 대기열에서 계산한다). 게스트 저장소에는 더하지 않는다.
+    if (!LW.meta.accountActive()) LW.meta.setGuest({ coins: st.coins + mg.coins, xp: st.xp + mg.lux, up: st.up, tree: st.tree, treeRev: st.treeRev });
     mg.lvAfter = M.levelOf(st.xp + mg.lux);
   }
 

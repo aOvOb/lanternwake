@@ -21,8 +21,10 @@
   var queue = LW.storage.loadQueue();
   var tickets = LW.storage.loadTickets();
   var saved = LW.storage.loadBoard();
+  var guestRuns = LW.storage.loadGuestRuns();
   var flushing = false, refilling = false, runSeq = 0, settingsTimer = 0;
   var reserved = null, fresh = null;
+  var metaTimer = 0, metaFlushing = false, guestFlushing = false, view = null, viewDirty = true;
 
   function nowSec() { return Math.floor(Date.now() / 1000); }
   function say(m) { A.msg = m; A.msgAt = performance.now(); }
@@ -50,6 +52,9 @@
     A.nicknameSet = acc.nicknameSet = !!u.nicknameSet;
     acc.imported = !!d.imported;
     acc.records = recordsOf(d.records);
+    if (switched) acc.metaWant = null;                  // 다른 계정의 못 올린 구매는 버린다
+    acc.meta = d.meta ? metaOf(d.meta) : null;          // meta 가 없는 옛 서버에서는 계정 성장을 쓰지 않는다
+    viewDirty = true;
     LW.storage.saveAccount(acc);
     if (switched) rebuildBoards(true);                  // 이전 계정의 "내 순위"와 강조 줄을 지운다
   }
@@ -62,6 +67,8 @@
     A.loggedIn = false; A.verified = false; A.uid = 0; A.nickname = ''; A.nicknameSet = false;
     acc.uid = 0; acc.nickname = ''; acc.nicknameSet = false; acc.imported = false; acc.importDone = false;
     acc.records = recordsOf({});
+    acc.meta = null; acc.metaWant = null; viewDirty = true;     // 이 기기는 게스트 성장으로 돌아간다
+    clearTimeout(metaTimer);
     LW.storage.saveAccount(acc);
     tickets = tickets.filter(function (t) { return t.uid !== uid; });
     LW.storage.saveTickets(tickets);
@@ -80,7 +87,7 @@
         A.loginResult = '';
         return importOnce(r.data).then(function () {
           refillTickets();
-          flushQueue();
+          flushAll();
         });
       }
       if (r.status === 401) { if (A.loggedIn) toGuest(); return; }
@@ -261,7 +268,8 @@
     runChar = LW.curChar().id;
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     A.resultLine = ''; A.lastRunId = ''; A.lastStatus = '';
-    if (!A.enabled || !A.loggedIn) return;
+    // 성장 판은 서버가 순위에 올리지 않고 표도 쓰지 않으므로 표를 예약하거나 요청하지 않는다(미리 받은 표는 풀에 그대로 남는다)
+    if (!A.enabled || !A.loggedIn || growNow() > 0) return;
     var list = validTickets();
     // 끝나지 않은 판의 표가 돌아와 풀이 넘치면 가장 최근 표를 쓰고 새 표는 요청하지 않는다.
     // 서버는 미사용 표가 6장을 넘으면 가장 오래된 표를 지우므로, 풀을 넘겨 요청하면 들고 있는 표가 지워진다.
@@ -296,6 +304,8 @@
     return h;
   }
   // g.runStat 의 버퍼(Uint16Array, Uint8Array)를 서버 형식의 일반 배열로 바꾼다. 판이 끝난 뒤라 할당해도 된다.
+  // 이번 판에 적용된 성장 칸 수(강화 단계 수와 재주 칸 수의 합). 맨몸 판과 맨몸 도전 판은 0이다.
+  function growNow() { return LW.meta && LW.meta.snap ? LW.meta.snap.grow | 0 : 0; }
   function buildSummary(g) {
     var run = g.runStat, won = !!g.won;
     // 승리 판의 timeMs 는 정확히 승리 시각(LW.WIN_TIME * 1000)이어야 한다(승리 프레임의 g.time 은 승리 시각을 조금 넘을 수 있다, 리뷰 B6)
@@ -308,7 +318,7 @@
     return {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
-      endedAt: nowSec(), char: runChar || LW.curChar().id
+      endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow()
     };
   }
   A.buildSummary = buildSummary;
@@ -318,27 +328,40 @@
     runSeq++;                       // 이 판의 늦은 표 응답은 pool 로 간다
     if (!A.enabled) return;
     if (LW.params.cheat && !LW.params.devLogin) { A.resultLine = '시험 모드: 순위 제외'; releaseRun(); return; }
-    if (!A.loggedIn) { A.resultLine = '로그인하면 순위에 오를 수 있어요'; reserved = null; fresh = null; return; }
     var s = buildSummary(g);
+    if (!A.loggedIn) {
+      A.resultLine = '로그인하면 순위에 오를 수 있어요'; reserved = null; fresh = null;
+      // 게스트 판은 요약을 남겨 두었다가 로그인 뒤 계정에 올린다(DESIGN-META.md 7.4). 자동 검사 판은 남기지 않는다.
+      if (!(LW.autotest && LW.autotest.active)) {
+        s.guest = true;
+        guestRuns.push(s);
+        while (guestRuns.length > guestCap()) guestRuns.shift();     // 오래된 판부터 버린다
+        LW.storage.saveGuestRuns(guestRuns);
+      }
+      return;
+    }
     var t = fresh || reserved;
     if (fresh && reserved) pool(reserved);       // 새 표가 도착했으면 그것을 쓰고 미리 받은 표는 돌려놓는다
-    if (s.timeMs < 30000) { pool(t); t = null; }   // 30초 미만 판은 서버가 표를 쓰지 않으므로 붙이지 않고 돌려놓는다
+    // 30초 미만 판은 서버가 표를 쓰지 않고, 성장 판은 순위에 오르지 않으므로 표를 붙이지 않고 돌려놓는다
+    if (s.timeMs < 30000 || s.grow > 0) { pool(t); t = null; }
     s.ticket = t ? t.id : null;
     reserved = null; fresh = null;
     queue.push({ uid: A.uid, run: s });
     while (queue.length > LW.QUEUE_MAX) queue.shift();     // 가장 오래된 항목부터 버린다
     LW.storage.saveQueue(queue);
+    viewDirty = true;                                      // 화면의 예상 불씨에 이 판이 더해진다
     A.lastRunId = s.clientRunId;
     A.lastStatus = 'pending';
     A.resultLine = net.up ? '기록 올리는 중' : '오프라인: 연결되면 올라가요';
-    flushQueue();
+    flushAll();
   };
 
   var REASON = {
     old_version: '순위 제외: 이전 버전',
     no_ticket: '순위 제외: 시작 표가 없었어요',
     ticket_expired: '순위 제외: 시작 표가 만료됐어요',
-    too_short: '순위 제외: 30초 미만'
+    too_short: '순위 제외: 30초 미만',
+    grown: '성장 판: 순위 제외'
   };
   function lineOf(res) {
     var st = res.status === 'duplicate' ? res.first : res.status;
@@ -369,6 +392,8 @@
         queue = queue.filter(function (q) { return !(q.uid === uid && done[q.run.clientRunId]); });
         LW.storage.saveQueue(queue);
         if (r.data.records) { acc.records = recordsOf(r.data.records); LW.storage.saveAccount(acc); }
+        if (r.data.meta && A.uid === uid) takeMeta(r.data.meta);      // 서버가 계산한 불씨와 빛이 들어온다
+        viewDirty = true;
         invalidateBoards();
         net.resetBackoff('flush');
         return flushQueue();
@@ -377,7 +402,7 @@
       if (r.netError || r.status >= 500 || r.status === 429) {
         if (r.netError) { net.up = false; A.status = 'offline'; }
         if (A.lastStatus === 'pending') A.resultLine = '오프라인: 연결되면 올라가요';
-        net.schedule('flush', function () { recheck().then(flushQueue); });
+        net.schedule('flush', function () { recheck().then(flushAll); });
         return;
       }
       if (r.status === 403) return;                       // 차단된 계정: 남겨 두고 멈춘다
@@ -386,10 +411,174 @@
       for (k = 0; k < items.length; k++) drop[items[k].run.clientRunId] = true;
       queue = queue.filter(function (q) { return !(q.uid === uid && drop[q.run.clientRunId]); });
       LW.storage.saveQueue(queue);
+      viewDirty = true;
       if (A.lastStatus === 'pending') A.resultLine = '기록이 받아들여지지 않았어요';
     });
   }
   A.flushQueue = flushQueue;
+
+  // ===== 성장 동기화(DESIGN-META.md 7.3, 7.4) =====
+  // 서버가 성장 상태를 갖는다(acc.meta). 화면에 보이는 값(metaView)은 서버 사본에 아직 못 올린 내 판의 예상 불씨와 빛을 더하고,
+  // 아직 못 올린 구매(acc.metaWant)의 비용을 뺀 것이다. 올리는 순서는 항상 판 대기열, 게스트 판, 구매 순서다.
+  function int0(v) { v = Math.floor(Number(v)); return v > 0 && isFinite(v) ? v : 0; }
+  function metaOf(m) {
+    var c = LW.META.clean(m);
+    c.coinsTotal = int0(m.coinsTotal); c.guestLeft = int0(m.guestLeft);
+    return c;
+  }
+  function guestCap() { return LW.META ? LW.META.guestRunCap : 50; }
+  function takeMeta(m) {
+    acc.meta = metaOf(m); viewDirty = true;
+    LW.storage.saveAccount(acc);
+  }
+
+  // 계정 성장을 쓰는 상태인가: 로그인했고, 서버가 meta 를 준 적이 있다. 오프라인이어도 저장된 사본으로 쓴다.
+  A.metaActive = function () { return A.loggedIn && A.uid > 0 && acc.uid === A.uid && !!acc.meta; };
+
+  // 대기열에 남은 내 판의 예상 불씨와 빛(서버와 같은 식). 맨몸 판(grow 0)은 배율 1, 성장 판은 서버 재주에 알뜰한 손(c2)이 있을 때만 배율이 붙는다.
+  function pendingGain() {
+    var M = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0, i, s;
+    for (i = 0; i < queue.length; i++) {
+      if (queue[i].uid !== A.uid) continue;
+      s = queue[i].run;
+      out.coins += M.coinsOf(s, s.grow > 0 && c2 ? M.coinMul.c2 : 1);
+      out.xp += M.luxOf(s);
+    }
+    return out;
+  }
+  // 서버 단계보다 올린 단계의 비용 합
+  function wantCost(wantUp, srvUp) {
+    var M = LW.META, sum = 0, k, lv;
+    for (k = 0; k < M.UP.length; k++)
+      for (lv = srvUp[M.UP[k].id] || 0; lv < (wantUp[M.UP[k].id] || 0); lv++) sum += M.upCost(M.UP[k].id, lv);
+    return sum;
+  }
+  // 화면과 판 시작이 쓰는 성장 상태. 바뀐 것이 없으면 같은 객체를 돌려준다(화면이 객체가 바뀐 때만 문구를 다시 만든다).
+  A.metaView = function () {
+    if (view && !viewDirty) return view;
+    var M = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {}, k;
+    for (k in m.up) up[k] = m.up[k];
+    if (w) for (k in w.up) if (w.up[k] > (up[k] || 0)) up[k] = w.up[k];
+    view = M.clean({
+      coins: Math.max(0, m.coins + g.coins - (w ? wantCost(w.up, m.up) : 0)), xp: m.xp + g.xp,
+      up: up, tree: w ? w.tree : m.tree, treeRev: w ? w.treeRev : m.treeRev
+    });
+    viewDirty = false;
+    return view;
+  };
+  // 구매와 배우기를 적는다(st 는 화면이 만든 새 상태, 재화 값은 무시한다). 오프라인에서도 된다.
+  // 마지막 변경 1.5초 뒤, 또는 성장 화면을 나갈 때 서버에 올린다.
+  A.setMetaWant = function (st) {
+    var c = LW.META.clean(st), old = acc.metaWant;
+    acc.metaWant = { up: c.up, tree: c.tree, treeRev: c.treeRev, guest: !!(old && old.guest) };
+    viewDirty = true;
+    LW.storage.saveAccount(acc);
+    clearTimeout(metaTimer);
+    metaTimer = setTimeout(function () { flushAll(); }, 1500);
+    return A.metaView();
+  };
+  A.onGrowthExit = function () {
+    clearTimeout(metaTimer);
+    if (acc.metaWant) flushAll();
+  };
+
+  // 서버가 일부만 받아들였는가: 요청한 단계보다 낮거나, 요청한 재주 칸이 빠졌다
+  function shortfall(w, m) {
+    var M = LW.META, k, i;
+    for (k = 0; k < M.UP.length; k++) if ((w.up[M.UP[k].id] || 0) > (m.up[M.UP[k].id] || 0)) return true;
+    for (i = 0; i < w.tree.length; i++) if (m.tree.indexOf(w.tree[i]) < 0) return true;
+    return false;
+  }
+
+  // 못 올린 구매를 올린다. 판 대기열과 게스트 판이 다 올라간 뒤에만 올리고(불씨가 먼저 들어와야 산다), 응답은 서버의 최종 상태다.
+  function flushMeta() {
+    var w = acc.metaWant;
+    if (!w || !A.metaActive() || !net.up || metaFlushing || flushing || guestFlushing || A.queueCount() > 0 || guestRuns.length > 0) return Promise.resolve();
+    metaFlushing = true;
+    var uid = A.uid;
+    return net.put('me/meta', { up: w.up, tree: w.tree, treeRev: w.treeRev }, 8000).then(function (r) {
+      metaFlushing = false;
+      if (A.uid !== uid) return;
+      if (r.ok && r.data && r.data.meta) {
+        var m = metaOf(r.data.meta), partial = shortfall(w, m);
+        acc.meta = m;
+        if (acc.metaWant === w) acc.metaWant = null;      // 그 사이 더 바꿨으면 새 요청이 남는다
+        viewDirty = true;
+        net.resetBackoff('meta');
+        if (w.guest && !acc.metaWant) LW.meta.clearGuest();
+        LW.storage.saveAccount(acc);
+        if (partial) say('일부 강화가 되돌려졌어요');
+        else if (w.guest) say('게스트 성장을 계정에 합쳤어요');
+        return;
+      }
+      if (r.status === 401) { toGuest(); say('다시 로그인해 주세요'); return; }
+      if (r.netError || r.status >= 500 || r.status === 429) {
+        if (r.netError) { net.up = false; A.status = 'offline'; }
+        net.schedule('meta', function () { recheck().then(flushAll); });
+        return;
+      }
+      if (r.status === 403) return;                       // 차단된 계정: 남겨 두고 멈춘다
+      if (r.status === 404) { acc.meta = null; viewDirty = true; LW.storage.saveAccount(acc); return; }   // 서버가 성장 기능을 껐다
+      // 그 밖의 4xx 는 다시 보내도 같다: 이 구매 요청을 버리고 서버 상태를 따른다
+      if (acc.metaWant === w) acc.metaWant = null;
+      if (w.guest) LW.meta.clearGuest();
+      viewDirty = true;
+      LW.storage.saveAccount(acc);
+      say('성장 상태를 저장하지 못했어요');
+    });
+  }
+  A.flushMeta = flushMeta;
+
+  // 게스트로 한 판의 요약을 20개씩 올린다. 결과를 받은 판은 어떤 상태든 지운다(서버가 검사하고 지급한다).
+  function flushGuestRuns() {
+    if (guestFlushing || flushing || !A.metaActive() || !net.up || !guestRuns.length) return Promise.resolve();
+    guestFlushing = true;
+    var uid = A.uid, items = guestRuns.slice(0, 20);
+    return net.post('runs', { runs: items }, 10000).then(function (r) {
+      guestFlushing = false;
+      if (A.uid !== uid) return;
+      var k, drop = {};
+      if (r.ok && r.data && r.data.results) {
+        for (k = 0; k < r.data.results.length; k++) drop[r.data.results[k].clientRunId] = true;
+        if (r.data.meta) takeMeta(r.data.meta);
+        net.resetBackoff('guest');
+      } else if (r.status === 401) { toGuest(); say('다시 로그인해 주세요'); return; }
+      else if (r.netError || r.status >= 500 || r.status === 429) {
+        if (r.netError) { net.up = false; A.status = 'offline'; }
+        net.schedule('guest', function () { recheck().then(flushAll); });
+        return;
+      } else if (r.status === 403) return;
+      else for (k = 0; k < items.length; k++) drop[items[k].clientRunId] = true;     // 그 밖의 4xx 는 다시 보내도 같다
+      guestRuns = guestRuns.filter(function (q) { return !drop[q.clientRunId]; });
+      LW.storage.saveGuestRuns(guestRuns);
+      return flushGuestRuns();
+    });
+  }
+
+  // 게스트 판이 다 올라갔으면 게스트의 강화와 재주를 계정 상태와 합쳐 구매 요청으로 적는다(서버가 큰 쪽을 남기고 살 수 있는 만큼만 산다).
+  // 합칠 것이 없으면 게스트 성장만 비운다. 구매 요청이 서버에 받아들여지면 게스트 성장을 비운다(flushMeta).
+  function prepareTransfer() {
+    if (!A.metaActive() || guestRuns.length || guestFlushing || metaFlushing || (acc.metaWant && acc.metaWant.guest)) return;
+    var M = LW.META, g = LW.meta.guestState(), v, up = {}, k, useG;
+    if (!(g.coins > 0 || g.xp > 0 || M.growOf(g) > 0)) return;
+    if (M.growOf(g) === 0) { LW.meta.clearGuest(); say('게스트 성장을 계정에 합쳤어요'); return; }
+    v = A.metaView();
+    for (k in v.up) up[k] = v.up[k];
+    for (k in g.up) if (g.up[k] > (up[k] || 0)) up[k] = g.up[k];
+    useG = g.tree.length > 0 && g.treeRev > v.treeRev;
+    acc.metaWant = { up: up, tree: useG ? g.tree : v.tree, treeRev: useG ? g.treeRev : v.treeRev, guest: true };
+    viewDirty = true;
+    LW.storage.saveAccount(acc);
+  }
+
+  // 올릴 것을 순서대로 올린다: 판 대기열, 게스트 판, 구매
+  function flushAll() {
+    return flushQueue().then(flushGuestRuns).then(function () {
+      prepareTransfer();
+      return flushMeta();
+    });
+  }
+  A.flushAll = flushAll;
 
   // ===== 순위표 =====
   function fmtVal(board, e) {

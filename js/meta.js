@@ -24,16 +24,35 @@
   LW.meta = {
     snap: snap,
 
-    // 지금 쓰는 성장 상태. G3에서 로그인 상태면 계정 사본을 돌려주도록 넓힌다. 지금은 게스트 성장이다.
-    cur: function () {
+    // 계정 성장(서버 사본 + 예상 불씨 - 못 올린 구매)을 쓰는 상태인가. 로그아웃했거나 meta 가 없는 옛 서버면 거짓이다.
+    accountActive: function () {
+      var A = LW.account;
+      return !!(A && A.metaActive && A.metaActive());
+    },
+    // 게스트 성장(이 기기 저장소). 로그인 상태에서도 아직 옮기지 못한 게스트 성장을 읽을 때 쓴다.
+    guestState: function () {
       if (!guest) guest = M.clean(LW.storage.loadMeta());
       return guest;
+    },
+    // 지금 쓰는 성장 상태: 로그인 상태면 계정 사본, 아니면 게스트 성장. 바뀌지 않으면 같은 객체를 돌려준다.
+    cur: function () {
+      return LW.meta.accountActive() ? LW.account.metaView() : LW.meta.guestState();
     },
     // 게스트 성장을 바꾸고 저장한다(정리한 사본을 쓴다)
     setGuest: function (st) {
       guest = M.clean(st);
       LW.storage.saveMeta(guest);
       return guest;
+    },
+    // 구매와 재주 배우기를 적는다. 계정 상태면 못 올린 구매로 적어 서버에 올리고, 아니면 게스트 성장에 쓴다.
+    set: function (st) {
+      return LW.meta.accountActive() ? LW.account.setMetaWant(st) : LW.meta.setGuest(st);
+    },
+    // 게스트 성장과 게스트 판 기록을 비운다(계정에 합친 뒤)
+    clearGuest: function () {
+      guest = M.clean(null);
+      LW.storage.saveMeta(guest);
+      LW.storage.saveGuestRuns([]);
     },
 
     // 판 시작 때 성장을 snap에 복사한다. 판 도중 상태가 바뀌어도 능력치는 변하지 않는다.

@@ -19,7 +19,7 @@
   var DEF_ACC = {
     uid: 0, nickname: '', nicknameSet: false, imported: false, importDone: false,
     records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
-    // meta는 서버 성장 상태의 사본, metaWant는 아직 못 올린 구매 상태(없으면 null). G3에서 쓴다.
+    // meta는 서버 성장 상태의 사본(coins, coinsTotal, xp, up, tree, treeRev, guestLeft), metaWant는 아직 못 올린 구매 상태(up, tree, treeRev, guest. 없으면 null).
     meta: null, metaWant: null
   };
 

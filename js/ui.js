@@ -113,7 +113,7 @@
     if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
     if (s === 'GROWTH') { gr.sel = ''; gr.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
-    if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushQueue(); }
+    if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushAll(); }
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
     if (s === 'ACCOUNT' && LW.account.enabled && LW.account.status !== 'online') LW.account.onOnline();
   };
@@ -1787,7 +1787,7 @@
 
   // ===== 성장(GROWTH) =====
   // 위쪽 머리(제목, 재화 칩, 밝기 줄, 강화와 재주 구획 선택) 아래에 강화 탭 또는 재주 탭이 놓인다. 나가는 길은 아래 탭 바다.
-  // 구매와 배우기는 이 기기의 게스트 성장(LW.meta.setGuest)에 바로 쓴다. 계정 동기화는 G3에서 붙인다.
+  // 구매와 배우기는 LW.meta.set 으로 쓴다(로그인 상태면 못 올린 구매로 적어 서버에 올리고, 아니면 이 기기의 게스트 성장에 쓴다).
   var MT = LW.META, UPK = MT.UP, TREEK = MT.TREE;
   ui.growTab = 'up';                       // 'up' 강화, 'tree' 재주
   var gr = {
@@ -1810,7 +1810,7 @@
     for (i = 0; i < LW.CHARACTERS.length; i++) GC_NAMES.push(LW.CHARACTERS[i].name);
   })();
 
-  // 화면에 보이는 값은 성장 상태가 바뀔 때만 다시 만든다(setGuest가 새 객체를 돌려주므로 객체가 바뀌면 바뀐 것이다)
+  // 화면에 보이는 값은 성장 상태가 바뀔 때만 다시 만든다(LW.meta.set 과 cur 는 바뀐 때만 새 객체를 돌려주므로 객체가 바뀌면 바뀐 것이다)
   var gi = { st: null, runs: -1, coins: '', lvStr: '', luxStr: '', frac: 0, feLeft: 0, feStr: '', dot: false, learned: Object.create(null),
     nLearned: 0, up: [], br: { a: '', b: '', c: '' } };
   for (var gu = 0; gu < UPK.length; gu++) gi.up.push({ lv: 0, cost: 0, costStr: '', eff: '', can: false });
@@ -1860,10 +1860,10 @@
     gi.dot = runs > 0 && any;
   }
 
-  // 구매, 배우기, 되돌리기, 탭과 칸 고르기. 성장 상태는 새 객체로 만들어 setGuest에 넘긴다.
+  // 구매, 배우기, 되돌리기, 탭과 칸 고르기. 성장 상태는 새 객체로 만들어 LW.meta.set 에 넘긴다.
   function setMeta(coins, up, tree, treeRev) {
     var st = LW.meta.cur();
-    LW.meta.setGuest({ coins: coins, xp: st.xp, up: up, tree: tree, treeRev: treeRev });
+    LW.meta.set({ coins: coins, xp: st.xp, up: up, tree: tree, treeRev: treeRev });
     refreshGrow();
   }
   function buyUp(id) {
