@@ -41,6 +41,8 @@
 
   function ppu() { return UI.ppuOverride || (LW.render && LW.render.ppu) || 1; }
   UI.ppu = ppu;
+  // UI 캐시를 새로 만드는 프레임은 한 번뿐인 비용이라 화질 자동 판정(quality.sample)에서 빠지게 표시한다
+  UI.markBuild = function () { if (LW.render) LW.render.building = true; };
 
   // 글꼴 문자열은 굵기, 크기, 글꼴 순서다. 같은 값은 한 번만 만든다.
   var fontMemo = {};
@@ -147,6 +149,7 @@
     if (c) return c;
     if (!KINDS[kind]) return null;
     if (nSurf >= MAX_SURF) { surfCache = {}; nSurf = 0; }
+    UI.markBuild();
     c = surfCache[key] = buildSurface(kind, w, h, r, k);
     nSurf++;
     return c;
@@ -194,7 +197,7 @@
       if (LW.UI_ICONS[id].fill) { cx.fillStyle = color; cx.fill(p); }
       cx.strokeStyle = color;
       cx.stroke(p);
-      iconCache[key] = c; nIcon++;
+      iconCache[key] = c; nIcon++; UI.markBuild();
     }
     ctx.drawImage(c, x - size / 2, y - size / 2, size, size);
   };
@@ -359,14 +362,18 @@
   // ===== 토스트 =====
   // 글자가 바뀔 때만 표면과 글자를 한 장으로 다시 만든다. 화면에는 drawImage 한 번.
   // cx는 가운데 x, y는 위쪽, maxW는 최대 폭, reward가 참이면 글자를 goldSoft로 칠한다.
-  var toastCache = {}, nToast = 0, toastK = 0;
+  // 토스트가 떠 있는 동안 매 프레임 열쇠 문자열을 만들지 않도록 마지막 글자, 보상 여부, 폭, 배율과 그 캐시를 기억한다.
+  var toastCache = {}, nToast = 0, toastK = 0, lastStr = null, lastReward = false, lastMaxW = 0, lastK = 0, lastT = null;
   UI.drawToast = function (ctx, str, cx, y, maxW, alpha, reward) {
     if (!str || alpha <= 0) return;
-    var k = ppu();
+    var k = ppu(), rw = !!reward, t;
+    if (lastT && str === lastStr && rw === lastReward && maxW === lastMaxW && k === lastK) t = lastT;
+    else {
     if (toastK !== k || nToast > 8) { toastCache = {}; nToast = 0; toastK = k; }
     var key = str + '|' + (reward ? 1 : 0) + '|' + maxW;
-    var t = toastCache[key];
+    t = toastCache[key];
     if (!t) {
+      UI.markBuild();
       var tw = UI.measure(str, UI.WT.m, 14), w = Math.min(maxW, Math.ceil(tw) + 32), h = H.toast;
       var c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), g = c.getContext('2d');
       g.drawImage(UI.surface('toast', w, h, 12), 0, 0);
@@ -377,6 +384,8 @@
       g.fillText(str, PAD + w / 2, PAD + h / 2 + 1, w - 20);
       t = toastCache[key] = { c: c, w: w, h: h };
       nToast++;
+    }
+    lastStr = str; lastReward = rw; lastMaxW = maxW; lastK = k; lastT = t;
     }
     if (alpha < 1) ctx.globalAlpha = alpha;
     ctx.drawImage(t.c, cx - t.w / 2 - PAD, y - PAD, t.w + PAD * 2, t.h + PAD * 2);
