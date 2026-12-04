@@ -1,0 +1,58 @@
+# 릴리스를 발행하면 서버에 설치한다. 손으로 다시 배포할 때는 Actions 탭에서 태그를 넣어 실행한다.
+# 서버 쪽 배포 키는 command= 로 묶여 있어 deploy/lanternwake-deploy <태그> 만 실행된다(셸 없음).
+# 필요한 시크릿: DEPLOY_SSH_KEY(배포 전용 개인키), DEPLOY_HOST(서버 주소), DEPLOY_KNOWN_HOSTS(서버 호스트 키 줄)
+name: deploy
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '배포할 릴리스 태그(예: v1.1.0)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'aOvOb/lanternwake'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 태그 확인
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || { echo "태그 형식이 아닙니다: $TAG"; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: 서버에 설치
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            -o ConnectTimeout=20 "ubuntu@$HOST" "$TAG"
+
+      - name: 공개 주소 확인
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS https://game.aovob7.duckdns.org/api/health; then echo; exit 0; fi
+            sleep 5
+          done
+          echo "공개 주소 헬스 체크 실패"; exit 1
+
+      - name: 키 지우기
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

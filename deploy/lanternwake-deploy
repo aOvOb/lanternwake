@@ -1,0 +1,58 @@
+#!/bin/bash
+# GitHub Actions 배포 전용 키가 실행하는 유일한 명령(authorized_keys의 command= 로 고정된다).
+# 키가 보낸 명령 문자열은 릴리스 태그(vX.Y.Z) 하나로만 받는다. 그 태그의 공개 릴리스 묶음을
+# GitHub에서 내려받고, API가 알려 주는 sha256과 맞는지 확인한 뒤 install-game.sh를 실행한다.
+# 그래서 이 키로는 저장소에 이미 올라간 릴리스를 설치하는 일만 할 수 있다.
+#
+# 설치: deploy/setup-actions-deploy.sh 가 /usr/local/sbin/lanternwake-deploy 에 둔다.
+set -euo pipefail
+
+REPO=aOvOb/lanternwake
+ASSET=lanternwake-game-public.tar.gz
+
+# authorized_keys가 SSH_ORIGINAL_COMMAND를 인자 하나로 넘긴다(sudo가 환경 변수를 지우기 때문)
+TAG=${1:-}
+if ! [[ $TAG =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
+  echo "lanternwake-deploy: 릴리스 태그(vX.Y.Z)만 받습니다. 받은 값: '${TAG:0:40}'" >&2
+  exit 2
+fi
+[ "$(id -u)" -eq 0 ] || { echo "lanternwake-deploy: root로 실행해야 합니다(sudo)." >&2; exit 2; }
+
+# 배포가 겹치지 않게 한 번에 하나만
+exec 9>/run/lanternwake-deploy.lock
+flock -n 9 || { echo "lanternwake-deploy: 다른 배포가 진행 중입니다." >&2; exit 3; }
+
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+
+echo "== $TAG 릴리스 정보 확인"
+curl -fsSL -H 'Accept: application/vnd.github+json' \
+  "https://api.github.com/repos/$REPO/releases/tags/$TAG" -o "$d/release.json"
+WANT=$(python3 - "$d/release.json" "$ASSET" <<'PY'
+import json, sys
+rel = json.load(open(sys.argv[1], encoding="utf-8"))
+if rel.get("draft"):
+    sys.exit("초안 릴리스는 배포하지 않습니다")
+for a in rel.get("assets", []):
+    if a.get("name") == sys.argv[2]:
+        dg = a.get("digest") or ""
+        if not dg.startswith("sha256:"):
+            sys.exit("자산에 sha256 값이 없습니다")
+        print(dg[7:])
+        break
+else:
+    sys.exit("릴리스에 " + sys.argv[2] + " 가 없습니다")
+PY
+)
+
+echo "== 묶음 내려받기"
+curl -fsSL -o "$d/g.tgz" "https://github.com/$REPO/releases/download/$TAG/$ASSET"
+echo "$WANT  $d/g.tgz" | sha256sum -c -
+
+mkdir "$d/x"
+tar -xzf "$d/g.tgz" -C "$d/x"
+[ -f "$d/x/install-game.sh" ] || { echo "lanternwake-deploy: 묶음에 install-game.sh가 없습니다." >&2; exit 4; }
+
+echo "== install-game.sh 실행"
+bash "$d/x/install-game.sh"
+echo "== $TAG 배포 끝"
