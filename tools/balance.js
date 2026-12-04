@@ -99,6 +99,7 @@ async function main() {
     return {
       mode: r.mode, seed: r.seed, wallSec: r.wallSec, ok: !!(j && j.ok), errors: j ? j.errors.slice(0, 3) : [r.err || 'JSON 없음'],
       won: b ? b.won : false, deathTime: b ? b.deathTime : null, endTime: b ? b.endTime : null,
+      meta: b ? b.meta : '', grow: b ? b.grow : 0, kpmPeak: b ? b.kpmPeak : 0, coins: b ? b.coins : 0, lux: b ? b.lux : 0,
       level: b ? b.level : 0, kills: b ? b.kills : 0, evolutions: b ? b.evolutions : 0, evoAt: b ? b.evoAt : [],
       dmgPerMin: b ? b.dmgPerMin : [], dmgTotal: b ? b.dmgTotal : 0,
       weapons: j ? j.weapons.map((w) => w.id + ':' + w.level + (w.evolved ? '*' : '')) : [],
@@ -117,16 +118,19 @@ async function main() {
       runs: rs.length, wins: rs.filter((r) => r.won).length,
       winRate: rs.length ? Math.round(rs.filter((r) => r.won).length / rs.length * 100) : 0,
       deathMedianSec: median(deaths), deathMinSec: deaths.length ? Math.min(...deaths) : null,
+      kpmPeakMax: Math.max(0, ...rs.map((r) => r.kpmPeak || 0)),
+      coinsAvg: rs.length ? Math.round(rs.reduce((a, r) => a + (r.coins || 0), 0) / rs.length) : 0,
+      luxAvg: rs.length ? Math.round(rs.reduce((a, r) => a + (r.lux || 0), 0) / rs.length) : 0,
       evolutionsAvg: rs.length ? Math.round(rs.reduce((a, r) => a + r.evolutions, 0) / rs.length * 10) / 10 : 0,
       dmgPerMinSum: sumMin, peakMinute: peak + ':00~' + (peak + 1) + ':00'
     };
   }
 
   const fmt = (t) => t === null ? '-' : Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  console.log('모드\t시드\t결과\t사망\t레벨\t처치\t진화\t진화 시각\t오류');
+  console.log('모드\t시드\t결과\t사망\t레벨\t처치\t진화\t진화 시각\t분당 처치 최대\t불씨\t빛\t오류');
   for (const r of rows) {
     console.log([r.mode, r.seed, r.won ? '완주' : (r.deathTime !== null ? '사망' : '미완'), fmt(r.deathTime), r.level, r.kills, r.evolutions,
-      r.evoAt.map(fmt).join(','), r.ok ? '' : r.errors.join(' | ')].join('\t'));
+      r.evoAt.map(fmt).join(','), r.kpmPeak, r.coins, r.lux, r.ok ? '' : r.errors.join(' | ')].join('\t'));
   }
   console.log(JSON.stringify(summary));
   const out = opt.out || path.join(os.tmpdir(), 'lw-balance.json');

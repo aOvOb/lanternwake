@@ -9,6 +9,7 @@
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
 //           &bot=naive(선택 캐릭터의 시작 무기만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
 //           &noskill=1(특수 스킬 끄기), &skillside=left(스킬 버튼 왼쪽), &skillauto=1(스킬 자동 사용 설정 켜기), &skillforce=1(스킬이 준비되면 조건 없이 바로 사용, 검사용), &shake=0(화면 흔들림 끄기), &reducefx=1(강한 효과 줄이기 켜기). 스킬은 봇이면 LW.skill.shouldAuto() 조건에서 자동으로 쓴다.
+//           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0).
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
   var N = LW.params.autotest;
@@ -261,6 +262,8 @@
       var s = botCardScore(lu.cands[i]);
       if (s > bs) { bs = s; best = i; }
     }
+    // 다시 뽑기(재주): 가장 좋은 카드 점수가 60 미만(보유 무기 레벨업도 새 무기도 없음)이면 쓴다. naive 봇은 쓰지 않는다.
+    if (!NAIVE && bs < 60 && lu.rerollsLeft > 0 && lu.reroll()) return;
     if (best >= 0) { lu.choose(best); return; }
     // 거절: 카드를 고르지 않고 레벨업 창만 닫는다(choose의 끝부분과 같은 경로)
     g.pending--;
@@ -299,7 +302,7 @@
   function endNote(g) {
     return { time: r2(g.time), kills: g.kills, died: !g.won, level: g.level, enemies: LW.enemies.n, projectiles: LW.projectiles.n,
       areas: LW.areas.n, gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n,
-      skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT) };
+      skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT), surviveUsed: LW.player.surviveUsed, rerollsUsed: LW.levelup.rerollsUsed };
   }
   function noteRoundStart(g) {
     at.roundStarts.push({
@@ -307,7 +310,8 @@
       gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n, dmgNums: LW.dmgNums.n,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: g.time, level: g.level, kills: g.kills, pending: g.pending,
       skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: g.weapons.length, passives: g.passives.length, evolved: g.weapons.some(function (w) { return w.evolved; }),
-      candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: g.won, toast: g.toastT, mapItems: g.mapStats.candleSpawned
+      candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: g.won, toast: g.toastT, mapItems: g.mapStats.candleSpawned,
+      grow: LW.meta.snap.grow, surviveUsed: LW.player.surviveUsed, rerollsLeft: LW.levelup.rerollsLeft, rerollsUsed: LW.levelup.rerollsUsed, skillCdMax: LW.skill.def ? LW.skill.def.cd : 0
     });
     roundT = 0;
   }
@@ -681,6 +685,14 @@
         dmgPerMin: Array.prototype.map.call(botDmg, function (v) { return Math.round(v); }),
         dmgTotal: Math.round(Array.prototype.reduce.call(botDmg, function (a, v) { return a + v; }, 0))
       };
+      // 성장 주입 결과(DESIGN-META.md 9.1): 프리셋 이름, 적용된 성장 칸 수, 분당 처치 최댓값, 판 끝 불씨와 빛, 제출용 요약(grow 포함)
+      var kp = g.runStat ? g.runStat.kpm : [], kpk = 0, sm = null;
+      for (q = 0; q < kp.length; q++) if (kp[q] > kpk) kpk = kp[q];
+      try { sm = LW.account.buildSummary(g); sm.grow = LW.meta.snap.grow; } catch (e3) { push('summary: ' + str(e3)); }
+      res.bot.meta = LW.params.meta || '0'; res.bot.grow = LW.meta.snap.grow; res.bot.kpmPeak = kpk;
+      res.bot.coins = sm ? LW.META.coinsOf(sm, LW.meta.coinMul()) : 0; res.bot.lux = sm ? LW.META.luxOf(sm) : 0;
+      res.bot.rerollsUsed = LW.levelup.rerollsUsed; res.bot.surviveUsed = LW.player.surviveUsed;
+      res.bot.summary = sm;
     }
     if (LW.params.acct) {
       var Ac = LW.account;
