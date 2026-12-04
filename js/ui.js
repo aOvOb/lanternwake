@@ -1810,11 +1810,42 @@
     up[id] = lv + 1;
     setMeta(st.coins - cost, up, st.tree, st.treeRev);
   }
+  // 0 배울 수 있음, 1 이미 배움, 2 앞 칸이 없음, 3 깃털이 없음, 4 잠긴 등불지기, 5 고른 칸 없음
+  function learnWhy(t) {
+    if (!t) return 5;
+    if (gi.learned[t.id]) return 1;
+    if (t.char && !LW.charUnlocked(t.char)) return 4;
+    if (t.prev !== '' && !gi.learned[t.prev]) return 2;
+    if (gi.feLeft <= 0) return 3;
+    return 0;
+  }
+  var LEARN_LABEL = ['배우기 (깃털 1)', '배웠어요', '앞 칸 먼저', '깃털이 없어요', '잠긴 등불지기', '칸을 골라요'];
+  var LEARN_NOTE = ['', '이미 배운 칸이에요', '앞 칸을 먼저 배워야 해요', '남은 깃털이 없어요', '', ''];
   function growAct(id) {
     var st = LW.meta.cur(), t, tree;
     refreshGrow();
     if (id === 'g_up' || id === 'g_tree') { ui.growTab = id === 'g_up' ? 'up' : 'tree'; confirmTree = false; return; }
     if (id.indexOf('up_') === 0) { buyUp(id.slice(3)); return; }
+    if (id.indexOf('tn_') === 0) { gr.sel = id.slice(3); confirmTree = false; return; }
+    if (id.indexOf('gc') === 0) {
+      gr.ch = id.charCodeAt(2) - 48; confirmTree = false;
+      t = MT.TREE_BY_ID[gr.sel];
+      if (t && t.char) gr.sel = '';
+      return;
+    }
+    if (id === 'tree_learn') {
+      t = MT.TREE_BY_ID[gr.sel];
+      if (learnWhy(t) !== 0) return;
+      tree = st.tree.slice(); tree.push(t.id);
+      setMeta(st.coins, st.up, tree, Date.now());
+      return;
+    }
+    if (id === 'tree_reset') {
+      if (st.tree.length === 0) return;
+      if (!confirmTree) { confirmTree = true; return; }
+      confirmTree = false;
+      setMeta(st.coins, st.up, [], Date.now());
+    }
   }
   // 자동 검사용: 탭, 고른 칸, 캐릭터 가지를 정해 화면을 찍을 수 있게 한다
   ui.growSnap = function (tab, sel, ch) { ui.growTab = tab; gr.sel = sel || ''; gr.ch = ch || 0; confirmTree = false; };
@@ -1828,15 +1859,10 @@
     gr.w = v.portrait ? Math.min(mn.w - 40, 520) : mn.w - 40;
     gr.x = mn.cx - gr.w / 2;
     gr.chipX = gr.x + gr.w - 96;
-    if (v.portrait) {
-      gr.titleY = mn.top + 36; gr.statY = mn.top + 62; gr.statW = gr.w;
-      gr.segX = gr.x; gr.segW = gr.w; gr.segY = mn.top + 108;
-      ct = gr.segY + 36 + 12;
-    } else {
-      gr.titleY = mn.top + 30; gr.statY = mn.top + 56; gr.statW = Math.min(gr.w, 460);
-      gr.segW = 200; gr.segX = mn.cx - 100; gr.segY = gr.titleY - 18;
-      ct = gr.statY + 40 + 8;
-    }
+    // 제목 줄: 왼쪽 제목, 가운데 강화와 재주 구획 선택, 오른쪽 재화 칩. 그 아래에 밝기 줄.
+    gr.titleY = mn.top + (v.portrait ? 36 : 30); gr.statY = mn.top + (v.portrait ? 62 : 56); gr.statW = v.portrait ? gr.w : Math.min(gr.w, 460);
+    gr.segW = 200; gr.segX = mn.cx - 100; gr.segY = gr.titleY - 18;
+    ct = gr.statY + 40 + 8;
     gr.chipY = gr.titleY - 18;
     gr.top = ct;
     half = Math.floor((gr.segW - 4) / 2);
@@ -1856,6 +1882,56 @@
       addBtn('pure', gr.x, gr.pureY, gr.w, Math.max(MIN, pureH), '', 3);
       return;
     }
+    // 재주 탭
+    var gridTop = ct + 20, P, charTop, n2, ci, c = LW.CHARACTERS[gr.ch] || LW.CHARACTERS[0], cs, ts, cwSeg, rx, rw;
+    if (v.portrait) {
+      gr.colPitch = Math.min(140, gr.w / 3); gr.cx = mn.cx;
+      P = Math.max(48, Math.min(72, Math.floor((mn.bottom - gridTop - (8 + 44 + 4 + 60 + 4 + 140 + 8)) / 6)));
+      gr.ns = Math.max(44, Math.min(56, P - 8));
+      charTop = gridTop + 6 * P + 8;
+      gr.cSegX = gr.x; gr.cSegW = gr.w; gr.cSegY = charTop + 4;
+      gr.cny = charTop + 44 + 4 + 30;
+      gr.dx = gr.x; gr.dw = gr.w; gr.dy = charTop + 44 + 4 + 60 + 4; gr.dh = Math.max(112, Math.min(150, mn.bottom - 8 - gr.dy));
+      gr.lblX = gr.x + 50; gr.lblY = gr.cny;
+      for (i = 0; i < 3; i++) gr.cnx[i] = gr.x + 128 + i * 76;
+      gr.cns = 56;
+    } else {
+      gr.colPitch = 104; gr.cx = gr.x + 156;
+      P = Math.max(48, Math.min(64, Math.floor((mn.bottom - 8 - gridTop) / 6)));
+      gr.ns = Math.max(44, Math.min(56, P - 6));
+      rx = gr.x + 312 + 24; rw = gr.x + gr.w - rx;
+      gr.cSegX = rx; gr.cSegW = Math.min(rw, 380); gr.cSegY = ct + 4;
+      gr.cny = ct + 44 + 8 + 30;
+      gr.dx = rx; gr.dw = rw; gr.dy = ct + 44 + 8 + 60 + 8; gr.dh = Math.max(120, mn.bottom - 8 - gr.dy);
+      gr.lblX = rx + 50; gr.lblY = gr.cny;
+      for (i = 0; i < 3; i++) gr.cnx[i] = rx + 128 + i * 76;
+      gr.cns = 52;
+    }
+    gr.P = P; gr.gridTop = gridTop; gr.labelY = ct + 10;
+    ts = Math.max(MIN, gr.ns);
+    // 공통 18칸: 열은 갈래, 줄은 칸 번호
+    for (i = 0; i < TREEK.length; i++) {
+      t = TREEK[i];
+      if (t.char) continue;
+      gr.nx[t.id] = gr.cx + (BR_COL[t.br] - 1) * gr.colPitch;
+      gr.ny[t.id] = gridTop + P * (t.id.charCodeAt(1) - 49) + P / 2;
+      addBtn(TN_BTN[t.id], gr.nx[t.id] - ts / 2, gr.ny[t.id] - ts / 2, ts, ts, '', 4);
+    }
+    // 캐릭터 가지 탭 4개
+    n2 = LW.CHARACTERS.length; cwSeg = Math.floor((gr.cSegW - 4) / n2);
+    for (i = 0; i < n2; i++) addBtn(GC_BTN[i], gr.cSegX + 2 + i * cwSeg, gr.cSegY + 18 - h44 / 2, cwSeg, h44, '', 12);
+    // 캐릭터 가지 칸 3개
+    ci = 0; cs = Math.max(MIN, gr.cns);
+    for (i = 0; i < TREEK.length; i++) {
+      t = TREEK[i];
+      if (t.char !== c.id) continue;
+      gr.nx[t.id] = gr.cnx[ci++]; gr.ny[t.id] = gr.cny;
+      addBtn(TN_BTN[t.id], gr.nx[t.id] - cs / 2, gr.cny - cs / 2, cs, cs, '', 4);
+    }
+    // 설명 칸의 버튼 둘(그림은 높이 44, 터치 영역은 44 CSS px 이상)
+    gr.bth = h44; gr.bty = gr.dy + gr.dh - 10 - h44;
+    addBtn('tree_learn', gr.dx + 16, gr.bty, 176, h44, '', 3);
+    addBtn('tree_reset', gr.dx + gr.dw - 16 - 150, gr.bty, 150, h44, '', 3);
   }
 
   // 재화 칩: 불씨 아이콘과 숫자. 폭 96, 높이 36.
@@ -1906,6 +1982,75 @@
     UIK.drawSwitch(ctx, gr.x + gr.w - 20 - 46, gr.pureY + 14, !!LW.settings.pure, false);
   }
 
+  // 칸 하나: 배운 칸은 금색, 배울 수 있는 칸은 진홍 테두리, 잠긴 칸은 어둡게. 고른 칸은 흰 고리.
+  function drawNode(ctx, t, label, lock) {
+    var x = gr.nx[t.id], y = gr.ny[t.id], ns = t.char ? gr.cns : gr.ns, on = gi.learned[t.id] === true;
+    var open = !on && !lock && (t.prev === '' || gi.learned[t.prev] === true);
+    if (!on && !open) ctx.globalAlpha = UIK.A.locked;
+    ctx.beginPath(); ctx.arc(x, y, ns / 2, 0, TAU);
+    ctx.fillStyle = on ? K_NODE_ON : UC.elev2; ctx.fill();
+    ctx.lineWidth = on || open ? 2 : 1;
+    ctx.strokeStyle = on ? UC.gold : (open ? UC.accent : UC.lineStrong);
+    ctx.stroke();
+    text(ctx, label, x, y + 1, 17, on ? UC.gold : UC.text, 'center', '600');
+    ctx.globalAlpha = 1;
+    if (gr.sel === t.id) UIK.drawFocus(ctx, x - ns / 2, y - ns / 2, ns, ns, ns / 2);
+  }
+  // 이음선은 두 칸의 가장자리 사이에만 긋는다(반투명한 칸 뒤로 비치지 않게)
+  function link(ctx, a, b) {
+    var ax = gr.nx[a.id], ay = gr.ny[a.id], dx = gr.nx[b.id] - ax, dy = gr.ny[b.id] - ay, d = Math.sqrt(dx * dx + dy * dy);
+    var r = (a.char ? gr.cns : gr.ns) / 2 + 1;
+    if (d <= r * 2) return;
+    ctx.strokeStyle = gi.learned[a.id] === true && gi.learned[b.id] === true ? K_LINK_ON : UC.lineStrong;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(ax + dx / d * r, ay + dy / d * r); ctx.lineTo(ax + dx - dx / d * r, ay + dy - dy / d * r); ctx.stroke();
+  }
+
+  function drawGrowTree(ctx) {
+    var i, t, c = LW.CHARACTERS[gr.ch] || LW.CHARACTERS[0], cok = LW.charUnlocked(c.id), nc = 0;
+    text(ctx, gi.br.a, gr.cx - gr.colPitch, gr.labelY, 13, UC.muted, 'center', '600');
+    text(ctx, gi.br.b, gr.cx, gr.labelY, 13, UC.muted, 'center', '600');
+    text(ctx, gi.br.c, gr.cx + gr.colPitch, gr.labelY, 13, UC.muted, 'center', '600');
+    // 이음선을 먼저 그린 뒤 칸을 그린다
+    for (i = 0; i < TREEK.length; i++) {
+      t = TREEK[i];
+      if (!t.char && t.prev !== '') link(ctx, MT.TREE_BY_ID[t.prev], t);
+    }
+    for (i = 0; i < TREEK.length; i++) { t = TREEK[i]; if (!t.char) drawNode(ctx, t, String(t.id.charCodeAt(1) - 48), false); }
+    // 캐릭터 가지
+    UIK.drawSegmented(ctx, gr.cSegX, gr.cSegY, gr.cSegW, GC_NAMES, gr.ch, false);
+    curFont = '';
+    for (i = 0; i < TREEK.length; i++) {
+      t = TREEK[i];
+      if (t.char !== c.id) continue;
+      if (t.prev !== '') link(ctx, MT.TREE_BY_ID[t.prev], t);
+      drawNode(ctx, t, String(++nc), !cok);
+    }
+    if (!cok) ctx.globalAlpha = UIK.A.locked;
+    UIK.itemIcon(ctx, 'skill_' + c.id, 'skill', gr.lblX, gr.lblY - 9, 30);
+    text(ctx, c.skill.name, gr.lblX, gr.lblY + 20, 12, UC.muted, 'center', 'normal', 88);
+    ctx.globalAlpha = 1;
+    drawGrowDesc(ctx, c);
+  }
+
+  // 설명 칸: 이름, 효과(줄바꿈), 상태, 배우기와 모두 되돌리기
+  function drawGrowDesc(ctx, c) {
+    var t = MT.TREE_BY_ID[gr.sel], x = gr.dx, y = gr.dy, w = gr.dw, why = learnWhy(t), lines, k, ly, by = gr.bty + (gr.bth - 44) / 2;
+    UIK.drawSurface(ctx, 'surface', x, y, w, gr.dh, UIK.R.md, false, false);
+    ly = y + 48;
+    if (!t) text(ctx, '칸을 눌러 효과를 확인해요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32);
+    else {
+      text(ctx, t.name, x + 16, y + 24, 17, UC.text, 'left', '600', w - 32);
+      lines = wrap('tr_' + t.id, t.desc, 13, w - 32);
+      for (k = 0; k < lines.length && ly < by - 22; k++, ly += 18) text(ctx, lines[k], x + 16, ly, 13, UC.muted, 'left', 'normal');
+      if (why === 4) text(ctx, '해금 조건: ' + c.cond, x + 16, ly + 2, 12, UC.bone, 'left', '600', w - 32);
+      else if (LEARN_NOTE[why]) text(ctx, LEARN_NOTE[why], x + 16, ly + 2, 12, UC.faint, 'left', 'normal', w - 32);
+    }
+    UIK.button(ctx, why === 0 ? 'primary' : 'glass', x + 16, by, 176, 44, LEARN_LABEL[why], { pressed: nPress > 0 && isPressed('tree_learn'), disabled: why !== 0 });
+    UIK.button(ctx, confirmTree ? 'dangerOn' : 'ghost', x + w - 16 - 150, by, 150, 44, confirmTree ? '한 번 더' : '모두 되돌리기',
+      { pressed: nPress > 0 && isPressed('tree_reset'), disabled: gi.nLearned === 0, danger: confirmTree });
+    curFont = '';
+  }
 
   function drawGrowth(ctx, g) {
     drawMenuBg(ctx);
@@ -1916,6 +2061,7 @@
     UIK.drawSegmented(ctx, gr.segX, gr.segY, gr.segW, GR_TABS, ui.growTab === 'up' ? 0 : 1, false);
     curFont = '';
     if (ui.growTab === 'up') drawGrowUp(ctx);
+    else drawGrowTree(ctx);
 
     drawTabBar(ctx, g);
   }

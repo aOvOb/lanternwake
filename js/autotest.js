@@ -522,7 +522,6 @@
         if (!titleAt) titleAt = now;
         if (now - titleAt < 700) return;
         sceneAt = 0;
-        LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : 'up', QS.get('growsel') || '', +QS.get('growch') || 0);
         LW.ui.act('growth');
         return;
       }
@@ -530,7 +529,7 @@
       at.setup(g);
       noteRoundStart(g);
     } else if (g.state === 'GROWTH') {
-      if (!sceneAt) sceneAt = now;
+      if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : 'up', QS.get('growsel') || '', +QS.get('growch') || 0); }
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
         if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
         sceneAt = 0;
