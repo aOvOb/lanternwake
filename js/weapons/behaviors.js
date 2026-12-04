@@ -448,8 +448,8 @@
     if (e.elite) rn.elites++;
     if (e.boss) rn.bosses++;
     LW.spawnGem(e.x, e.y, e.xp);
-    // 기름: 일반 적 0.3%, 엘리트는 상자와 함께 50%
-    if (e.elite) { LW.dropChest(e.x, e.y, false); if (LW.rand() < 0.5) LW.dropOil(e.x + 16, e.y, true); }
+    // 기름: 일반 적 0.3%, 엘리트는 상자와 함께 50%(재주 "넉넉한 상자"는 65%)
+    if (e.elite) { LW.dropChest(e.x, e.y, false); if (LW.rand() < LW.meta.snap.eliteOil) LW.dropOil(e.x + 16, e.y, true); }
     else if (!e.boss && LW.rand() < 0.003) LW.dropOil(e.x, e.y, false);
     if (e.boss) {
       LW.dropChest(e.x, e.y, true); g.bossKilled = (g.bossKilled || 0) + 1;

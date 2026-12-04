@@ -11,8 +11,8 @@
   });
   var K = LW.PK = { CHEST: 0, BOSS_CHEST: 1, CANDLE: 2, OIL: 3, BELL: 4, LIGHT: 5 };
   var starT = -1, starN = 0;       // 이번 스텝에 낸 보석 반짝임 수(스텝마다 새로 센다)
-  var CANDLE_EVERY = 40, CANDLE_MAX = 3, ITEM_LIFE = 30, CANDLE_HIT_R = 10, CANDLE_FAR = 1000;
-  var candleT = CANDLE_EVERY;
+  var CANDLE_MAX = 3, ITEM_LIFE = 30, CANDLE_HIT_R = 10, CANDLE_FAR = 1000;
+  var candleT = 40;           // 촛대 간격은 판 시작 때 LW.meta.snap.candleEvery로 정한다(기본 40초)
 
   // 상자를 떨어뜨린다. 풀이 가득 차면 바로 받는다.
   LW.dropChest = function (x, y, boss) {
@@ -26,7 +26,7 @@
   LW.dropOil = function (x, y, force) {
     if (!force && pk.n >= pk.size - 4) return;
     var it = pk.spawn();
-    if (!it) { if (force) LW.player.heal(30); return; }
+    if (!it) { if (force) LW.player.heal(LW.meta.snap.oilHeal); return; }
     it.kind = K.OIL; it.x = x; it.y = y; it.life = ITEM_LIFE;
   };
 
@@ -112,7 +112,7 @@
     var g = LW.game, ms = g.mapStats;
     switch (it.kind) {
       case K.OIL:
-        LW.player.heal(30); ms.oil++; g.toast('등잔 기름  HP +30');
+        LW.player.heal(LW.meta.snap.oilHeal); ms.oil++; g.toast('등잔 기름  HP +' + LW.meta.snap.oilHeal);
         LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
         LW.effects.ring(LW.player.x, LW.player.y, 8, 58, 0.5, LW.FX.SOFT);
         break;
@@ -172,12 +172,12 @@
   };
 
   gems.reset = function () { gems.clear(); seq = 0; };
-  pk.reset = function () { pk.clear(); pk.nCandle = 0; candleT = CANDLE_EVERY; };
+  pk.reset = function () { pk.clear(); pk.nCandle = 0; candleT = LW.meta.snap.candleEvery; };
   pk.update = function (dt) {
     gems.update(dt);
     var P = LW.player, items = pk.items;
     candleT -= dt;
-    if (candleT <= 0) { candleT += CANDLE_EVERY; LW.spawnCandle(false); }
+    if (candleT <= 0) { candleT += LW.meta.snap.candleEvery; LW.spawnCandle(false); }
     for (var i = pk.n - 1; i >= 0; i--) {
       var it = items[i];
       var dx = P.x - it.x, dy = P.y - it.y, d2 = dx * dx + dy * dy;
