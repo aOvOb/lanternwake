@@ -1453,7 +1453,7 @@ def rebuild_meta(app, user_id=None):
     """runs에서 불씨와 빛을 다시 계산한다(DESIGN-META.md 7.5). runs.coins, runs.lux, meta.coins_total, meta.xp,
     meta.guest_runs를 채우고 coins = coins_total - 산 강화의 비용 합(0 미만이면 0)으로 맞춘다.
     강화, 재주, treeRev, updated_at은 건드리지 않는다. 같은 DB에 여러 번 돌려도 결과가 같다.
-    배율은 지금 가진 재주로, 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다."""
+    배율은 지금 가진 재주로(맨몸 판 grow = 0은 배율 1), 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다."""
     m = app.bounds.meta
     if m is None:
         raise ValueError("bounds.json에 meta 영역이 없어 성장 기능이 꺼져 있음")
@@ -1472,7 +1472,7 @@ def rebuild_meta(app, user_id=None):
             total = lux_total = guests = 0
             rows = c.execute(
                 "SELECT id, ver, time_ms, kills, elites, bosses, won, full_dawn, status, reason, submitted_at,"
-                " coins, lux FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
+                " grow, coins, lux FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
             for row in rows:
                 coins = lux = 0
                 guest = row["reason"] == "guest"
@@ -1480,7 +1480,7 @@ def rebuild_meta(app, user_id=None):
                 ver = parse_version(row["ver"])
                 if row["status"] != "rejected" and row["reason"] != "guest_limit" \
                         and ver is not None and ver >= m.min_version:
-                    coins, lux = m.coins_of(row, pct), m.lux_of(row)
+                    coins, lux = m.coins_of(row, pct if row["grow"] else 100), m.lux_of(row)
                     if not guest:
                         t = row["submitted_at"]
                         window = [(ts, cn) for ts, cn in window if ts > t - 86400]
@@ -1603,7 +1603,8 @@ def pay_run(c, m, user_id, run_id, r, now):
     """판 하나의 불씨와 빛을 계산해 runs와 meta에 적는다. (불씨, 빛)을 돌려준다.
     불씨는 최근 24시간의 지급 합이 dailyCoinCap을 넘으면 넘는 만큼 깎는다. 게스트 판(reason=guest)은 합에서 뺀다."""
     st = read_meta(c, m, user_id, now)
-    coins = m.coins_of(r, m.coin_pct(st["tree"]))
+    # 맨몸 도전 판(grow == 0)은 재주가 꺼진 판이라 배율 1(100)이다. 클라(js/meta.js coinMul)와 같다.
+    coins = m.coins_of(r, m.coin_pct(st["tree"]) if r["grow"] else 100)
     lux = m.lux_of(r)
     if r["guest"] is not True:
         got = c.execute("SELECT COALESCE(SUM(coins),0) FROM runs WHERE user_id=? AND submitted_at>?"

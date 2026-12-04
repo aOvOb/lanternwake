@@ -54,7 +54,7 @@ timeSec = floor(timeMs / 1000)
      + min(100, floor(kills / 40))         // 40마리마다 1, 최대 100
      + 8 x elites + 25 x bosses            // 처치한 엘리트와 보스
      + (won ? 60 : 0) + (fullDawn ? 40 : 0)
-재주 "알뜰한 손"이 있으면 x 1.1 뒤 floor
+재주 "알뜰한 손"이 있고 성장을 켠 판(grow > 0)이면 x 1.1 뒤 floor (맨몸 도전 판 grow = 0은 배율 1)
 빛 = floor(timeSec / 3) + (won ? 50 : 0) + (fullDawn ? 30 : 0)
 ```
 
@@ -338,7 +338,7 @@ API 변경(새 경로는 하나):
 `process_run`(1294행) 변경:
 - 검사 순서에서 `too_short` 다음, 표 확인 앞에 `grow > 0`이면 `unranked`(`grown`)를 넣는다. 성장 판은 표를 쓰지 않는다. 클라이언트도 성장 판에서는 `onRunStart`의 표 요청을 건너뛰고 예약한 표를 풀로 돌려놓는다. 판마다 표 요청 하나가 준다.
 - `rejected`가 아니고 `ver >= meta.minVersion`(1.1.0)이면 불씨와 빛을 계산해 `runs.coins`, `runs.lux`에 적고 `meta` 행에 더한다. 15분 판 시절(1.0.x)의 판에는 주지 않는다.
-- "알뜰한 손" 배율은 제출 시점의 서버 재주 상태로 정한다.
+- "알뜰한 손" 배율은 제출 시점의 서버 재주 상태로 정한다. 맨몸 도전 판(`grow == 0`)은 재주가 꺼진 판이라 배율 1이다(클라이언트 `coinMul`과 같다).
 - `duplicate`는 지금처럼 일찍 돌아가므로 두 번 주지 않는다.
 - 하루 지급 상한: 최근 24시간의 `SUM(runs.coins)`이 10,000을 넘으면 넘는 만큼 깎는다. `runs_user(user_id, submitted_at)` 인덱스를 타는 질의 하나다. 완주 20판 분량이라 정상 플레이는 닿지 않는다. 표 없는 판은 `elapsed` 검사를 안 거치므로 손으로 만든 요약을 막는 최소 장치다.
 

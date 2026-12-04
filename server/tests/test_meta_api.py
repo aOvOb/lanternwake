@@ -332,9 +332,17 @@ class PayoutTest(MetaBase):
         self.set_meta(xp=100)
         r = self.put({"tree": ["c1", "c2"], "treeRev": 10})
         self.assertEqual(r.json["meta"]["tree"], ["c1", "c2"])
-        res = self.submit(make_run(**R3))[0]
+        res = self.submit(make_run(**R3, grow=2))[0]
         self.assertEqual(res["coins"], 33)                        # 30 x 1.1 = 33
         self.assertEqual(res["lux"], 60)
+
+    def test_bare_run_ignores_lucky_hand_multiplier(self):
+        """맨몸 도전 판(grow == 0)은 알뜰한 손이 있어도 배율 1이다(클라 js/meta.js coinMul과 같다)."""
+        self.set_meta(xp=100)
+        self.put({"tree": ["c1", "c2"], "treeRev": 10})
+        for bare in (make_run(**R3), make_run(**R3, grow=0)):
+            self.assertEqual(self.submit(bare)[0]["coins"], 30)
+        self.assertEqual(self.submit(make_run(**R3, grow=1))[0]["coins"], 33)
 
     def test_daily_cap_clips_and_resets_after_24_hours(self):
         self.srv.close()
@@ -648,7 +656,7 @@ class RebuildMetaTest(MetaBase):
         self.srv = TestServer(bounds_path=self.bounds_file(dailyCoinCap=100))
         self.p = Player(self.srv, "rebuilder")
         self.c = self.p.c
-        self.submit(*[make_run(**R3) for _ in range(5)])
+        self.submit(*[make_run(**R3, grow=2) for _ in range(5)])
         live = self.state()
         game_api.rebuild_meta(self.srv.app)
         self.assertEqual(self.state(), live)
@@ -658,6 +666,14 @@ class RebuildMetaTest(MetaBase):
         game_api.rebuild_meta(self.srv.app)                 # 배율 110%: 33, 33, 33, 1, 0 (상한 100)
         self.assertEqual(self.db("SELECT coins FROM runs ORDER BY id"), [(33,), (33,), (33,), (1,), (0,)])
         self.assertEqual(self.meta()["coinsTotal"], 100)
+
+    def test_rebuild_bare_runs_use_multiplier_one(self):
+        self.set_meta(xp=100)
+        self.put({"tree": ["c1", "c2"], "treeRev": 1})
+        self.submit(make_run(**R3), make_run(**R3, grow=2))
+        game_api.rebuild_meta(self.srv.app)                 # set_meta로 넣은 xp는 판에서 다시 계산되므로 판만 비교한다
+        self.assertEqual(self.db("SELECT coins FROM runs ORDER BY id"), [(30,), (33,)])
+        self.assertEqual(self.meta()["coinsTotal"], 63)
 
     def test_rebuild_single_user_leaves_others_alone(self):
         other = Player(self.srv, "other")

@@ -193,7 +193,7 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 - 성장 요소(DESIGN-META.md)를 위해 판 요약에 선택 항목 둘을 더한다. 둘 다 `check_run`에는 쓰지 않는다.
   - `grow`: 그 판에 적용된 강화 단계 수와 재주 칸 수의 합(0~70 정수, 없으면 0). 0이 아니면 `unranked`(`grown`)이고 표를 쓰지 않는다. 0~70 정수가 아니면 `rejected`(`range`)다.
   - `guest`: `true`이면 게스트로 한 판을 로그인 뒤 올리는 것이다. `unranked`(`guest`)로 저장하고 표와 `records`를 쓰지 않는다. 불씨와 빛은 준다. 계정당 평생 `meta.guestRunCap`(50)판까지 받고, 넘는 판은 `unranked`(`guest_limit`)로 저장만 하고 주지 않는다.
-- 불씨와 빛(`coins`, `lux`)은 서버가 판 요약으로 계산한다(식은 DESIGN-META.md 1.2, 3장, 값은 `bounds.json`의 `meta`). 최근 24시간의 `runs.coins` 합이 `dailyCoinCap`(10000)을 넘으면 넘는 만큼 깎는다(게스트 판은 합에서 뺀다). "알뜰한 손" 배율은 제출 시점의 서버 재주 상태로 정한다. `rejected`, `duplicate`, `guest_limit`과 `ver < meta.minVersion` 판에는 주지 않는다.
+- 불씨와 빛(`coins`, `lux`)은 서버가 판 요약으로 계산한다(식은 DESIGN-META.md 1.2, 3장, 값은 `bounds.json`의 `meta`). 최근 24시간의 `runs.coins` 합이 `dailyCoinCap`(10000)을 넘으면 넘는 만큼 깎는다(게스트 판은 합에서 뺀다). "알뜰한 손" 배율은 제출 시점의 서버 재주 상태로 정하고, 맨몸 도전 판(`grow == 0`)은 배율 1이다. `rejected`, `duplicate`, `guest_limit`과 `ver < meta.minVersion` 판에는 주지 않는다.
 - 같은 `clientRunId`를 다시 보내도 결과가 같다(멱등). 대기열이 같은 판을 두 번 올려도 안전하다.
 
 ---
@@ -469,7 +469,7 @@ CREATE TABLE meta (
   - `suspects`: 6.2의 의심 기록
   - `hide <runId>`, `unhide <runId>`, `ban <userId>`, `unban <userId>`, `rename <userId> <닉네임>`
   - `rebuild-best`: `ranked`이고 숨기지 않았고 `minRankedVersion` 이상인 판으로 `best`를 다시 만든다
-  - `rebuild-meta [userId]`: `runs`에서 불씨와 빛을 다시 계산해 `runs.coins`, `runs.lux`, `meta.coins_total`, `meta.xp`, `meta.guest_runs`를 채우고 `meta.coins = coins_total - 산 강화의 비용 합`(0 미만이면 0)으로 맞춘다. 강화, 재주, `tree_rev`는 건드리지 않는다. 여러 번 돌려도 결과가 같다. 배율은 지금 가진 재주로, 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다. `bounds.json`에 `meta`가 없으면 오류로 끝난다
+  - `rebuild-meta [userId]`: `runs`에서 불씨와 빛을 다시 계산해 `runs.coins`, `runs.lux`, `meta.coins_total`, `meta.xp`, `meta.guest_runs`를 채우고 `meta.coins = coins_total - 산 강화의 비용 합`(0 미만이면 0)으로 맞춘다. 강화, 재주, `tree_rev`는 건드리지 않는다. 여러 번 돌려도 결과가 같다. 배율은 지금 가진 재주로(맨몸 판 `grow == 0`은 배율 1), 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다. `bounds.json`에 `meta`가 없으면 오류로 끝난다
 - 테스트(`server/test_game_api.py`, `python -m unittest`):
   - RS256 검증: `server/fixtures/`의 시험용 키(JWK)와 서명된 토큰. 고정 파일은 `openssl`로 한 번 만들어 커밋한다(만드는 명령을 테스트 파일 머리 주석에 적음). 정상 토큰 통과, 서명 1비트 변경, `alg=none`, `alg=HS256`, `aud` 다름, `iss` 다름, 만료, `nonce` 다름이 모두 거부되어야 한다
   - 판 검사: 정상 판, 각 검사 실패, 중복 `clientRunId`, 표 재사용, 표 없음
