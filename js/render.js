@@ -852,14 +852,7 @@
     var ds = fxSprite('disc', p.turn > 0 ? 1 : 0);       // turn이 있으면 칼날 폭풍
     if (ds) {
       var c0 = Math.cos(rot), s0 = Math.sin(rot), dk = r * 1.15 / 14.7, tc, ts;
-      // 속도 잔상: 진행 반대쪽에 옅게 같은 그림을 겹친다(화질 단계가 겹 수를 정한다). 각도 rot - 0.35i는 덧셈 정리로 구한다.
-      for (i = LW.quality.trail; i >= 1; i--) {
-        ctx.globalAlpha = 0.34 / i;
-        tc = c0 * TRAIL_C[i] + s0 * TRAIL_S[i]; ts = s0 * TRAIL_C[i] - c0 * TRAIL_S[i];
-        projPlace(ctx, p.x - p.vx * 0.022 * i, p.y - p.vy * 0.022 * i, tc, ts);
-        drawFx(ctx, ds, 0, 0, dk);
-      }
-      ctx.globalAlpha = 1;
+      // 같은 그림을 겹쳐 찍는 잔상은 쓰지 않는다(폰에서 이상한 잔상처럼 보였다). 빛 줄기는 drawBlooms가 그린다
       projPlace(ctx, p.x, p.y, c0, s0);
       drawFx(ctx, ds, 0, 0, dk);              // 그림의 가시 끝 반경 14.7을 기존 가시 끝 1.15r에 맞춘다
       return;
@@ -892,13 +885,7 @@
       var wp = LW.game.weapons[p.slot], ev = wp && wp.evolved ? 1 : 0, es = fxSprite('ember', ev);
       if (es) {
         var ea = Math.atan2(p.dy, p.dx), ek = p.r / (ev ? 6 : 4.6), ec = Math.cos(ea), esn = Math.sin(ea);
-        // 속도 잔상: 진행 반대쪽에 같은 그림을 옅게 한두 겹(방향이 같아 cos, sin을 다시 구하지 않는다)
-        for (var tj = LW.quality.trail; tj >= 1; tj--) {
-          ctx.globalAlpha = 0.4 / tj;
-          projPlace(ctx, p.x - p.dx * 7 * tj, p.y - p.dy * 7 * tj, ec, esn);
-          drawFx(ctx, es, 0, 0, ek * (1 - 0.12 * tj));
-        }
-        ctx.globalAlpha = 1;
+        // 같은 그림을 겹쳐 찍는 잔상은 쓰지 않는다. 빛 줄기는 drawBlooms가 그린다
         projPlace(ctx, p.x, p.y, ec, esn);
         drawFx(ctx, es, 0, 0, ek);      // 날개 반폭을 판정 반경 p.r에 맞춘다
         continue;
@@ -1265,10 +1252,14 @@
           ctx.globalAlpha = 0.5;
           fxArea += 52 * 52;
           ctx.drawImage(R.glow, w.px[k] - 26, w.py[k] - 26, 52, 52);
-          // 궤도 각을 거슬러 잔상(w.ang에서 계산): 같은 등롱 그림을 가산으로 옅게
-          for (j = 1; j <= tn; j++) {
-            var oa = w.ang + k * TAU / cnt - 0.17 * j;
-            drawArt(ctx, 'lantern', 1, P.x + Math.cos(oa) * rr, P.y + Math.sin(oa) * rr, 13, 15, 0, 0.5 / j);
+          // 궤도를 따라 뒤로 이어지는 옅은 빛 호. 같은 그림을 겹쳐 찍지 않는다(폰에서 이상한 잔상처럼 보였다)
+          if (tn > 0) {
+            var oa = w.ang + k * TAU / cnt, span = 0.22 * (tn + 1);
+            ctx.globalAlpha = 0.22; ctx.strokeStyle = '#ffcf6a'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.arc(P.x, P.y, rr, oa - span, oa - 0.12); ctx.stroke();
+            ctx.globalAlpha = 0.35; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.arc(P.x, P.y, rr, oa - span * 0.6, oa - 0.12); ctx.stroke();
+            fxArea += rr * span * 7;
           }
         }
         // 꺼지지 않는 등불: 궤도 반경을 따라 옅은 빛 띠 한 장
