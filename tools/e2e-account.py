@@ -72,7 +72,7 @@ def seed(port, n):
             print("시드 실패:", i, d)
 
 
-def main():
+def parse():
     ap = argparse.ArgumentParser()
     ap.add_argument("out", nargs="?", default=os.path.join(tempfile.gettempdir(), "lw-e2e-snaps"))
     ap.add_argument("--port", type=int, default=8090)
@@ -81,11 +81,16 @@ def main():
     ap.add_argument("--seed", type=int, default=0, help="먼저 가짜 플레이어 N명의 판을 서버에 올려 순위표를 채운다(약 35초 더 걸림)")
     ap.add_argument("--offline", action="store_true", help="계정 서버 없이 띄운다(오프라인 표시와 게임 정상 동작 검사)")
     ap.add_argument("--query", default="", help="주소 매개변수를 더한다(예: &debug=1)")
-    a = ap.parse_args()
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
-    os.makedirs(a.out, exist_ok=True)
+    ap.add_argument("--only", choices=["both", "bare", "grown"], default="both",
+                    help="맨몸 판(순위 반영), 성장 판(&meta=mid, 순위 제외) 시나리오 중 무엇을 돌릴지. 기본은 둘 다(차례로, Chrome 1개씩)")
+    return ap.parse_args()
+
+
+def scenario(a, grown):
+    """판 하나를 끝까지 돌리고 검사한다. grown이 참이면 성장 프리셋(&meta=mid)으로 돌려 grown 판이 순위에서 빠지는지 본다."""
+    query = a.query + ("&meta=mid" if grown else "")
+    out = os.path.join(a.out, "grown") if grown else a.out
+    os.makedirs(out, exist_ok=True)
     work = tempfile.mkdtemp(prefix="lw-e2e-")
     data, sink, profile = (os.path.join(work, n) for n in ("data", "sink", "profile"))
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "devserver.py"), "--port", str(a.port),
@@ -105,10 +110,10 @@ def main():
         if a.seed:
             seed(a.port, a.seed)
         url = ("http://localhost:%d/index.html?autotest=%d&rt=1&acct=1&sink=1&devlogin=e2e&god=1&dieat=%d&flow=acct&guestrec=1&nosw=1%s"
-               % (a.port, a.seconds + 30, a.seconds, a.query))
+               % (a.port, a.seconds + 30, a.seconds, query))
         if a.offline:
             url = ("http://localhost:%d/index.html?autotest=%d&rt=1&acct=1&sink=1&devlogin=e2e&god=1&dieat=%d&flow=acct&nosw=1%s"
-                   % (a.port, a.seconds + 30, a.seconds, a.query))
+                   % (a.port, a.seconds + 30, a.seconds, query))
         chrome = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--user-data-dir=" + profile, "--window-size=" + a.window,
                                    "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
                                    "--disable-backgrounding-occluded-windows", "--no-first-run", "--" + MARK, url],
@@ -124,7 +129,7 @@ def main():
         d = json.load(open(res, encoding="utf-8"))
         for name in sorted(os.listdir(sink)):
             if name.endswith(".b64"):
-                png = os.path.join(a.out, name[:-4] + ".png")
+                png = os.path.join(out, name[:-4] + ".png")
                 with open(png, "wb") as f:
                     f.write(base64.b64decode(open(os.path.join(sink, name)).read()))
                 print("snap:", png)
@@ -156,9 +161,16 @@ def main():
                           " WHERE u.nickname = 'AutoOwl'").fetchone()
         st = con.execute("SELECT s.json FROM settings s JOIN users u ON u.id = s.user_id WHERE u.nickname = 'AutoOwl'").fetchone()
         best = con.execute("SELECT b.board, b.v1 FROM best b JOIN users u ON u.id = b.user_id WHERE u.nickname = 'AutoOwl' ORDER BY b.board").fetchall()
+        mrow = con.execute("SELECT m.coins, m.coins_total, m.xp FROM meta m JOIN users u ON u.id = m.user_id WHERE u.nickname = 'AutoOwl'").fetchone()
         con.close()
+        # 결과 화면 시점(서버가 판을 받은 뒤)의 화면 불씨: 자동 검사의 flow 기록 "coins=N"
+        screen = None
+        for x in acc.get("flow", []):
+            mm = re.search(r"coins=(\d+)", x)
+            if x.startswith("result:") and mm:
+                screen = int(mm.group(1))
         # 제출한 판의 캐릭터가 순위표 응답에도 나오는지 본다(주소에 char=가 있으면 그 값, 없으면 oren)
-        want_char = (re.search(r"[&?]char=([a-z0-9_-]+)", a.query) or [None, "oren"])[1]
+        want_char = (re.search(r"[&?]char=([a-z0-9_-]+)", query) or [None, "oren"])[1]
         board_chars = []
         for board in ("time", "kills"):
             try:
@@ -174,18 +186,25 @@ def main():
         print("서버 runs(이 사용자):", runs, "전체", total)
         print("서버 users(이 사용자):", users)
         print("서버 records:", rec, "settings:", st and st[0], "best:", best)
+        print("서버 meta(coins, coins_total, xp):", mrow, "화면 불씨:", screen)
         checks = [
             ("자동 검사 오류 없음", d.get("ok")),
             ("서버가 확인됨", acc.get("status") == "online" and acc.get("netUp") is True),
-            ("판이 제출되어 ranked", len(runs) == 1 and runs[0][0] == "ranked"),
+            ("성장 판이 grown 으로 순위 제외" if grown else "맨몸 판이 제출되어 ranked",
+             len(runs) == 1 and ((runs[0][0], runs[0][1]) == ("unranked", "grown") if grown else runs[0][0] == "ranked")),
             ("제출한 판의 char가 DB에 저장(%s)" % want_char, len(runs) == 1 and runs[0][5] == want_char),
-            ("순위표 두 보드의 항목에 char가 나옴", board_chars == [[want_char], [want_char]]),
-            ("결과 줄에 순위 반영", any("순위 반영" in x for x in acc.get("flow", []))),
+            ("성장 판은 순위표에 안 오름" if grown else "순위표 두 보드의 항목에 char가 나옴",
+             board_chars == [[], []] if grown else board_chars == [[want_char], [want_char]]),
+            ("결과 줄에 성장 판: 순위 제외" if grown else "결과 줄에 순위 반영",
+             any(("성장 판: 순위 제외" if grown else "순위 반영") in x for x in acc.get("flow", []))),
+            ("DB의 meta.coins가 화면 불씨와 같고 0보다 큼(화면 %s)" % screen, mrow is not None and screen is not None and mrow[0] == screen and screen > 0),
+            ("DB의 meta.xp가 0보다 큼(빛 지급)", mrow is not None and mrow[2] > 0),
             ("닉네임이 서버에 저장", users == [("AutoOwl", 1)]),
             ("게스트 기록이 한 번 합쳐짐(최고 120초, 횟수 3+1)", rec is not None and rec[0] == 120000 and rec[3] == 4),
-            ("게스트 기록은 순위표에 안 들어감(순위표 값은 이번 판)", best == [("kills", d.get("kills")), ("time", 40017)] or (len(best) == 2 and dict(best).get("time") == runs[0][2])),
+            ("성장 판은 best 에 안 들어감" if grown else "게스트 기록은 순위표에 안 들어감(순위표 값은 이번 판)",
+             best == [] if grown else (best == [("kills", d.get("kills")), ("time", 40017)] or (len(best) == 2 and dict(best).get("time") == runs[0][2]))),
             ("소리 꺼짐 설정이 서버에 올라감", st is not None and json.loads(st[0]).get("sound") is False),
-            ("순위표 두 보드에 기록", acc.get("boards", {}).get("time", {}).get("rows", 0) >= 1 and acc.get("boards", {}).get("kills", {}).get("rows", 0) >= 1),
+            ("순위표 두 보드에 기록(성장 판은 비어도 됨)", grown or (acc.get("boards", {}).get("time", {}).get("rows", 0) >= 1 and acc.get("boards", {}).get("kills", {}).get("rows", 0) >= 1)),
             ("마지막은 로그아웃된 게스트", acc.get("loggedIn") is False),
             ("제출 뒤 대기열이 비었음", any("queue=0" in x for x in acc.get("flow", []))),
         ]
@@ -204,6 +223,20 @@ def main():
         time.sleep(1)
         shutil.rmtree(work, ignore_errors=True)
     return 0 if ok else 1
+
+
+def main():
+    a = parse()
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    if a.offline:
+        return scenario(a, False)
+    code = 0
+    for grown in ([False, True] if a.only == "both" else [a.only == "grown"]):
+        print("== 시나리오: %s" % ("성장 판(&meta=mid)" if grown else "맨몸 판"), flush=True)
+        code |= scenario(a, grown)
+    return code
 
 
 if __name__ == "__main__":

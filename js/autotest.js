@@ -441,7 +441,7 @@
     switch (flow.step) {
       case 0:
         if ((A.lastStatus !== 'pending' || age > 10000) && age >= 800) {
-          flow.log.push('result: ' + A.resultLine + ' queue=' + A.queueCount());
+          flow.log.push('result: ' + A.resultLine + ' queue=' + A.queueCount() + ' coins=' + LW.meta.cur().coins + ' grow=' + LW.meta.snap.grow);
           takeSnap('result'); next();
         }
         break;
