@@ -142,8 +142,8 @@
     var mg = g.metaGain, M = LW.META;
     mg.coins = 0; mg.lux = 0; mg.lvBefore = mg.lvAfter = 1;
     if (LW.params.cheat || LW.autotest.active) return;
-    var st = LW.meta.cur(), rn = g.runStat;
-    var s = { timeMs: won ? LW.WIN_TIME * 1000 : Math.max(1, Math.round(g.time * 1000)), kills: g.kills, elites: rn.elites, bosses: rn.bosses, won: won, fullDawn: g.full };
+    var st = LW.meta.cur();
+    var s = LW.account.buildSummary(g);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
     mg.coins = M.coinsOf(s, LW.meta.coinMul()); mg.lux = M.luxOf(s);
     mg.lvBefore = M.levelOf(st.xp);
     LW.meta.setGuest({ coins: st.coins + mg.coins, xp: st.xp + mg.lux, up: st.up, tree: st.tree, treeRev: st.treeRev });
