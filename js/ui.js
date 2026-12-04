@@ -1224,6 +1224,7 @@
   function layoutSettings(MIN) {
     var v = LW.view, s = LW.safe, avail = v.w - s.l - s.r, top = s.t + 48, i, it, c, n, j, cw, bs = Math.max(MIN, 44);
     var compact = v.h < 620, rowH = compact ? 44 : 52, secH = compact ? 28 : 36, rh = Math.max(MIN, rowH);
+    rowH = rh;      // 폭 360px 기기(scale 0.8)에서도 터치 영역이 이웃 행을 넘지 않게 행 높이를 최소 터치 높이 이상으로 둔다
     var colW, colX = [0, 0], colY = [top, top];
     addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
     if (v.portrait) { colW = Math.min(avail, 520); colX[0] = s.l + (avail - colW) / 2; }
@@ -1521,6 +1522,7 @@
   function layoutAccount(MIN) {
     var v = LW.view, s = LW.safe, A = LW.account, avail = v.w - s.l - s.r, top = s.t + 48;
     var low = v.h < 620, rowH = low ? 44 : 52, rh = Math.max(MIN, rowH), bs = Math.max(MIN, 44), hy, hEnd, hcx, y, x, w, gh = Math.max(MIN, 50);
+    rowH = rh;      // 행 높이를 최소 터치 높이 이상으로 둬 이웃 행과 터치 영역이 겹치지 않게 한다
     var cs = low ? 48 : 64, gap = low ? 16 : 20;      // 낮은 화면은 머리 원을 줄이고 간격을 좁힌다
     ac.rowH = rowH; ac.cs = cs;
     addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
@@ -1923,7 +1925,7 @@
     if (ui.growTab === 'up') {
       var pureH = 56, per = v.portrait ? 8 : 4, avail = mn.bottom - 8 - ct - pureH - 8;
       gr.cols = v.portrait ? 1 : 2;
-      gr.rowH = Math.max(52, Math.min(64, Math.floor(avail / per)));
+      gr.rowH = Math.max(52, h44, Math.min(64, Math.floor(avail / per)));      // 강화 줄 터치 영역(h44)이 이웃 줄과 겹치지 않게 한다
       gr.colW = gr.cols === 1 ? gr.w : (gr.w - 24) / 2;
       for (i = 0; i < 8; i++) {
         j = (i / per) | 0;
@@ -1967,7 +1969,7 @@
       if (t.char) continue;
       gr.nx[t.id] = gr.cx + (BR_COL[t.br] - 1) * gr.colPitch;
       gr.ny[t.id] = gridTop + P * (t.id.charCodeAt(1) - 49) + P / 2;
-      addBtn(TN_BTN[t.id], gr.nx[t.id] - ts / 2, gr.ny[t.id] - ts / 2, ts, ts, '', 4);
+      addBtn(TN_BTN[t.id], gr.nx[t.id] - ts / 2, gr.ny[t.id] - Math.min(ts, P) / 2, ts, Math.min(ts, P), '', 4);      // 세로는 줄 간격 안으로 자른다
     }
     // 캐릭터 가지 탭 4개
     n2 = LW.CHARACTERS.length; cwSeg = Math.floor((gr.cSegW - 4) / n2);
