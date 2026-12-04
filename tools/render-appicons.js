@@ -34,75 +34,63 @@ function renderPage(icons) {
     document.body.append(data);
   }
 
-  const images = icons.map(([name, size, maskable]) => {
-    const image = canvas(size);
-    drawAppIcon(image.getContext('2d'), size, { maskable });
-    output(name, image);
-    return image;
-  });
+  for (const [name, size, maskable] of icons) {
+    const icon = canvas(size);
+    drawAppIcon(icon.getContext('2d'), size, { maskable });
+    output(name, icon);
+  }
 
   const gap = 20;
-  const width = images.reduce((sum, image) => sum + image.width + gap, gap);
-  const sheet = canvas(width, 870);
+  const width = icons.reduce((sum, [, size]) => sum + size + gap, gap);
+  const sheet = canvas(width, 1312);
   const ctx = sheet.getContext('2d');
   ctx.fillStyle = '#223036';
   ctx.fillRect(0, 0, width, sheet.height);
-  ctx.font = '16px sans-serif';
-  ctx.fillStyle = '#fff6d0';
-  ctx.fillText('Lanternwake / PNGs at actual size', gap, 28);
+
+  function preview(x, y, size, options, crop) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    if (crop === 'circle') ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    else if (crop === 'rounded') ctx.roundRect(0, 0, size, size, size * 0.22);
+    else ctx.rect(0, 0, size, size);
+    ctx.clip();
+    drawAppIcon(ctx, size, options);
+    ctx.restore();
+  }
 
   let x = gap;
-  for (const [index, image] of images.entries()) {
-    ctx.fillText(index === 0 ? '32 px' : icons[index][0], x, 57);
-    ctx.drawImage(image, x, 580 - image.height);
-    x += image.width + gap;
+  for (const [, size, maskable] of icons) {
+    preview(x, 580 - size, size, { maskable });
+    x += size + gap;
   }
 
   const panels = [
-    ['Circle / light', '#f3efe6', true],
-    ['Rounded square / light', '#f3efe6', false],
-    ['Circle / dark', '#0b1418', true],
-    ['Rounded square / dark', '#0b1418', false]
+    ['#f3efe6', 'circle'],
+    ['#f3efe6', 'rounded'],
+    ['#0b1418', 'circle'],
+    ['#0b1418', 'rounded']
   ];
   const panelWidth = (width - gap * 5) / panels.length;
-  for (const [index, [label, color, circle]] of panels.entries()) {
+  for (const [index, [color, crop]] of panels.entries()) {
     const left = gap + index * (panelWidth + gap);
     ctx.fillStyle = color;
     ctx.fillRect(left, 600, panelWidth, 140);
-    const ink = index < 2 ? '#141019' : '#fff6d0';
-    ctx.fillStyle = ink;
-    ctx.fillText(label, left + 14, 625);
-    for (const [column, image] of [images[3], images[4]].entries()) {
-      const previewX = left + 14 + column * (panelWidth / 2);
-      const y = 638;
-      const size = 72;
-      ctx.save();
-      ctx.beginPath();
-      if (circle) ctx.arc(previewX + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
-      else ctx.roundRect(previewX, y, size, size, 16);
-      ctx.clip();
-      ctx.drawImage(image, previewX, y, size, size);
-      ctx.restore();
-      ctx.fillText(column ? 'Maskable' : 'Regular', previewX, 730);
+    for (const [column, maskable] of [false, true].entries()) {
+      preview(left + 14 + column * (panelWidth / 2), 632, 72, { maskable }, crop);
     }
   }
-  ctx.fillStyle = '#1c1c1e';
-  ctx.fillRect(gap, 760, width - gap * 2, 90);
-  const preview = canvas(60);
-  drawAppIcon(preview.getContext('2d'), 60);
-  const left = gap + 14;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(left, 775, 60, 60, 13);
-  ctx.clip();
-  ctx.drawImage(preview, left, 775);
-  ctx.restore();
-  ctx.beginPath();
-  ctx.roundRect(left + 74, 775, 60, 60, 13);
-  ctx.fillStyle = '#9e1f27';
-  ctx.fill();
-  ctx.fillStyle = '#fff6d0';
-  ctx.fillText('Home screen / 60 px', left + 154, 811);
+
+  for (const [column, bg] of ['crimson', 'night'].entries()) {
+    const left = gap + column * (width / 2);
+    for (const [size, offset] of [[512, 0], [180, 532]]) {
+      preview(left + offset, 780, size, { bg });
+    }
+    ctx.fillStyle = '#1c1c1e';
+    ctx.fillRect(left + 532, 980, 180, 114);
+    preview(left + 544, 991, 60, { bg }, 'rounded');
+    preview(left + 626, 1005, 32, { bg }, 'rounded');
+  }
   output('appicon-sheet', sheet);
 }
 
@@ -180,7 +168,7 @@ async function main() {
     ));
     const icons = ICONS.map(([name, size]) => [name, readPng(outputs, name, size)]);
     const sheetWidth = ICONS.reduce((sum, [, size]) => sum + size + 20, 20);
-    const sheet = readPng(outputs, 'appicon-sheet', sheetWidth, 870);
+    const sheet = readPng(outputs, 'appicon-sheet', sheetWidth, 1312);
     await fs.promises.mkdir(path.dirname(SHEET), { recursive: true });
     await fs.promises.writeFile(SHEET, sheet);
     for (const [name, png] of icons) {

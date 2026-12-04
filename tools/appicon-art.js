@@ -1,309 +1,265 @@
-// Shared by the browser preview and the PNG renderer.
+﻿// 판화의 선과 점은 고정된 씨앗에서 만든다.
 function drawAppIcon(ctx, size, opts = {}) {
-  const ink = '#0c0809';
-  const silhouette = '#161012';
+  const ink = '#100b0b';
   const bone = '#ead7bf';
   const midBone = '#c9b49c';
   const darkBone = '#9f8f84';
-  const amber = '#ff9a3c';
-  const ember = '#e0622a';
-  const gold = '#ffd34d';
-  const core = '#fff6d0';
-  const iron = '#34363e';
-  const ironEdge = '#7d8088';
   const small = size <= 48;
   const medium = size <= 256;
-  const inset = opts.maskable ? 0.74 : 1;
-  const tau = 2 * Math.PI;
-  const eyes = [29, 64];
-  let seed = 20261204;
+  const inset = opts.maskable ? 0.77 : 1;
+  const turn = Math.PI * 2;
+  const lanternScale = 0.704;
+  const eyeX = 67;
+  const eyeY = 43;
+  const headScale = 1.075;
+  let seed = 20261205;
 
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
 
-  function fill(color) {
+  function oval(x, y, rx, ry, color, angle = 0) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, angle, 0, turn);
     ctx.fillStyle = color;
     ctx.fill();
   }
 
-  function stroke(color, width) {
+  function shape(path, color) {
+    ctx.fillStyle = color;
+    ctx.fill(path);
+  }
+
+  function hatch(count, draw) {
+    for (let i = 0; i < count; i++) {
+      const keep = !medium || i % 5 === 0 || i % 5 === 3;
+      draw(i, keep);
+    }
+  }
+
+  function cut(x, y, cx, cy, ex, ey, color, width, keep = true, localScale = 1) {
+    if (!keep) return;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(cx, cy, ex, ey);
     ctx.strokeStyle = color;
-    ctx.lineWidth = width;
+    ctx.lineWidth = medium ? Math.max(70 / (size * inset * localScale), width * 1.6) : width;
     ctx.stroke();
   }
 
-  function oval(x, y, rx, ry, color) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, tau);
-    fill(color);
-  }
+  const outline = new Path2D('M -15 57 C -13 35 -9 14 15 5 C 34 -4 57 0 72 10 C 84 18 88 29 86 41 C 87 48 93 53 89 63 Q 88 66 85 67 Q 86 61 81 60 C 79 67 76 72 70 75 C 78 83 87 101 98 118 L -15 118 Z');
+  const disk = new Path2D('M 84 47 C 88 32 84 18 71 13 C 57 7 42 13 34 25 C 23 42 32 57 48 66 C 61 73 73 73 80 61 Q 84 56 84 47 Z');
 
-  function shape(color, points) {
-    ctx.beginPath();
-    ctx.moveTo(...points[0]);
-    for (const point of points.slice(1)) ctx.lineTo(...point);
-    ctx.closePath();
-    fill(color);
-  }
-
-  function head() {
-    ctx.beginPath();
-    ctx.moveTo(12, 10);
-    ctx.bezierCurveTo(23, 13, 29, 17, 34, 23);
-    ctx.bezierCurveTo(41, 20, 51, 20, 59, 23);
-    ctx.bezierCurveTo(65, 17, 72, 13, 81, 10);
-    ctx.bezierCurveTo(79, 20, 79, 26, 83, 34);
-    ctx.bezierCurveTo(95, 55, 75, 67, 57, 68);
-    ctx.quadraticCurveTo(46.5, 72, 36, 68);
-    ctx.bezierCurveTo(18, 67, -2, 55, 10, 34);
-    ctx.bezierCurveTo(14, 26, 14, 20, 12, 10);
-    ctx.closePath();
-  }
-
-  function flame(x, y, width, height, color) {
-    ctx.beginPath();
-    ctx.moveTo(x + width * 0.13, y - height * 0.59);
-    ctx.bezierCurveTo(x + width * 0.12, y - height * 0.16,
-      x + width * 0.59, y - height * 0.13, x + width * 0.48, y + height * 0.19);
-    ctx.bezierCurveTo(x + width * 0.40, y + height * 0.51,
-      x - width * 0.47, y + height * 0.51, x - width * 0.49, y + height * 0.15);
-    ctx.bezierCurveTo(x - width * 0.52, y - height * 0.10,
-      x - width * 0.13, y - height * 0.26, x + width * 0.13, y - height * 0.59);
-    ctx.closePath();
-    fill(color);
-  }
-
-  function lightAt(x, y) {
-    return Math.max(0, 1 - Math.hypot(x - 74, y - 76) / 90);
-  }
-
-  function cut(x, y, controlX, controlY, endX, endY, weight = 1) {
-    const light = lightAt(x, y);
-    const width = 0.18 + 0.27 * light * weight;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(controlX, controlY, endX, endY);
-    stroke(light > 0.63 ? bone : light > 0.34 ? midBone : darkBone,
-      medium ? Math.max(70 / (size * inset), width * 1.6) : width);
-  }
-
-  function drawBreast() {
-    ctx.beginPath();
-    ctx.moveTo(22, 48);
-    ctx.bezierCurveTo(7, 66, 14, 89, 29, 94);
-    ctx.bezierCurveTo(41, 99, 61, 98, 72, 89);
-    ctx.bezierCurveTo(83, 79, 76, 59, 66, 51);
-    ctx.closePath();
-    fill(silhouette);
+  function plumage() {
+    shape(outline, '#221818');
     ctx.save();
-    ctx.clip();
+    ctx.clip(outline);
 
-    // Paint from the bottom up so each feather overlaps the row beneath it.
-    for (let row = 4; row >= 0; row--) {
-      for (let column = 0; column < 7; column++) {
-        const x = 15 + column * 9.5 + (row % 2) * 4.75;
-        const y = 55 + row * 7.25 + Math.pow((x - 46.5) / 19, 2) + random() * 1.5;
-        const tip = x + (x - 46.5) * 0.12 + (random() - 0.5) * 1.8;
-        ctx.beginPath();
-        ctx.moveTo(x - 4.9, y);
-        ctx.bezierCurveTo(x - 5.8, y + 6, tip - 3.2, y + 11, tip, y + 14);
-        ctx.bezierCurveTo(tip + 3.8, y + 12, x + 6.3, y + 5, x + 4.9, y);
-        ctx.closePath();
-        fill(silhouette);
-        cut(x - 4.9, y + 2, x - 5.1, y + 9, tip, y + 14);
-        if (!medium) cut(x + 4.9, y + 3, x + 5.4, y + 10, tip, y + 14);
-        cut(x, y + 2.5, x, y + 9, tip, y + 13.5);
-        const pairs = medium ? 1 : lightAt(x, y) > 0.65 ? 5 : 4;
-        for (let i = 0; i < pairs; i++) {
-          const t = (i + 1) / (pairs + 1);
-          const startX = x + (tip - x) * t;
-          const startY = y + 3 + t * 9;
-          const spread = 4.4 - 2.5 * t;
-          for (const side of [-1, 1]) {
-            cut(startX, startY, startX + side * spread * 0.82, startY - 1.05,
-              startX + side * spread, startY - 3.3 - random() * 0.65, 0.82);
-          }
-        }
-        oval(tip - 0.2, y + 11.7, 0.95, 1.2, ink);
-        if (row === 2 && x > 57 && x < 71) {
-          oval(tip, y + 13, 0.55, 0.55, amber + '50');
-        }
+    // 아래쪽 깃부터 그려 윗줄이 뿌리를 덮게 한다.
+    for (let row = 0; row < 15; row++) {
+      for (let col = 0; col < 12; col++) {
+        const x = -23 + col * 10 + (row % 2) * 5 + random() * 3;
+        const y = 99 - row * 7.7 + 0.0036 * (x - 37) ** 2 + random() * 2;
+        const w = 5.5 + random() * 3.5;
+        const h = 14 + random() * 9;
+        const angle = y < 47 ? 0.79 - x * 0.012 : 0.30 - x * 0.014;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        const feather = new Path2D();
+        feather.moveTo(-w, 0);
+        feather.bezierCurveTo(-w, h * 0.58, -w * 0.41, h * 0.87, 0, h);
+        feather.bezierCurveTo(w * 0.62, h * 0.87, w, h * 0.45, w, 0);
+        feather.closePath();
+        const shade = ctx.createLinearGradient(-w, 0, w, h * 0.66);
+        shade.addColorStop(0, '#120c0c');
+        shade.addColorStop(0.48, '#2b1e1d');
+        shade.addColorStop(0.77, '#675044');
+        shade.addColorStop(1, '#9c806b');
+        shape(feather, shade);
+        ctx.clip(feather);
+        hatch(70, (i, keep) => {
+          const t = i / 69;
+          const side = i % 2 ? -1 : 1;
+          const spread = (0.4 + random() * 0.68) * w;
+          const sy = t * h;
+          const ey = sy - h * (0.11 + random() * 0.48);
+          const color = random() > (side > 0 ? 0.40 : 0.68) ? midBone : darkBone;
+          cut(side * spread * 0.07, sy, side * spread * 0.68, sy - h * 0.06,
+            side * spread, ey, color, 0.07 + random() * 0.18, keep);
+        });
+        oval((random() - 0.5) * w, h * (0.52 + random() * 0.22),
+          w * (0.12 + random() * 0.11), h * 0.078, '#1b1313', 0.23);
+        ctx.restore();
       }
     }
     ctx.restore();
   }
 
-  function drawCrown() {
-    head();
-    fill(silhouette);
+  function face() {
+    const shade = ctx.createRadialGradient(eyeX, eyeY, 2, 59, 40, 35);
+    shade.addColorStop(0, '#221819');
+    shade.addColorStop(0.52, '#5b493f');
+    shade.addColorStop(0.84, '#8b7463');
+    shade.addColorStop(1, '#4d3934');
     ctx.save();
-    ctx.clip();
-    for (const side of [-1, 1]) {
-      const count = medium ? 9 : side < 0 ? 19 : 24;
-      for (let i = 0; i < count; i++) {
-        const t = (i + random() * 0.7) / count;
-        const x = 46.5 + side * (17 + 16 * t);
-        const y = 24 - 12 * t + random() * 4.6;
-        const length = 3.3 + random() * 6.4;
-        cut(x - side * length * 0.7, y + length,
-          x - side * length * 0.46, y + length * 0.26, x, y);
-      }
+    ctx.clip(disk);
+    // ?? ?? ??? ??? ?? ??? ??.
+    for (let x = 28; x < 49; x += 0.5) {
+      ctx.globalAlpha = Math.min(1, ((x - 28) / 20) ** 1.3);
+      ctx.fillStyle = shade;
+      ctx.fillRect(x, 8, 0.5, 66);
     }
-    const rows = medium ? 5 : 8;
-    const columns = medium ? 26 : 48;
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const x = 8 + (column + random() * 0.8) * 77 / columns;
-        const edge = Math.min(1, Math.abs(x - 46.5) / 37);
-        const y = 27 - 12 * edge + (row + random()) * 40 / rows;
-        const length = 2.1 + random() * 3.5 + edge * 2.8;
-        const keep = 0.28 + edge * 0.65 + lightAt(x, y) * 0.15;
-        if (random() > keep) continue;
-        const slant = (x - 46.5) * (0.045 + 0.075 * edge) + (random() - 0.5) * 2;
-        cut(x, y, x + slant * 0.2, y - length * 0.57, x + slant, y - length,
-          0.48 + edge * 0.52);
-      }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = shade;
+    ctx.fillRect(49, 8, 39, 66);
+    ctx.restore();
+
+    // 원반 둘레의 두 줄은 서로 어긋나게 짧은 깃을 얹는다.
+    ctx.save();
+    ctx.clip(outline);
+    for (let row = 0; row < 2; row++) {
+      hatch(125, (i, keep) => {
+        const a = (i + row * 0.5) * turn / 125;
+        const r = 1 + row * 0.036;
+        const x = 57.5 + Math.cos(a) * 28.8 * r + Math.sin(a) * 3;
+        const y = 40.7 + Math.sin(a) * 29.6 * r;
+        const tangentX = -Math.sin(a);
+        const tangentY = Math.cos(a);
+        const nx = Math.cos(a);
+        const ny = Math.sin(a);
+        const jitter = random();
+        ctx.globalAlpha = 0.12 + 0.48 * Math.max(0, (nx + 1) / 2);
+        cut(x - tangentX, y - tangentY, x + nx * 0.9, y + ny * 0.9,
+          x + tangentX * 1.7 - nx, y + tangentY * 1.7 - ny,
+          row ? '#665149' : '#ab927d', 0.17 + jitter * 0.13, keep);
+        ctx.globalAlpha = 1;
+      });
     }
+
+    ctx.restore();
+
+    ctx.save();
+    ctx.clip(disk);
+    hatch(2000, (i, keep) => {
+      const a = (i + random()) * turn / 2000;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const x = 57.5 + dx * 32 + dy * 3;
+      const y = 40.7 + dy * 32;
+      const t = 0.30 + random() * 0.77;
+      const end = 0.02 + random() * Math.min(0.54, t - 0.02);
+      const sx = eyeX + (x - eyeX) * t;
+      const sy = eyeY + (y - eyeY) * t;
+      const ex = eyeX + (x - eyeX) * end;
+      const ey = eyeY + (y - eyeY) * end;
+      const bend = (t - end) * (4 + random() * 10);
+      const warm = sx > 72 && sy > 48;
+      const tint = random();
+      const color = tint < 0.21 ? '#312323' :
+        tint < 0.48 ? darkBone : tint < 0.77 ? midBone : warm ? '#f2d3a0' : bone;
+      ctx.globalAlpha = Math.min(1, Math.max(0.06, (sx - 28) / 17)) * (0.38 + 0.62 * Math.min(1, t * 1.6));
+      cut(sx, sy, (sx + ex) / 2 + dy * bend, (sy + ey) / 2 - dx * bend,
+        ex, ey, color, 0.065 + random() * 0.18, keep);
+    });
     ctx.restore();
   }
 
-  function diskPoint(x, angle, distance) {
-    const outward = x < 46.5 ? -1 : 1;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
-    const rx = 19.6 + 3.5 * dx * outward;
-    const ry = 19.9 + 2.7 * dy;
-    return [x + dx * rx * distance - dy * outward * 1.25 * distance,
-      42 + dy * ry * distance + dx * outward * distance * 0.8];
+  function features() {
+    const beak = new Path2D('M 76 48 Q 80 45 85 48 C 90 51 91 58 89 63 Q 88 66 85 67 Q 87 61 81 58 Q 77 55 76 48 Z');
+    const horn = ctx.createLinearGradient(83, 48, 86, 64);
+    horn.addColorStop(0, '#867365');
+    horn.addColorStop(0.42, '#362a27');
+    horn.addColorStop(1, ink);
+    shape(beak, horn);
+    hatch(15, (i, keep) => {
+      const t = i / 14;
+      cut(80.4 + t * 5, 50 + t * 0.2, 83 + t * 6, 52 + t * 3,
+        83.6 + t * 5, 56 + t * 6, darkBone, 0.12, keep);
+    });
+
+    ctx.save();
+    ctx.translate(eyeX, eyeY);
+    ctx.scale(0.89, 0.89);
+    ctx.translate(-65, -37);
+    shape(new Path2D('M 56 34 Q 63 31 70 34 Q 75 37 71 41 Q 67 45 61 41 Q 57 39 56 34 Z'), '#342622');
+    shape(new Path2D('M 57 34.8 Q 63 33 69 35 Q 73 36.7 70.6 40 Q 67 43 62 40.7 Q 58.6 39.1 57 34.8 Z'), '#100d0e');
+    const brow = ctx.createLinearGradient(0, 28, 0, 36);
+    brow.addColorStop(0, '#30211d00');
+    brow.addColorStop(1, '#30211de6');
+    shape(new Path2D('M 52 29 Q 66 26 75 35 Q 71 37 68 35 Q 62 32 56 35 Z'), brow);
+    hatch(31, (i, keep) => {
+      const t = i / 30;
+      const x = 54 + t * 20;
+      const y = 34 + 2.8 * t - 3.1 * Math.sin(t * Math.PI);
+      cut(x - 2.1, y - 2.1 - random() * 1.8, x - 0.9, y - 0.6,
+        x, y + 0.55, i % 3 ? '#2a1e1c' : '#42312c', 0.24, keep);
+    });
+    cut(59, 38.8, 64.2, 44.2, 70.6, 40.7, darkBone, 0.22);
+    oval(67.1, 36.7, 0.49, 0.46, '#f8e4ce');
+    ctx.restore();
   }
 
-  function drawDisks() {
-    for (const x of eyes) {
-      ctx.beginPath();
-      for (let i = 0; i <= 80; i++) {
-        const point = diskPoint(x, i * tau / 80, 1.04);
-        if (i === 0) ctx.moveTo(...point);
-        else ctx.lineTo(...point);
-      }
-      ctx.closePath();
-      fill(silhouette);
-    }
-    for (const x of eyes) {
-      const rays = medium ? 90 : 224;
-      for (let i = 0; i < rays; i++) {
-        const angle = (i + (random() - 0.5) * 0.9) * tau / rays;
-        const [edgeX, edgeY] = diskPoint(x, angle, 1);
-        const light = lightAt(edgeX, edgeY);
-        const inner = 0.54 + random() * (0.35 - 0.16 * light);
-        const outer = 0.98 - random() * (0.23 - 0.12 * light);
-        const start = diskPoint(x, angle, inner);
-        const end = diskPoint(x, angle + 0.04 + Math.sin(angle) * 0.07, outer);
-        const control = diskPoint(x, angle - 0.035, (inner + outer) / 2);
-        cut(...end, ...control, ...start);
-      }
-      const border = medium ? 54 : 136;
-      for (let i = 0; i < border; i++) {
-        const angle = (i + random() * 0.43) * tau / border;
-        const start = diskPoint(x, angle - 0.041, 1.015 + random() * 0.033);
-        const control = diskPoint(x, angle + 0.006, 1.055);
-        const end = diskPoint(x, angle + 0.034, 0.964 - random() * 0.037);
-        cut(...start, ...control, ...end);
-      }
-    }
+  function flame(x, y, w, h, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(w, h);
+    shape(new Path2D('M 0.15 -0.62 C 0.03 -0.22 0.55 -0.07 0.49 0.2 C 0.43 0.59 -0.52 0.6 -0.49 0.15 C -0.48 -0.14 -0.16 -0.32 0.15 -0.62 Z'), color);
+    ctx.restore();
   }
 
-  function drawEye(x) {
-    if (small) {
-      oval(x, 42, 12, 12, amber);
-      oval(x, 42, 6.7, 7.4, ink);
-      return;
-    }
-    oval(x, 42, 13.35, 12.85, ink);
-    const iris = ctx.createRadialGradient(x, 42, 5, x, 42, 11.8);
-    iris.addColorStop(0, amber);
-    iris.addColorStop(0.57, amber);
-    iris.addColorStop(1, ember);
-    oval(x, 42, 11.8, 11.25, iris);
-    oval(x, 42, 7.2, 7.6, ink);
-    oval(x + 3.6, 45.4, 1.22, 1.05, core);
-  }
-
-  function drawBeak() {
-    ctx.beginPath();
-    ctx.moveTo(42, 52.6);
-    ctx.quadraticCurveTo(46.5, 48, 51, 52.6);
-    ctx.quadraticCurveTo(51, 58.1, 46, 63.5);
-    ctx.quadraticCurveTo(43.1, 59, 42, 52.6);
-    fill(ink);
-    cut(42.8, 53.7, 46.3, 49, 50.3, 53.8);
-    cut(50.3, 53.8, 50.1, 58.4, 46, 62.8);
-    cut(46.8, 52.6, 48.9, 55.7, 46, 60.9);
-    cut(45.6, 53.9, 46.7, 55.9, 45.7, 57.8);
-  }
-
-  function drawLantern() {
-    const glow = ctx.createRadialGradient(74, 77, 1, 74, 77, 30);
-    glow.addColorStop(0, gold + '70');
-    glow.addColorStop(0.42, gold + '22');
-    glow.addColorStop(1, gold + '00');
+  function lantern() {
+    const glow = ctx.createRadialGradient(82, 79, 0, 82, 79, 21);
+    glow.addColorStop(0, 'rgba(255, 194, 84, 0.32)');
+    glow.addColorStop(0.45, 'rgba(255, 194, 84, 0.10)');
+    glow.addColorStop(1, 'rgba(255, 194, 84, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(44, 47, 60, 60);
-
-    ctx.beginPath();
-    ctx.ellipse(74, 67, 2.65, 3.1, 0, 0, tau);
-    stroke(ink, 2.6);
-    stroke(ironEdge, 1);
-    const frame = [[70, 69.8], [78, 69.8], [82.3, 73.3], [80.4, 83.8],
-      [82.1, 87], [81.2, 88], [66.8, 88], [65.9, 87], [67.6, 83.8], [65.7, 73.3]];
-    shape(iron, frame);
-    stroke(ink, 1.2);
-    shape(silhouette, [[67.8, 74], [80.2, 74], [78.6, 83.9], [69.4, 83.9]]);
-    ctx.beginPath();
-    ctx.moveTo(67, 73.2);
-    ctx.lineTo(70.5, 70.7);
-    ctx.lineTo(77.5, 70.7);
-    ctx.lineTo(81, 73.2);
-    ctx.lineTo(79.3, 83.8);
-    ctx.moveTo(68, 86.8);
-    ctx.lineTo(80, 86.8);
-    stroke(ironEdge, 0.85);
-    flame(74, 79.2, 8.9, 10.5, amber);
-    flame(74, 80.3, 6.6, 7.8, gold);
-    flame(74, 81.05, 3.6, 4.5, core);
+    ctx.fillRect(61, 58, 42, 42);
+    oval(82, 69.4, 2.5, 2.8, '#34363e');
+    oval(82, 69.2, 1.3, 1.5, ink);
+    shape(new Path2D('M 78 71 H 86 L 90 74 L 88.4 84 L 90 87 L 89 88 H 75 L 74 87 L 75.6 84 L 74 74 Z'), '#34363e');
+    shape(new Path2D('M 76 75 H 88 L 86.4 84 H 77.6 Z'), '#211715');
+    cut(75.5, 74, 77, 73, 78.5, 72, darkBone, 0.53, true, lanternScale);
+    cut(77, 86, 82, 87, 87, 86, darkBone, 0.53, true, lanternScale);
+    flame(82, 79.4, 7.8, 9.2, '#ff9a3c');
+    flame(82, 80.1, 5.8, 7.3, '#ffd34d');
+    flame(82, 81, 3.3, 4.7, '#fff6d0');
   }
 
   ctx.save();
   ctx.scale(size / 100, size / 100);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  const sky = ctx.createLinearGradient(0, 0, 0, 100);
-  sky.addColorStop(0, ink);
-  sky.addColorStop(1, '#12242b');
+  ctx.lineCap = 'round';
+  const night = opts.bg === 'night';
+  const sky = ctx.createRadialGradient(50, 50, 0, 50, 50, 70.71);
+  sky.addColorStop(0, night ? '#2a1a1c' : '#5a0f16');
+  sky.addColorStop(1, night ? '#0c0809' : '#2a0509');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 100, 100);
-  const vignette = ctx.createRadialGradient(50, 50, 31, 50, 50, 72);
-  vignette.addColorStop(0, '#02030500');
-  vignette.addColorStop(1, '#020305a0');
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, 100, 100);
-
   ctx.translate(50, 50);
   ctx.scale(inset, inset);
   ctx.translate(-50, -50);
 
   if (small) {
-    head();
-    fill(bone);
-    for (const x of eyes) drawEye(x);
-    flame(74, 79.2, 13, 17, amber);
+    const silhouette = new Path2D('M 8 42 C 9 24 23 11 42 9 C 63 6 80 18 81 38 Q 81 43 84 47 Q 87 53 81 59 Q 81 54 76 53 Q 72 67 60 70 Q 66 75 68 83 C 44 88 18 81 11 65 Q 6 55 8 42 Z');
+    shape(silhouette, bone);
+    oval(64, 39, 4.1, 3.6, ink);
+    flame(86, 69, 8.5, 11.5, '#ffd34d');
   } else {
-    drawBreast();
-    drawCrown();
-    drawDisks();
-    drawBeak();
-    for (const x of eyes) drawEye(x);
-    drawLantern();
+    ctx.save();
+    ctx.translate(85, 51);
+    ctx.scale(headScale, headScale);
+    ctx.translate(-85, -51);
+    plumage();
+    face();
+    features();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(89, 77);
+    ctx.scale(lanternScale, lanternScale);
+    ctx.translate(-82, -79);
+    lantern();
+    ctx.restore();
   }
   ctx.restore();
 }
