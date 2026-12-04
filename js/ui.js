@@ -120,6 +120,11 @@
   var cardN = 0;
   var kbMode = false;                     // 마지막 입력이 키보드면 레벨업 카드에 초점 고리를 보인다
   ui.pausedAt = 0;                        // 일시정지 시트가 열린 시각(올라오는 움직임에 쓴다)
+  // 다시 뽑기 버튼을 보일 때: 이번 판에 재주가 있고 횟수가 남았으며 카드가 실제 후보일 때
+  function canReroll() {
+    var lu = LW.levelup;
+    return LW.meta.snap.rerolls > 0 && lu.rerollsLeft > 0 && lu.cands[0].type !== 'heal';
+  }
   ui.layout = function () {
     var g = LW.game, v = LW.view, s = LW.safe;
     var MIN = 44 / v.scale;
@@ -167,22 +172,27 @@
     } else if (st === 'LEVELUP') {
       var n = LW.levelup.n;
       cardN = n;
+      // 다시 뽑기(재주): 횟수가 남았고 카드가 실제 후보일 때만 카드 아래에 버튼을 둔다(높이 48, 카드와 간격 12)
+      var rr = canReroll(), rrH = rr ? 60 : 0, rb = Math.max(MIN, 48);
       if (v.portrait) {
         // 카드 묶음의 세로 중심은 화면 높이의 54%(엄지가 닿는 범위). 3장이 안 들어가면 높이를 줄인다.
         var cw = Math.min(v.w - 32, 418), gap = 12;
-        var ctop = s.t + 96, cbot = v.h - s.b - 16;
+        var ctop = s.t + 96, cbot = v.h - s.b - 16 - rrH;
         var ch = Math.max(72, Math.min(104, (cbot - ctop - gap * (n - 1)) / n));
         var gh = ch * n + gap * (n - 1);
         var y0 = v.h * 0.54 - gh / 2;
         if (y0 + gh > cbot) y0 = cbot - gh;
         if (y0 < ctop) y0 = ctop;
         for (var i = 0; i < n; i++) addBtn(CARD_IDS[i], (v.w - cw) / 2, y0 + i * (ch + gap), cw, ch, '', 4);
+        if (rr) addBtn('reroll', v.w / 2 - 100, y0 + gh + 12, 200, rb, '', 4);
       } else {
         var gap2 = 14;
         var cw2 = Math.min(240, (v.w - s.l - s.r - 32 - gap2 * (n - 1)) / n);
         var ch2 = Math.min(150, v.h - s.t - s.b - 100);
-        var x0 = v.w / 2 - (cw2 * n + gap2 * (n - 1)) / 2;
-        for (var j = 0; j < n; j++) addBtn(CARD_IDS[j], x0 + j * (cw2 + gap2), v.h / 2 - ch2 / 2 + 22, cw2, ch2, '', 4);
+        var x0 = v.w / 2 - (cw2 * n + gap2 * (n - 1)) / 2, cy2 = v.h / 2 - ch2 / 2 + 22, lim = v.h - s.b - 8 - rrH;
+        if (cy2 + ch2 > lim) cy2 = lim - ch2;
+        for (var j = 0; j < n; j++) addBtn(CARD_IDS[j], x0 + j * (cw2 + gap2), cy2, cw2, ch2, '', 4);
+        if (rr) addBtn('reroll', v.w / 2 - 100, cy2 + ch2 + 12, 200, rb, '', 4);
       }
     }
   };
@@ -268,6 +278,7 @@
         LW.quality.reset();
         LW.platform.resize();
         break;
+      case 'reroll': if (LW.levelup.reroll()) LW.input.onOverlayOpen(); break;     // 새 카드가 뜬 뒤에도 입력 잠금 0.4초를 다시 둔다
       case 'c0': LW.levelup.choose(0); break;
       case 'c1': LW.levelup.choose(1); break;
       case 'c2': LW.levelup.choose(2); break;
@@ -400,6 +411,7 @@
       if (code === 'Digit1') lu.choose(0);
       else if (code === 'Digit2') lu.choose(1);
       else if (code === 'Digit3') lu.choose(2);
+      else if (code === 'KeyR') ui.act('reroll');
       else if (code === 'ArrowUp' || code === 'ArrowLeft') lu.focus = (lu.focus + n - 1) % n;
       else if (code === 'ArrowDown' || code === 'ArrowRight') lu.focus = (lu.focus + 1) % n;
       else if (code === 'Enter') lu.choose(lu.focus);
@@ -870,7 +882,14 @@
     // 카드는 0.12초 동안 0.9배에서 1배로 커진다(강한 효과 줄이기에서는 바로 1배)
     var csc = rfx ? 1 : 0.9 + 0.1 * Math.min(1, (now - lu.openedAt) / 120);
     for (var i = 0; i < n && i < nBtn; i++) drawCard(ctx, btns[i], lu.cands[i], i, csc);
+    if (nBtn > n && btns[n].id === 'reroll') {
+      var rb = btns[n], rh = Math.min(48, rb.h);
+      if (lu.rerollsLeft !== rrN) { rrN = lu.rerollsLeft; rrLabel = '다시 뽑기 (' + rrN + ')'; }
+      UIK.button(ctx, 'glass', rb.x, rb.y + (rb.h - rh) / 2, rb.w, rh, rrLabel, { icon: 'restart', pressed: nPress > 0 && isPressed('reroll') });
+      curFont = '';
+    }
   }
+  var rrN = -1, rrLabel = '';
 
   // ===== 상자 =====
   // 보상 창: 가운데 창에 결과 목록과 확인 버튼. 화면 어디를 눌러도(chest_ok) 닫힌다.
