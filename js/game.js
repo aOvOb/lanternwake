@@ -1,5 +1,5 @@
 // 상태 기계와 루프
-// 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING, SELECT(셋 다 TITLE 에서만 들어가고 "뒤로"로 TITLE 에 돌아온다)
+// 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING, SELECT, GROWTH(탭 화면과 계정은 TITLE 에서 들어가고 "뒤로"나 탭으로 TITLE 에 돌아온다)
 (function () {
   var DT = LW.DT;
   var g = LW.game = {
@@ -60,7 +60,7 @@
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
     LW.platform.wakeLock(s === 'PLAYING' || s === 'LEVELUP' || s === 'CHEST');
-    if (s === 'PAUSED' || s === 'RESULT' || s === 'TITLE' || s === 'SETTINGS' || s === 'ACCOUNT' || s === 'RANKING' || s === 'SELECT') LW.input.onOverlayOpen();
+    if (s === 'PAUSED' || s === 'RESULT' || s === 'TITLE' || s === 'SETTINGS' || s === 'ACCOUNT' || s === 'RANKING' || s === 'SELECT' || s === 'GROWTH') LW.input.onOverlayOpen();
     LW.ui.onState(s);
     if (s === 'PLAYING') LW.audio.resume();       // 일시정지를 풀면 오디오도 다시 연다
   };

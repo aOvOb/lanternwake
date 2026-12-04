@@ -7,7 +7,7 @@
 
   // ===== 버튼 목록(프레임마다 layout으로 다시 만든다) =====
   var btns = [];
-  for (var bi = 0; bi < 24; bi++) btns.push({ id: '', x: 0, y: 0, w: 0, h: 0, label: '', kind: 0 });
+  for (var bi = 0; bi < 40; bi++) btns.push({ id: '', x: 0, y: 0, w: 0, h: 0, label: '', kind: 0 });
   var nBtn = 0;
   var pressId = new Int32Array(8), pressBid = ['', '', '', '', '', '', '', ''], nPress = 0;   // 누른 포인터와 누른 버튼 id
   var CARD_IDS = ['c0', 'c1', 'c2'];
@@ -111,6 +111,7 @@
     if (s === 'PAUSED') ui.pausedAt = performance.now();
     if (s === 'RANKING') rank.scroll = 0;
     if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
+    if (s === 'GROWTH') { gr.sel = ''; gr.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
     if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushQueue(); }
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
@@ -153,6 +154,8 @@
       layoutAccount(MIN);
     } else if (st === 'RANKING') {
       layoutRanking(MIN);
+    } else if (st === 'GROWTH') {
+      layoutGrowth(MIN);
     } else if (st === 'PAUSED') {
       layoutPause(v, s);
     } else if (st === 'SETTINGS') {
@@ -206,12 +209,16 @@
       case 'account':
         if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
         break;
-      // 아래 탭 바. 탭 화면(홈, 등불지기, 순위)끼리 오간다. 성장 탭(growth)은 아직 화면이 없다.
-      case 'tab_home': if (g.state === 'SELECT' || g.state === 'RANKING') g.setState('TITLE'); break;
-      case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING') g.setState('SELECT'); break;
+      // 아래 탭 바. 탭 화면(홈, 등불지기, 성장, 순위)끼리 오간다.
+      case 'tab_home': if (g.state === 'SELECT' || g.state === 'RANKING' || g.state === 'GROWTH') g.setState('TITLE'); break;
+      case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING' || g.state === 'GROWTH') g.setState('SELECT'); break;
+      case 'growth': if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'RANKING') g.setState('GROWTH'); break;
+      case 'g_up': case 'g_tree': growAct(id); break;
+      case 'pure': if (g.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
+      case 'tree_learn': case 'tree_reset': growAct(id); break;
       case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
       case 'ranking':
-        if (g.state !== 'TITLE' && g.state !== 'SELECT') break;
+        if (g.state !== 'TITLE' && g.state !== 'SELECT' && g.state !== 'GROWTH') break;
         rank.board = 'time';
         g.setState('RANKING');
         LW.account.fetchBoard('time');
@@ -237,7 +244,7 @@
       case 'settings': ui.settingsFrom = g.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; g.setState('SETTINGS'); break;
       case 'back':
         if (g.state === 'ACCOUNT') g.setState(ui.acctFrom);
-        else g.setState(g.state === 'RANKING' || g.state === 'SELECT' ? 'TITLE' : ui.settingsFrom);
+        else g.setState(g.state === 'RANKING' || g.state === 'SELECT' || g.state === 'GROWTH' ? 'TITLE' : ui.settingsFrom);
         break;
       case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
       case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
@@ -268,6 +275,7 @@
       case 'd_time': g.time += 60; break;
       case 'd_lvl': g.addXp(g.xpNeed - g.xp); break;
       case 'd_ovl': ui.dbgOverlay = !ui.dbgOverlay; break;
+      default: if (g.state === 'GROWTH') growAct(id); break;     // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc)
     }
   };
 
@@ -356,7 +364,7 @@
       else if (code === 'ArrowUp') sel.focus = (sel.focus + nc - step) % nc;
       else if (code === 'ArrowDown') sel.focus = (sel.focus + step) % nc;
       else if (code === 'Enter') pickChar(sel.focus);
-    } else if (st === 'SETTINGS' || st === 'ACCOUNT') {
+    } else if (st === 'SETTINGS' || st === 'ACCOUNT' || st === 'GROWTH') {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
     } else if (st === 'RANKING') {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
@@ -611,7 +619,7 @@
 
   // 버튼 라벨은 칸마다 문자 캐시를 쓴다(그릴 때 폰트를 바꾸지 않는다)
   var sprBtn = [];
-  for (var sb = 0; sb < 24; sb++) sprBtn.push(makeSpr());
+  for (var sb = 0; sb < 40; sb++) sprBtn.push(makeSpr());
   function drawButton(ctx, b, i) {
     var k = b.kind, google = k === 6;
     rrect(ctx, b.x, b.y, b.w, b.h, 10);
@@ -918,7 +926,7 @@
   var TABS = [
     { id: 'tab_home', st: 'TITLE', icon: 'home', label: '홈', on: true, acct: false },
     { id: 'select', st: 'SELECT', icon: 'owl', label: '등불지기', on: true, acct: false },
-    { id: 'growth', st: 'GROWTH', icon: 'growth', label: '성장', on: false, acct: false },   // 성장 화면(G2)이 생기면 켠다
+    { id: 'growth', st: 'GROWTH', icon: 'growth', label: '성장', on: true, acct: false },
     { id: 'ranking', st: 'RANKING', icon: 'rank', label: '순위', on: true, acct: true }
   ];
   var tabOn = [null, null, null, null], nTab = 0;
@@ -951,6 +959,7 @@
 
   function drawTabBar(ctx, g) {
     var v = LW.view, s = LW.safe, i, c, t, col, cx, cy;
+    refreshGrow();
     ctx.fillStyle = UF.tabbar;
     if (v.portrait) {
       ctx.fillRect(0, v.h - mn.bar, v.w, mn.bar);
@@ -966,6 +975,8 @@
       cx = v.portrait ? c.x + c.w / 2 : s.l + 36;
       cy = v.portrait ? c.y + 20 : c.y + c.h / 2 - 9;
       UIK.icon(ctx, t.icon, cx, cy, 24, col);
+      // 성장 탭의 점: 살 수 있는 강화나 남은 깃털이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
+      if (t.id === 'growth' && gi.dot && t.st !== g.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       text(ctx, t.label, cx, cy + 22, 12, col, 'center', '600');
     }
   }
@@ -1147,6 +1158,7 @@
     if (st === 'TITLE') return titleScene(ctx, g);
     if (st === 'SELECT') return drawSelect(ctx, g);
     if (st === 'RANKING') return drawRanking(ctx, g);
+    if (st === 'GROWTH') return drawGrowth(ctx, g);
     // 설정과 계정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경)
     drawMenuBg(ctx);
     if (st === 'ACCOUNT') return drawAccount(ctx);
@@ -1708,6 +1720,204 @@
     if (ico) { ctx.drawImage(ico, ix, cy - A.charIconSize / 2, A.charIconSize, A.charIconSize); ix += A.charIconSize + 8; }
     text(ctx, A.nickname, ix, cy, 15, UC.accent, 'left', '600', x + w - 16 - 80 - ix);
     text(ctx, rkMe.val, x + w - 16, cy, 17, UC.text, 'right', '600');
+  }
+
+  // ===== 성장(GROWTH) =====
+  // 위쪽 머리(제목, 재화 칩, 밝기 줄, 강화와 재주 구획 선택) 아래에 강화 탭 또는 재주 탭이 놓인다. 나가는 길은 아래 탭 바다.
+  // 구매와 배우기는 이 기기의 게스트 성장(LW.meta.setGuest)에 바로 쓴다. 계정 동기화는 G3에서 붙인다.
+  var MT = LW.META, UPK = MT.UP, TREEK = MT.TREE;
+  ui.growTab = 'up';                       // 'up' 강화, 'tree' 재주
+  var gr = {
+    sel: '', ch: 0,                        // 고른 재주 칸 id, 캐릭터 가지 탭(캐릭터 번호)
+    x: 0, w: 0, titleY: 0, chipX: 0, chipY: 0, statY: 0, statW: 0, segX: 0, segY: 0, segW: 0, top: 0,
+    cols: 1, colW: 0, rowH: 64, ux: [], uy: [], pureY: 0,
+    nx: Object.create(null), ny: Object.create(null), ns: 56, colPitch: 0, labelY: 0, P: 0, gridTop: 0,
+    cx: 0, cnx: [0, 0, 0], cny: 0, cns: 56, dx: 0, dy: 0, dw: 0, dh: 0, bty: 0, bth: 44, lblX: 0, lblY: 0, cSegX: 0, cSegY: 0, cSegW: 0
+  };
+  var confirmTree = false;                 // "모두 되돌리기"를 한 번 눌렀는지
+  var UP_BTN = [], TN_BTN = Object.create(null), GC_BTN = ['gc0', 'gc1', 'gc2', 'gc3'];
+  var UP_COLOR = ['#e08a7a', '#e6b35a', '#7ec8e3', '#9bd68f', '#f2d36b', '#d98fc4', '#8fa8e6', '#ffb14d'];   // 그림이 생기기 전까지 쓰는 색 판
+  var BR_NAMES = { a: '불꽃', b: '깃', c: '살림' }, BR_COL = { a: 0, b: 1, c: 2 };
+  var GC_NAMES = [], GR_TABS = ['강화', '재주'];
+  var K_NODE_ON = 'rgba(255,211,77,0.18)', K_LINK_ON = 'rgba(255,211,77,0.55)';
+  (function () {
+    var i;
+    for (i = 0; i < UPK.length; i++) { UP_BTN.push('up_' + UPK[i].id); gr.ux.push(0); gr.uy.push(0); }
+    for (i = 0; i < TREEK.length; i++) { TN_BTN[TREEK[i].id] = 'tn_' + TREEK[i].id; gr.nx[TREEK[i].id] = 0; gr.ny[TREEK[i].id] = 0; }
+    for (i = 0; i < LW.CHARACTERS.length; i++) GC_NAMES.push(LW.CHARACTERS[i].name);
+  })();
+
+  // 화면에 보이는 값은 성장 상태가 바뀔 때만 다시 만든다(setGuest가 새 객체를 돌려주므로 객체가 바뀌면 바뀐 것이다)
+  var gi = { st: null, runs: -1, coins: '', lvStr: '', luxStr: '', frac: 0, feLeft: 0, feStr: '', dot: false, learned: Object.create(null),
+    nLearned: 0, up: [], br: { a: '', b: '', c: '' } };
+  for (var gu = 0; gu < UPK.length; gu++) gi.up.push({ lv: 0, cost: 0, costStr: '', eff: '', can: false });
+
+  // n단계 합의 문구(부호와 단위 포함)
+  function upVal(u, n) {
+    var v = u.per * n;
+    if (u.id === 'hp' || u.id === 'oil') return '+' + Math.round(v);
+    if (u.id === 'cool') return '-' + Math.round(v * 100) + '%';
+    if (u.id === 'regen') return '+' + v.toFixed(2) + '/초';
+    return '+' + Math.round(v * 100) + '%';
+  }
+  // 배울 수 있는 칸인가(깃털 수는 보지 않는다)
+  function learnable(t) {
+    return !gi.learned[t.id] && (!t.char || LW.charUnlocked(t.char)) && (t.prev === '' || gi.learned[t.prev] === true);
+  }
+  function refreshGrow() {
+    var st = LW.meta.cur(), runs = LW.records.runs, i, u, inf, lv, any = false, k, t;
+    if (gi.st === st && gi.runs === runs) return;
+    gi.st = st; gi.runs = runs;
+    gi.coins = fmtNum(st.coins);
+    var L = MT.levelOf(st.xp), base = MT.xpToLevel(L), next = MT.xpToLevel(L + 1);
+    gi.lvStr = '밝기 ' + L + (L >= MT.lvMax ? ' (최대)' : '');
+    gi.luxStr = L >= MT.lvMax ? '빛 ' + fmtNum(st.xp) : '빛 ' + (st.xp - base) + '/' + (next - base);
+    gi.frac = L >= MT.lvMax ? 1 : (st.xp - base) / (next - base);
+    for (k in gi.learned) delete gi.learned[k];
+    for (i = 0; i < st.tree.length; i++) gi.learned[st.tree[i]] = true;
+    gi.nLearned = st.tree.length;
+    gi.feLeft = Math.max(0, MT.feathersOf(st.xp) - st.tree.length);
+    gi.feStr = '깃털 ' + gi.feLeft;
+    for (i = 0; i < UPK.length; i++) {
+      u = UPK[i]; inf = gi.up[i]; lv = st.up[u.id] || 0;
+      inf.lv = lv; inf.cost = MT.upCost(u.id, lv);
+      inf.costStr = String(inf.cost);
+      inf.can = inf.cost > 0 && st.coins >= inf.cost;
+      inf.eff = u.unit + ' ' + (lv > 0 ? upVal(u, lv) : '아직 없음') + (lv < MT.UP_MAX ? ', 다음 ' + upVal(u, 1) : ', 최대');
+      if (inf.can) any = true;
+    }
+    var cnt = { a: 0, b: 0, c: 0 };
+    for (i = 0; i < TREEK.length; i++) {
+      t = TREEK[i];
+      if (gi.learned[t.id] && cnt[t.br] !== undefined) cnt[t.br]++;
+      if (gi.feLeft > 0 && learnable(t)) any = true;
+    }
+    gi.br.a = BR_NAMES.a + ' ' + cnt.a + '/6'; gi.br.b = BR_NAMES.b + ' ' + cnt.b + '/6'; gi.br.c = BR_NAMES.c + ' ' + cnt.c + '/6';
+    // 첫 판을 마치기 전에는 점을 켜지 않는다(첫 실행에서 시작 버튼보다 눈에 띄지 않게)
+    gi.dot = runs > 0 && any;
+  }
+
+  // 구매, 배우기, 되돌리기, 탭과 칸 고르기. 성장 상태는 새 객체로 만들어 setGuest에 넘긴다.
+  function setMeta(coins, up, tree, treeRev) {
+    var st = LW.meta.cur();
+    LW.meta.setGuest({ coins: coins, xp: st.xp, up: up, tree: tree, treeRev: treeRev });
+    refreshGrow();
+  }
+  function buyUp(id) {
+    var st = LW.meta.cur(), lv = st.up[id] || 0, cost = MT.upCost(id, lv), up = {}, k;
+    if (cost <= 0 || st.coins < cost) return;
+    for (k in st.up) up[k] = st.up[k];
+    up[id] = lv + 1;
+    setMeta(st.coins - cost, up, st.tree, st.treeRev);
+  }
+  function growAct(id) {
+    var st = LW.meta.cur(), t, tree;
+    refreshGrow();
+    if (id === 'g_up' || id === 'g_tree') { ui.growTab = id === 'g_up' ? 'up' : 'tree'; confirmTree = false; return; }
+    if (id.indexOf('up_') === 0) { buyUp(id.slice(3)); return; }
+  }
+  // 자동 검사용: 탭, 고른 칸, 캐릭터 가지를 정해 화면을 찍을 수 있게 한다
+  ui.growSnap = function (tab, sel, ch) { ui.growTab = tab; gr.sel = sel || ''; gr.ch = ch || 0; confirmTree = false; };
+
+  // 자리 잡기. 세로 화면은 공통 갈래 3열 아래에 캐릭터 가지와 설명 칸을 두고,
+  // 가로 화면은 왼쪽에 공통 3열, 오른쪽에 캐릭터 가지와 설명 칸을 둔다. 강화는 세로 1열, 가로 2열이다.
+  function layoutGrowth(MIN) {
+    var v = LW.view, h44 = Math.max(MIN, 44), i, j, t, ct, half;
+    layoutMenu();
+    refreshGrow();
+    gr.w = v.portrait ? Math.min(mn.w - 40, 520) : mn.w - 40;
+    gr.x = mn.cx - gr.w / 2;
+    gr.chipX = gr.x + gr.w - 96;
+    if (v.portrait) {
+      gr.titleY = mn.top + 36; gr.statY = mn.top + 62; gr.statW = gr.w;
+      gr.segX = gr.x; gr.segW = gr.w; gr.segY = mn.top + 108;
+      ct = gr.segY + 36 + 12;
+    } else {
+      gr.titleY = mn.top + 30; gr.statY = mn.top + 56; gr.statW = Math.min(gr.w, 460);
+      gr.segW = 200; gr.segX = mn.cx - 100; gr.segY = gr.titleY - 18;
+      ct = gr.statY + 40 + 8;
+    }
+    gr.chipY = gr.titleY - 18;
+    gr.top = ct;
+    half = Math.floor((gr.segW - 4) / 2);
+    addBtn('g_up', gr.segX + 2, gr.segY + 18 - h44 / 2, half, h44, '강화', 12);
+    addBtn('g_tree', gr.segX + 2 + half, gr.segY + 18 - h44 / 2, half, h44, '재주', 12);
+    if (ui.growTab === 'up') {
+      var pureH = 56, per = v.portrait ? 8 : 4, avail = mn.bottom - 8 - ct - pureH - 8;
+      gr.cols = v.portrait ? 1 : 2;
+      gr.rowH = Math.max(52, Math.min(64, Math.floor(avail / per)));
+      gr.colW = gr.cols === 1 ? gr.w : (gr.w - 24) / 2;
+      for (i = 0; i < 8; i++) {
+        j = (i / per) | 0;
+        gr.ux[i] = gr.x + j * (gr.colW + 24); gr.uy[i] = ct + (i - j * per) * gr.rowH;
+        addBtn(UP_BTN[i], gr.ux[i] + gr.colW - 20 - 96, gr.uy[i] + gr.rowH / 2 - h44 / 2, 96, h44, '', 3);
+      }
+      gr.pureY = ct + per * gr.rowH + 8;
+      addBtn('pure', gr.x, gr.pureY, gr.w, Math.max(MIN, pureH), '', 3);
+      return;
+    }
+  }
+
+  // 재화 칩: 불씨 아이콘과 숫자. 폭 96, 높이 36.
+  function drawCoinChip(ctx, x, y, pressed) {
+    UIK.drawSurface(ctx, 'roundFlat', x, y, 96, 36, 18, !!pressed, false);
+    UIK.icon(ctx, 'ember', x + 22, y + 18, 18, UC.gold);
+    text(ctx, gi.coins, x + 38, y + 19, 15, UC.text, 'left', '600', 96 - 38 - 12);
+  }
+
+  function drawGrowStats(ctx) {
+    var x = gr.x, w = gr.statW, y = gr.statY, bw = w - 100;
+    text(ctx, gi.lvStr, x, y + 10, 16, UC.text, 'left', '600');
+    text(ctx, gi.feStr, x + w, y + 10, 15, UC.gold, 'right', '600');
+    ctx.fillStyle = UF.track; ctx.fillRect(x, y + 27, bw, 6);
+    ctx.fillStyle = UC.gold; ctx.fillRect(x, y + 27, Math.round(bw * gi.frac), 6);
+    text(ctx, gi.luxStr, x + w, y + 30, 12, UC.muted, 'right', 'normal');
+  }
+
+  function drawGrowUp(ctx) {
+    var i, u, inf, x, y, w = gr.colW, h = gr.rowH, mid, cx, tr, j, last = gr.cols === 1 ? 7 : 3, ico, bx;
+    for (i = 0; i < UPK.length; i++) {
+      u = UPK[i]; inf = gi.up[i]; x = gr.ux[i]; y = gr.uy[i]; mid = y + h / 2;
+      if (i !== last && i !== 7) { ctx.fillStyle = UC.line; ctx.fillRect(x + 20, y + h - 1, w - 20, 1); }
+      // 그림이 아직 없어 색 판에 불씨 선 아이콘을 얹는다(js/art/icons.js에 up_<id> 그림이 생기면 그것을 쓴다)
+      cx = x + 38;
+      ico = 'up_' + u.id;
+      if (LW.ART && LW.ART.icons && LW.ART.icons[ico]) UIK.itemIcon(ctx, ico, 'passive', cx, mid, 36);
+      else {
+        UIK.drawSurface(ctx, 'slotUsed', cx - 18, mid - 18, 36, 36, 10, false, false);
+        UIK.icon(ctx, 'ember', cx, mid, 20, UP_COLOR[i]);
+      }
+      tr = x + w - 20 - 96 - 12;
+      text(ctx, u.name, x + 68, mid - 11, 16, UC.text, 'left', '600', tr - 68 - x - 64);
+      for (j = 0; j < MT.UP_MAX; j++) {
+        ctx.fillStyle = j < inf.lv ? UC.gold : UF.track;
+        ctx.beginPath(); ctx.arc(tr - 4 - (MT.UP_MAX - 1 - j) * 12, mid - 11, 4, 0, TAU); ctx.fill();
+      }
+      text(ctx, inf.eff, x + 68, mid + 11, 13, UC.muted, 'left', 'normal', tr - x - 68);
+      bx = x + w - 20 - 96;
+      if (inf.cost <= 0) UIK.button(ctx, 'ghost', bx, mid - 20, 96, 40, '끝', { disabled: true });
+      else UIK.button(ctx, 'glass', bx, mid - 20, 96, 40, inf.costStr, { icon: 'ember', pressed: nPress > 0 && isPressed(UP_BTN[i]), disabled: !inf.can });
+      curFont = '';
+    }
+    // 맨몸 도전: 켜면 성장 없이 하고 순위에 오른다
+    UIK.drawSurface(ctx, 'surface', gr.x, gr.pureY, gr.w, 56, UIK.R.md, nPress > 0 && isPressed('pure'), false);
+    text(ctx, '맨몸 도전', gr.x + 20, gr.pureY + 21, 16, UC.text, 'left', '600');
+    text(ctx, '켜면 성장 없이 하고 순위에 올라요', gr.x + 20, gr.pureY + 40, 12, UC.muted, 'left', 'normal', gr.w - 20 - 46 - 32);
+    UIK.drawSwitch(ctx, gr.x + gr.w - 20 - 46, gr.pureY + 14, !!LW.settings.pure, false);
+  }
+
+
+  function drawGrowth(ctx, g) {
+    drawMenuBg(ctx);
+    refreshGrow();
+    text(ctx, '성장', gr.x, gr.titleY, 30, UC.bone, 'left', '800');
+    drawCoinChip(ctx, gr.chipX, gr.chipY, false);
+    drawGrowStats(ctx);
+    UIK.drawSegmented(ctx, gr.segX, gr.segY, gr.segW, GR_TABS, ui.growTab === 'up' ? 0 : 1, false);
+    curFont = '';
+    if (ui.growTab === 'up') drawGrowUp(ctx);
+
+    drawTabBar(ctx, g);
   }
 
   ui.refreshBest();

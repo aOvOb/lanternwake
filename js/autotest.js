@@ -3,7 +3,8 @@
 // 결과 JSON: ok는 "수집된 오류가 없음", reached는 "목표 시각에 도달했거나 승리", died는 "사망으로 끝남"이다.
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
-//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
+//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
+//           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
@@ -39,6 +40,9 @@
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify(stObj));
     } catch (e) { /* 무시 */ }
   }
+  // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
+  var QS = new URLSearchParams(location.search);
+  var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false;
   var dir = { x: 0, y: 0 };
   var snaps = LW.params.snap.slice().sort(function (a, b) { return a - b; });
   var snapIdx = 0;
@@ -492,6 +496,11 @@
       if (benchPlay >= BENCH * 1000) { at.finish(); return; }
     }
     if (flow.active) { if (!flowTick(g, now)) at.finish(); return; }
+    // snapmeta=1: 밝기 11, 불씨 1,240, 강화 몇 단계, 재주 4칸인 상태를 심는다(이 기기 저장소에 쓴다. 자동 검사 판은 성장을 읽지 않는다)
+    if (SNAP_META && !metaSeeded) {
+      metaSeeded = true;
+      LW.meta.setGuest({ coins: 1240, xp: 1500, up: { hp: 3, might: 2, cool: 1, magnet: 5 }, tree: ['a1', 'a2', 'b1', 'c1'], treeRev: 1 });
+    }
     if (g.state === 'TITLE') {
       if (LW.params.acct && !acctReady(now)) return;
       // snapstate=TITLE이면 타이틀이 그려진 뒤 첫 스냅샷을 찍고 시작한다
@@ -508,9 +517,26 @@
         LW.ui.act('select');
         return;
       }
+      // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
+      if (sst === 'GROWTH' && snapIdx < snaps.length) {
+        if (!titleAt) titleAt = now;
+        if (now - titleAt < 700) return;
+        sceneAt = 0;
+        LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : 'up', QS.get('growsel') || '', +QS.get('growch') || 0);
+        LW.ui.act('growth');
+        return;
+      }
       g.start();
       at.setup(g);
       noteRoundStart(g);
+    } else if (g.state === 'GROWTH') {
+      if (!sceneAt) sceneAt = now;
+      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        sceneAt = 0;
+        LW.ui.act('back');
+      }
+      return;
     } else if (g.state === 'SELECT') {
       if (!sceneAt) sceneAt = now;
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
@@ -521,6 +547,13 @@
       return;
     } else if (g.state === 'RESULT') {
       if (!resultAt) resultAt = now;
+      // snapmeta=1: 자동 검사 판은 지급하지 않으므로 결과 화면의 획득 줄을 보려고 값을 채워 다시 만든다
+      if (SNAP_META && !resultSeeded) {
+        resultSeeded = true;
+        var mg = g.metaGain;
+        mg.coins = 128; mg.lux = 124; mg.lvBefore = 7; mg.lvAfter = 8;
+        LW.ui.buildResult(g);
+      }
       var rage = now - resultAt;
       if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) takeSnap(snaps[snapIdx++]);
       var more = ROUNDS > 0 && roundNo < ROUNDS;
@@ -556,7 +589,7 @@
       if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || g.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
       if (age >= 500) LW.chest.close();
     }
-    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'LEVELUP') {
+    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'GROWTH' && sst !== 'LEVELUP') {
       while (snapIdx < snaps.length && g.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
     }
     // 레벨업 스냅샷: 스냅샷 시각이 되면 경험치를 채워 레벨업 창을 연다
