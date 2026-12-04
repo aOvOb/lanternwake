@@ -103,7 +103,8 @@ async function main() {
       level: b ? b.level : 0, kills: b ? b.kills : 0, evolutions: b ? b.evolutions : 0, evoAt: b ? b.evoAt : [],
       dmgPerMin: b ? b.dmgPerMin : [], dmgTotal: b ? b.dmgTotal : 0,
       weapons: j ? j.weapons.map((w) => w.id + ':' + w.level + (w.evolved ? '*' : '')) : [],
-      passives: j ? j.passives.map((p) => p.id + ':' + p.level) : []
+      passives: j ? j.passives.map((p) => p.id + ':' + p.level) : [],
+      summary: b ? b.summary || null : null
     };
   });
 
