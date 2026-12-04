@@ -210,7 +210,7 @@ id는 `js/data/weapons.js`, `passives.js`, `evolutions.js`, `enemies.js`에서 �
 | chest (28x24, 2) | v0 갈색 상자와 금 걸쇠, v1 보라 보스 상자 |
 | candle (16x28, 1) | 무쇠 받침과 밀랍 초. 불꽃 제외 |
 | oil (18x22, 1) | 등잔 기름 병 |
-| bell (20x22, 1) | 금색 자석 종 |
+| bell (20x22, 1) | 금색 자석종 |
 | light (28x28, 1) | 정화의 빛. 흰 별 모양 빛덩이 |
 | ebullet (16x16, 1) | 적 탄. 어두운 붉은 핵과 주황 테두리 |
 | skill_ring (128x128, 1) | 새벽 섬광의 따뜻한 흰빛 고리 |

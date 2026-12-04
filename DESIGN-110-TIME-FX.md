@@ -320,7 +320,7 @@ bench 결과 JSON에 `renderP95Ms`, `fx: { partsMax, glowMax, ringsMax, dropped,
 | 보석 흡수 | 보석 이동, 효과음 | 끌려오는 보석만 잔상 1겹(HIGH). 먹는 순간 star v2 1개(프레임당 6개까지, P0), 등불 빛 번짐이 잠깐 커짐(값 하나의 감쇠로 계산, 추가 그리기 없음) |
 | 촛대 파괴 | 사각형 6개 | shard v2 6개, mote v0 4개, flare v0 작게 |
 | 등잔 기름 | 안내 글 | 플레이어에서 오르는 mote v0 8개와 ring_soft v0 |
-| 자석 종 | 안내 글 | ring v0가 반경 300까지 0.5초, star v0 8개 |
+| 자석종 | 안내 글 | ring v0가 반경 300까지 0.5초, star v0 8개 |
 | 정화의 빛 | 흰 플래시 0.65 | 플래시 0.5로 낮춤(제한기 경유), ring v0가 화면 끝까지, 사라지는 적마다 mote v0 2개(한도 안에서) |
 
 **스킬**

@@ -691,7 +691,7 @@
     circle(ctx, x - 2.2, y - 0.5, 1.6); ctx.fill();
   }
 
-  // 자석 종: 금색 종
+  // 자석종: 금색 종
   function drawBell(ctx, it, bob) {
     var x = it.x, y = it.y + bob;
     glowAt(ctx, x, y, 40, 0.5);
