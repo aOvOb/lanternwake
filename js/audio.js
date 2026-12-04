@@ -7,6 +7,8 @@
   var A = LW.audio = { played: 0, ready: false };
 
   function ensure() {
+    // iOS는 오래 백그라운드에 있으면 컨텍스트를 닫는다(closed). 닫힌 것은 되살릴 수 없으니 새로 만든다
+    if (ctx && ctx.state === 'closed') { ctx = null; master = null; unlocked = false; }
     if (ctx) return true;
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return false;
@@ -23,7 +25,8 @@
   function unlock() {
     if (!ensure()) return;
     try {
-      if (ctx.state === 'suspended') ctx.resume();
+      // suspended 말고도 iOS는 전화, 알림, 다른 앱 소리 뒤에 interrupted로 멈춘다. running이 아니면 모두 다시 연다
+      if (ctx.state !== 'running') ctx.resume().catch(function () { /* 다음 터치에서 다시 */ });
       if (!unlocked) {
         unlocked = true;
         var b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
@@ -67,7 +70,7 @@
     try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { /* 무시 */ }
   };
   A.resume = function () {
-    try { if (ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* 무시 */ }
+    try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(function () { /* 무시 */ }); } catch (e) { /* 무시 */ }
   };
 
   // 적 피격: 60ms에 1회만
