@@ -1171,12 +1171,13 @@
     ui.layout();
     var st = g.state;
     if (st === 'TITLE') return titleScene(ctx, g);
+    if (st === 'SELECT') return drawSelect(ctx, g);
     // 아래는 아직 이전 모양이다(다음 단계에서 차례로 바꾼다)
     ctx.fillStyle = LW.render.bgPat;
     ctx.fillRect(0, 0, LW.view.w, LW.view.h);
-    if (st === 'ACCOUNT' || st === 'RANKING' || st === 'SELECT') {
-      dim(ctx, st === 'SELECT' ? 0.7 : 0.82);
-      return st === 'ACCOUNT' ? drawAccount(ctx) : (st === 'SELECT' ? drawSelect(ctx) : drawRanking(ctx));
+    if (st === 'ACCOUNT' || st === 'RANKING') {
+      dim(ctx, 0.82);
+      return st === 'ACCOUNT' ? drawAccount(ctx) : drawRanking(ctx);
     }
     drawSettings(ctx);
   };
@@ -1272,16 +1273,15 @@
   };
 
   // ===== 캐릭터 선택 화면 =====
-  // 카드 4장(세로 화면 2x2, 가로 화면 1x4)과 "뒤로" 버튼 하나. 버튼 id는 ch0~ch3, back.
-  var sel = { focus: 0, cy: 0 };
+  // 카드 4장(세로 화면 2x2, 가로 화면 1x4). 버튼 id는 ch0~ch3. 나가는 길은 아래 탭 바다.
+  var sel = { focus: 0, cy: 0, tx: 0, b0: 0 };
   var CH_IDS = ['ch0', 'ch1', 'ch2', 'ch3'];
-  var selStat = [], selWeapon = [], selWeaponColor = [], selIcon = [];     // 카드 문구는 처음 한 번만 만든다
+  var selStat = [], selWeapon = [], selIcon = [];     // 카드 문구는 처음 한 번만 만든다
   (function () {
     for (var i = 0; i < LW.CHARACTERS.length; i++) {
       var c = LW.CHARACTERS[i], b = c.base, w = LW.WEAPON_BY_ID[c.weapon];
       selStat.push('HP ' + b.maxHp + '  속도 ' + b.speed + (b.magnet !== 60 ? '  흡수 ' + b.magnet : '') + (b.might !== 1 ? '  피해 +' + Math.round((b.might - 1) * 100) + '%' : ''));
       selWeapon.push(w ? w.name : c.weapon);
-      selWeaponColor.push(w ? w.color : '#888');
       selIcon.push('skill_' + c.id);
     }
   })();
@@ -1299,58 +1299,62 @@
     LW.render.rebuildOwl();
   }
   function layoutSelect(MIN) {
-    var v = LW.view, s = LW.safe, n = LW.CHARACTERS.length;
-    var bh = Math.max(MIN, 46), bw = 240;
-    var backY = v.h - s.b - 14 - bh;
-    var top = s.t + 62, bottom = backY - 12, gap = 12, i, cw, ch, x0, y0;
+    var v = LW.view, n = LW.CHARACTERS.length;
+    var gap = 12, i, cw, ch, x0, top, bottom;
+    layoutMenu();
+    sel.b0 = nBtn;
+    top = mn.top + 68; bottom = mn.bottom - 12;
+    sel.tx = mn.x0 + 20; sel.cy = mn.top + 36;
     if (v.portrait) {
-      cw = Math.min(210, (v.w - s.l - s.r - 24 - gap) / 2);
-      ch = Math.min(330, (bottom - top - gap) / 2);
-      x0 = (v.w - cw * 2 - gap) / 2; y0 = top + (bottom - top - ch * 2 - gap) / 2;
-      for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + (i & 1) * (cw + gap), y0 + (i >> 1) * (ch + gap), cw, ch, '', 4);
+      cw = Math.min(210, (mn.w - 40 - gap) / 2);
+      ch = Math.min(340, (bottom - top - gap) / 2);
+      x0 = mn.cx - cw - gap / 2;
+      for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + (i & 1) * (cw + gap), top + (i >> 1) * (ch + gap), cw, ch, '', 4);
     } else {
-      cw = Math.min(230, (v.w - s.l - s.r - 24 - gap * (n - 1)) / n);
-      ch = Math.min(330, bottom - top);
-      x0 = (v.w - cw * n - gap * (n - 1)) / 2; y0 = top + (bottom - top - ch) / 2;
-      for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + i * (cw + gap), y0, cw, ch, '', 4);
+      cw = Math.min(230, (mn.w - 40 - gap * (n - 1)) / n);
+      ch = Math.min(340, bottom - top);
+      x0 = mn.cx - (cw * n + gap * (n - 1)) / 2;
+      for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + i * (cw + gap), top, cw, ch, '', 4);
     }
-    sel.cy = top - 28;
-    addBtn('back', (v.w - bw) / 2, backY, bw, bh, '뒤로', 3);
   }
-  function drawSelect(ctx) {
-    var v = LW.view, i, cur = LW.curChar().id;
-    text(ctx, '등불지기 선택', v.w / 2, sel.cy, 26, '#ffe9a8');
-    var t = performance.now() / 1000;
+  // 카드 안 줄 위치는 카드 높이에 따라 세 단계다(300 미만이면 종 줄, 280 미만이면 능력치 줄을 뺀다)
+  function drawSelect(ctx, g) {
+    var i, cur = LW.curChar().id, t = performance.now() / 1000, lock = UIK.A.locked;
+    drawMenuBg(ctx);
+    text(ctx, '등불지기', sel.tx, sel.cy, 30, UC.bone, 'left', '800');
     for (i = 0; i < LW.CHARACTERS.length; i++) {
-      var c = LW.CHARACTERS[i], b = btns[i], ok = LW.charUnlocked(c.id), on = ok && c.id === cur;
-      var cx = b.x + b.w / 2, y = b.y;
-      rrect(ctx, b.x, b.y, b.w, b.h, 12);
-      ctx.fillStyle = 'rgba(22,48,58,0.97)';
-      ctx.fill();
-      ctx.strokeStyle = i === sel.focus ? '#ffd34d' : (on ? '#7be38d' : 'rgba(255,233,168,0.35)');
-      ctx.lineWidth = i === sel.focus || on ? 3 : 1.5;
-      ctx.stroke();
-      // 정면 그림(몸 중심 y+82, 배율 2.6). 눈은 3초마다 한 번 감는다.
-      LW.drawOwl(ctx, cx, y + 82, 2.6, { facing: 0, flame: ok ? 1 : 0, blink: ((t + i * 0.7) % 3) < 0.12 ? 1 : 0, char: c.id });
-      text(ctx, c.name, cx, y + 160, 20, '#ffffff');
-      text(ctx, c.species, cx, y + 182, 12, '#c9d6da', 'center', 'normal');
-      var lx = b.x + 16;
-      LW.drawIcon(ctx, c.weapon, lx + 15, y + 214, 30, selWeaponColor[i], 2);
-      text(ctx, selWeapon[i], lx + 38, y + 214, 13, '#ffd34d', 'left');
-      LW.drawIcon(ctx, selIcon[i], lx + 15, y + 250, 30, '#ffe9a8', 2);
-      text(ctx, c.skill.name, lx + 38, y + 250, 13, '#ffffff', 'left');
-      text(ctx, selStat[i], cx, y + 288, 12, '#c9d6da', 'center', 'normal');
-      if (on) text(ctx, '선택됨', b.x + b.w - 10, y + 16, 12, '#7be38d', 'right');
+      var c = LW.CHARACTERS[i], b = btns[sel.b0 + i], ok = LW.charUnlocked(c.id), on = ok && c.id === cur;
+      var x = b.x, y = b.y, cw = b.w, ch = b.h, cx = x + cw / 2, lx = x + 16, tw = cw - 32;
+      var tall = ch >= 300, mid = ch >= 280;
+      var owlY = y + (tall ? 80 : (mid ? 74 : 66)), sc = tall ? 2.6 : (mid ? 2.4 : 2.2);
+      var nameY = y + (tall ? 158 : (mid ? 148 : 134)), wY = y + (tall ? 212 : (mid ? 186 : 162)), sY = wY + 36;
+      UIK.drawSurface(ctx, on ? 'cardSel' : 'card', x, y, cw, ch, UIK.R.md, nPress > 0 && isPressed(b.id), false);
+      if (kbMode && i === sel.focus) UIK.drawFocus(ctx, x, y, cw, ch, UIK.R.md);
+      if (!ok) ctx.globalAlpha = lock;
+      // 정면 그림(눈은 3초마다 한 번 감는다)
+      LW.drawOwl(ctx, cx, owlY, sc, { facing: 0, flame: ok ? 1 : 0, blink: ((t + i * 0.7) % 3) < 0.12 ? 1 : 0, char: c.id });
+      text(ctx, c.name, cx, nameY, 20, UC.text, 'center', '600', tw);
+      if (tall) text(ctx, c.species, cx, y + 180, 13, UC.muted, 'center', 'normal', tw);
       if (!ok) {
-        rrect(ctx, b.x, b.y, b.w, b.h, 12);
-        ctx.fillStyle = 'rgba(5,10,14,0.72)';
-        ctx.fill();
-        LW.drawIcon(ctx, 'lock', cx, y + 64, 48, '#8aa0a6', 2);
-        text(ctx, '해금 조건', cx, y + 112, 12, '#c9d6da', 'center', 'normal');
-        text(ctx, c.cond, cx, y + 134, 15, '#ffd34d');
+        ctx.globalAlpha = 1;
+        UIK.icon(ctx, 'lock', cx, owlY, 28, UC.bone);
+        text(ctx, '해금 조건', cx, wY - 4, 12, UC.muted, 'center', 'normal');
+        text(ctx, c.cond, cx, wY + 18, 15, UC.bone, 'center', '600', tw);
+        continue;
+      }
+      UIK.itemIcon(ctx, c.weapon, 'weapon', lx + 15, wY, 30);
+      text(ctx, selWeapon[i], lx + 38, wY, 13, UC.text, 'left', 'normal', tw - 38);
+      UIK.itemIcon(ctx, selIcon[i], 'skill', lx + 15, sY, 30);
+      text(ctx, c.skill.name, lx + 38, sY, 13, UC.text, 'left', 'normal', tw - 38);
+      // 성장 요소가 들어오면 능력치 줄 위(높이 18)에 강화 단계 표시를 둔다
+      if (mid) text(ctx, selStat[i], cx, y + ch - 24, 12, UC.muted, 'center', 'normal', tw);
+      if (on) {
+        ctx.beginPath(); ctx.arc(x + cw - 20, y + 20, 11, 0, TAU);
+        ctx.fillStyle = UC.accent; ctx.fill();
+        UIK.icon(ctx, 'check', x + cw - 20, y + 20, 14, UC.white);
       }
     }
-    for (i = LW.CHARACTERS.length; i < nBtn; i++) drawButton(ctx, btns[i], i);
+    drawTabBar(ctx, g);
   }
 
   // ===== 계정과 순위표 화면 =====
