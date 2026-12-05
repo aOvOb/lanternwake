@@ -1469,12 +1469,13 @@
   // 카드 4장(세로 화면 2x2, 가로 화면 1x4). 버튼 id는 ch0~ch3. 나가는 길은 아래 탭 바다.
   var sel = { focus: 0, cy: 0, tx: 0, b0: 0 };
   var CH_IDS = ['ch0', 'ch1', 'ch2', 'ch3'];
-  var selStat = [], selWeapon = [], selIcon = [];     // 카드 문구는 처음 한 번만 만든다
+  var selStat = [], selWeapon = [], selSig = [], selIcon = [];     // 카드 문구는 처음 한 번만 만든다
   (function () {
     for (var i = 0; i < LW.CHARACTERS.length; i++) {
       var c = LW.CHARACTERS[i], b = c.base, w = LW.WEAPON_BY_ID[c.weapon];
       selStat.push('HP ' + b.maxHp + '  속도 ' + b.speed + (b.magnet !== 60 ? '  흡수 ' + b.magnet : '') + (b.might !== 1 ? '  피해 +' + Math.round((b.might - 1) * 100) + '%' : ''));
       selWeapon.push(w ? w.name : c.weapon);
+      selSig.push(c.sig ? c.sig.label : '');
       selIcon.push('skill_' + c.id);
     }
   })();
@@ -1537,7 +1538,11 @@
         continue;
       }
       UIK.itemIcon(ctx, c.weapon, 'weapon', lx + 15, wY, 30);
-      text(ctx, selWeapon[i], lx + 38, wY, 13, UC.text, 'left', 'normal', tw - 38);
+      // 주무기 보너스가 있으면 무기 이름 아래 작은 줄로 붙인다(두 줄 합쳐 아이콘 높이 30 안)
+      if (selSig[i]) {
+        text(ctx, selWeapon[i], lx + 38, wY - 7, 13, UC.text, 'left', 'normal', tw - 38);
+        text(ctx, selSig[i], lx + 38, wY + 8, 11, UC.gold, 'left', 'normal', tw - 38);
+      } else text(ctx, selWeapon[i], lx + 38, wY, 13, UC.text, 'left', 'normal', tw - 38);
       UIK.itemIcon(ctx, selIcon[i], 'skill', lx + 15, sY, 30);
       text(ctx, c.skill.name, lx + 38, sY, 13, UC.text, 'left', 'normal', tw - 38);
       // 성장 요소가 들어오면 능력치 줄 위(높이 18)에 강화 단계 표시를 둔다
