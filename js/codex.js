@@ -24,6 +24,7 @@
     let tailBits = '', tailSeen = '';      // 128비트 뒤의 모르는 비트(16진수 글자)
     let loaded = false, dirty = false, retroDone = false;
     let recording = false, ended = false, runNew = 0, runToasts = 0;
+    const runOpen = new Uint8Array(BITS);  // 이번 판에 처음 열린 비트(결과 화면의 새 도감 줄용)
 
     // ----- 표(만들기만 하고 바꾸지 않는다) -----
     const bitOf = function (group, ref, second) {
@@ -146,7 +147,7 @@
     function setBit(bit, isFresh, count) {
       if (have[bit]) return false;
       have[bit] = 1; fresh[bit] = isFresh ? 1 : 0; dirty = true;
-      if (count) runNew++;
+      if (count) { runNew++; runOpen[bit] = 1; }
       return true;
     }
     function pushToast(bit) {
@@ -186,7 +187,7 @@
     // on은 이 판을 기록하는지(시험 매개변수와 자동 검사가 아님). 꺼져 있으면 이 판 동안 아무것도 바뀌지 않는다.
     function beginRun(charId, on) {
       ensure();
-      recording = !!on; ended = false; runNew = 0; runToasts = 0; qHead = 0; qLen = 0;
+      recording = !!on; ended = false; runNew = 0; runToasts = 0; qHead = 0; qLen = 0; runOpen.fill(0);
       if (!recording) return;
       setBit(bitOf('road', 'lantern', false), true, true);
       setBit(bitOf('road', 'gem', false), true, true);
@@ -372,6 +373,7 @@
       evalNotes: evalNotes, retro: retro, retroAgain: retroAgain, merge: merge, bitsHex: bitsHex,
       isFresh: isFresh, freshCount: freshCount, clearFresh: clearFresh, toastNext: toastNext,
       runNew: function () { return runNew; },
+      runBits: function () { return runOpen; },
       recording: function () { return recording; }
     };
   }

@@ -719,6 +719,21 @@ test('retroAgain: 로그인으로 기록이 늘면 더 열고, 늘지 않으면 
   assert.strictEqual(mem.saves, s1);
   assert.strictEqual(mem.v.retro, 1);
 });
+test('runBits: 이번 판에 처음 열린 비트만 담고 다음 판 시작에 비운다', () => {
+  const t = mkWatch();
+  assert.strictEqual(t.cx.runBits().length, 128);
+  t.w.begin();
+  const rb = t.cx.runBits();
+  assert.strictEqual(rb[B3('road', 'lantern')], 1);          // 판 시작에 열린 것
+  t.cx.markKill('moth', false);
+  assert.strictEqual(rb[B3('enemy', 'moth')], 1);
+  assert.strictEqual(rb[B3('enemy', 'mite')], 0);
+  t.w.finish(fakeG({ weapons: [wp('ember', 2)] }));          // 판 끝 보장으로 조합 공개
+  assert.strictEqual(rb[B3('evo', 'sunlance')], 1);
+  t.w.begin();                                               // 다음 판 시작: 이미 열린 것은 다시 담지 않는다
+  assert.strictEqual(rb[B3('enemy', 'moth')], 0);
+  assert.strictEqual(rb[B3('road', 'lantern')], 0);
+});
 test('관찰 모듈은 난수와 시계를 쓰지 않고 금지 기호가 없다', () => {
   const src = fs.readFileSync(path.join(ROOT, 'js/systems/codex-watch.js'), 'utf8');
   for (const w of ['LW.rand', 'LW.fxRand', 'Math.random', 'Date.now', 'performance.now']) assert.ok(!src.includes(w), w);
