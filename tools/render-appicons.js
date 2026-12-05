@@ -109,13 +109,13 @@ function renderPage(icons, owlImg) {
 // art-shot.js와 같은 루프백 정적 서버를 쓰고 필요한 세 경로만 제공한다.
 async function serve() {
   const art = fs.readFileSync(path.join(__dirname, 'appicon-art.js'));
-  const owl = fs.readFileSync(path.join(__dirname, 'appicon-src', 'owl.png'));
+  const owl = fs.readFileSync(path.join(__dirname, 'appicon-src', 'owl.jpg'));
   const page = `<!doctype html><meta charset="utf-8"><body hidden>
 <script src="/appicon-art.js"></script>
 <script>
 const owl = new Image();
 owl.onload = () => (${renderPage.toString()})(${JSON.stringify(ICONS)}, owl);
-owl.src = '/owl.png';
+owl.src = '/owl.jpg';
 </script>`;
   const server = http.createServer((req, res) => {
     if (req.url === '/') {
@@ -124,8 +124,8 @@ owl.src = '/owl.png';
     } else if (req.url === '/appicon-art.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       res.end(art);
-    } else if (req.url === '/owl.png') {
-      res.writeHead(200, { 'Content-Type': 'image/png' });
+    } else if (req.url === '/owl.jpg') {
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' });
       res.end(owl);
     } else {
       res.writeHead(404).end();

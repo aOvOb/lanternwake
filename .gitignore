@@ -1,5 +1,5 @@
 node_modules/
 .DS_Store
 
-# 앱 아이콘 입력 그림(OwL 원본, 큰 파일이라 레포에 올리지 않는다. 원본: Owl-player/resources/OwL.png)
-tools/appicon-src/
+# 앱 아이콘 입력 그림의 큰 원본(3.7MB)은 올리지 않는다. 레포에는 아이콘용으로 줄인 owl.jpg(1024px)만 둔다.
+tools/appicon-src/owl.png
