@@ -13,9 +13,18 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
-  var rng = LW.mulberry32(LW.params.autotest ? LW.params.seed : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
+  var baseRng = LW.mulberry32(LW.params.autotest ? LW.params.seed : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
+  var rng = baseRng, cardRng = null;
   LW.rand = function () { return rng(); };
   LW.randRange = function (a, b) { return a + (b - a) * rng(); };
+  // 오늘의 도전 판의 시드 고정(DESIGN-132-BOARDS.md 3.4). seedRun(seed)는 게임 난수를 seed로, 레벨업 카드 난수를 seed ^ 0x9E3779B9로 바꾼다.
+  // seedRun(null)은 페이지를 열 때 만든 원래 난수로 되돌리고 카드 난수를 없앤다. 일반 판은 카드 난수가 없어 randCard가 rand와 같은 흐름을 쓴다.
+  LW.seedRun = function (seed) {
+    if (seed === null || seed === undefined) { rng = baseRng; cardRng = null; return; }
+    rng = LW.mulberry32(seed);
+    cardRng = LW.mulberry32(seed ^ 0x9E3779B9);
+  };
+  LW.randCard = function () { return cardRng ? cardRng() : rng(); };
   // 그리기 전용 난수. 파티클과 데미지 숫자처럼 게임 결과에 영향이 없는 곳만 쓴다.
   // 화질 단계에 따라 호출 횟수가 달라져도 게임 난수 흐름이 바뀌지 않게 따로 둔다.
   var fxRng = LW.mulberry32(LW.params.autotest ? 54321 : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));

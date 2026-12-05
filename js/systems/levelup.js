@@ -88,7 +88,7 @@
       while (lu.n < 3 && pn > 0) {
         var total = 0;
         for (i = 0; i < pn; i++) total += pW[i];
-        var r = LW.rand() * total, pick = pn - 1;
+        var r = LW.randCard() * total, pick = pn - 1;
         for (i = 0; i < pn; i++) { r -= pW[i]; if (r < 0) { pick = i; break; } }
         fillCard(lu.cands[lu.n++], pick);
         var last = --pn;
@@ -107,7 +107,7 @@
     LW.audio.levelup();
   };
 
-  // 다시 뽑기(재주 c6): 같은 후보 풀에서 카드를 다시 뽑는다. 게임 난수(LW.rand)를 쓴다.
+  // 다시 뽑기(재주 c6): 같은 후보 풀에서 카드를 다시 뽑는다. 카드 난수(LW.randCard)를 쓴다.
   // 레벨업 창에서만, 횟수가 남았고 카드가 실제 후보일 때만 된다(후보가 없어 회복 카드만 있으면 안 된다). 성공하면 true.
   lu.reroll = function () {
     if (LW.game.state !== 'LEVELUP' || lu.rerollsLeft <= 0 || lu.cands[0].type === 'heal') return false;
@@ -182,7 +182,7 @@
     var g = LW.game, P = LW.player, i;
     var evs = findEvolvable(evoBuf);
     if (evs.length > 0) {
-      var w = evs[(LW.rand() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[w.def.id];
+      var w = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[w.def.id];
       var from = w.def.name;
       w.evolved = true; w.evo = evo; w.cdT = 0.2; w.stT = 0.2; w.on = false; w.burstLeft = 0; w.volley = 0;
       addResult('진화! ' + from + ' → ' + evo.name, evo.color, true, evo.id);
@@ -197,7 +197,7 @@
       if (g.passives[i].lv < g.passives[i].def.maxLv) itemBuf.push(g.passives[i]);
     }
     if (itemBuf.length > 0) {
-      var it = itemBuf[(LW.rand() * itemBuf.length) | 0];
+      var it = itemBuf[(LW.randCard() * itemBuf.length) | 0];
       var nm = it.evo ? it.evo.name : it.def.name;
       addResult(nm + ' Lv ' + it.lv + ' → ' + (it.lv + 1), it.def.color, false, it.evo ? it.evo.id : it.def.id);
       it.lv++;
