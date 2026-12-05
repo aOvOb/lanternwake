@@ -1,7 +1,7 @@
 // 버전 올리기와 캐시 목록 갱신
 // 사용법: node tools/release.js 1.0.1
 // 1. js/config.js의 LW.VERSION과 sw.js의 VERSION을 바꾼다.
-// 2. 배포 대상(index.html, manifest.webmanifest, js/**/*.js, icons/*.png)을 훑어 sw.js의 ASSETS를 다시 쓴다. server/ 는 훑지 않는다.
+// 2. 배포 대상(index.html, manifest.webmanifest, js/**/*.js, icons/*.png, img/*.jpg)을 훑어 sw.js의 ASSETS를 다시 쓴다. server/ 는 훑지 않는다.
 //    배포 파일(./ 를 뺀 ASSETS)의 내용 해시를 sw.js 의 BUILD 와 캐시 이름에 쓴다. 버전을 올리지 않고 파일만 바꿔도 sw.js 바이트가 바뀐다.
 //    tools/deploy.sh 가 같은 방식으로 다시 계산해 다르면 묶음을 만들지 않는다. 계산식: 경로를 바이트순으로 정렬하고,
 //    줄마다 "<파일 내용(CR 제거)의 sha256>  <./ 없는 경로>" 와 줄바꿈(LF)을 이어 붙인 글의 sha256(sha256sum 출력과 같은 모양).
@@ -43,7 +43,8 @@ function sub(src, re, to, label) {
 
 const assets = ['./', './index.html', './manifest.webmanifest']
   .concat(walk(path.join(ROOT, 'js'), []).filter(function (p) { return p.endsWith('.js'); }).map(rel))
-  .concat(walk(path.join(ROOT, 'icons'), []).filter(function (p) { return p.endsWith('.png'); }).map(rel));
+  .concat(walk(path.join(ROOT, 'icons'), []).filter(function (p) { return p.endsWith('.png'); }).map(rel))
+  .concat(walk(path.join(ROOT, 'img'), []).filter(function (p) { return p.endsWith('.jpg'); }).map(rel));
 
 for (const a of assets) {
   if (a !== './' && !fs.existsSync(path.join(ROOT, a))) { console.error('없는 파일: ' + a); process.exit(1); }

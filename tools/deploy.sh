@@ -7,7 +7,7 @@
 #   install-game.sh      서버에서 sudo로 실행하는 설치 스크립트(deploy/install-game.sh)
 #   VERSION              js/config.js의 LW.VERSION
 #   static.sha256        정적 파일 전체의 해시(같은 내용인지 확인용)
-#   static/              index.html, manifest.webmanifest, sw.js, privacy.html, js/, icons/
+#   static/              index.html, manifest.webmanifest, sw.js, privacy.html, js/, icons/, img/
 #   server/              game_api.py, bounds.json
 #   stack/               OwL-server 레포의 game 서비스 블록과 Caddy 사이트 블록(서버에 없을 때만 쓰임)
 #   stack/owl-backup     OwL-server 레포의 ops/owl-backup(game.db와 pepper 백업 포함). 설치 때 항상 /usr/local/sbin/owl-backup 에 둔다
@@ -53,7 +53,7 @@ if [ "${SKIP_RELEASE_CHECK:-0}" != 1 ]; then
   done <<< "$listed" | sha256sum | cut -d' ' -f1)
   [ "$have" = "$want" ] \
     || die "배포 파일 내용이 sw.js의 BUILD와 다릅니다(파일을 고친 뒤 release.js를 안 돌렸습니다). node tools/release.js $VER 를 다시 실행하세요."
-  actual=$( { echo index.html; echo manifest.webmanifest; find js -type f -name '*.js'; find icons -type f -name '*.png'; } | LC_ALL=C sort)
+  actual=$( { echo index.html; echo manifest.webmanifest; find js -type f -name '*.js'; find icons -type f -name '*.png'; find img -type f -name '*.jpg'; } | LC_ALL=C sort)
   missing=$(comm -13 <(echo "$listed") <(echo "$actual"))
   [ -z "$missing" ] || die "다음 파일이 sw.js 목록에 없습니다(오프라인에서 안 열림). node tools/release.js $VER 를 다시 실행하세요:
 $missing"
@@ -64,7 +64,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/static" "$STAGE/server" "$STAGE/stack"
 
-cp -a index.html manifest.webmanifest sw.js privacy.html js icons "$STAGE/static/"
+cp -a index.html manifest.webmanifest sw.js privacy.html js icons img "$STAGE/static/"
 cp -a server/game_api.py server/bounds.json "$STAGE/server/"
 # 서버에서 CRLF가 섞이면 실행이 깨지므로 줄바꿈을 LF로 맞춘다.
 tr -d '\r' < deploy/install-game.sh > "$STAGE/install-game.sh"
