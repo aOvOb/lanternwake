@@ -503,6 +503,16 @@
     R.glow = c;
   }
 
+  // iOS 홈 화면 앱은 높이를 상태 표시줄만큼 짧게 알려 줄 때가 있어 캔버스 아래로 페이지 바탕이 드러난다.
+  // 그 띠가 메뉴에서는 탭 바, 판 중에는 바닥과 같은 색으로 보이게 바탕색을 맞춘다. 바뀔 때만 스타일을 쓴다.
+  var pageBgNow = '';
+  function pageBg(c) {
+    if (c === pageBgNow) return;
+    pageBgNow = c;
+    document.documentElement.style.background = c;
+    document.body.style.background = c;
+  }
+
   // 배경 타일 128 단위
   function buildBg() {
     var T = 128, ppu = R.ppu;
@@ -1522,8 +1532,10 @@
     if (g.state === 'TITLE' || g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT' || g.state === 'GROWTH' || (g.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
       R.cam.x = 0; R.cam.y = 0;
       LW.ui.drawTitleScene(ctx, g);
+      pageBg('#120c0d');
     } else {
       R.cam.x = P.x; R.cam.y = P.y;
+      pageBg('#0b1418');
       drawWorld(ctx, g);
       // 비네트와 피격, 경고 테두리는 화면 전체 크기 그림이라 변환 없이 그린다
       ctx.save();
