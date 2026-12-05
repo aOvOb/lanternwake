@@ -777,6 +777,26 @@
     };
   }
 
+  // 판 상태 요약 해시(tools/determinism.js 비교용, REFACTOR-ESM.md 5.3). 값은 읽기만 한다.
+  // 판 시간, 플레이어의 위치와 불과 최대치, 경험치, 활성 적 전부의 위치와 HP(풀 순서), 풀별 개수를 Float64 비트로 FNV-1a에 섞는다.
+  var hashF = new Float64Array(1), hashU = new Uint32Array(hashF.buffer);
+  function stateHash(g) {
+    var h = 0x811C9DC5;
+    function mixU(u) { h = Math.imul(h ^ (u >>> 0), 0x01000193) >>> 0; }
+    function mixF(v) { hashF[0] = v; mixU(hashU[0]); mixU(hashU[1]); }
+    try {
+      var P = LW.player, en = LW.enemies, it = en.items, n = en.n, i;
+      mixF(g.time || 0); mixF(P.x); mixF(P.y); mixF(P.hp); mixF(P.maxHp); mixF(g.xp || 0);
+      mixU(n);
+      for (i = 0; i < n; i++) {
+        if (!it[i].active) continue;
+        mixU(i); mixF(it[i].x); mixF(it[i].y); mixF(it[i].hp);
+      }
+      mixU(LW.gems.n); mixU(LW.projectiles.n); mixU(LW.areas.n);
+    } catch (e) { return 'error'; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+
   at.finish = function (extraError) {
     if (at.done) return;
     at.done = true;
@@ -856,6 +876,10 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
+    // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.
+    // finish 뒤에는 at.done으로 frame이 멈추므로 판이 이어지지 않는다(같은 프레임의 남은 스텝은 이미 만든 결과에 닿지 않는다).
+    res.stateHash = stateHash(g);
+    res.rngProbe = [LW.rand(), LW.rand(), LW.rand()];
     var pre = document.createElement('pre');
     pre.id = 'autotest';
     pre.textContent = JSON.stringify(res);
