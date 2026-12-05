@@ -1,8 +1,8 @@
 // Service worker: 버전 이름이 붙은 캐시를 cache-first로 쓴다.
 // VERSION, BUILD, ASSETS는 tools/release.js가 고친다. 손으로 고치지 않는다.
 // BUILD는 배포 파일 내용의 해시다. 버전이 같아도 파일이 바뀌면 sw.js 바이트와 캐시 이름이 달라져 클라이언트가 갱신한다.
-const VERSION = '1.3.3';
-const BUILD = '7bd21814b2b65f4f98969c282116ce55aec0aa836440bee8e37c466cb478daba';
+const VERSION = '1.4.0';
+const BUILD = '9233ee52bc5e6106d7f16f48430adb37bdac3da790cc69ba3d9da31292cc0bbe';
 const CACHE = 'lanternwake-' + VERSION + '-' + BUILD.slice(0, 12);
 const ASSETS = [ /* @assets-start */
   './',
@@ -17,8 +17,10 @@ const ASSETS = [ /* @assets-start */
   './js/art/kit.js',
   './js/audio.js',
   './js/autotest.js',
+  './js/codex.js',
   './js/config.js',
   './js/data/characters.js',
+  './js/data/codex.js',
   './js/data/enemies.js',
   './js/data/evolutions.js',
   './js/data/fx.js',
@@ -46,6 +48,7 @@ const ASSETS = [ /* @assets-start */
   './js/quality.js',
   './js/render.js',
   './js/storage.js',
+  './js/systems/codex-watch.js',
   './js/systems/collision.js',
   './js/systems/levelup.js',
   './js/systems/skill.js',
