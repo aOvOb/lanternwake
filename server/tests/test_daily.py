@@ -2,6 +2,7 @@
 
 테스트는 자기 고정본(fixtures/bounds-daily-design.json)을 쓴다. 날짜는 서버 시계를 바꿔 정한다."""
 import calendar
+import json
 import os
 import shutil
 import sqlite3
@@ -10,7 +11,7 @@ import time
 import unittest
 
 from support import FIXTURES, TestServer
-from support_runs import Player
+from support_runs import Player, make_run
 import game_api
 
 DAILY_BOUNDS = os.path.join(FIXTURES, "bounds-daily-design.json")
@@ -318,6 +319,336 @@ class DailyTicketTest(DailyBase):
             ids.append(self.daily_ticket()["tickets"][0]["id"])
         self.assertEqual(self.db("SELECT COUNT(*) FROM tickets WHERE id=?", (ids[0],)), [(1,)])
         self.assertEqual(self.db("SELECT COUNT(*) FROM tickets WHERE daily<>'' AND used_at IS NULL"), [(2,)])
+
+
+class DailyRunBase(DailyBase):
+    """도전 판을 내는 도구. 표를 받고, 판 길이만큼 시계를 돌린 뒤 제출한다."""
+
+    def goto_mod(self, mod):
+        """오늘이 그 변형자의 날이 될 때까지 날짜를 넘긴다(각 날짜의 행이 만들어진다)."""
+        for i in range(120):
+            self.set_now(T1 + i * 86400)
+            if self.daily()["mod"] == mod:
+                return self.daily()["day"]
+        self.fail("변형자가 나오지 않음: " + mod)
+
+    def ticket(self, day=None):
+        r = self.daily_ticket(day or game_api.kst_day(self.app.now()))
+        return r["tickets"][0]["id"], r["daily"]
+
+    def ticket_of(self, player):
+        r = self.daily_ticket(client=player.c)
+        return r["tickets"][0]["id"], r["daily"]
+
+    def run_for(self, tid, info, time_ms=300000, kills=200, **over):
+        daily = {"day": info["day"], "seed": info["seed"], "mod": info["mod"]}
+        fields = dict(ticket=tid, daily=daily, ver="0.1.0")
+        if info["char"]:
+            fields["char"] = info["char"]
+        fields.update(over)
+        return make_run(time_ms, kills, **fields)
+
+    def play(self, time_ms=300000, kills=200, wait=True, **over):
+        """오늘의 도전 한 판. (결과, 판 요약)을 돌려준다."""
+        tid, info = self.ticket()
+        if wait:
+            self.srv.clock.advance(time_ms / 1000.0 + 1)
+        run = self.run_for(tid, info, time_ms, kills, **over)
+        return self.p.submit_ok(run)[0], run
+
+    def boards(self):
+        return [r[0] for r in self.db("SELECT board FROM best ORDER BY board")]
+
+    def coins(self):
+        return self.c.get("/api/me").json["meta"]["coinsTotal"]
+
+
+class DailyRunTest(DailyRunBase):
+    def test_valid_daily_run_is_ranked_on_the_day_board_only(self):          # B9
+        res, run = self.play()
+        self.assertEqual(res["status"], "ranked")
+        self.assertEqual(res["rank"], {"time": 1})
+        self.assertEqual(res["daily"], D1)
+        self.assertNotIn("diff", res)
+        self.assertEqual(self.boards(), ["time.d20261201"])
+        self.assertEqual(self.db("SELECT daily, diff, status FROM runs"), [(D1, "normal", "ranked")])
+        self.assertEqual(self.records()["runs"], 1)                         # 서버 records는 일반 판처럼 오른다
+        self.assertEqual(self.records()["bestTimeMs"], 300000)
+
+    def records(self):
+        return self.c.get("/api/me").json["records"]
+
+    def test_normal_boards_are_untouched_by_daily_runs(self):
+        plain = self.p.play(200000, 100)
+        self.assertEqual(plain["rank"], {"time": 1, "kills": 1})
+        self.play(500000, 100)
+        board = self.c.get("/api/leaderboard?board=time").json
+        self.assertEqual([e["timeMs"] for e in board["entries"]], [200000])
+        self.assertEqual(self.boards(), ["kills", "time", "time.d20261201"])
+
+    def test_better_second_run_replaces_day_best_and_worse_does_not(self):
+        self.play(300000, 100)
+        res, _ = self.play(200000, 100)                                     # 더 짧은 판은 최고 기록을 바꾸지 못한다
+        self.assertEqual(res["rank"], {"time": 1})
+        self.assertEqual(self.db("SELECT v1 FROM best WHERE board='time.d20261201'"), [(300000,)])
+        res, _ = self.play(400000, 100)
+        self.assertEqual(self.db("SELECT v1 FROM best WHERE board='time.d20261201'"), [(400000,)])
+
+    def test_plain_ticket_with_daily_summary_is_no_ticket(self):             # B10
+        info = self.daily_ticket()["daily"]
+        plain = self.p.tickets(1)[0]["id"]
+        self.srv.clock.advance(301)
+        res = self.p.submit_ok(self.run_for(plain, info))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "no_ticket"))
+        self.assertNotIn("rank", res)
+        self.assertEqual(self.boards(), [])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tickets WHERE used_at IS NOT NULL"), [(0,)])
+
+    def test_daily_ticket_with_plain_summary_is_no_ticket(self):
+        tid, _ = self.ticket()
+        self.srv.clock.advance(301)
+        res = self.p.submit_ok(make_run(300000, 200, ticket=tid))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "no_ticket"))
+        self.assertEqual(self.boards(), [])
+        # 표는 그대로 남아 도전 판에 쓸 수 있다
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tickets WHERE id=? AND used_at IS NULL", (tid,)), [(1,)])
+
+    def test_ticket_works_once(self):
+        tid, info = self.ticket()
+        self.srv.clock.advance(301)
+        self.assertEqual(self.p.submit_ok(self.run_for(tid, info))[0]["status"], "ranked")
+        res = self.p.submit_ok(self.run_for(tid, info, cid="second-run-0001"))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "no_ticket"))
+
+    def test_missing_ticket_and_other_users_ticket_are_no_ticket(self):
+        _, info = self.ticket()
+        res = self.p.submit_ok(self.run_for(None, info))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "no_ticket"))
+        other = Player(self.srv, "someone-else")
+        theirs, _ = self.ticket_of(other)
+        self.srv.clock.advance(301)
+        res = self.p.submit_ok(self.run_for(theirs, info))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "no_ticket"))
+
+    def test_yesterdays_ticket_ranks_on_yesterdays_board_until_grace_ends(self):   # B11
+        tid, info = self.ticket()
+        end = game_api.day_end(D1)
+        self.srv.clock.offset += (end + 5 * 3600) - self.app.now()          # 어제 끝 + 5시간
+        res = self.p.submit_ok(self.run_for(tid, info))[0]
+        self.assertEqual((res["status"], res["daily"], res["rank"]), ("ranked", D1, {"time": 1}))
+        self.assertEqual(self.boards(), ["time.d20261201"])
+        self.assertEqual(self.daily()["day"], "2026-12-02")
+
+    def test_ticket_expires_six_hours_after_the_day_ends(self):
+        tid, info = self.ticket()
+        end = game_api.day_end(D1)
+        self.srv.clock.offset += (end + 6 * 3600 + 1) - self.app.now()
+        res = self.p.submit_ok(self.run_for(tid, info))[0]
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "ticket_expired"))
+        self.assertEqual(self.boards(), [])
+        self.assertEqual(self.db("SELECT daily FROM runs"), [(D1,)])        # 순위 밖이어도 날짜는 남는다
+
+    def test_wrong_seed_or_mod_is_rejected(self):                           # B12
+        tid, info = self.ticket()
+        self.srv.clock.advance(301)
+        other_mod = next(m for m in MODS if m != info["mod"])
+        for bad in (dict(info, seed=info["seed"] + 1), dict(info, mod=other_mod), dict(info, day="2026-12-02"),
+                    dict(info, day="2026-11-30")):
+            res = self.p.submit_ok(self.run_for(tid, bad))[0]
+            self.assertEqual((res["status"], res["reason"]), ("rejected", "daily"), bad)
+        self.assertEqual(self.boards(), [])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tickets WHERE used_at IS NOT NULL"), [(0,)])
+        self.assertEqual(self.db("SELECT DISTINCT daily FROM runs"), [("",)])
+        res = self.p.submit_ok(self.run_for(tid, info))[0]                  # 맞는 값으로는 그 표가 아직 통한다
+        self.assertEqual(res["status"], "ranked")
+
+    def test_fixedchar_day_requires_the_fixed_char(self):                   # B13
+        self.goto_mod("fixedchar")
+        tid, info = self.ticket()
+        self.assertTrue(info["char"])
+        self.srv.clock.advance(301)
+        other = next(c for c in ("oren", "hanui", "sol", "miru") if c != info["char"])
+        res = self.p.submit_ok(self.run_for(tid, info, char=other))[0]
+        self.assertEqual((res["status"], res["reason"]), ("rejected", "daily"))
+        res = self.p.submit_ok(self.run_for(tid, info, char=None))[0]
+        self.assertEqual((res["status"], res["reason"]), ("rejected", "daily"))
+        res = self.p.submit_ok(self.run_for(tid, info))[0]
+        self.assertEqual(res["status"], "ranked")
+
+    def test_other_days_accept_any_char(self):
+        self.goto_mod("swift")
+        for ch in ("hanui", "miru"):
+            res, _ = self.play(60000, 10, char=ch)
+            self.assertEqual(res["status"], "ranked", ch)
+
+    def test_non_normal_diff_and_bad_daily_are_rejected_range(self):        # B14
+        tid, info = self.ticket()
+        self.srv.clock.advance(301)
+        res = self.p.submit_ok(self.run_for(tid, info, diff="hard"))[0]
+        self.assertEqual((res["status"], res["reason"]), ("rejected", "range"))
+        good = {"day": info["day"], "seed": info["seed"], "mod": info["mod"]}
+        for bad in ("x", 5, [], {}, dict(good, day="2026-02-30"), dict(good, seed="1"), dict(good, seed=-1),
+                    dict(good, seed=2 ** 32), dict(good, seed=True), dict(good, mod=7), dict(good, mod="Bad Mod")):
+            res = self.p.submit_ok(self.run_for(tid, info, daily=bad))[0]
+            self.assertEqual((res["status"], res["reason"]), ("rejected", "range"), repr(bad))
+        self.assertEqual(self.boards(), [])
+
+    def test_grown_daily_run_is_unranked_grown(self):
+        res, _ = self.play(300000, 200, grow=3)
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "grown"))
+        self.assertEqual(self.boards(), [])
+        self.assertNotIn("bonus", res)
+
+    def test_stats_check_still_applies(self):
+        res, _ = self.play(300000, 20000)                                   # 분당 4000처치는 어느 변형자도 넘는다
+        self.assertEqual((res["status"], res["reason"]), ("rejected", "kpm"))
+
+    def test_too_short_and_guest_daily_runs_are_unranked(self):
+        res, _ = self.play(20000, 5)
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "too_short"))
+        res, _ = self.play(300000, 100, guest=True)
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "guest"))
+        self.assertNotIn("bonus", res)
+        self.assertEqual(self.boards(), [])
+
+    def test_old_version_is_unranked(self):                                 # B15
+        self.app.bounds.daily.min_version = (1, 5, 0)
+        res, _ = self.play()
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "old_version"))
+        self.assertEqual(self.boards(), [])
+        plain = self.p.play(200000, 100)                                    # 일반 판은 daily.minVersion과 상관없다
+        self.assertEqual(plain["status"], "ranked")
+
+    def test_daily_run_without_daily_feature_is_rejected(self):
+        tid, info = self.ticket()
+        run = self.run_for(tid, info)
+        self.app.bounds.daily = None
+        self.srv.clock.advance(301)
+        res = self.p.submit_ok(run)[0]
+        self.assertEqual((res["status"], res["reason"]), ("rejected", "daily"))
+
+    def test_duplicate_returns_day_rank(self):
+        res, run = self.play()
+        again = self.p.submit_ok(run)[0]
+        self.assertEqual((again["status"], again["first"], again["daily"], again["rank"]),
+                         ("duplicate", "ranked", D1, {"time": 1}))
+        self.assertNotIn("diff", again)
+        self.assertNotIn("bonus", again)
+
+    def test_daily_endpoint_me_after_a_run(self):
+        self.play(300000, 150)
+        d = self.daily()
+        self.assertEqual(d["total"], 1)
+        self.assertEqual(d["me"], {"rank": 1, "timeMs": 300000, "kills": 150, "bonusPaid": True})
+        self.assertEqual(self.daily(self.srv.client())["total"], 1)
+        self.assertNotIn("me", self.daily(self.srv.client()))
+
+    def test_daily_endpoint_me_bonus_not_paid_under_a_minute(self):
+        self.play(50000, 10)
+        self.assertEqual(self.daily()["me"]["bonusPaid"], False)
+
+    def test_kpm_limit_uses_the_mods_kpm_mul(self):
+        for mod, ok in (("tough", True), ("swift", False)):
+            info = {"day": D1, "seed": 1, "mod": mod}
+            r, why = game_api.parse_run(make_run(60000, 2000, daily=info, ver="0.1.0"))
+            self.assertIsNone(why)
+            self.assertEqual(game_api.check_run(self.app.bounds, r), None if ok else "kpm", mod)
+        r, _ = game_api.parse_run(make_run(60000, 2500, daily={"day": D1, "seed": 1, "mod": "tough"}, ver="0.1.0"))
+        self.assertEqual(game_api.check_run(self.app.bounds, r), "kpm")
+
+
+class DailyBonusTest(DailyRunBase):
+    BASE = 35                   # 300초 200처치의 식 값: 30 + 5
+
+    def test_only_the_first_qualifying_ranked_run_gets_the_bonus(self):      # B16
+        first, _ = self.play()
+        self.assertEqual((first["bonus"], first["coins"]), (60, self.BASE + 60))
+        second, _ = self.play()
+        self.assertNotIn("bonus", second)
+        self.assertEqual(second["coins"], self.BASE)
+        self.assertEqual(self.db("SELECT coins FROM runs ORDER BY id"), [(self.BASE + 60,), (self.BASE,)])
+        self.assertEqual(self.coins(), 2 * self.BASE + 60)
+
+    def test_short_run_does_not_use_up_the_bonus(self):
+        short, _ = self.play(59000, 20)
+        self.assertEqual(short["status"], "ranked")
+        self.assertNotIn("bonus", short)
+        full, _ = self.play(60000, 20)
+        self.assertEqual(full["bonus"], 60)
+
+    def test_unranked_run_never_gets_the_bonus(self):
+        for over in (dict(grow=2), dict(guest=True)):
+            res, _ = self.play(300000, 200, **over)
+            self.assertEqual(res["status"], "unranked")
+            self.assertNotIn("bonus", res)
+        self.assertEqual(self.play()[0]["bonus"], 60)                       # 순위 밖 판은 보상 칸을 쓰지 않는다
+
+    def test_next_day_pays_again(self):
+        self.assertEqual(self.play()[0]["bonus"], 60)
+        self.set_now(T1 + 86400)
+        res, _ = self.play()
+        self.assertEqual((res["daily"], res["bonus"]), ("2026-12-02", 60))
+        self.assertEqual(self.daily()["me"]["bonusPaid"], True)
+
+    def test_each_user_gets_their_own_bonus(self):
+        self.assertEqual(self.play()[0]["bonus"], 60)
+        other = Player(self.srv, "other-player")
+        tid, info = self.ticket_of(other)
+        self.srv.clock.advance(301)
+        res = other.submit_ok(self.run_for(tid, info))[0]
+        self.assertEqual(res["bonus"], 60)
+
+    def test_bonus_follows_the_configured_amount(self):
+        self.app.bounds.daily.bonus = 10
+        self.assertEqual(self.play()[0]["bonus"], 10)
+
+    def test_no_bonus_when_zero_configured(self):
+        self.app.bounds.daily.bonus = 0
+        res, _ = self.play()
+        self.assertNotIn("bonus", res)
+        self.assertEqual(res["coins"], self.BASE)
+
+    def with_cap(self, cap):
+        d = load_json(DAILY_BOUNDS)
+        d["meta"]["dailyCoinCap"] = cap
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "bounds.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        self.srv.close()
+        self.srv = TestServer(bounds_path=path)
+        self.app = self.srv.app
+        self.set_now(T1)
+        self.p = Player(self.srv, "capped")
+        self.c = self.p.c
+
+    def test_cap_clips_the_bonus_first(self):                               # B17
+        self.with_cap(70)
+        res, _ = self.play()
+        self.assertEqual((res["coins"], res["bonus"]), (70, 35))
+        self.assertEqual(self.coins(), 70)
+
+    def test_cap_reached_by_the_formula_leaves_no_bonus(self):
+        self.with_cap(30)
+        res, _ = self.play()
+        self.assertEqual(res["coins"], 30)
+        self.assertNotIn("bonus", res)
+        self.assertEqual(self.coins(), 30)
+
+    def test_cap_window_counts_earlier_bonus(self):
+        self.with_cap(100)
+        self.assertEqual(self.play()[0]["coins"], 95)
+        second, _ = self.play()
+        self.assertEqual(second["coins"], 5)                                # 24시간 합이 상한 100에 닿는다
+        self.srv.clock.advance(86400)                                       # 24시간이 지나면 창이 비고 새 날의 보상도 받는다
+        third, _ = self.play(300000, 200)
+        self.assertEqual((third["coins"], third["bonus"]), (self.BASE + 60, 60))
+
+
+def load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
 
 
 if __name__ == "__main__":

@@ -1455,6 +1455,12 @@ def check_run(b, r):
     if sum(kpm) != r["kills"] or any(lvm[i] > lvm[i + 1] for i in range(minutes - 1)) or lvm[-1] != r["level"]:
         return "shape"
     kmax = b.kpm_for(r.get("diff", "normal"))
+    dl = r.get("daily")
+    if dl and b.daily is not None:
+        # 도전 판의 kpm 상한은 중간 난이도 상한 x 변형자의 kpmMul(DESIGN-132-BOARDS.md 3.3)
+        mul = b.daily.kpm_mul.get(dl["mod"], 1.0)
+        if mul != 1.0:
+            kmax = [v * mul for v in kmax]
     if any(kpm[i] > kmax[i] for i in range(minutes)):
         return "kpm"
     cum = 0
@@ -1501,6 +1507,16 @@ def parse_run(raw):
     else:
         r["diff"] = "normal"
         r["bad"] = "range"
+    # 오늘의 도전 판 표시(DESIGN-132-BOARDS.md 3.5). 형식이 틀렸거나 난이도가 중간이 아니면 형식 오류다.
+    r["daily"] = None
+    dl = raw.get("daily")
+    if dl is not None:
+        if isinstance(dl, dict) and parse_day(dl.get("day")) and is_int(dl.get("seed")) \
+                and 0 <= dl["seed"] < DAILY_SEED_MAX and isinstance(dl.get("mod"), str) and MOD_RE.fullmatch(dl["mod"]) \
+                and r["diff"] == "normal":
+            r["daily"] = {"day": dl["day"], "seed": dl["seed"], "mod": dl["mod"]}
+        else:
+            r["bad"] = "range"
     r["guest"] = raw.get("guest") is True
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")
     r["char"] = raw.get("char", "oren")      # 판정에는 쓰지 않는다. 목록 확인은 저장 때 한다
@@ -1631,6 +1647,35 @@ def rebuild_meta(app, user_id=None):
     return len(ids)
 
 
+def daily_mismatch(c, b, r):
+    """도전 판 요약의 날짜, 시드, 변형자가 서버가 정한 값과 다르면 "daily", 맞으면 None(DESIGN-132-BOARDS.md 3.5의 2번)."""
+    dl = r["daily"]
+    if b.daily is None:
+        return "daily"
+    row = c.execute("SELECT seed, mod, char FROM daily_days WHERE day=?", (dl["day"],)).fetchone()
+    if row is None or row["seed"] != dl["seed"] or row["mod"] != dl["mod"]:
+        return "daily"
+    if row["mod"] == "fixedchar" and r["char"] != row["char"]:
+        return "daily"
+    return None
+
+
+def update_best_daily(c, user_id, run_id, time_ms, kills, at, day):
+    """하루 보드(time.dYYYYMMDD)에만 올린다. 생존 시간, 처치 수, 먼저 달성 순이다."""
+    board = daily_board(day)
+    v1, v2 = board_values("time", time_ms, kills)
+    cur = c.execute("SELECT v1, v2 FROM best WHERE user_id=? AND board=?", (user_id, board)).fetchone()
+    if cur is None or (v1, v2) > (cur["v1"], cur["v2"]):
+        c.execute("INSERT OR REPLACE INTO best(user_id, board, run_id, v1, v2, achieved_at) VALUES(?,?,?,?,?,?)",
+                  (user_id, board, run_id, v1, v2, at))
+
+
+def daily_bonus_taken(c, rules, user_id, day, except_run=None):
+    """같은 사용자, 같은 날짜에 보상 조건(ranked, bonusMinMs 이상)을 채운 판이 이미 있는지."""
+    return c.execute("SELECT 1 FROM runs WHERE user_id=? AND daily=? AND status='ranked' AND time_ms>=? AND id<>?",
+                     (user_id, day, rules.bonus_min_ms, except_run or 0)).fetchone() is not None
+
+
 def run_result(cid, status, reason=None, rank=None, first=None, diff=None):
     out = {"clientRunId": cid, "status": status}
     if first is not None:
@@ -1653,15 +1698,29 @@ def process_run(app, c, user_id, raw, now):
     old = c.execute("SELECT id, status, reason FROM runs WHERE user_id=? AND client_run_id=?",
                     (user_id, cid)).fetchone()
     if old is not None:
-        old_diff = c.execute("SELECT diff FROM runs WHERE id=?", (old["id"],)).fetchone()["diff"]
-        rank = user_ranks(c, user_id, old_diff) if old["status"] == "ranked" else None
-        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=old_diff)
+        prev = c.execute("SELECT diff, daily FROM runs WHERE id=?", (old["id"],)).fetchone()
+        if prev["daily"]:
+            # 도전 판의 순위는 그날 보드의 순위다. 난이도 보드가 아니므로 diff를 싣지 않는다.
+            out = run_result(cid, "duplicate", old["reason"], None, first=old["status"])
+            out["daily"] = prev["daily"]
+            rk = rank_of(c, daily_board(prev["daily"]), user_id) if old["status"] == "ranked" else None
+            if rk is not None:
+                out["rank"] = {"time": rk}
+            return out
+        rank = user_ranks(c, user_id, prev["diff"]) if old["status"] == "ranked" else None
+        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=prev["diff"])
 
     b = app.bounds
     m = b.meta
     status, reason, ticket_age = None, None, None
     guest_slot = False
-    reason = r["bad"] or check_run(b, r)
+    dl = r["daily"]
+    reason = r["bad"]
+    if not reason and dl is not None:
+        reason = daily_mismatch(c, b, r)           # 도전 판의 날짜, 시드, 변형자, 캐릭터(2번)
+    run_daily = dl["day"] if dl is not None and not reason and not r["bad"] else ""
+    if not reason:
+        reason = check_run(b, r)
     if reason:
         status = "rejected"
     elif r["guest"]:
@@ -1674,7 +1733,7 @@ def process_run(app, c, user_id, raw, now):
                 reason = "guest_limit"
             else:
                 guest_slot = True
-    elif parse_version(r["ver"]) < b.min_ranked:
+    elif parse_version(r["ver"]) < b.min_ranked or (dl is not None and parse_version(r["ver"]) < b.daily.min_version):
         status, reason = "unranked", "old_version"
     elif r["time_ms"] < MIN_RANKED_MS:
         status, reason = "unranked", "too_short"
@@ -1684,9 +1743,10 @@ def process_run(app, c, user_id, raw, now):
     elif r["ticket"] is None:
         status, reason = "unranked", "no_ticket"
     else:
-        t = c.execute("SELECT issued_at, expires_at, used_at FROM tickets WHERE id=? AND user_id=?",
+        t = c.execute("SELECT issued_at, expires_at, used_at, daily FROM tickets WHERE id=? AND user_id=?",
                       (r["ticket"], user_id)).fetchone()
-        if t is None or t["used_at"] is not None:
+        # 도전 판은 그 날짜의 도전 표로만, 일반 판은 일반 표로만 올린다(양쪽 모두 막는다)
+        if t is None or t["used_at"] is not None or t["daily"] != run_daily:
             status, reason = "unranked", "no_ticket"
         elif t["expires_at"] <= now:
             status, reason = "unranked", "ticket_expired"
@@ -1704,12 +1764,13 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff, daily)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
          clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
-         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"]))
+         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"],
+         run_daily))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
@@ -1726,33 +1787,49 @@ def process_run(app, c, user_id, raw, now):
         c.execute("UPDATE meta SET guest_runs=guest_runs+1, updated_at=? WHERE user_id=?", (now, user_id))
     # 불씨와 빛은 rejected가 아니고 meta.minVersion 이상인 판에만, 서버가 식으로 계산해 준다. duplicate는 위에서 이미 돌아갔다.
     paid = None
+    bonus = 0
+    if status == "ranked" and dl is not None and b.daily.bonus > 0 and r["time_ms"] >= b.daily.bonus_min_ms \
+            and not daily_bonus_taken(c, b.daily, user_id, run_daily, run_id):
+        bonus = b.daily.bonus            # 그날 처음 보상 조건을 채운 판(3.5의 보상)
     if m is not None and reason != "guest_limit" and parse_version(r["ver"]) >= m.min_version:
-        paid = pay_run(c, m, user_id, run_id, r, now)
+        paid = pay_run(c, m, user_id, run_id, r, now, bonus)
     if status == "ranked":
-        update_best(c, user_id, run_id, r["time_ms"], r["kills"], now, r["diff"])
-        out = run_result(cid, status, None, user_ranks(c, user_id, r["diff"]), diff=r["diff"])
+        if dl is not None:
+            update_best_daily(c, user_id, run_id, r["time_ms"], r["kills"], now, run_daily)
+            out = run_result(cid, status)
+            out["rank"] = {"time": rank_of(c, daily_board(run_daily), user_id)}
+            out["daily"] = run_daily
+        else:
+            update_best(c, user_id, run_id, r["time_ms"], r["kills"], now, r["diff"])
+            out = run_result(cid, status, None, user_ranks(c, user_id, r["diff"]), diff=r["diff"])
     else:
         out = run_result(cid, status, reason)
     if paid is not None:
-        out["coins"], out["lux"] = paid
+        out["coins"], out["lux"] = paid[0], paid[1]
+        if paid[2] > 0:
+            out["bonus"] = paid[2]
     return out
 
 
-def pay_run(c, m, user_id, run_id, r, now):
-    """판 하나의 불씨와 빛을 계산해 runs와 meta에 적는다. (불씨, 빛)을 돌려준다.
+def pay_run(c, m, user_id, run_id, r, now, bonus=0):
+    """판 하나의 불씨와 빛을 계산해 runs와 meta에 적는다. (불씨, 빛, 실제로 준 도전 보상)을 돌려준다.
+    bonus는 오늘의 도전 보상(0이면 없음). 식으로 계산한 불씨에 더한 뒤 하루 상한을 적용한다.
     불씨는 최근 24시간의 지급 합이 dailyCoinCap을 넘으면 넘는 만큼 깎는다. 게스트 판(reason=guest)은 합에서 뺀다."""
     st = read_meta(c, m, user_id, now)
     # 맨몸 도전 판(grow == 0)은 재주가 꺼진 판이라 배율 1(100)이다. 클라(js/meta.js coinMul)와 같다.
-    coins = m.coins_of(r, m.coin_pct(st["tree"]) if r["grow"] else 100)
+    base = m.coins_of(r, m.coin_pct(st["tree"]) if r["grow"] else 100)
+    coins = base + bonus
     lux = m.lux_of(r)
     if r["guest"] is not True:
         got = c.execute("SELECT COALESCE(SUM(coins),0) FROM runs WHERE user_id=? AND submitted_at>?"
                         " AND (reason IS NULL OR reason<>'guest')", (user_id, now - 86400)).fetchone()[0]
-        coins = min(coins, max(0, m.daily_cap - got))
+        room = max(0, m.daily_cap - got)
+        coins = min(coins, room)
+        bonus = coins - min(base, room)          # 상한에 걸리면 보상부터 깎인다
     c.execute("UPDATE runs SET coins=?, lux=? WHERE id=?", (coins, lux, run_id))
     c.execute("UPDATE meta SET coins=coins+?, coins_total=coins_total+?, xp=xp+?, updated_at=? WHERE user_id=?",
               (coins, coins, lux, now, user_id))
-    return coins, lux
+    return coins, lux, bonus
 
 
 @route("POST", "/api/runs", login="required")
