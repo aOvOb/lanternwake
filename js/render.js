@@ -584,6 +584,17 @@
     cx.fillStyle = g;
     cx.fillRect(0, 0, w, h);
     R.vig = c;
+    // 어둠 덮개: 가운데(대각선 절반의 38%까지)를 비운 1/4 해상도 그림 한 장. 늘려 그린다(iOS 캔버스 메모리 대비).
+    var dk = R.vigDark || document.createElement('canvas');
+    dk.width = Math.max(1, Math.ceil(w / 4)); dk.height = Math.max(1, Math.ceil(h / 4));
+    var dx2 = dk.getContext('2d'), dr = rr / 4;
+    var dg = dx2.createRadialGradient(dk.width / 2, dk.height / 2, dr * 0.38, dk.width / 2, dk.height / 2, dr);
+    dg.addColorStop(0, 'rgba(6,8,16,0)');
+    dg.addColorStop(1, 'rgba(6,8,16,1)');
+    dx2.clearRect(0, 0, dk.width, dk.height);
+    dx2.fillStyle = dg;
+    dx2.fillRect(0, 0, dk.width, dk.height);
+    R.vigDark = dk;
     // 피격 테두리(붉은색)와 보스 경고 테두리(주황 붉은색): 가운데는 비우고 가장자리만 칠한 화면 크기 그림
     // 처음에는 바로 만들고, 크기가 바뀐 뒤에는 옛 그림을 늘려 쓰다가 stepFxBuild가 다시 만든다
     if (!R.vigHurt || !R.vigWarn) {
@@ -615,6 +626,7 @@
     buildEnemySprites();
     buildGlow();
     buildVignette();
+    buildArrows();
     if (LW.ui) LW.ui.onResize();
     R.regenMs = performance.now() - t0;
     if (R.regenLog.length < 16) R.regenLog.push(Math.round(R.regenMs * 100) / 100);     // 검사용 기록(첫 값은 시작할 때의 첫 생성)
@@ -753,6 +765,15 @@
     ctx.lineWidth = 1.2; ctx.strokeStyle = '#7ac8ff'; ctx.stroke();
   }
 
+  // 불꽃: 도둑에게서 되찾는 불. 그림이 없으면 불꽃 도형
+  function drawFlamePick(ctx, it, bob) {
+    var x = it.x, y = it.y + bob, pul = 1 + 0.1 * Math.sin(R.time * 10 + x);
+    glowAt(ctx, x, y, 44 * pul, 0.7);
+    var fs = fxSprite('flamepick', 0);
+    if (fs) { drawFx(ctx, fs, x, y, pul); return; }
+    LW.drawFlame(ctx, x, y, 14 * pul);
+  }
+
   function drawPickups(ctx, l, r, t, b) {
     var items = LW.pickups.items, n = LW.pickups.n;
     for (var i = 0; i < n; i++) {
@@ -767,16 +788,110 @@
         case 3: drawOil(ctx, it, bob); break;
         case 4: drawBell(ctx, it, bob); break;
         case 5: drawLight(ctx, it, bob); break;
+        case 6: drawFlamePick(ctx, it, bob); break;
       }
     }
   }
 
-  function drawEnemies(ctx, g, l, r, t, b) {
+  // top이 true면 엘리트와 보스만 그린다(어둠 덮개 위에 다시 그려 가려지지 않게 한다)
+  // ===== 봉화(DESIGN-130-LANTERN.md 7장) =====
+  // 꺼진 봉화는 둘레에 점선 원(반경 lightR)과 진행 호, 켜진 봉화는 불꽃과 남은 불 막대. 그림이 없으면 돌 받침과 그릇 도형.
+  var DASH = [5, 6], NODASH = [];
+  function drawBrazierBody(ctx, x, y, lit) {
+    var bs = fxSprite('brazier', lit ? 1 : 0);
+    if (bs) { drawFx(ctx, bs, x, y, 1); return; }
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1.4; ctx.strokeStyle = '#1c1a16';
+    ctx.fillStyle = '#6b665f';
+    ctx.beginPath(); ctx.moveTo(x - 14, y + 23); ctx.lineTo(x + 14, y + 23); ctx.lineTo(x + 8, y + 4); ctx.lineTo(x - 8, y + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#34363e';
+    ctx.beginPath(); ctx.moveTo(x - 16, y - 6); ctx.quadraticCurveTo(x - 14, y + 9, x, y + 9); ctx.quadraticCurveTo(x + 14, y + 9, x + 16, y - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ellipse(ctx, x, y - 6, 16, 3.6); ctx.fillStyle = lit ? '#c0501e' : '#4a4540'; ctx.fill(); ctx.stroke();
+  }
+  function drawBraziers(ctx, l, r, t, b) {
+    if (!LW.LANTERN.on) return;
+    var items = LW.braziers.items, B = LW.LANTERN.brazier;
+    for (var i = 0; i < items.length; i++) {
+      var br = items[i];
+      if (!br.on || br.x < l - 80 || br.x > r + 80 || br.y < t - 80 || br.y > b + 80) continue;
+      var x = br.x, y = br.y;
+      if (!br.lit) {
+        ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,179,71,0.6)';
+        ctx.setLineDash(DASH); ctx.lineDashOffset = -R.time * 8;
+        circle(ctx, x, y, B.lightR); ctx.stroke();
+        ctx.setLineDash(NODASH);
+        if (br.prog > 0) {
+          ctx.beginPath(); ctx.arc(x, y, B.lightR, -Math.PI / 2, -Math.PI / 2 + br.prog * TAU);
+          ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffd34d'; ctx.stroke();
+          glowAt(ctx, x, y - 8, 40 + 70 * br.prog, 0.5 * br.prog);
+        }
+        drawBrazierBody(ctx, x, y, false);
+      } else {
+        var q = Math.min(1, br.fire / B.fire * 1.5, br.life / 5), fl = 0.5 + 0.5 * q;
+        glowAt(ctx, x, y - 10, 150 * fl, 0.6);
+        drawBrazierBody(ctx, x, y, true);
+        var h = 20 * fl * (1 + 0.1 * Math.sin(R.time * 12 + x));
+        LW.drawFlame(ctx, x, y - 6 - h * 0.35, h);
+        LW.drawFlame(ctx, x - 6, y - 5 - h * 0.2, h * 0.55);
+        // 남은 불 막대
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 14, y + 27, 28, 3);
+        ctx.fillStyle = '#ffb347'; ctx.fillRect(x - 14, y + 27, 28 * (br.fire / B.fire), 3);
+      }
+      if (br.burstT > 0) glowAt(ctx, x, y - 10, 120 + 520 * (1 - br.burstT / 0.5), 0.85 * br.burstT / 0.5);
+    }
+  }
+
+  // 화면 밖 봉화 화살표: 가장자리에 최대 2개. 색 3(꺼짐 호박, 켜짐 노랑, 도둑이 노리면 붉은 주황) x 16방향을 미리 그려 둔다.
+  var ARW = 28, arrowC = null, ARW_COL = ['#ffb347', '#ffe36a', '#ff6a3c'];
+  function buildArrows() {
+    arrowC = [];
+    for (var c = 0; c < 3; c++) {
+      for (var d = 0; d < 16; d++) {
+        var cv = makeCanvas(ARW * R.ppu, ARW * R.ppu), cx = cv.getContext('2d');
+        cx.translate(cv.width / 2, cv.height / 2);
+        cx.scale(R.ppu, R.ppu);
+        cx.rotate(d * TAU / 16);
+        cx.lineJoin = 'round';
+        cx.beginPath(); cx.moveTo(11, 0); cx.lineTo(-7, -8); cx.lineTo(-3, 0); cx.lineTo(-7, 8); cx.closePath();
+        cx.fillStyle = ARW_COL[c]; cx.fill();
+        cx.lineWidth = 1.8; cx.strokeStyle = 'rgba(10,12,20,0.85)'; cx.stroke();
+        arrowC.push(cv);
+      }
+    }
+  }
+  var arwI = [-1, -1], arwD = [0, 0];
+  function drawBrazierArrows(ctx) {
+    if (!LW.LANTERN.on) return;
+    var v = LW.view, P = LW.player, items = LW.braziers.items, hw = v.w / 2, hh = v.h / 2, i;
+    arwI[0] = -1; arwI[1] = -1; arwD[0] = 1e12; arwD[1] = 1e12;
+    for (i = 0; i < items.length; i++) {
+      var br = items[i];
+      if (!br.on) continue;
+      var dx = br.x - P.x, dy = br.y - P.y;
+      if (dx < hw - 18 && dx > -hw + 18 && dy < hh - 18 && dy > -hh + 18) continue;
+      var d2 = dx * dx + dy * dy;
+      if (d2 < arwD[0]) { arwI[1] = arwI[0]; arwD[1] = arwD[0]; arwI[0] = i; arwD[0] = d2; }
+      else if (d2 < arwD[1]) { arwI[1] = i; arwD[1] = d2; }
+    }
+    for (var k = 0; k < 2; k++) {
+      if (arwI[k] < 0) continue;
+      var b = items[arwI[k]], ex = b.x - P.x, ey = b.y - P.y;
+      var sx = (hw - 30) / (Math.abs(ex) || 0.001), sy = (hh - 30) / (Math.abs(ey) || 0.001), s = sx < sy ? sx : sy;
+      if (s > 1) s = 1;
+      var ang = Math.atan2(ey, ex), di = Math.round(ang / (TAU / 16)) & 15;
+      var ci = b.hunted > 0 ? 2 : (b.lit ? 1 : 0);
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(arrowC[ci * 16 + di], hw + ex * s - ARW / 2, hh + ey * s - ARW / 2, ARW, ARW);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawEnemies(ctx, g, l, r, t, b, top) {
     var items = LW.enemies.items, n = LW.enemies.n;
     var frameBase = (g.time * 6) | 0;
     for (var i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active || e.x < l || e.x > r || e.y < t || e.y > b) continue;
+      if (top && !e.elite && !e.boss) continue;
       var d = e.def;
       if (!d.spr) continue;      // 적 그림은 여러 프레임에 나눠 만든다. 아직 없으면 이번 프레임은 건너뛴다
       var spr = d.spr[e.flashT > 0 ? 2 : ((frameBase + e.uid) & 1)];
@@ -786,7 +901,18 @@
         ctx.fillStyle = 'rgba(255,211,77,0.18)'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#ffd34d'; ctx.stroke();
       }
-      ctx.drawImage(spr, e.x - half, e.y - half, half * 2, half * 2);
+      if (d.thief && e.vx < 0) {
+        // 도둑 그림은 오른쪽을 본다: 왼쪽으로 달리면 좌우 반전
+        ctx.save(); ctx.translate(e.x, e.y); ctx.scale(-1, 1);
+        ctx.drawImage(spr, -half, -half, half * 2, half * 2);
+        ctx.restore();
+      } else ctx.drawImage(spr, e.x - half, e.y - half, half * 2, half * 2);
+      if (e.carry > 0) {
+        // 훔친 불을 등롱 틀 위에 든다: 불꽃과 빛 번짐
+        var fy = e.y - e.r - 12, fh = 12 * (1 + 0.12 * Math.sin(R.time * 14 + e.uid));
+        glowAt(ctx, e.x, fy, 52, 0.65);
+        LW.drawFlame(ctx, e.x, fy, fh);
+      }
       if (e.hp < e.maxHp) {
         var bw = e.r * 2, by = e.y - e.r - 7;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -823,10 +949,12 @@
     var lan = LW.owlLantern(dir);
     var lx = P.x + lan.x * CS, ly = P.y + lan.y * CS;      // 그림이 CS배로 그려지므로 등불 위치도 같이 키운다
 
-    // 빛 번짐
+    // 빛 번짐. 불 비율 fr이 낮을수록 작아진다(연출만, 판정은 그대로)
+    var fr = P.hp > 0 ? P.hp / P.maxHp : 0;
+    if (fr > 1) fr = 1;
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, 0.55 + 0.1 * Math.sin(now * 9) + 0.2 * P.gemGlow);
-    var gz = 80 * (1 + 0.3 * P.gemGlow);
+    var gz = 80 * (0.6 + 0.4 * fr) * (1 + 0.3 * P.gemGlow);
     ctx.drawImage(R.glow, lx - gz, ly - gz, gz * 2, gz * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -849,15 +977,20 @@
         ctx.fillStyle = '#ffe08a';
         ctx.fillRect(lx - 2.2 * CS, ly - 2.4 * CS, 4.4 * CS, 5.2 * CS);
       }
-      LW.drawFlame(ctx, lx, ly + 0.4 * CS, 6.2 * f * CS);
+      LW.drawFlame(ctx, lx, ly + 0.4 * CS, 6.2 * (0.65 + 0.35 * fr) * f * CS);
     }
-    // HP 바(그림이 커진 만큼 위로 올린다)
+    // 불 게이지(그림이 커진 만큼 위로 올린다). 도둑이 들고 달아나는 불은 옆에 옅은 칸으로 보인다.
     var bw = 28, by = P.y - 27 * CS;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(P.x - bw / 2, by, bw, 4);
-    ctx.fillStyle = '#5be37d';
-    var ratio = P.hp > 0 ? P.hp / P.maxHp : 0;
-    ctx.fillRect(P.x - bw / 2, by, bw * ratio, 4);
+    ctx.fillStyle = fr < 0.3 ? '#ff6a3c' : '#ffb347';
+    ctx.fillRect(P.x - bw / 2, by, bw * fr, 4);
+    if (P.stolen > 0) {
+      var sr = P.stolen / P.maxHp;
+      if (sr > 1 - fr) sr = 1 - fr;
+      ctx.fillStyle = 'rgba(255,179,71,0.3)';
+      ctx.fillRect(P.x - bw / 2 + bw * fr, by, bw * sr, 4);
+    }
   }
 
   // 투사체 그리기는 save, translate, rotate, restore 대신 setTransform으로 직접 놓는다(cos, sin은 한 번만 계산).
@@ -1498,6 +1631,26 @@
     ctx.setTransform(wmK, 0, 0, wmK, wmX, wmY);
   }
 
+  // 어둠 덮개(DESIGN-130-LANTERN.md 1.3, 2026-12-05 사용자 결정으로 강화): 불 비율 f가 0.7 아래로 내려가면 가장자리가 어두워지고,
+  // 불이 가득이어도 옅은 가장자리 어둠(DARK_BASE)이 상시 있다. 최대 투명도 0.8, 강한 효과 줄이기에서는 0.35.
+  // 가운데 빈 원은 화면 대각선 절반의 38%(buildVignette)라 예고 원, 돌진 예고선, 적 탄이 가려지지 않는다.
+  var DARK_BASE = 0.15, DARK_MAX = 0.8, DARK_MAX_RFX = 0.35, DARK_FROM = 0.7;
+  R.darkAlpha = 0;
+  function drawDark(ctx, g) {
+    var P = LW.player, f = P.maxHp > 0 ? P.hp / P.maxHp : 1, mx = LW.settings.reduceFx ? DARK_MAX_RFX : DARK_MAX;
+    var t = f >= DARK_FROM ? 0 : (DARK_FROM - (f > 0 ? f : 0)) / DARK_FROM;
+    var base = DARK_BASE < mx ? DARK_BASE : mx;
+    var a = base + (mx - base) * t;
+    R.darkAlpha = a;
+    if (!R.vigDark || !LW.LANTERN.on) return;
+    var cv = LW.canvas;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = a;
+    ctx.drawImage(R.vigDark, 0, 0, cv.width, cv.height);
+    ctx.restore();
+  }
+
   function drawWorld(ctx, g) {
     var v = LW.view, cam = R.cam, fx = LW.effects;
     var l = cam.x - v.w / 2 - 32, r = cam.x + v.w / 2 + 32;
@@ -1515,7 +1668,8 @@
     if (!NF.ground) drawGround(ctx, g, l, r, t, b);
     drawGems(ctx, g, l, r, t, b);
     drawPickups(ctx, l, r, t, b);
-    drawEnemies(ctx, g, l, r, t, b);
+    drawBraziers(ctx, l, r, t, b);
+    drawEnemies(ctx, g, l, r, t, b, false);
     if (!NF.ghosts) drawOwlGhosts(ctx);
     drawPlayer(ctx, g);
     if (!NF.skillfx) drawSkillFx(ctx);
@@ -1524,6 +1678,8 @@
     if (!NF.proj) drawProjectiles(ctx, l, r, t, b);
     if (!NF.parts) drawNormalParts(ctx, l, r, t, b);
     drawAdditive(ctx, l, r, t, b);
+    if (!NF.vig) drawDark(ctx, g);
+    drawEnemies(ctx, g, l, r, t, b, true);
     if (!NF.areas) drawAreas(ctx, l, r, t, b, true);
     drawChargeLines(ctx, l, r, t, b);
     drawEBullets(ctx, l, r, t, b);
@@ -1572,6 +1728,7 @@
         ctx.globalAlpha = 1;
       }
       ctx.restore();
+      if (g.state === 'PLAYING') drawBrazierArrows(ctx);
       LW.ui.draw(ctx, g);
     }
     if (v.letterbox) ctx.restore();

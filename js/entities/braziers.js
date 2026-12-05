@@ -33,6 +33,8 @@
     b.prog = 0; b.fire = 0; b.life = 0; b.hunted = 0; b.seen = false; b.age = 0; b.burstT = 0;
     br.nUnlit++;
     LW.game.lanternStats.brazierSpawned++;
+    // 첫 봉화 안내(판 수가 3 미만이면 방법도 함께)
+    if (LW.game.lanternStats.brazierSpawned === 1 && LW.game.state === 'PLAYING') LW.game.toast(LW.records.runs < 3 ? '꺼진 봉화가 나타났다  곁에 머물러 불을 밝히세요' : '꺼진 봉화가 나타났다');
     return b;
   };
 

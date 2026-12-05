@@ -80,7 +80,7 @@
     buildPool();
     if (pn === 0) {
       var h = lu.cands[0];
-      h.type = 'heal'; h.id = 'oil'; h.name = '등잔 기름'; h.color = '#ffd34d'; h.tag = '회복'; h.desc = 'HP ' + LW.meta.snap.oilHeal + ' 회복';
+      h.type = 'heal'; h.id = 'oil'; h.name = '등잔 기름'; h.color = '#ffd34d'; h.tag = '회복'; h.desc = '불 ' + LW.meta.snap.oilHeal + ' 회복';
       lu.n = 1;
     } else {
       // 중복 없이 최대 3개. 뽑은 항목은 맨 뒤 항목으로 덮어 뺀다.
@@ -204,7 +204,7 @@
       return;
     }
     P.hp = Math.min(P.maxHp, P.hp + LW.meta.snap.oilHeal);
-    addResult('HP ' + LW.meta.snap.oilHeal + ' 회복', '#ffd34d', false, 'oil');
+    addResult('불 ' + LW.meta.snap.oilHeal + ' 회복', '#ffd34d', false, 'oil');
   }
 
   chest.open = function (boss) {

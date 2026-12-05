@@ -13,7 +13,7 @@
       apply: function (P, lv) { P.stats.projSpeed += 0.10 * lv; } },
     { id: 'P6', code: 'P6', name: '가벼운 장화', color: '#a0846a', maxLv: 5, desc: '이동 속도 +8%',
       apply: function (P, lv) { P.moveMul += 0.08 * lv; } },
-    { id: 'P7', code: 'P7', name: '빛나는 심장', color: '#ff6a8a', maxLv: 5, desc: '최대 HP +20, 재생 +0.2/초',
+    { id: 'P7', code: 'P7', name: '빛나는 심장', color: '#ff6a8a', maxLv: 5, desc: '불 최대치 +20, 재생 +0.2/초',
       apply: function (P, lv) { P.maxHp += 20 * lv; P.regen += 0.2 * lv; } },
     { id: 'P8', code: 'P8', name: '자석', color: '#8a8ae8', maxLv: 5, desc: '보석 끌어오는 거리 +30%',
       apply: function (P, lv) { P.magnet += 60 * 0.30 * lv; } },

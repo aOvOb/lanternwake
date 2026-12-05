@@ -119,7 +119,7 @@
     var g = LW.game, ms = g.mapStats;
     switch (it.kind) {
       case K.OIL:
-        LW.player.heal(LW.meta.snap.oilHeal); ms.oil++; g.toast('등잔 기름  HP +' + LW.meta.snap.oilHeal);
+        LW.player.heal(LW.meta.snap.oilHeal); ms.oil++; g.toast('등잔 기름  불 +' + LW.meta.snap.oilHeal);
         LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
         LW.effects.ring(LW.player.x, LW.player.y, 8, 58, 0.5, LW.FX.SOFT);
         break;

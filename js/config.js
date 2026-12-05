@@ -69,13 +69,15 @@ window.LW = window.LW || {};
     // 등불 규칙(DESIGN-130-LANTERN.md 5장): nolantern=1 새 규칙 끔(1.2.7과 같은 결과), brazier=1 8초마다 가까이 꺼진 봉화, thief=1 5초마다 심지 도둑 1마리(자동 검사용)
     noLantern: q.get('nolantern') === '1',
     brazier: q.get('brazier') === '1',
-    thief: q.get('thief') === '1'
+    thief: q.get('thief') === '1',
+    // firepct=0.3: 자동 검사에서 불(HP)을 그 비율로 고정한다(어둠 덮개 스냅샷용, god=1과 함께 쓴다)
+    firePct: Math.max(0, Math.min(1, Number(q.get('firepct')) || 0))
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
   // 개발용 로그인(devlogin)을 쓰는 자동 검사는 예외로 제출한다.
   var P = LW.params;
-  P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0 || P.skillForce || P.noLantern || P.brazier || P.thief);
+  P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0 || P.skillForce || P.noLantern || P.brazier || P.thief || P.firePct > 0);
 
   // 계정 API(같은 출처). 게스트로 바로 플레이하고 서버가 없으면 계정 기능만 "오프라인"이 된다.
   LW.API = './api/';

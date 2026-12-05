@@ -775,7 +775,7 @@
     lines.push('피해x' + st.might.toFixed(2) + ' 쿨x' + st.cooldown.toFixed(2) + ' 범위x' + st.area.toFixed(2) + ' 지속x' + st.duration.toFixed(2) + ' 속도x' + st.projSpeed.toFixed(2) + ' +' + st.amount);
     var sk = LW.skill;
     lines.push('스킬 ' + (sk.def ? sk.def.id + ' 쿨다운 ' + sk.cdT.toFixed(1) + '/' + sk.def.cd + '초  사용 ' + sk.uses + '  누적 ' + Math.round(g.dmgBySlot[LW.SKILL_SLOT]) + (LW.settings.skillAuto || LW.params.bot ? '  자동' : '') : '없음(noskill)'));
-    lines.push('이동x' + LW.player.moveMul.toFixed(2) + ' HP ' + LW.player.maxHp + ' 재생 ' + LW.player.regen.toFixed(1) + ' 자석 ' + LW.player.magnet + ' 방어 ' + LW.player.armor);
+    lines.push('이동x' + LW.player.moveMul.toFixed(2) + ' 불 ' + LW.player.maxHp + ' 재생 ' + LW.player.regen.toFixed(1) + ' 자석 ' + LW.player.magnet + ' 방어 ' + LW.player.armor);
     ctx.font = '10px monospace';
     curFont = '';
     ctx.textAlign = 'left';
@@ -1473,7 +1473,7 @@
   (function () {
     for (var i = 0; i < LW.CHARACTERS.length; i++) {
       var c = LW.CHARACTERS[i], b = c.base, w = LW.WEAPON_BY_ID[c.weapon];
-      selStat.push('HP ' + b.maxHp + '  속도 ' + b.speed + (b.magnet !== 60 ? '  흡수 ' + b.magnet : '') + (b.might !== 1 ? '  피해 +' + Math.round((b.might - 1) * 100) + '%' : ''));
+      selStat.push('불 ' + b.maxHp + '  속도 ' + b.speed + (b.magnet !== 60 ? '  흡수 ' + b.magnet : '') + (b.might !== 1 ? '  피해 +' + Math.round((b.might - 1) * 100) + '%' : ''));
       selWeapon.push(w ? w.name : c.weapon);
       selSig.push(c.sig ? c.sig.label : '');
       selIcon.push('skill_' + c.id);

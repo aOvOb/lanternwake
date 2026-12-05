@@ -14,7 +14,7 @@
     rusthelm: D('rusthelm', '녹슨 투구병', 70, 62, 7, 5, 15, 0.6, 'chase'),
     eye: D('eye', '어스름 눈', 28, 58, 4, 5, 12, 0.2, 'shoot'),
     boar: D('boar', '땅거미 멧돼지', 55, 65, 8, 5, 15, 0.5, 'charge'),
-    thief: D('thief', '심지 도둑', 12, 100, 6, 3, 10, 0, 'thief', { noReloc: true }),
+    thief: D('thief', '심지 도둑', 12, 100, 6, 3, 10, 0, 'thief', { noReloc: true, thief: true }),
     crow: D('crow', '재까마귀', 6, 190, 4, 2, 9, 0, 'fly', { noReloc: true }),
     colossus: D('colossus', '잿더미 거인', 1200, 55, 14, 100, 36, 1, 'colossus', { boss: true }),
     queen: D('queen', '밤나방 여왕', 8000, 70, 26, 100, 32, 1, 'queen', { boss: true }),

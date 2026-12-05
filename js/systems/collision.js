@@ -19,6 +19,7 @@
           var lost = before - P.hp;
           if (lost > 0) {
             bestE.carry = lost; bestE.carryFrom = 0; bestE.aiState = 1; bestE.aiT = LW.LANTERN.thief.fleeTime; bestE.dmg = 0;
+            if (g.lanternStats.fireStolen === 0) g.toast('불을 빼앗겼다!  쫓아가 되찾으세요');
             g.lanternStats.fireStolen += lost;
           }
         }
