@@ -1159,8 +1159,8 @@
       if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
       if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
       // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
-      if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
       if (hm.pure) { hm.pureY = yb - 10; yb -= 24; }
+      if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
       startY = yb - 56;
       hm.cardY = startY - 16 - 68;
       // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
