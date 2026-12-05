@@ -16,7 +16,7 @@
   LW.CHARACTERS = [
     {
       id: 'oren', name: '오렌', species: '수리부엉이', weapon: 'ember',
-      sig: { stat: 'cd', mul: 0.5, also: ['interval'], label: '공격 속도 2배' },
+      sig: { stat: 'cd', mul: 2 / 3, also: ['interval'], label: '공격 속도 1.5배' },
       base: { maxHp: 100, speed: 150, magnet: 60, might: 1 },
       skill: {
         id: 'dawnflash', name: '새벽 섬광', cd: 40,
@@ -27,7 +27,7 @@
     },
     {
       id: 'hanui', name: '하늬', species: '흰올빼미', weapon: 'scythe',
-      sig: { stat: 'range', mul: 2, label: '사거리 2배' },
+      sig: { stat: 'range', mul: 1.5, label: '사거리 1.5배' },
       base: { maxHp: 120, speed: 150, magnet: 60, might: 1.1 },
       skill: {
         id: 'snowwing', name: '눈보라 날갯짓', cd: 50,
