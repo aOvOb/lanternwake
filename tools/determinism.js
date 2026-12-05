@@ -38,8 +38,8 @@ const STRICT = ['ok', 'reached', 'died', 'errors', 'gameTime', 'level', 'kills',
 // 값이 check에서 실패했다(quick의 fx.areaSkip 188 / 196). 그래서 무시 필드로 다룬다.
 const CONDITIONAL = [];
 // 5.3: 무시하는 필드(avgUpdateMs, avgRenderMs, bench, snaps, account)는 위 목록에 없어 비교하지 않는다.
-// bot 안에서 지우는 값(실행마다 다름)
-const BOT_IGNORE = [['summary', 'clientRunId'], ['summary', 'endedAt']];
+// bot 안에서 지우는 값(실행마다 다름. ver는 릴리스마다 바뀌는 버전 문자열이라 판 결과와 무관하다)
+const BOT_IGNORE = [['summary', 'clientRunId'], ['summary', 'endedAt'], ['summary', 'ver']];
 // record가 두 번 실행의 차이를 허용하는 추가 무시 목록: { 'JSON 경로': '이유' }. 이유 없이 넣지 않는다.
 const EXTRA_IGNORE = {};
 
@@ -167,7 +167,7 @@ async function check(o, port) {
     if (!exp) { console.log('[' + p.name + '] 실패: 기준선에 없다'); failed++; continue; }
     const r = await runAutotest(port, exp.query);
     if (!r.json) { console.log('[' + p.name + '] 실패'); printRunFailure(r); failed++; continue; }
-    const ds = diff(exp.strict, pick(r.json));
+    const ds = diff(pick(exp.strict), pick(r.json));
     for (const k of Object.keys(exp.conditional || {})) ds.push(...diff(exp.conditional[k], r.json[k], k));
     if (!ds.length) { console.log('[' + p.name + '] 통과 (' + r.wallSec + '초)'); continue; }
     failed++;
