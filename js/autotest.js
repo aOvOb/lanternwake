@@ -3,9 +3,11 @@
 // 결과 JSON: ok는 "수집된 오류가 없음", reached는 "목표 시각에 도달했거나 승리", died는 "사망으로 끝남"이다.
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
-//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
+//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|CODEX|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
 //           &rankdiff=easy|normal|hard|hell(RANKING 스냅샷의 난이도 줄. 설정 난이도로 들어오는 경로도 함께 확인하며 저장하지 않는다. 가짜 순위 20줄을 넣으므로 &acct=1만 있으면 서버 없이 찍힌다),
 //           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
+//           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음),
+//           &codextab=0~4(CODEX 스냅샷의 구획), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &nolantern=1(등불 규칙 끄기, 1.2.7과 같은 결과), &brazier=1(8초마다 가까이 꺼진 봉화), &thief=1(5초마다 심지 도둑 1마리), &firepct=0.3(불을 그 비율로 고정, god=1과 함께),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
@@ -28,6 +30,13 @@
     try {
       localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 120, bestKills: 200, bestLevel: 5, wins: 0, runs: 3, fullDawns: 0, era: 2 }));
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify({ sound: false, vibrate: true, dmgNumbers: true, quality: 'auto', rev: Date.now() }));
+    } catch (e) { /* 무시 */ }
+  }
+  // 도감 심기: codexall=1이면 도감 저장소를 모두 열린 값으로 채우고(retro 완료), 등불지기가 모두 열리도록 기록도 심는다. storage.js와 codex.js보다 먼저 실행된다.
+  if (LW.params.codexAll && N > 0) {
+    try {
+      localStorage.setItem('lanternwake.v1.codex', JSON.stringify({ v: 1, bits: new Array(33).join('f'), seen: new Array(33).join('f'), retro: 1 }));
+      if (!LW.params.guestRec) localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 700, bestKills: 900, bestLevel: 20, wins: 3, runs: 25, fullDawns: 1, era: 2 }));
     } catch (e) { /* 무시 */ }
   }
   // 설정 심기: skillside=left, skillauto=1, shake=0, reducefx=1 이면 저장된 설정에 그 값을 얹는다(스킬 버튼 위치, 자동 사용 경로, 이펙트 설정 검사용)
@@ -623,9 +632,25 @@
         LW.ui.act('growth');
         return;
       }
+      // snapstate=CODEX이면 도감 화면을 열고 찍은 뒤 되돌아와 시작한다
+      if (sst === 'CODEX' && snapIdx < snaps.length) {
+        if (!titleAt) titleAt = now;
+        if (now - titleAt < 700) return;
+        sceneAt = 0;
+        LW.ui.act('codex');
+        return;
+      }
       g.start();
       at.setup(g);
       noteRoundStart(g);
+    } else if (g.state === 'CODEX') {
+      if (!sceneAt) { sceneAt = now; LW.ui.codexSnap(+QS.get('codextab') || 0, QS.get('codexsel') || '', +QS.get('codexscroll') || 0); }
+      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        sceneAt = 0;
+        LW.ui.act('back');
+      }
+      return;
     } else if (g.state === 'GROWTH') {
       if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : 'up', QS.get('growsel') || '', +QS.get('growch') || 0); }
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
@@ -701,7 +726,7 @@
       if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || g.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
       if (age >= 500) LW.chest.close();
     }
-    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'GROWTH' && sst !== 'LEVELUP') {
+    if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'GROWTH' && sst !== 'CODEX' && sst !== 'LEVELUP') {
       while (snapIdx < snaps.length && g.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
     }
     // 레벨업 스냅샷: 스냅샷 시각이 되면 경험치를 채워 레벨업 창을 연다
