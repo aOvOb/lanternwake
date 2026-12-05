@@ -79,6 +79,23 @@ function median(a) {
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
 }
 
+// 등불 규칙 집계(DESIGN-130-LANTERN.md 5장): 판당 평균과 도둑에게서 되찾은 불의 비율
+function lanternSummary(rs) {
+  const ls = rs.map((r) => r.lantern).filter(Boolean);
+  if (!ls.length) return null;
+  const sum = (k) => ls.reduce((a, l) => a + (l[k] || 0), 0);
+  const avg = (k) => Math.round(sum(k) / ls.length * 10) / 10;
+  const stolen = sum('fireStolen');
+  return {
+    brazierSpawned: avg('brazierSpawned'), brazierLit: avg('brazierLit'), brazierExpired: avg('brazierExpired'), lightBroken: avg('lightBroken'),
+    burstKills: avg('burstKills'), burstKillsMax: Math.max(...ls.map((l) => l.burstKillsMax || 0)), burstStuns: avg('burstStuns'),
+    fireDrawn: avg('fireDrawn'), brazierFireStolen: avg('brazierFireStolen'),
+    thiefSpawned: avg('thiefSpawned'), thiefKilled: avg('thiefKilled'), thiefEscaped: avg('thiefEscaped'),
+    fireStolen: avg('fireStolen'), fireRecovered: avg('fireRecovered'),
+    recoveredPct: stolen > 0 ? Math.round(sum('fireRecovered') / stolen * 100) : null
+  };
+}
+
 async function main() {
   const opt = parseArgs(process.argv.slice(2));
   const modes = opt.mode === 'both' ? ['1', 'naive'] : [opt.mode];
@@ -102,6 +119,7 @@ async function main() {
       meta: b ? b.meta : '', grow: b ? b.grow : 0, kpmPeak: b ? b.kpmPeak : 0, coins: b ? b.coins : 0, lux: b ? b.lux : 0,
       level: b ? b.level : 0, kills: b ? b.kills : 0, evolutions: b ? b.evolutions : 0, evoAt: b ? b.evoAt : [],
       dmgPerMin: b ? b.dmgPerMin : [], dmgTotal: b ? b.dmgTotal : 0,
+      lantern: j ? j.lantern || null : null,
       weapons: j ? j.weapons.map((w) => w.id + ':' + w.level + (w.evolved ? '*' : '')) : [],
       passives: j ? j.passives.map((p) => p.id + ':' + p.level) : [],
       summary: b ? b.summary || null : null
@@ -123,15 +141,18 @@ async function main() {
       coinsAvg: rs.length ? Math.round(rs.reduce((a, r) => a + (r.coins || 0), 0) / rs.length) : 0,
       luxAvg: rs.length ? Math.round(rs.reduce((a, r) => a + (r.lux || 0), 0) / rs.length) : 0,
       evolutionsAvg: rs.length ? Math.round(rs.reduce((a, r) => a + r.evolutions, 0) / rs.length * 10) / 10 : 0,
-      dmgPerMinSum: sumMin, peakMinute: peak + ':00~' + (peak + 1) + ':00'
+      dmgPerMinSum: sumMin, peakMinute: peak + ':00~' + (peak + 1) + ':00',
+      lantern: lanternSummary(rs)
     };
   }
 
   const fmt = (t) => t === null ? '-' : Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  console.log('모드\t시드\t결과\t사망\t레벨\t처치\t진화\t진화 시각\t분당 처치 최대\t불씨\t빛\t오류');
+  console.log('모드\t시드\t결과\t사망\t레벨\t처치\t진화\t진화 시각\t분당 처치 최대\t불씨\t빛\t봉화\t터짐 처치\t불 받음\t도둑 되찾음\t오류');
   for (const r of rows) {
     console.log([r.mode, r.seed, r.won ? '완주' : (r.deathTime !== null ? '사망' : '미완'), fmt(r.deathTime), r.level, r.kills, r.evolutions,
-      r.evoAt.map(fmt).join(','), r.kpmPeak, r.coins, r.lux, r.ok ? '' : r.errors.join(' | ')].join('\t'));
+      r.evoAt.map(fmt).join(','), r.kpmPeak, r.coins, r.lux,
+      r.lantern ? r.lantern.brazierLit : '-', r.lantern ? r.lantern.burstKills : '-', r.lantern ? Math.round(r.lantern.fireDrawn) : '-',
+      r.lantern ? Math.round(r.lantern.fireRecovered) + '/' + Math.round(r.lantern.fireStolen) : '-', r.ok ? '' : r.errors.join(' | ')].join('\t'));
   }
   console.log(JSON.stringify(summary));
   const out = opt.out || path.join(os.tmpdir(), 'lw-balance.json');

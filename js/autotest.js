@@ -82,6 +82,7 @@
   var NDIR = 16, COS = [], SIN = [], score = new Float64Array(NDIR);
   var RAY_D = [30, 70, 110, 150], RAY_W = [1, 0.9, 0.7, 0.5];
   var nearBuf = [], nearN = 0;
+  var BZ_K = 3;      // 봉화와 도둑 점수 배율(DESIGN-130-LANTERN.md 5장의 값은 보석 점수에 묻혀 봇이 봉화에 거의 가지 않아 3배로 둔다)
   for (var bk = 0; bk < NDIR; bk++) { COS.push(Math.cos(bk * Math.PI * 2 / NDIR)); SIN.push(Math.sin(bk * Math.PI * 2 / NDIR)); }
 
   // 받은 피해를 기록한다. 원래 hurt를 그대로 부르고 HP가 깎인 양만 잰다(규칙은 바뀌지 않는다).
@@ -169,13 +170,46 @@
     for (i = 0; i < n; i++) {
       var pk = items[i];
       if (!pk.active) continue;
-      var kw = pk.kind === K.CHEST || pk.kind === K.BOSS_CHEST ? 4 : (pk.kind === K.OIL ? (low ? 3 : 0.5) : (pk.kind === K.BELL ? 1.5 : (pk.kind === K.LIGHT ? 2 : (pk.kind === K.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0))));
+      var kw = pk.kind === K.CHEST || pk.kind === K.BOSS_CHEST ? 4 : (pk.kind === K.OIL ? (low ? 3 : 0.5) : (pk.kind === K.BELL ? 1.5 : (pk.kind === K.LIGHT ? 2 : (pk.kind === K.FLAME ? (low ? 3 : 1) : (pk.kind === K.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
       if (!kw) continue;
       dx = pk.x - P.x; dy = pk.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 700 || d < 1) continue;
       for (k = 0; k < NDIR; k++) {
         dot = (dx * COS[k] + dy * SIN[k]) / d;
         if (dot > 0) score[k] += kw * dot;
+      }
+    }
+
+    // 2.5) 등불 규칙(DESIGN-130-LANTERN.md 5장): 꺼진 봉화 1.5(불 70% 미만이거나 100 안의 적이 12 이상이면 3, 거리 700 안), 밝히는 중 중심에서 40 밖이면 4,
+    // 켜진 봉화 3(불이 모자라고 봉화에 불이 남았을 때), 불을 든 도둑 2(200 안). 불꽃 아이템은 위 아이템 점수에서 센다. 위험 감점이 더 크다.
+    if (LW.LANTERN.on) {
+      var bzs = LW.braziers.items, hurt = P.hp < P.maxHp * 0.7;
+      for (i = 0; i < bzs.length; i++) {
+        var bz = bzs[i];
+        if (!bz.on) continue;
+        dx = bz.x - P.x; dy = bz.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 700 || d < 1) continue;
+        var bw2;
+        if (!bz.lit) bw2 = (bz.prog > 0 && d > 40) ? 4 : ((hurt || nearN >= 12) ? 3 : 1.5);
+        else if (P.hp < P.maxHp - 5 && bz.fire > 0) bw2 = d > 40 ? 3 : 0;
+        else continue;
+        if (!bw2) continue;
+        bw2 *= BZ_K;
+        for (k = 0; k < NDIR; k++) {
+          dot = (dx * COS[k] + dy * SIN[k]) / d;
+          if (dot > 0) score[k] += bw2 * dot;
+        }
+      }
+      items = LW.enemies.items; n = LW.enemies.n;
+      for (i = 0; i < n; i++) {
+        e = items[i];
+        if (!e.active || e.carry <= 0) continue;
+        dx = e.x - P.x; dy = e.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 200 || d < 1) continue;
+        for (k = 0; k < NDIR; k++) {
+          dot = (dx * COS[k] + dy * SIN[k]) / d;
+          if (dot > 0) score[k] += 2 * BZ_K * dot;
+        }
       }
     }
 
