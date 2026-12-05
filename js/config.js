@@ -3,7 +3,7 @@ window.LW = window.LW || {};
 (function () {
   var q = new URLSearchParams(location.search);
 
-  LW.VERSION = '1.2.9';
+  LW.VERSION = '1.3.3';
   LW.DT = 1 / 60;
   LW.MAX_STEPS = 4;
   LW.WIN_TIME = 600;
@@ -71,13 +71,26 @@ window.LW = window.LW || {};
     brazier: q.get('brazier') === '1',
     thief: q.get('thief') === '1',
     // firepct=0.3: 자동 검사에서 불(HP)을 그 비율로 고정한다(어둠 덮개 스냅샷용, god=1과 함께 쓴다)
-    firePct: Math.max(0, Math.min(1, Number(q.get('firepct')) || 0))
+    firePct: Math.max(0, Math.min(1, Number(q.get('firepct')) || 0)),
+    // diff=easy|hard|hell: 자동 검사에서 난이도를 강제한다(없으면 설정값). 순위에는 중간 난이도 판만 오른다
+    diff: ['easy', 'hard', 'hell'].indexOf(q.get('diff')) >= 0 ? q.get('diff') : ''
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
   // 개발용 로그인(devlogin)을 쓰는 자동 검사는 예외로 제출한다.
   var P = LW.params;
   P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0 || P.skillForce || P.noLantern || P.brazier || P.thief || P.firePct > 0);
+
+  // 난이도 배율(판 시작 때 g.diff로 고정). normal은 모든 배율이 1이라 계산을 건너뛴다(결과가 예전과 같다).
+  // hp: 적 체력, dmg: 적이 주는 피해(접촉, 적 탄, 보스 패턴, 도둑), spd: 적 이동 속도. 적 수, 생성 주기, 경험치, 보상은 바꾸지 않는다.
+  LW.DIFFICULTY = {
+    order: ['easy', 'normal', 'hard', 'hell'],
+    names: { easy: '쉬움', normal: '중간', hard: '어려움', hell: '지옥' },
+    easy: { hp: 0.7, dmg: 0.6, spd: 1 },
+    normal: { hp: 1, dmg: 1, spd: 1 },
+    hard: { hp: 1.3, dmg: 1.3, spd: 1 },
+    hell: { hp: 1.7, dmg: 1.7, spd: 1.1 }
+  };
 
   // 계정 API(같은 출처). 게스트로 바로 플레이하고 서버가 없으면 계정 기능만 "오프라인"이 된다.
   LW.API = './api/';

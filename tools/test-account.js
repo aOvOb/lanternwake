@@ -427,6 +427,129 @@ async function test(name, fn) {
     assert.strictEqual(A.boards.time.rows[1].mine, true);
   });
 
+  await test('보드 키: 중간은 time, kills 그대로, 나머지는 난이도를 붙인다', async () => {
+    const { LW } = makeEnv();
+    const A = LW.account;
+    assert.strictEqual(A.boardKey('time'), 'time');
+    assert.strictEqual(A.boardKey('kills', 'normal'), 'kills');
+    assert.strictEqual(A.boardKey('time', 'easy'), 'time.easy');
+    assert.strictEqual(A.boardKey('kills', 'hell'), 'kills.hell');
+    assert.strictEqual(A.boardKey('time', 'bogus'), 'time', '모르는 난이도는 중간');
+    assert.strictEqual(Object.keys(A.boards).length, 8);
+    for (const k of A.boardKeys) assert.ok(A.boards[k] && Array.isArray(A.boards[k].rows), k);
+  });
+
+  await test('순위표 조회: 난이도별 주소, 중간은 diff 없는 옛 주소, 보드마다 따로 저장', async () => {
+    const { LW, srv, store } = await loggedIn();
+    const A = LW.account;
+    srv.log.length = 0;
+    await A.fetchBoard('time');
+    await A.fetchBoard('kills', 'normal');
+    await A.fetchBoard('time', 'easy');
+    await A.fetchBoard('kills', 'hell');
+    const urls = srv.log.filter((l) => l.path.indexOf('leaderboard') === 0).map((l) => l.path);
+    assert.deepStrictEqual(urls, ['leaderboard?board=time&limit=50', 'leaderboard?board=kills&limit=50',
+      'leaderboard?board=time&diff=easy&limit=50', 'leaderboard?board=kills&diff=hell&limit=50']);
+    assert.strictEqual(A.boards['time.easy'].rows.length, 2);
+    assert.strictEqual(A.boards['time.easy'].rows[0].val, '01:30');
+    assert.strictEqual(A.boards['kills.hell'].rows[0].val, '40');
+    assert.strictEqual(A.boards['time.hard'].rows.length, 0, '받지 않은 보드는 비어 있다');
+    const sv = JSON.parse(store['lanternwake.v1.board']);
+    assert.deepStrictEqual(Object.keys(sv).sort(), ['kills', 'kills.hell', 'time', 'time.easy']);
+    await A.logout();
+    assert.strictEqual(A.boards['time.easy'].rows[0].mine, false);
+    assert.strictEqual(JSON.parse(store['lanternwake.v1.board'])['kills.hell'].me, null, '로그아웃은 모든 보드의 내 순위를 지운다');
+  });
+
+  await test('옛 저장본(time, kills만)은 중간 보드로 읽히고 다른 난이도는 비어 있다', async () => {
+    const entries = [{ rank: 1, nickname: '옛', timeMs: 61000, kills: 9, fullDawn: false }];
+    const { LW } = makeEnv({ 'lanternwake.v1.board': JSON.stringify({ time: { entries, me: null, updatedAt: 1, fetchedAt: 5 }, kills: { entries, me: null, updatedAt: 1, fetchedAt: 5 } }) });
+    const A = LW.account;
+    assert.strictEqual(A.boards.time.rows[0].name, '옛');
+    assert.strictEqual(A.boards.kills.rows[0].val, '9');
+    assert.strictEqual(A.boards['time.easy'].rows.length, 0);
+    assert.strictEqual(A.boards['time.easy'].stale, true);
+  });
+
+  await test('난이도 판도 표를 쓴다(예약, 요청, 붙임), 결과 줄에 난이도 이름', async () => {
+    const { LW, srv } = await loggedIn();
+    const A = LW.account;
+    for (const d of ['easy', 'hard', 'hell']) {
+      const before = A.ticketCount();
+      srv.log.length = 0;
+      LW.game.diff = d;
+      A.onRunStart(); await settle();
+      assert.ok(srv.log.some((l) => l.path === 'runs/tickets'), d + ': 새 표를 요청한다');
+      A.onRunEnd(fakeGame({ time: 40, kills: 3, level: 2, diff: d })); await settle();
+      const posted = srv.log.filter((l) => l.path === 'runs').pop().body.runs[0];
+      assert.strictEqual(posted.diff, d);
+      assert.ok(posted.ticket, d + ': 표가 붙는다');
+      assert.ok(A.ticketCount() >= before - 1, d + ': 표가 풀에서 새지 않는다');
+    }
+    LW.game.diff = 'normal';
+    const rl = (diff, status) => A.lineOf({ status: status || 'ranked', diff, rank: { time: 3, kills: 5 } });
+    assert.strictEqual(rl('easy'), '순위 반영(쉬움): 생존 3위, 처치 5위');
+    assert.strictEqual(rl('hell'), '순위 반영(지옥): 생존 3위, 처치 5위');
+    assert.strictEqual(rl('normal'), '순위 반영: 생존 3위, 처치 5위');
+    assert.strictEqual(rl(undefined), '순위 반영: 생존 3위, 처치 5위');
+  });
+
+  // ===== 난이도별 로컬 최고(records.byDiff) =====
+  const RECK = 'lanternwake.v1.records';
+  await test('byDiff: 옛 저장본(byDiff 없음)은 최상위 값이 normal 칸으로 옮겨지고 나머지는 0', async () => {
+    const { LW } = makeEnv({ [RECK]: JSON.stringify({ bestTime: 300, bestKills: 90, bestLevel: 12, wins: 1, runs: 5, fullDawns: 0, era: 2 }) });
+    const r = LW.records;
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(r.byDiff.normal)), { bestTime: 300, bestKills: 90, bestLevel: 12 });
+    for (const d of ['easy', 'hard', 'hell']) assert.deepStrictEqual(JSON.parse(JSON.stringify(r.byDiff[d])), { bestTime: 0, bestKills: 0, bestLevel: 0 }, d);
+    assert.strictEqual(r.bestTime, 300, '최상위 값은 그대로');
+  });
+
+  await test('byDiff: 쉬움 판은 easy 와 통합 최고만 올리고 normal 칸은 그대로', async () => {
+    const { LW, store } = makeEnv({ [RECK]: JSON.stringify({ bestTime: 300, bestKills: 90, bestLevel: 12, wins: 0, runs: 5, fullDawns: 0, era: 2 }) });
+    const r = LW.records;
+    LW.finishRun({ time: 450, kills: 200, level: 15, diff: 'easy' }, false, false);
+    assert.strictEqual(r.byDiff.easy.bestTime, 450);
+    assert.strictEqual(r.byDiff.easy.bestKills, 200);
+    assert.strictEqual(r.byDiff.normal.bestTime, 300, 'normal 은 그대로');
+    assert.strictEqual(r.byDiff.normal.bestKills, 90);
+    assert.strictEqual(r.bestTime, 450, '통합 최고는 오른다');
+    assert.strictEqual(r.runs, 6);
+    LW.finishRun({ time: 100, kills: 10, level: 3, diff: 'hell' }, false, false);
+    assert.strictEqual(r.byDiff.hell.bestTime, 100, '낮은 기록도 그 난이도에서는 처음이라 들어간다');
+    assert.strictEqual(r.bestTime, 450, '통합 최고는 내려가지 않는다');
+    // 저장되고 다시 읽혀도 같다
+    const again = JSON.parse(store[RECK]);
+    assert.strictEqual(again.byDiff.easy.bestKills, 200);
+    assert.strictEqual(LW.storage.loadRecords().byDiff.hell.bestLevel, 3);
+  });
+
+  await test('byDiff: commitProgress 는 g.diff 가 없으면 normal 로 본다', async () => {
+    const { LW } = makeEnv();
+    LW.commitProgress({ time: 70, kills: 4, level: 2 });
+    assert.strictEqual(LW.records.byDiff.normal.bestTime, 70);
+    assert.strictEqual(LW.records.byDiff.easy.bestTime, 0);
+  });
+
+  await test('byDiff: 깨진 값은 숫자 칸만 걸러 복구하고, 있는 byDiff 는 최상위로 덮지 않는다', async () => {
+    const bad = { bestTime: 500, bestKills: 50, bestLevel: 9, wins: 0, runs: 3, fullDawns: 0, era: 2,
+      byDiff: { easy: { bestTime: '9', bestKills: -4, bestLevel: 7.8 }, normal: 'x', hard: null, hell: { bestTime: 1e999 }, extra: 1 } };
+    const { LW } = makeEnv({ [RECK]: JSON.stringify(bad) });
+    const b = JSON.parse(JSON.stringify(LW.records.byDiff));
+    assert.deepStrictEqual(b.easy, { bestTime: 0, bestKills: 0, bestLevel: 7 });
+    assert.deepStrictEqual(b.normal, { bestTime: 0, bestKills: 0, bestLevel: 0 });
+    assert.deepStrictEqual(b.hard, { bestTime: 0, bestKills: 0, bestLevel: 0 });
+    assert.deepStrictEqual(b.hell, { bestTime: 0, bestKills: 0, bestLevel: 0 });
+    assert.strictEqual(b.extra, undefined);
+    // byDiff 자체가 배열이나 문자열이면 없는 것으로 보고 normal 을 최상위로 채운다
+    for (const v of [[], 'x', 5, null]) {
+      const e = makeEnv({ [RECK]: JSON.stringify(Object.assign({}, bad, { byDiff: v })) });
+      assert.strictEqual(e.LW.records.byDiff.normal.bestTime, 500, JSON.stringify(v));
+    }
+    // JSON 이 아예 깨져도 기본값으로 뜬다
+    const e2 = makeEnv({ [RECK]: '{not json' });
+    assert.strictEqual(e2.LW.records.byDiff.normal.bestTime, 0);
+  });
+
   await test('게스트: 서버를 부르지 않고 안내 줄만 남긴다', async () => {
     const env = makeEnv();
     env.srv.up = false;

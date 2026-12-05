@@ -77,7 +77,9 @@
   };
 
   // 받는 피해는 max(1, 피해 - armor). 맞은 뒤 무적(기본 0.4초, 재주로 0.45초)
+  // 적이 주는 피해에는 난이도 배율을 먼저 곱한다(중간은 건너뛴다). 접촉, 적 탄, 보스 패턴, 도둑이 모두 이 함수를 지난다.
   P.hurt = function (dmg) {
+    if (LW.game.dmgMul !== 1) dmg *= LW.game.dmgMul;
     var a = dmg - P.armor;
     if (a < 1) a = 1;
     P.hp -= a;

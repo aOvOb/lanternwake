@@ -122,6 +122,8 @@
   window.addEventListener('keydown', function (e) {
     // 닉네임 폼(입력란, 취소, 확인 버튼)의 키는 게임 키로 처리하지 않는다
     if (e.target && e.target.closest && e.target.closest('#nick')) return;
+    // 설치 안내가 열려 있으면 게임 키로 처리하지 않는다
+    if (LW.installGuide && LW.installGuide.isOpen()) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (PREVENT[e.code] || e.code.indexOf('Key') === 0 || e.code.indexOf('Digit') === 0) e.preventDefault();
     if (e.repeat) return;

@@ -107,11 +107,11 @@ class MigrationTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_v3_copy_upgrades_to_v4_keeping_data(self):
+    def test_v3_copy_upgrades_to_v5_keeping_data(self):
         build_v3_db(self.path).close()
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 4)
+            self.assertEqual(db.version, 5)
             c = db.conn
             self.assertEqual([r[0] for r in c.execute("SELECT user_id FROM meta ORDER BY user_id")], [1, 2])
             m = c.execute("SELECT * FROM meta WHERE user_id=1").fetchone()
@@ -130,7 +130,7 @@ class MigrationTest(unittest.TestCase):
         build_v3_db(self.path).close()
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 4)
+            self.assertEqual(db.version, 5)
         finally:
             db.close()
         self.assertFalse(os.path.exists(self.path + ".v3.bak"))
@@ -156,7 +156,7 @@ class MigrationTest(unittest.TestCase):
         game_api.Db(self.path).close()
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 4)
+            self.assertEqual(db.version, 5)
             self.assertEqual(db.conn.execute("SELECT COUNT(*) FROM meta").fetchone()[0], 2)
         finally:
             db.close()
@@ -177,10 +177,10 @@ class MigrationTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_fresh_db_reaches_v4_without_backup(self):
+    def test_fresh_db_reaches_v5_without_backup(self):
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 4)
+            self.assertEqual(db.version, 5)
         finally:
             db.close()
         self.assertFalse(os.path.exists(self.path + ".v0.bak"))

@@ -7,7 +7,7 @@
                r: 18, lightR: 64, lightTime: 2.0, decay: 1.0,
                burstR: 230, eliteFreeze: 3.0, bossSlow: 0.5, bossSlowDur: 3.0,
                fire: 20, drawR: 90, drawRate: 4, life: 25 },
-    thief:   { first: 50, every0: 16, every1: 9, n: [1, 2, 3], nAt: [0, 200, 400], maxAlive: 8,
+    thief:   { first: 50, every0: 20, every1: 12, n: [1, 2, 3], nAt: [0, 200, 400], maxAlive: 8,
                fleeMul: 1.2, fleeTime: 6, brazierSteal: 10, seekR: 700 },
     flame:   { life: 12 }
   };

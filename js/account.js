@@ -13,7 +13,7 @@
     resultLine: '',        // 결과 화면의 한 줄(기록 올리는 중, 순위 반영 등)
     promptNick: false,     // 로그인 직후 닉네임을 아직 안 정했으면 true(화면이 한 번 닉네임 입력을 연다)
     loginResult: '',       // 주소의 login 매개변수(ok 또는 fail)
-    boards: { time: null, kills: null },
+    boards: {},            // 보드 키(time, kills, time.easy ...)로 찾는다. A.boardKey 참고
     lastRunId: '', lastStatus: ''
   };
 
@@ -321,7 +321,7 @@
     return {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
-      endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow()
+      endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow(), diff: g.diff || 'normal'
     };
   }
   A.buildSummary = buildSummary;
@@ -370,11 +370,13 @@
     var st = res.status === 'duplicate' ? res.first : res.status;
     if (st === 'ranked') {
       var rk = res.rank;
-      return rk && typeof rk === 'object' ? '순위 반영: 생존 ' + rk.time + '위, 처치 ' + rk.kills + '위' : '순위 반영';
+      var dn = res.diff && res.diff !== 'normal' && LW.DIFFICULTY.names[res.diff] ? '(' + LW.DIFFICULTY.names[res.diff] + ')' : '';
+      return rk && typeof rk === 'object' ? '순위 반영' + dn + ': 생존 ' + rk.time + '위, 처치 ' + rk.kills + '위' : '순위 반영' + dn;
     }
     if (st === 'unranked') return REASON[res.reason] || '순위 제외';
     return '기록이 받아들여지지 않았어요';
   }
+  A.lineOf = lineOf;
 
   // 서버가 받는 판 번호 형식(server/game_api.py CLIENT_RUN_ID_RE). 밖이면 서버가 무시하므로 보내지 않고 지운다.
   var RUN_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
@@ -655,37 +657,49 @@
     if (me) meStr = '내 순위 ' + me.rank + '위   ' + (board === 'time' ? '생존 ' + LW.fmtTime(me.timeMs / 1000) : '처치 ' + me.kills);
     return { rows: rows, meStr: meStr, hasMe: !!me, updatedAt: data.updatedAt | 0, fetchedAt: fetchedAt, stale: false, loading: false, error: false, raw: data };
   }
-  ['time', 'kills'].forEach(function (b) {
-    var s = saved[b];
-    if (s && s.entries) { A.boards[b] = prepare(b, s, s.fetchedAt | 0); A.boards[b].stale = true; }
-    else A.boards[b] = { rows: [], meStr: '', hasMe: false, updatedAt: 0, fetchedAt: 0, stale: true, loading: false, error: false, raw: null };
+  // 보드 키: 중간은 time, kills(옛 저장본과 같다). 나머지는 time.easy 처럼 난이도를 붙인다. 서버 board_key 와 같은 규칙이다.
+  A.boardKey = function (board, diff) {
+    return diff && diff !== 'normal' && LW.DIFFICULTY.names[diff] ? board + '.' + diff : board;
+  };
+  var BOARD_KEYS = [];
+  LW.DIFFICULTY.order.forEach(function (d) { BOARD_KEYS.push(A.boardKey('time', d), A.boardKey('kills', d)); });
+  A.boardKeys = BOARD_KEYS;
+  function baseOf(key) { return key.slice(0, key.indexOf('.') < 0 ? key.length : key.indexOf('.')); }
+  BOARD_KEYS.forEach(function (k) {
+    var s = saved[k];
+    if (s && s.entries) { A.boards[k] = prepare(baseOf(k), s, s.fetchedAt | 0); A.boards[k].stale = true; }
+    else A.boards[k] = { rows: [], meStr: '', hasMe: false, updatedAt: 0, fetchedAt: 0, stale: true, loading: false, error: false, raw: null };
   });
   function invalidateBoards() { A.boardDirty = true; }
 
-  // 저장본으로 두 보드를 다시 만들어 mine(내 줄 강조)을 지금 계정 기준으로 다시 계산한다.
+  // 저장본으로 모든 보드를 다시 만들어 mine(내 줄 강조)을 지금 계정 기준으로 다시 계산한다.
   // clearMe 이면 저장본의 내 순위(me)도 지운다(로그아웃, 계정 전환).
   function rebuildBoards(clearMe) {
-    ['time', 'kills'].forEach(function (b) {
+    BOARD_KEYS.forEach(function (b) {
       var s = saved[b], old = A.boards[b];
       if (!s || !s.entries) return;
       if (clearMe) s.me = null;
-      var nb = prepare(b, s, s.fetchedAt | 0);
+      var nb = prepare(baseOf(b), s, s.fetchedAt | 0);
       nb.stale = old ? old.stale : true; nb.loading = old ? old.loading : false; nb.error = old ? old.error : false;
       A.boards[b] = nb;
     });
     LW.storage.saveBoard(saved);
   }
 
+  // 자동 검사용: 서버 응답 모양의 data 로 보드를 채운다(저장하지 않는다)
+  A.injectBoard = function (board, diff, data) { A.boards[A.boardKey(board, diff)] = prepare(board, data, Date.now()); };
+
   // 성공하면 저장하고, 실패하면 저장본을 그대로 둔 채 stale(저장본) 표시를 켠다
-  A.fetchBoard = function (board) {
-    var b = A.boards[board];
+  // diff 가 없거나 normal 이면 옛 클라이언트와 같은 주소(diff 매개변수 없음)로 중간 보드를 받는다.
+  A.fetchBoard = function (board, diff) {
+    var key = A.boardKey(board, diff), b = A.boards[key];
     if (b.loading) return Promise.resolve(b);
     b.loading = true;
-    return net.get('leaderboard?board=' + board + '&limit=50', 8000).then(function (r) {
+    return net.get('leaderboard?board=' + board + (key === board ? '' : '&diff=' + diff) + '&limit=50', 8000).then(function (r) {
       if (r.ok && r.data && r.data.entries) {
         var nb = prepare(board, r.data, Date.now());
-        A.boards[board] = nb;
-        saved[board] = { entries: r.data.entries, me: r.data.me || null, updatedAt: r.data.updatedAt, fetchedAt: nb.fetchedAt };
+        A.boards[key] = nb;
+        saved[key] = { entries: r.data.entries, me: r.data.me || null, updatedAt: r.data.updatedAt, fetchedAt: nb.fetchedAt };
         LW.storage.saveBoard(saved);
         A.boardDirty = false;
         return nb;

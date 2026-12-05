@@ -3,7 +3,8 @@
 // 결과 JSON: ok는 "수집된 오류가 없음", reached는 "목표 시각에 도달했거나 승리", died는 "사망으로 끝남"이다.
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
-//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
+//           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
+//           &rankdiff=easy|normal|hard|hell(RANKING 스냅샷의 난이도 줄. 설정 난이도로 들어오는 경로도 함께 확인하며 저장하지 않는다. 가짜 순위 20줄을 넣으므로 &acct=1만 있으면 서버 없이 찍힌다),
 //           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &nolantern=1(등불 규칙 끄기, 1.2.7과 같은 결과), &brazier=1(8초마다 가까이 꺼진 봉화), &thief=1(5초마다 심지 도둑 1마리), &firepct=0.3(불을 그 비율로 고정, god=1과 함께),
@@ -346,7 +347,7 @@
   var stepT = 0, stepRR = 0;
 
   // 연속 판 검사: 판이 시작된 직후의 풀 활성 수와 상태를 기록해 초기화가 됐는지 본다
-  var ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0;
+  var ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
   at.roundStarts = [];
   at.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
@@ -587,6 +588,7 @@
       metaSeeded = true;
       LW.meta.setGuest({ coins: 1240, xp: 1500, up: { hp: 3, might: 2, cool: 1, magnet: 5 }, tree: ['a1', 'a2', 'b1', 'c1'], treeRev: 1 });
       if (QS.get('pure') === '1') LW.settings.pure = true;     // 홈의 맨몸 도전 표시 확인용(저장하지 않는다)
+      if (LW.params.diff) { LW.settings.difficulty = LW.params.diff; LW.ui.refreshBest(); }     // 홈의 난이도 표시와 난이도별 기록 카드 확인용(저장하지 않는다)
     }
     if (g.state === 'TITLE') {
       if (LW.params.acct && !acctReady(now)) return;
@@ -602,6 +604,15 @@
         if (now - titleAt < 700) return;
         sceneAt = 0;
         LW.ui.act('select');
+        return;
+      }
+      // snapstate=RANKING이면 순위 화면을 열고 가짜 보드를 넣어 찍은 뒤 되돌아와 시작한다(rankdiff: 들어올 때 설정 난이도)
+      if (sst === 'RANKING' && snapIdx < snaps.length) {
+        if (!titleAt) titleAt = now;
+        if (now - titleAt < 700) return;
+        sceneAt = 0;
+        if (QS.get('rankdiff')) LW.settings.difficulty = QS.get('rankdiff');
+        LW.ui.act('ranking');
         return;
       }
       // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
@@ -620,6 +631,21 @@
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
         if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
         sceneAt = 0;
+        LW.ui.act('back');
+      }
+      return;
+    } else if (g.state === 'RANKING') {
+      // 서버가 없어도 두 줄 배치를 볼 수 있게, 조회가 실패한 뒤(1초) 가짜 보드를 넣고 찍는다
+      if (!sceneAt) sceneAt = now;
+      if (!rankFaked && now - sceneAt >= 1000) {
+        rankFaked = true;
+        var fe = [], fi;
+        for (fi = 1; fi <= 20; fi++) fe.push({ rank: fi, nickname: '등불지기' + fi, timeMs: 900000 - fi * 30000, kills: 4000 - fi * 100, fullDawn: fi === 1, char: ['oren', 'hanui', 'sol', 'miru'][fi % 4] });
+        LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
+      }
+      if (now - sceneAt >= 1500 || snapIdx >= snaps.length) {
+        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        sceneAt = 0; rankFaked = false;
         LW.ui.act('back');
       }
       return;
@@ -751,6 +777,26 @@
     };
   }
 
+  // 판 상태 요약 해시(tools/determinism.js 비교용, REFACTOR-ESM.md 5.3). 값은 읽기만 한다.
+  // 판 시간, 플레이어의 위치와 불과 최대치, 경험치, 활성 적 전부의 위치와 HP(풀 순서), 풀별 개수를 Float64 비트로 FNV-1a에 섞는다.
+  var hashF = new Float64Array(1), hashU = new Uint32Array(hashF.buffer);
+  function stateHash(g) {
+    var h = 0x811C9DC5;
+    function mixU(u) { h = Math.imul(h ^ (u >>> 0), 0x01000193) >>> 0; }
+    function mixF(v) { hashF[0] = v; mixU(hashU[0]); mixU(hashU[1]); }
+    try {
+      var P = LW.player, en = LW.enemies, it = en.items, n = en.n, i;
+      mixF(g.time || 0); mixF(P.x); mixF(P.y); mixF(P.hp); mixF(P.maxHp); mixF(g.xp || 0);
+      mixU(n);
+      for (i = 0; i < n; i++) {
+        if (!it[i].active) continue;
+        mixU(i); mixF(it[i].x); mixF(it[i].y); mixF(it[i].hp);
+      }
+      mixU(LW.gems.n); mixU(LW.projectiles.n); mixU(LW.areas.n);
+    } catch (e) { return 'error'; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+
   at.finish = function (extraError) {
     if (at.done) return;
     at.done = true;
@@ -830,6 +876,10 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
+    // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.
+    // finish 뒤에는 at.done으로 frame이 멈추므로 판이 이어지지 않는다(같은 프레임의 남은 스텝은 이미 만든 결과에 닿지 않는다).
+    res.stateHash = stateHash(g);
+    res.rngProbe = [LW.rand(), LW.rand(), LW.rand()];
     var pre = document.createElement('pre');
     pre.id = 'autotest';
     pre.textContent = JSON.stringify(res);

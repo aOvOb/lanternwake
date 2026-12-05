@@ -232,7 +232,10 @@ ALTER TABLE runs ADD COLUMN coins INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE runs ADD COLUMN lux   INTEGER NOT NULL DEFAULT 0;
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 난이도별 순위(DESIGN-132-BOARDS.md 2.3). best는 건드리지 않는다(보드 키 규칙은 board_key). 옛 판은 모두 중간이다.
+SCHEMA_V5 = "ALTER TABLE runs ADD COLUMN diff TEXT NOT NULL DEFAULT 'normal';"
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -356,7 +359,7 @@ class App:
         self.db = Db(os.path.join(cfg.data, "game.db"))
         self.pepper = load_pepper(cfg.data)
         self.bounds = load_bounds(cfg.bounds_path)
-        self.boards = {}          # 순위표 캐시: board -> (만든 시각, 상위 100개)
+        self.boards = {}          # 순위표 캐시: 보드 키 -> (만든 시각, 상위 100개)
         self.jwks = JwksCache(jwks_fetch or fetch_jwks_http, lambda: self.clock())
         self.buckets = Buckets(lambda: self.clock())
         self.stop_event = threading.Event()
@@ -1138,6 +1141,9 @@ def h_me_delete(app, req):
 class Bounds:
     """server/bounds.json을 읽어 판 검사에 쓰는 표를 만든다(DESIGN-ACCOUNT.md 6.2)."""
 
+    def kpm_for(self, diff):
+        return self.kpm_by_diff.get(diff, self.kpm_max)
+
     def __init__(self, d):
         try:
             self.win_ms = int(d["winMs"])
@@ -1145,6 +1151,8 @@ class Bounds:
             self.last_boss_ms = d["lastBossT"] * 1000
             self.xp_to_reach = [int(v) for v in d["xpToReach"]]
             self.kpm_max = [int(v) for v in d["kpmMax"]]
+            # 난이도별 분당 처치 상한(손으로 정한다). 없는 난이도는 kpmMax를 쓴다. 쉬움은 적 체력이 낮아 처치가 빠르다.
+            self.kpm_by_diff = {k: [int(v) for v in arr] for k, arr in d.get("kpmMaxByDiff", {}).items()}
             self.min_ranked = parse_version(d["minRankedVersion"])
             elites = sorted((float(t) * 1000, int(n)) for t, n in d["elites"])
             bosses = sorted(float(t) * 1000 for t in d["bosses"])
@@ -1156,7 +1164,7 @@ class Bounds:
             self.meta = MetaRules(d["meta"]) if "meta" in d else None
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
-        if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES:
+        if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES                 or any(len(a) != MAX_MINUTES for a in self.kpm_by_diff.values()):
             raise ValueError("bounds.json 값 오류")
         self.elite_times = [t for t, _ in elites]
         self.elite_cum = [0]
@@ -1298,6 +1306,7 @@ TICKET_MAX_COUNT = 5
 RUN_BATCH_MAX = 20
 INT_CAP = 2 ** 62
 GROW_MAX = 70                    # 강화 8종 x 5단계 + 재주 30칸
+DIFFS = ("easy", "normal", "hard", "hell")      # 난이도(요약의 diff 허용 값)
 
 
 def parse_version(text):
@@ -1341,7 +1350,8 @@ def check_run(b, r):
         return "shape"
     if sum(kpm) != r["kills"] or any(lvm[i] > lvm[i + 1] for i in range(minutes - 1)) or lvm[-1] != r["level"]:
         return "shape"
-    if any(kpm[i] > b.kpm_max[i] for i in range(minutes)):
+    kmax = b.kpm_for(r.get("diff", "normal"))
+    if any(kpm[i] > kmax[i] for i in range(minutes)):
         return "kpm"
     cum = 0
     for i in range(minutes):
@@ -1380,6 +1390,13 @@ def parse_run(raw):
     else:
         r["grow"] = 0
         r["bad"] = "range"
+    # 난이도. 없으면 normal(1.3.x 이하 클라이언트). 허용 4값이 아니면 형식 오류다. 순위 판정은 process_run이 한다.
+    diff = raw.get("diff", "normal")
+    if isinstance(diff, str) and diff in DIFFS:
+        r["diff"] = diff
+    else:
+        r["diff"] = "normal"
+        r["bad"] = "range"
     r["guest"] = raw.get("guest") is True
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")
     r["char"] = raw.get("char", "oren")      # 판정에는 쓰지 않는다. 목록 확인은 저장 때 한다
@@ -1397,11 +1414,16 @@ def clean_list(v):
     return [x for x in v[:20] if is_int(x) and abs(x) < 2 ** 31]
 
 
-def user_ranks(c, user_id):
-    """두 보드에서의 내 순위(1부터). 기록이 없는 보드는 키를 뺀다."""
+def board_key(board, diff="normal"):
+    """best.board에 넣는 보드 키. 중간은 time, kills이고 나머지는 time.easy 식이다. 키는 이 함수로만 만든다."""
+    return board if diff == "normal" else "%s.%s" % (board, diff)
+
+
+def user_ranks(c, user_id, diff="normal"):
+    """그 난이도의 두 보드에서의 내 순위(1부터). 기록이 없는 보드는 키를 뺀다."""
     out = {}
     for board in ("time", "kills"):
-        rk = rank_of(c, board, user_id)
+        rk = rank_of(c, board_key(board, diff), user_id)
         if rk is not None:
             out[board] = rk
     return out
@@ -1427,9 +1449,10 @@ def board_values(board, time_ms, kills):
     return (time_ms, kills) if board == "time" else (kills, -time_ms)
 
 
-def update_best(c, user_id, run_id, time_ms, kills, at):
-    for board in ("time", "kills"):
-        v1, v2 = board_values(board, time_ms, kills)
+def update_best(c, user_id, run_id, time_ms, kills, at, diff="normal"):
+    for base in ("time", "kills"):
+        v1, v2 = board_values(base, time_ms, kills)
+        board = board_key(base, diff)
         cur = c.execute("SELECT v1, v2 FROM best WHERE user_id=? AND board=?", (user_id, board)).fetchone()
         if cur is None or (v1, v2) > (cur["v1"], cur["v2"]):
             c.execute("INSERT OR REPLACE INTO best(user_id, board, run_id, v1, v2, achieved_at) VALUES(?,?,?,?,?,?)",
@@ -1442,18 +1465,18 @@ def rebuild_best(app, user_id=None):
     with app.db.tx() as c:
         if user_id is None:
             c.execute("DELETE FROM best")
-            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at FROM runs"
+            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff FROM runs"
                              " WHERE status='ranked' AND hidden=0 ORDER BY submitted_at, id").fetchall()
         else:
             c.execute("DELETE FROM best WHERE user_id=?", (user_id,))
-            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at FROM runs"
+            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff FROM runs"
                              " WHERE user_id=? AND status='ranked' AND hidden=0 ORDER BY submitted_at, id",
                              (user_id,)).fetchall()
         for r in rows:
             v = parse_version(r["ver"])
             if v is None or v < min_ver:
                 continue
-            update_best(c, r["user_id"], r["id"], r["time_ms"], r["kills"], r["submitted_at"])
+            update_best(c, r["user_id"], r["id"], r["time_ms"], r["kills"], r["submitted_at"], r["diff"])
     app.boards.clear()
 
 
@@ -1504,7 +1527,7 @@ def rebuild_meta(app, user_id=None):
     return len(ids)
 
 
-def run_result(cid, status, reason=None, rank=None, first=None):
+def run_result(cid, status, reason=None, rank=None, first=None, diff=None):
     out = {"clientRunId": cid, "status": status}
     if first is not None:
         out["first"] = first
@@ -1512,6 +1535,7 @@ def run_result(cid, status, reason=None, rank=None, first=None):
         out["reason"] = reason
     if rank:
         out["rank"] = rank
+        out["diff"] = diff or "normal"      # rank는 이 난이도 보드의 순위다
     return out
 
 
@@ -1525,8 +1549,9 @@ def process_run(app, c, user_id, raw, now):
     old = c.execute("SELECT id, status, reason FROM runs WHERE user_id=? AND client_run_id=?",
                     (user_id, cid)).fetchone()
     if old is not None:
-        rank = user_ranks(c, user_id) if old["status"] == "ranked" else None
-        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"])
+        old_diff = c.execute("SELECT diff FROM runs WHERE id=?", (old["id"],)).fetchone()["diff"]
+        rank = user_ranks(c, user_id, old_diff) if old["status"] == "ranked" else None
+        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=old_diff)
 
     b = app.bounds
     m = b.meta
@@ -1575,12 +1600,12 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
          clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
-         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"]))
+         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"]))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
@@ -1600,8 +1625,8 @@ def process_run(app, c, user_id, raw, now):
     if m is not None and reason != "guest_limit" and parse_version(r["ver"]) >= m.min_version:
         paid = pay_run(c, m, user_id, run_id, r, now)
     if status == "ranked":
-        update_best(c, user_id, run_id, r["time_ms"], r["kills"], now)
-        out = run_result(cid, status, None, user_ranks(c, user_id))
+        update_best(c, user_id, run_id, r["time_ms"], r["kills"], now, r["diff"])
+        out = run_result(cid, status, None, user_ranks(c, user_id, r["diff"]), diff=r["diff"])
     else:
         out = run_result(cid, status, reason)
     if paid is not None:
@@ -1850,12 +1875,16 @@ def h_leaderboard(app, req):
     board = req.query.get("board", "time")
     if board not in ("time", "kills"):
         raise ApiError(400, "bad_request")
+    diff = req.query.get("diff", "normal")
+    if diff not in DIFFS:
+        raise ApiError(400, "bad_request")
+    key = board_key(board, diff)
     ls = req.query.get("limit", str(BOARD_DEFAULT))
     if not is_uint(ls, 6) or int(ls) < 1:
         raise ApiError(400, "bad_request")
     limit = min(int(ls), BOARD_MAX)
     now = app.now()
-    cached = app.boards.get(board)
+    cached = app.boards.get(key)
     if cached is None or now - cached[0] >= BOARD_CACHE_SEC:
         with app.db.read() as c:
             rows = c.execute(
@@ -1863,20 +1892,20 @@ def h_leaderboard(app, req):
                 " JOIN users u ON u.id=b.user_id JOIN runs r ON r.id=b.run_id"
                 " WHERE b.board=? AND u.banned=0 AND r.hidden=0"
                 " ORDER BY b.v1 DESC, b.v2 DESC, b.achieved_at ASC, b.user_id ASC LIMIT ?",
-                (board, BOARD_MAX)).fetchall()
+                (key, BOARD_MAX)).fetchall()
         entries = [{"rank": i + 1, "nickname": r["nickname"], "timeMs": r["time_ms"], "kills": r["kills"],
                     "level": r["level"], "fullDawn": bool(r["full_dawn"]), "char": r["char"], "at": r["achieved_at"]}
                    for i, r in enumerate(rows)]
         cached = (now, entries)
-        app.boards[board] = cached
-    out = {"board": board, "updatedAt": cached[0], "entries": cached[1][:limit]}
+        app.boards[key] = cached
+    out = {"board": board, "diff": diff, "updatedAt": cached[0], "entries": cached[1][:limit]}
     u = req.user
     if u is not None and not u["banned"]:
         with app.db.read() as c:
-            rk = rank_of(c, board, u["id"])
+            rk = rank_of(c, key, u["id"])
             if rk is not None:
                 r = c.execute("SELECT r.time_ms, r.kills FROM best b JOIN runs r ON r.id=b.run_id"
-                              " WHERE b.user_id=? AND b.board=?", (u["id"], board)).fetchone()
+                              " WHERE b.user_id=? AND b.board=?", (u["id"], key)).fetchone()
                 out["me"] = {"rank": rk, "timeMs": r["time_ms"], "kills": r["kills"]}
     return Resp(200, out)
 
@@ -1922,10 +1951,10 @@ def find_suspects(app):
     """분당 처치가 상위 0.1%인 판, 미리 받은 표로 1위가 된 판을 모은다(DESIGN-ACCOUNT.md 6.2)."""
     with app.db.read() as c:
         rows = c.execute(
-            "SELECT r.id, r.user_id, u.nickname, r.time_ms, r.kills, r.detail, r.ticket_age_s FROM runs r"
+            "SELECT r.id, r.user_id, u.nickname, r.time_ms, r.kills, r.detail, r.ticket_age_s, r.diff FROM runs r"
             " JOIN users u ON u.id=r.user_id WHERE r.status='ranked' AND r.hidden=0 AND u.banned=0").fetchall()
         top = {}
-        for board in ("time", "kills"):
+        for board in [board_key(b, d) for d in DIFFS for b in ("time", "kills")]:
             first = c.execute(
                 "SELECT b.run_id FROM best b JOIN users u ON u.id=b.user_id JOIN runs r ON r.id=b.run_id"
                 " WHERE b.board=? AND u.banned=0 AND r.hidden=0"
@@ -1937,12 +1966,15 @@ def find_suspects(app):
         kpm = json.loads(r["detail"]).get("kpm") or [0]
         peak[r["id"]] = max(kpm)
     out = []
+    cutoffs = {}                    # 난이도마다 따로 잡는다. 섞으면 처치가 많은 쉬움 판만 걸린다.
+    for d in DIFFS:
+        vals = sorted(peak[r["id"]] for r in rows if r["diff"] == d)
+        if vals:
+            cutoffs[d] = vals[min(len(vals) - 1, int(math.ceil(0.999 * len(vals))) - 1)]
     if rows:
-        vals = sorted(peak.values())
-        cutoff = vals[min(len(vals) - 1, int(math.ceil(0.999 * len(vals))) - 1)]
         for r in rows:
             why = []
-            if peak[r["id"]] >= cutoff:
+            if peak[r["id"]] >= cutoffs[r["diff"]]:
                 why.append("kpm_top")
             age = r["ticket_age_s"]
             if r["id"] in top and age is not None and age - r["time_ms"] / 1000.0 > PRE_TICKET_SLACK_SEC:

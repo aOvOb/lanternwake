@@ -137,7 +137,10 @@ function readManual(file, LW) {
   const kpmMax = Array.isArray(old.kpmMax) && old.kpmMax.length === MAX_MINUTES
     ? old.kpmMax : new Array(MAX_MINUTES).fill(DEFAULT_KPM_MAX);
   const minRankedVersion = typeof old.minRankedVersion === 'string' ? old.minRankedVersion : String(LW.VERSION);
-  return { kpmMax: kpmMax, minRankedVersion: minRankedVersion };
+  const out = { kpmMax: kpmMax, minRankedVersion: minRankedVersion };
+  // 난이도별 분당 처치 상한(손으로 정한다, DESIGN-132-BOARDS.md 2.5). 있으면 그대로 보존한다.
+  if (old.kpmMaxByDiff && typeof old.kpmMaxByDiff === 'object') out.kpmMaxByDiff = old.kpmMaxByDiff;
+  return out;
 }
 
 // 키마다 한 줄. 배열은 한 줄에 붙여 쓴다.
@@ -152,7 +155,7 @@ function main() {
   const auto = buildAuto(LW);
   const manual = readManual(opt.out, LW);
   const out = Object.assign(
-    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5.' },
+    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5.' },
     auto, manual);
   const text = format(out);
   const same = fs.existsSync(opt.out) && fs.readFileSync(opt.out, 'utf8') === text;

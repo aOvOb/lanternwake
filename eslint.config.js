@@ -1,0 +1,35 @@
+// ESLint 설정(개발 도구. 배포 파일이 아니다). REFACTOR-ESM.md 4.1, 6장 R0.
+// R0 단계: 지금 코드(IIFE + window.LW, 일반 script)가 오류 0으로 통과하는 수준만 켠다.
+// 이후 단계에서 바꾼다: R2에 no-var, prefer-const를 켜고, R5c에 sourceType을 module로, 전역 LW를 지운다.
+'use strict';
+
+// 브라우저 전역: 외부 패키지(globals) 없이 코드가 쓰는 것만 적는다. 빠졌으면 no-undef가 알려 준다.
+const browser = [
+  'window', 'document', 'navigator', 'location', 'history', 'localStorage', 'screen', 'console',
+  'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'fetch', 'AbortController', 'URLSearchParams', 'URL', 'Image', 'Audio', 'AudioContext', 'webkitAudioContext', 'Blob',
+  'Event', 'PointerEvent', 'KeyboardEvent', 'CustomEvent', 'ResizeObserver', 'matchMedia', 'crypto', 'caches', 'self',
+  'Float32Array', 'Float64Array', 'Uint8Array', 'Uint8ClampedArray', 'Uint16Array', 'Uint32Array', 'Int8Array', 'Int16Array', 'Int32Array',
+  'OffscreenCanvas', 'ImageData', 'Path2D', 'TextEncoder', 'TextDecoder', 'FontFace', 'getComputedStyle', 'requestIdleCallback',
+  'MediaQueryList', 'Notification', 'alert', 'confirm', 'prompt', 'atob', 'btoa', 'structuredClone', 'queueMicrotask', 'devicePixelRatio', 'isSecureContext', 'DOMMatrix'
+];
+
+module.exports = [
+  { ignores: ['node_modules/**', 'server/**', 'tools/**', 'deploy/**', 'docs/**', 'img/**', 'icons/**', 'sw.js', 'js/art/engrave.js'] },
+  {
+    files: ['js/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2020,
+      sourceType: 'script',
+      globals: Object.assign(
+        Object.fromEntries(browser.map((n) => [n, 'readonly'])),
+        { LW: 'writable' }     // js/config.js가 window.LW로 만든다
+      )
+    },
+    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    rules: {
+      'no-undef': 'error',
+      'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }]
+    }
+  }
+];

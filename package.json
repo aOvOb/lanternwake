@@ -1,0 +1,12 @@
+{
+  "name": "lanternwake-dev-tools",
+  "private": true,
+  "description": "개발 도구용. 배포 파일이 아니다(tools/release.js는 js/, icons/, img/, index.html, manifest만 묶는다).",
+  "scripts": {
+    "lint": "eslint js",
+    "check": "node tools/check.js"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0"
+  }
+}

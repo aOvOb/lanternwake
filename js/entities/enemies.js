@@ -154,8 +154,10 @@
     e.def = d; e.uid = ++uidSeq;
     e.x = x; e.y = y; e.vx = 0; e.vy = 0; e.r = d.r;
     e.maxHp = d.hp * (1 + LW.PACE.hpPerMin * minutes);
+    if (LW.game.hpMul !== 1) e.maxHp *= LW.game.hpMul;     // 난이도 배율(중간은 건너뛴다)
     e.hp = e.maxHp;
     e.speed = d.speed;
+    if (LW.game.spdMul !== 1) e.speed *= LW.game.spdMul;
     e.dmg = d.dmg * (1 + LW.PACE.dmgPerMin * minutes);
     e.xp = d.xp;
     e.elite = false; e.boss = false; e.special = false;

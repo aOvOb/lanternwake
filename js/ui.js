@@ -57,7 +57,7 @@
     if (align === 1) x -= s.w / 2; else if (align === 2) x -= s.w;
     ctx.drawImage(s.cv, x, y, s.w, s.h);
   }
-  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr(), sprPure = makeSpr();
+  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr(), sprPure = makeSpr(), sprDiff = makeSpr();
   var sprG = makeSpr();
 
   // ===== 글자 도우미(오버레이와 타이틀용) =====
@@ -214,7 +214,7 @@
         }
         g.setState('TITLE');
         break;
-      case 'install': LW.pwa.install(); break;
+      case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); break;
       case 'start': if (g.state === 'TITLE') g.start(); break;
       case 'account':
         if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
@@ -230,13 +230,22 @@
       case 'ranking':
         if (g.state !== 'TITLE' && g.state !== 'SELECT' && g.state !== 'GROWTH') break;
         rank.board = 'time';
+        rank.diff = LW.DIFFICULTY[LW.settings.difficulty] ? LW.settings.difficulty : 'normal';     // 들어올 때는 설정 난이도로 맞춘다
+        setRankKey();
         g.setState('RANKING');
-        LW.account.fetchBoard('time');
-        LW.account.fetchBoard('kills');
+        fetchRank(true);
         break;
       case 'tab_time': case 'tab_kills':
         rank.board = id === 'tab_time' ? 'time' : 'kills';
+        setRankKey();
         rank.scroll = 0;
+        break;
+      case 'rk_easy': case 'rk_normal': case 'rk_hard': case 'rk_hell':
+        if (g.state !== 'RANKING') break;
+        rank.diff = id.slice(3);
+        setRankKey();
+        rank.scroll = 0;
+        fetchRank(false);
         break;
       case 'glogin': LW.account.login(); break;
       case 'nick_edit': ui.openNick(); break;
@@ -261,6 +270,10 @@
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
       case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
       case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); break;
+      case 'set_d_easy': case 'set_d_normal': case 'set_d_hard': case 'set_d_hell':
+        // 난이도는 설정에 저장만 한다. 진행 중인 판은 g.diff로 고정돼 있어 다음 판부터 바뀐다.
+        if (cfg.difficulty !== id.slice(6)) { cfg.difficulty = id.slice(6); LW.saveSettings(); ui.refreshBest(); }
+        break;
       case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
       case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); break;
       case 'set_rfx': cfg.reduceFx = !cfg.reduceFx; LW.saveSettings(); LW.quality.fxApply(LW.quality.fxLevel); break;
@@ -294,8 +307,8 @@
   function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   // 홈의 기록 카드 문구를 다시 만든다(저장된 기록이 바뀔 때만 부른다)
   ui.refreshBest = function () {
-    var r = LW.records, o = ui.rec;
-    o.has = r.runs > 0 || r.bestTime > 0;
+    var r = LW.records.byDiff[LW.settings.difficulty] || LW.records.byDiff.normal, o = ui.rec;     // 고른 난이도의 최고
+    o.has = r.bestTime > 0 || r.bestKills > 0 || r.bestLevel > 0;
     o.time = LW.fmtTime(r.bestTime); o.kills = fmtNum(r.bestKills); o.lvl = 'Lv ' + r.bestLevel;
   };
 
@@ -391,6 +404,7 @@
       else if (code === 'ArrowUp') rank.scroll -= ROW_H * 3;
       else if (code === 'ArrowLeft') ui.act('tab_time');
       else if (code === 'ArrowRight') ui.act('tab_kills');
+      else if (code >= 'Digit1' && code <= 'Digit4' && code.length === 6) ui.act('rk_' + LW.DIFFICULTY.order[code.charCodeAt(5) - 49]);
     } else if (st === 'PLAYING') {
       if (code === 'Escape' || code === 'KeyP') g.setState('PAUSED');
       else if (code === 'Space') LW.skill.request = true;
@@ -594,6 +608,11 @@
     if (g.pureRun) {
       if (spChg(sprPure, 'pure')) setSpr(sprPure, 'pure', '맨몸', 12, UC.bone, '600');
       drawSpr(ctx, sprPure, v.w / 2 + sprTime.w / 2 + 2, s.t + 18, 0);
+    }
+    // 중간이 아닌 난이도 판: 시간 왼쪽에 작은 글자(맨몸 꼬리표와 겹치지 않게 반대쪽)
+    if (g.diff !== 'normal') {
+      if (spChg(sprDiff, g.diff)) setSpr(sprDiff, g.diff, LW.DIFFICULTY.names[g.diff], 12, UC.bone, '600');
+      drawSpr(ctx, sprDiff, v.w / 2 - sprTime.w / 2 - 2, s.t + 18, 2);
     }
     if (spChg(sprKills, g.kills)) setSpr(sprKills, g.kills, '처치 ' + g.kills, 13, UC.text, '600');
     drawSpr(ctx, sprKills, v.w - s.r - 60, s.t + 15, 2);
@@ -1083,7 +1102,7 @@
   try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
   var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
   var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
-    rowY: 0, hasRow: false, iosY: 0, ios: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, chipX: 0 };
+    rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, diff: '', diffY: 0, chipX: 0 };
 
   // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
   // 그림은 검정 바탕에 가장자리가 지워져 있어 screen 으로 얹으면 배경에 녹는다. 보이는 부분은 그림 정사각형의 위 12%에서 아래 87.5%까지다.
@@ -1137,20 +1156,21 @@
     hm.chipX = mn.x1 - 16 - 20 - h44 / 2 - 8 - 96;
     addBtn('growth', hm.chipX, hm.topY + 22 - h44 / 2, 96, h44, '', 11);
 
-    var inst = LW.pwa.canInstall(), ios = !inst && LW.pwa.showIosHint();
+    var canInst = LW.pwa.canInstall(), inst = canInst || LW.pwa.showIosHint();
     var colW = Math.min(portrait ? mn.w - 40 : mn.w * 0.46, 400);
     hm.cx = portrait ? mn.cx : mn.x0 + mn.w * 0.7;
     hm.cardW = colW; hm.cardX = hm.cx - colW / 2;
     hm.pure = !!LW.settings.pure;
-    hm.hasRow = false; hm.ios = ios; hm.size = Math.min(v.w, v.h) * 0.32;
+    hm.diff = LW.settings.difficulty !== 'normal' && LW.DIFFICULTY.names[LW.settings.difficulty] ? LW.settings.difficulty : '';
+    hm.hasRow = false; hm.canInst = canInst; hm.inst = inst; hm.size = Math.min(v.w, v.h) * 0.32;
     if (portrait) {
       hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
       yb = hm.hintY - 18;
       if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
-      else if (ios) { hm.iosY = yb - 8; yb -= 30; }
       if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
-      // 맨몸 도전이 켜져 있으면 시작 버튼 아래에 한 줄을 둔다
+      // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
       if (hm.pure) { hm.pureY = yb - 10; yb -= 24; }
+      if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
       startY = yb - 56;
       hm.cardY = startY - 16 - 68;
       // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
@@ -1172,13 +1192,15 @@
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : (ios ? 26 : 0)) + 28 + (hm.pure ? 22 : 0);
+      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.pure ? 22 : 0) + (hm.diff ? 22 : 0);
       var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
       hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
       startY = hm.cardY + 68 + 16;
       yb = startY + 56 + 12;
-      if (hm.pure) { hm.pureY = startY + 56 + 16; yb += 22; }
-      if (inst) { hm.instY = yb; yb += 36 + 12; } else if (ios) { hm.iosY = yb + 6; yb += 26; }
+      var ly = startY + 56 + 16;
+      if (hm.diff) { hm.diffY = ly; ly += 22; yb += 22; }
+      if (hm.pure) { hm.pureY = ly; yb += 22; }
+      if (inst) { hm.instY = yb; yb += 36 + 12; }
       hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
       hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
       if (hero.ok) {
@@ -1190,7 +1212,7 @@
     }
     addBtn('start', hm.cx - 120, startY, 240, 56, '시작', 11);
     if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
-    if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), '앱 설치', 11);
+    if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), hm.canInst ? '앱 설치' : '앱 설치 방법', 11);
     hm.startY = startY;
   }
 
@@ -1239,9 +1261,8 @@
       text(ctx, c.name + ', ' + (w ? w.name : c.weapon), hm.cardX + 62, rcy, 16, UC.text, 'left', 'normal', hm.cardW - 62 - 44);
       UIK.icon(ctx, 'chevron', hm.cardX + hm.cardW - 24, rcy, 20, UC.muted);
     }
-    // 앱 설치(Android Chrome은 버튼, iOS Safari는 안내 한 줄)
-    if (LW.pwa.canInstall()) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, '앱 설치', 'install', 'install');
-    else if (hm.ios) text(ctx, '공유 버튼, 홈 화면에 추가', hm.cx, hm.iosY, 13, UC.muted, 'center', 'normal');
+    // 앱 설치(Android Chrome은 바로 설치, iOS Safari와 앱 안 브라우저는 설치 방법 안내를 연다)
+    if (hm.inst) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, hm.canInst ? '앱 설치' : '앱 설치 방법', 'install', 'install');
 
     // 위 줄 버튼
     var ty = hm.topY + 2;
@@ -1254,6 +1275,7 @@
     mbtn(ctx, 'glass', mn.x1 - 16 - 40, ty, 40, 40, '', 'settings', 'settings');
     drawCoinChip(ctx, hm.chipX, hm.topY + 4, nPress > 0 && isPressed('growth'));
     curFont = '';
+    if (hm.diff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[hm.diff], hm.cx, hm.diffY, 13, UC.bone, 'center', '600');
     if (hm.pure) text(ctx, '맨몸 도전: 순위 반영', hm.cx, hm.pureY, 13, UC.bone, 'center', '600');
 
     text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, v.portrait ? 'left' : 'center', 'normal');
@@ -1277,8 +1299,9 @@
   };
 
   // ===== 설정 =====
-  // 구획 제목, 행(스위치), 구획 선택(화질, 스킬 버튼 위치). t는 0 구획 제목, 1 스위치 행, 2 구획 선택.
+  // 구획 제목, 행(스위치), 구획 선택(화질, 스킬 버튼 위치, 난이도). t는 0 구획 제목, 1 스위치 행, 2 구획 선택.
   // lc는 가로 화면의 열(0 왼쪽, 1 오른쪽). 스위치 행은 행 전체가 버튼이고, 구획 선택은 칸마다 버튼이다.
+  // 구획 선택의 폭은 SEG_W이고, 4칸짜리(난이도)는 칸 폭을 3칸짜리와 같게 두려고 segW로 더 넓힌다.
   var SEG_W = 190;
   var SET_ITEMS = [
     { t: 0, label: '소리와 진동', lc: 0 },
@@ -1289,6 +1312,8 @@
     { t: 1, id: 'set_dmg', label: '데미지 숫자', key: 'dmgNumbers', lc: 1 },
     { t: 1, id: 'set_shake', label: '화면 흔들림', key: 'shake', lc: 1 },
     { t: 1, id: 'set_rfx', label: '강한 효과 줄이기', key: 'reduceFx', lc: 1 },
+    { t: 0, label: '게임', lc: 1 },
+    { t: 2, label: '난이도', key: 'difficulty', ids: ['set_d_easy', 'set_d_normal', 'set_d_hard', 'set_d_hell'], opts: ['쉬움', '중간', '어려움', '지옥'], vals: ['easy', 'normal', 'hard', 'hell'], segW: 252, lc: 1 },
     { t: 0, label: '조작', lc: 0 },
     { t: 2, label: '스킬 버튼 위치', key: 'skillSide', ids: ['set_side_left', 'set_side_right'], opts: ['왼쪽', '오른쪽'], vals: ['left', 'right'], lc: 0 },
     { t: 1, id: 'set_auto', label: '스킬 자동 사용', key: 'skillAuto', lc: 0 }
@@ -1311,13 +1336,13 @@
       colY[c] += it.h;
       if (it.t === 1) addBtn(it.id, it.x, it.y + rowH / 2 - rh / 2, colW, rh, it.label, 3);
       else if (it.t === 2) {
-        n = it.ids.length; cw = Math.floor((SEG_W - 4) / n);
+        n = it.ids.length; cw = Math.floor(((it.segW || SEG_W) - 4) / n);
         for (j = 0; j < n; j++) addBtn(it.ids[j], it.x + colW - 20 - cw * n - 2 + j * cw, it.y + rowH / 2 - rh / 2, cw, rh, it.opts[j], 3);
       }
     }
   }
   function drawSettings(ctx) {
-    var v = LW.view, s = LW.safe, cfg = LW.settings, i, it, nx, mid, val, sel, j;
+    var v = LW.view, s = LW.safe, cfg = LW.settings, i, it, nx, mid, val, sel, j, sw;
     mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
     text(ctx, '설정', v.w / 2, s.t + 25, 17, UC.text, 'center', '600');
     for (i = 0; i < SET_ITEMS.length; i++) {
@@ -1326,14 +1351,19 @@
       nx = SET_ITEMS[i + 1];
       mid = it.y + it.h / 2;
       rowBase(ctx, it.x, it.y, it.w, it.h, it.t === 1 ? it.id : '', !!nx && nx.t !== 0);
-      text(ctx, it.label, it.x + 20, mid + 1, 16, UC.text, 'left', 'normal', it.w - 40 - (it.t === 2 ? SEG_W : 46) - 12);
+      sw = it.segW || SEG_W;
+      if (it.key === 'difficulty' && ui.settingsFrom === 'PAUSED') {
+        // 판 중에 연 설정: 바꿔도 이번 판은 그대로이고 다음 판부터 적용된다
+        text(ctx, it.label, it.x + 20, mid - 7, 16, UC.text, 'left', 'normal', it.w - 40 - sw - 12);
+        text(ctx, '다음 판부터 적용', it.x + 20, mid + 12, 11, UC.muted, 'left', 'normal', it.w - 40 - sw - 12);
+      } else text(ctx, it.label, it.x + 20, mid + 1, 16, UC.text, 'left', 'normal', it.w - 40 - (it.t === 2 ? sw : 46) - 12);
       val = cfg[it.key];
       if (it.t === 1) UIK.drawSwitch(ctx, it.x + it.w - 20 - 46, mid - 14, !!val, false);
       else {
         sel = 0;
         for (j = 0; j < it.vals.length; j++) if (it.vals[j] === val) sel = j;
         if (it.key === 'skillSide' && val !== 'left') sel = 1;
-        UIK.drawSegmented(ctx, it.x + it.w - 20 - SEG_W, mid - UIK.H.seg / 2, SEG_W, it.opts, sel, false);
+        UIK.drawSegmented(ctx, it.x + it.w - 20 - sw, mid - UIK.H.seg / 2, sw, it.opts, sel, false);
         curFont = '';
       }
     }
@@ -1341,7 +1371,7 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, gainY: 0, lvY: 0, lineY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
   function layoutResult(MIN) {
     var v = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
@@ -1375,6 +1405,7 @@
       y = rz.cardY + 68 + 12;
       if (res.unlock) { rz.unlockY = y + 14; y += 36; }
       if (res.hasGain) { rz.gainY = y + 10; rz.lvY = y + 32; y += res.lvStr ? 50 : 28; }
+      if (LW.game.diff !== 'normal') { rz.diffY = y + 8; y += 24; }
       if (line) { rz.lineY = y + 8; y += 24; }
       if (v.portrait) {
         rz.listX = rz.cardX; rz.listW = rz.cardW;
@@ -1424,6 +1455,7 @@
       text(ctx, res.luxStr, gx + 20 + res.coinW + 20, rz.gainY, 15, UC.goldSoft, 'left', '600');
       if (res.lvStr) text(ctx, res.lvStr, rz.cx, rz.lvY, 13, UC.goldSoft, 'center', '600', rz.cardW);
     }
+    if (g.diff !== 'normal') text(ctx, '난이도: ' + LW.DIFFICULTY.names[g.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
     text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');
@@ -1562,7 +1594,7 @@
   // ===== 계정과 순위표 화면 =====
   // 배경은 메뉴 배경(drawMenuBg)이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
   var nickOpen = false, delLabel = '';
-  var rank = { board: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, stripX: 0, stripY: 0, stripW: 0 };
+  var rank = { board: 'time', diff: 'normal', key: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, dx: 0, dw: 0, bx: 0, bw: 0, by: 0, stripX: 0, stripY: 0, stripW: 0 };
   var ROW_H = 48;                      // 순위표 줄 높이(화면 높이가 620보다 낮으면 44)
   var ac = { cx: 0, cs: 64, circY: 0, nameY: 0, statusY: 0, hw: 0, gx: 0, gy: 0, gw: 0, rx: 0, rw: 0, rowH: 52, ry: [0, 0, 0, 0, 0], textX: 0, textY: 0, textW: 0, toastY: 0 };
   var confirmDelete = false;
@@ -1756,27 +1788,52 @@
     rank.titleY = mn.top + 34;
     rank.segY = mn.top + 62;
     ROW_H = v.h < 620 ? 44 : 48;
-    // 생존 시간과 처치 수: 그림 높이는 36, 터치 영역은 44 이상
-    var sy = rank.segY + 18 - h44 / 2;
-    addBtn('tab_time', rank.left, sy, cw / 2, h44, '생존 시간', 12);
-    addBtn('tab_kills', rank.left + cw / 2, sy, cw / 2, h44, '처치 수', 12);
+    // 난이도 4칸과 생존 시간, 처치 수 2칸: 그림 높이는 36, 터치 영역은 44 이상.
+    // 폭이 500 이상이면 한 줄에 나란히(난이도 62%, 사이 8), 아니면 두 줄로 쌓고 둘째 줄을 h44 + 4 내려 터치 영역이 겹치지 않게 한다.
+    var wide = cw >= 500, dn = LW.DIFFICULTY.order, i;
+    rank.dw = wide ? Math.floor((cw - 8) * 0.62) : cw;
+    rank.bw = wide ? cw - 8 - rank.dw : cw;
+    rank.dx = rank.left; rank.bx = wide ? rank.left + rank.dw + 8 : rank.left;
+    rank.by = wide ? rank.segY : rank.segY + h44 + 4;
+    var sy = rank.segY + 18 - h44 / 2, by = rank.by + 18 - h44 / 2;
+    for (i = 0; i < dn.length; i++) addBtn('rk_' + dn[i], rank.dx + rank.dw * i / dn.length, sy, rank.dw / dn.length, h44, LW.DIFFICULTY.names[dn[i]], 12);
+    addBtn('tab_time', rank.bx, by, rank.bw / 2, h44, '생존 시간', 12);
+    addBtn('tab_kills', rank.bx + rank.bw / 2, by, rank.bw / 2, h44, '처치 수', 12);
     rank.stripW = Math.min(mn.w - 16, cw + 24); rank.stripX = mn.cx - rank.stripW / 2;
     rank.stripY = mn.bottom - 8 - 56;
     if (!A.loggedIn) addBtn('account', rank.stripX, rank.stripY, rank.stripW, 56, '', 12);
-    rank.top = rank.segY + 36 + 8;
+    rank.top = rank.by + 36 + 8;
     rank.bottom = rank.stripY - 8;
-    var n = A.boards[rank.board].rows.length;
+    var n = A.boards[rank.key].rows.length;
     rank.maxScroll = Math.max(0, n * ROW_H - (rank.bottom - rank.top));
     if (rank.scroll > rank.maxScroll) rank.scroll = rank.maxScroll;
     if (rank.scroll < 0) rank.scroll = 0;
   }
 
+  // 보드 키는 고를 때 한 번만 만든다(그리는 중에는 문자열을 만들지 않는다)
+  function setRankKey() { rank.key = LW.account.boardKey(rank.board, rank.diff); }
+  var rkFetchAt = Object.create(null);     // 보드 키별로 마지막 조회를 시작한 시각(ms)
+  // 고른 난이도의 두 보드만 받는다. force 가 아니면 30초 안에 받은 보드는 건너뛴다.
+  function fetchRank(force) {
+    var A = LW.account, now = Date.now(), bs = ['time', 'kills'], i, k;
+    for (i = 0; i < 2; i++) {
+      k = A.boardKey(bs[i], rank.diff);
+      if (!force && now - (rkFetchAt[k] || 0) < 30000) continue;
+      rkFetchAt[k] = now;
+      A.fetchBoard(bs[i], rank.diff);
+    }
+  }
+  ui.rankSnap = function (diff, fake) {      // 자동 검사: 난이도를 맞추고 가짜 보드를 넣는다(저장하지 않는다)
+    rank.diff = LW.DIFFICULTY[diff] ? diff : 'normal'; setRankKey();
+    if (fake) { LW.account.injectBoard('time', rank.diff, fake); LW.account.injectBoard('kills', rank.diff, fake); }
+  };
+
   var rkStat = { f: -1, st: false, board: '', str: '' };
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
   function rankStatus(b) {
     if (b.loading) return '불러오는 중';
-    if (rkStat.f !== b.fetchedAt || rkStat.st !== b.stale || rkStat.board !== rank.board) {
-      rkStat.f = b.fetchedAt; rkStat.st = b.stale; rkStat.board = rank.board;
+    if (rkStat.f !== b.fetchedAt || rkStat.st !== b.stale || rkStat.board !== rank.key) {
+      rkStat.f = b.fetchedAt; rkStat.st = b.stale; rkStat.board = rank.key;
       var at = '';
       if (b.fetchedAt) { var d = new Date(b.fetchedAt); at = pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
       if (b.stale) rkStat.str = at ? '오프라인: 저장된 순위표 (갱신 ' + at + ')' : '오프라인: 저장된 순위표가 없어요';
@@ -1785,15 +1842,18 @@
     return rkStat.str;
   }
 
+  var RK_DIFF_LABELS = LW.DIFFICULTY.order.map(function (d) { return LW.DIFFICULTY.names[d]; });
+  var RK_BOARD_LABELS = ['생존 시간', '처치 수'];
   var K_ROWHI = 'rgba(224,65,74,0.10)';
   var rkMe = { raw: null, board: '', rank: '', val: '', rankW: 0 };
   function drawRanking(ctx, g) {
-    var A = LW.account, i, b = A.boards[rank.board], rows = b.rows, n = rows.length;
+    var A = LW.account, i, b = A.boards[rank.key], rows = b.rows, n = rows.length;
     var cx = rank.left, cw = rank.w, top = rank.top, h = rank.bottom - rank.top;
     drawMenuBg(ctx);
     text(ctx, '순위', cx, rank.titleY, 30, UC.bone, 'left', '800');
     text(ctx, rankStatus(b), cx + cw, rank.titleY + 6, 12, b.stale ? UC.danger : UC.muted, 'right', 'normal', cw - 90);
-    UIK.drawSegmented(ctx, cx, rank.segY, cw, ['생존 시간', '처치 수'], rank.board === 'time' ? 0 : 1, false);
+    UIK.drawSegmented(ctx, rank.dx, rank.segY, rank.dw, RK_DIFF_LABELS, LW.DIFFICULTY.order.indexOf(rank.diff), false);
+    UIK.drawSegmented(ctx, rank.bx, rank.by, rank.bw, RK_BOARD_LABELS, rank.board === 'time' ? 0 : 1, false);
     curFont = '';
 
     if (n === 0) {
@@ -1841,8 +1901,8 @@
       return;
     }
     if (!b.hasMe || !me) { text(ctx, '아직 순위에 오른 기록이 없어요', x + 16, cy, 15, UC.muted, 'left', 'normal', w - 32); return; }
-    if (rkMe.raw !== b.raw || rkMe.board !== rank.board) {
-      rkMe.raw = b.raw; rkMe.board = rank.board;
+    if (rkMe.raw !== b.raw || rkMe.board !== rank.key) {
+      rkMe.raw = b.raw; rkMe.board = rank.key;
       rkMe.rank = me.rank + '위';
       rkMe.val = rank.board === 'time' ? LW.fmtTime(me.timeMs / 1000) : String(me.kills);
       rkMe.rankW = Math.ceil(UIK.measure(rkMe.rank, '800', 17));
