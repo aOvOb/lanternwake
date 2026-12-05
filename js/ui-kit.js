@@ -202,13 +202,28 @@
     ctx.drawImage(c, x - size / 2, y - size / 2, size, size);
   };
 
+  // 그림 캔버스 tc의 모양을 faint 색 실루엣(투명도 0.5)으로 바꿔 cx에 그린다. cx는 변환 없이 같은 픽셀 크기로 겹친다.
+  function silhouette(cx, tc) {
+    var t = tc.getContext('2d');
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = C.faint;
+    t.fillRect(0, 0, tc.width, tc.height);
+    cx.save();
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.globalAlpha = 0.5;
+    cx.drawImage(tc, 0, 0);
+    cx.restore();
+  }
+
   // ===== 아이템 원판 =====
   // kind는 weapon(원), passive(둥근 사각형), evo(금색 두 줄 고리), skill(금색 고리), bare(원판 없음)
   var itemCache = {}, nItem = 0, itemK = 0;
-  UI.itemIcon = function (ctx, id, kind, x, y, size) {
+  // locked가 참이면 원판은 그대로 두고 그림만 실루엣(faint 색, 투명도 0.5)으로 그린다(도감의 잠긴 항목)
+  UI.itemIcon = function (ctx, id, kind, x, y, size, locked) {
     var k = ppu();
     if (itemK !== k || nItem > 120) { itemCache = {}; nItem = 0; itemK = k; }
-    var key = id + '|' + kind + '|' + size;
+    var key = id + '|' + kind + '|' + size + (locked ? '|L' : '');
     var c = itemCache[key];
     if (!c) {
       var pad = 4;
@@ -241,17 +256,60 @@
       }
       var art = LW.ART && LW.ART.icons && LW.ART.icons[id];
       if (art) {
-        var s = kind === 'bare' ? size : size * 0.78;
-        cx.save();
-        cx.translate(mid - s / 2, mid - s / 2);
-        cx.scale(s / 64, s / 64);
-        cx.lineJoin = 'round'; cx.lineCap = 'round';
-        art(cx);
-        cx.restore();
+        var s = kind === 'bare' ? size : size * 0.78, tc = null, tx = cx;
+        if (locked) { tc = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k); tx = tc.getContext('2d'); tx.scale(k, k); }
+        tx.save();
+        tx.translate(mid - s / 2, mid - s / 2);
+        tx.scale(s / 64, s / 64);
+        tx.lineJoin = 'round'; tx.lineCap = 'round';
+        art(tx);
+        tx.restore();
+        if (locked) silhouette(cx, tc);
       }
       itemCache[key] = c; nItem++;
     }
     ctx.drawImage(c, x - size / 2 - 4, y - size / 2 - 4, size + 8, size + 8);
+  };
+
+  // ===== 도감 그림 =====
+  // kind: weapon, passive, evo(원판이 있는 itemIcon), enemy(LW.ART.enemies를 칸에 맞춰 줄이거나 키움), fx(LW.ART.fx 이름).
+  // enemy는 반경을 size * 0.42로 그려 칸에 맞춘다(보스는 줄고 일반 적은 커진다). 원판 없이 그림만 그리고, locked면 실루엣이다.
+  // 캐시 열쇠는 id|kind|size|locked이고 ppu가 바뀌면 비운다. x, y는 그림 중심이다.
+  var entCache = {}, nEnt = 0, entK = 0;
+  UI.entryIcon = function (ctx, kind, id, x, y, size, locked) {
+    if (kind === 'weapon' || kind === 'passive' || kind === 'evo') { UI.itemIcon(ctx, id, kind, x, y, size, locked); return; }
+    var k = ppu();
+    if (entK !== k || nEnt > 80) { entCache = {}; nEnt = 0; entK = k; }
+    var key = id + '|' + kind + '|' + size + '|' + (locked ? 1 : 0);
+    var c = entCache[key], pad = 4;
+    if (!c) {
+      c = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k);
+      var cx = c.getContext('2d'), mid = size / 2 + pad, ok = false;
+      cx.scale(k, k);
+      cx.translate(mid, mid);
+      if (kind === 'enemy') {
+        var ea = LW.ART && LW.ART.enemies && LW.ART.enemies[id];
+        if (ea) { cx.save(); ea(cx, size * 0.42, 0); cx.restore(); ok = true; }
+      } else if (kind === 'fx') {
+        var fa = LW.ART && LW.ART.fx && LW.ART.fx[id];
+        if (fa && LW.render && LW.render.drawArt) {
+          var sc = size / Math.max(fa.w, fa.h);
+          ok = LW.render.drawArt(cx, id, 0, 0, 0, fa.w * sc, fa.h * sc, 0, 1);
+        }
+      }
+      if (locked && ok) {
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        cx.globalCompositeOperation = 'source-in';
+        cx.fillStyle = C.faint;
+        cx.fillRect(0, 0, c.width, c.height);
+      }
+      if (!ok) return;                 // 그림이 아직 없으면 캐시하지 않고 다음 프레임에 다시 시도한다
+      entCache[key] = c; nEnt++;
+      UI.markBuild();
+    }
+    if (locked) ctx.globalAlpha = 0.5;
+    ctx.drawImage(c, x - size / 2 - pad, y - size / 2 - pad, size + pad * 2, size + pad * 2);
+    if (locked) ctx.globalAlpha = 1;
   };
 
   // ===== 글자 =====

@@ -96,7 +96,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
   y += 126;
 
   // 4. 아이템 원판
-  band(112, true);
+  band(156, true);
   title('아이템 원판: 무기(원), 패시브(둥근 사각형), 진화(금색 두 줄), 스킬(금색 고리), bare');
   var aids = Object.keys((LW.ART && LW.ART.icons) || {});
   var kk = ['weapon', 'passive', 'evo', 'skill', 'bare'], ax = PAD + 30;
@@ -114,7 +114,11 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
     if (slots[sk][1]) UI.itemIcon(ctx, aids[sk + 1] || 'x', 'bare', sx + sk * 38 + 15, y + 27, 22);
   }
   label('슬롯 30: 빈 칸, 든 칸, 든 칸, 진화', sx + 76, y + 62);
-  y += 104;
+  // 잠긴 모습(도감): 원판은 그대로 두고 그림만 실루엣(UI.entryIcon의 locked)
+  var lk = ['weapon', 'passive', 'evo'];
+  for (var li = 0; li < lk.length; li++) UI.entryIcon(ctx, lk[li], aids[li + 1] || 'x', sx + li * 38 + 15, y + 84, 28, true);
+  label('도감의 잠긴 모습: 무기, 패시브, 진화', sx + 76, y + 108);
+  y += 128;
 
   // 5. 스위치, 구획 선택
   band(120, false);
