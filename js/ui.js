@@ -261,6 +261,10 @@
       case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
       case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
       case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); break;
+      case 'set_d_easy': case 'set_d_normal': case 'set_d_hard': case 'set_d_hell':
+        // 난이도는 설정에 저장만 한다. 진행 중인 판은 g.diff로 고정돼 있어 다음 판부터 바뀐다.
+        if (cfg.difficulty !== id.slice(6)) { cfg.difficulty = id.slice(6); LW.saveSettings(); }
+        break;
       case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
       case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); break;
       case 'set_rfx': cfg.reduceFx = !cfg.reduceFx; LW.saveSettings(); LW.quality.fxApply(LW.quality.fxLevel); break;
@@ -1275,8 +1279,9 @@
   };
 
   // ===== 설정 =====
-  // 구획 제목, 행(스위치), 구획 선택(화질, 스킬 버튼 위치). t는 0 구획 제목, 1 스위치 행, 2 구획 선택.
+  // 구획 제목, 행(스위치), 구획 선택(화질, 스킬 버튼 위치, 난이도). t는 0 구획 제목, 1 스위치 행, 2 구획 선택.
   // lc는 가로 화면의 열(0 왼쪽, 1 오른쪽). 스위치 행은 행 전체가 버튼이고, 구획 선택은 칸마다 버튼이다.
+  // 구획 선택의 폭은 SEG_W이고, 4칸짜리(난이도)는 칸 폭을 3칸짜리와 같게 두려고 segW로 더 넓힌다.
   var SEG_W = 190;
   var SET_ITEMS = [
     { t: 0, label: '소리와 진동', lc: 0 },
@@ -1287,6 +1292,8 @@
     { t: 1, id: 'set_dmg', label: '데미지 숫자', key: 'dmgNumbers', lc: 1 },
     { t: 1, id: 'set_shake', label: '화면 흔들림', key: 'shake', lc: 1 },
     { t: 1, id: 'set_rfx', label: '강한 효과 줄이기', key: 'reduceFx', lc: 1 },
+    { t: 0, label: '게임', lc: 1 },
+    { t: 2, label: '난이도', key: 'difficulty', ids: ['set_d_easy', 'set_d_normal', 'set_d_hard', 'set_d_hell'], opts: ['쉬움', '중간', '어려움', '지옥'], vals: ['easy', 'normal', 'hard', 'hell'], segW: 252, lc: 1 },
     { t: 0, label: '조작', lc: 0 },
     { t: 2, label: '스킬 버튼 위치', key: 'skillSide', ids: ['set_side_left', 'set_side_right'], opts: ['왼쪽', '오른쪽'], vals: ['left', 'right'], lc: 0 },
     { t: 1, id: 'set_auto', label: '스킬 자동 사용', key: 'skillAuto', lc: 0 }
@@ -1309,13 +1316,13 @@
       colY[c] += it.h;
       if (it.t === 1) addBtn(it.id, it.x, it.y + rowH / 2 - rh / 2, colW, rh, it.label, 3);
       else if (it.t === 2) {
-        n = it.ids.length; cw = Math.floor((SEG_W - 4) / n);
+        n = it.ids.length; cw = Math.floor(((it.segW || SEG_W) - 4) / n);
         for (j = 0; j < n; j++) addBtn(it.ids[j], it.x + colW - 20 - cw * n - 2 + j * cw, it.y + rowH / 2 - rh / 2, cw, rh, it.opts[j], 3);
       }
     }
   }
   function drawSettings(ctx) {
-    var v = LW.view, s = LW.safe, cfg = LW.settings, i, it, nx, mid, val, sel, j;
+    var v = LW.view, s = LW.safe, cfg = LW.settings, i, it, nx, mid, val, sel, j, sw;
     mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
     text(ctx, '설정', v.w / 2, s.t + 25, 17, UC.text, 'center', '600');
     for (i = 0; i < SET_ITEMS.length; i++) {
@@ -1324,14 +1331,19 @@
       nx = SET_ITEMS[i + 1];
       mid = it.y + it.h / 2;
       rowBase(ctx, it.x, it.y, it.w, it.h, it.t === 1 ? it.id : '', !!nx && nx.t !== 0);
-      text(ctx, it.label, it.x + 20, mid + 1, 16, UC.text, 'left', 'normal', it.w - 40 - (it.t === 2 ? SEG_W : 46) - 12);
+      sw = it.segW || SEG_W;
+      if (it.key === 'difficulty' && ui.settingsFrom === 'PAUSED') {
+        // 판 중에 연 설정: 바꿔도 이번 판은 그대로이고 다음 판부터 적용된다
+        text(ctx, it.label, it.x + 20, mid - 7, 16, UC.text, 'left', 'normal', it.w - 40 - sw - 12);
+        text(ctx, '다음 판부터 적용', it.x + 20, mid + 12, 11, UC.muted, 'left', 'normal', it.w - 40 - sw - 12);
+      } else text(ctx, it.label, it.x + 20, mid + 1, 16, UC.text, 'left', 'normal', it.w - 40 - (it.t === 2 ? sw : 46) - 12);
       val = cfg[it.key];
       if (it.t === 1) UIK.drawSwitch(ctx, it.x + it.w - 20 - 46, mid - 14, !!val, false);
       else {
         sel = 0;
         for (j = 0; j < it.vals.length; j++) if (it.vals[j] === val) sel = j;
         if (it.key === 'skillSide' && val !== 'left') sel = 1;
-        UIK.drawSegmented(ctx, it.x + it.w - 20 - SEG_W, mid - UIK.H.seg / 2, SEG_W, it.opts, sel, false);
+        UIK.drawSegmented(ctx, it.x + it.w - 20 - sw, mid - UIK.H.seg / 2, sw, it.opts, sel, false);
         curFont = '';
       }
     }
