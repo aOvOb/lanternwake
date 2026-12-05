@@ -1,6 +1,7 @@
 // 도감 논리 검사(브라우저 없이 vm에서 실행): node tools/test-codex.js
 // C1: js/data/codex.js(항목 61개, 비트 표, 문구 규칙)를 게임 데이터와 대조한다.
 // C2: js/codex.js(상태 모듈)의 단계, 판 끝 보장, 소급 해제, 저장 왕복, 합치기를 확인한다.
+// C3: js/systems/codex-watch.js(관찰)를 가짜 판 상태로 확인한다.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -553,6 +554,183 @@ test('LW.codex 전역은 로딩만으로 저장소를 쓰지 않는다', () => {
   const e = makeEnv([...DATA_FILES, 'js/storage.js', 'js/codex.js']);
   assert.strictEqual(typeof e.LW.codex.init, 'function');
   assert.ok(!('lanternwake.v1.codex' in e.store));
+});
+
+// ===== C3: 관찰(js/systems/codex-watch.js) =====
+
+const env3 = makeEnv([...DATA_FILES, 'js/storage.js', 'js/codex.js', 'js/systems/codex-watch.js']);
+const LW3 = env3.LW;
+const B3 = (g, r, second) => LW3.CODEX.BY_ID[g + '_' + r][second ? 'bit2' : 'bit'];
+// 가짜 판 상태와 격리된 도감, 관찰 인스턴스
+function mkWatch(opt) {
+  const o = opt || {};
+  const mem = { v: undefined };
+  const cx = LW3.createCodex({
+    data: LW3.CODEX, evolutions: LW3.EVOLUTIONS, characters: LW3.CHARACTERS, waves: LW3.WAVES, events: LW3.EVENTS,
+    storage: { load: () => mem.v, save: (x) => { mem.v = JSON.parse(JSON.stringify(x)); } },
+    records: () => ({ bestTime: 0, wins: 0, runs: 0, fullDawns: 0 }), charUnlocked: (id) => id === 'oren'
+  });
+  const w = LW3.createCodexWatch({
+    codex: cx, data: LW3.CODEX, evolutions: LW3.EVOLUTIONS,
+    enabled: () => o.enabled !== false, on: () => o.on !== false, charId: () => o.char || 'oren'
+  });
+  cx.init();
+  return { cx, w, mem };
+}
+function fakeG(over) {
+  return Object.assign({
+    weapons: [], passives: [], bossesSeen: [], chestsOpened: 0, won: false,
+    mapStats: { candleBroken: 0, oil: 0, bell: 0, light: 0 },
+    lanternStats: { brazierLit: 0, fireRecovered: 0 }
+  }, over || {});
+}
+const wp = (id, lv, evolved) => ({ def: LW3.WEAPON_BY_ID[id], lv, evolved: !!evolved });
+const ps = (id, lv) => ({ def: LW3.PASSIVE_BY_ID[id], lv });
+const ROAD7 = ['chest', 'candle', 'oil', 'bell', 'light', 'brazier', 'flamepick'];
+
+test('poll: 무기와 패시브를 얻으면 비트가 켜지고 진화는 단계 1이 된다', () => {
+  const t = mkWatch();
+  t.w.begin();
+  t.w.poll(fakeG({ weapons: [wp('ember', 1)], passives: [ps('P5', 1)] }));
+  assert.ok(t.cx.has(B3('weapon', 'ember')));
+  assert.ok(t.cx.has(B3('passive', 'P5')));
+  assert.ok(!t.cx.has(B3('weapon', 'orbit')));
+  assert.strictEqual(t.cx.evoStage(0), 1);           // sunlance: 기반 무기 ember를 얻음
+  assert.strictEqual(t.cx.evoStage(1), 0);
+});
+test('poll: 기반 무기와 짝 패시브를 함께 가지면 조합이 공개된다(단계 2)', () => {
+  const t = mkWatch();
+  t.w.begin();
+  t.w.poll(fakeG({ weapons: [wp('ember', 3)], passives: [ps('P2', 1)] }));    // sunlance의 짝은 P2
+  assert.strictEqual(t.cx.evoStage(0), 2);
+  const u = mkWatch();
+  u.w.begin();
+  u.w.poll(fakeG({ weapons: [wp('ember', 3)], passives: [ps('P2', 0)] }));    // 레벨 0은 가진 것이 아니다
+  assert.strictEqual(u.cx.evoStage(0), 1);
+});
+test('poll: 기반 무기가 최대 레벨이 되면 짝이 없어도 조합이 공개된다', () => {
+  const t = mkWatch();
+  t.w.begin();
+  t.w.poll(fakeG({ weapons: [wp('orbit', 7)] }));
+  assert.strictEqual(t.cx.evoStage(1), 1);
+  t.w.poll(fakeG({ weapons: [wp('orbit', 8)] }));
+  assert.strictEqual(t.cx.evoStage(1), 2);
+});
+test('poll: 진화한 무기는 단계 3이고 되돌아가지 않는다', () => {
+  const t = mkWatch();
+  t.w.begin();
+  t.w.poll(fakeG({ weapons: [wp('scythe', 8, true)], passives: [ps('P1', 1)] }));
+  assert.strictEqual(t.cx.evoStage(3), 3);
+  t.w.poll(fakeG());                                 // 무기를 잃은 상태를 봐도 유지
+  assert.strictEqual(t.cx.evoStage(3), 3);
+});
+test('poll: 보스 만남은 새로 생긴 칸만 한 번씩 연다', () => {
+  const t = mkWatch();
+  t.w.begin();
+  const g = fakeG();
+  t.w.poll(g);
+  assert.strictEqual(t.cx.bossStage(0), 0);
+  g.bossesSeen = ['colossus'];
+  t.w.poll(g);
+  assert.strictEqual(t.cx.bossStage(0), 1);
+  assert.strictEqual(t.cx.bossStage(1), 0);
+  g.bossesSeen = ['colossus', 'queen'];
+  t.w.poll(g);
+  assert.strictEqual(t.cx.bossStage(1), 1);
+  assert.strictEqual(t.cx.bossStage(2), 0);
+});
+test('poll: 상자, 촛대, 기름, 자석종, 정화의 빛, 봉화, 불꽃 집계가 등불과 길 항목을 연다', () => {
+  const t = mkWatch();
+  t.w.begin();
+  assert.ok(t.cx.has(B3('road', 'lantern')) && t.cx.has(B3('road', 'gem')));    // 판 시작에 열림
+  const g = fakeG();
+  t.w.poll(g);
+  for (const r of ROAD7) assert.ok(!t.cx.has(B3('road', r)), r);
+  g.chestsOpened = 1; g.mapStats.candleBroken = 2; g.mapStats.oil = 1; g.mapStats.bell = 1; g.mapStats.light = 1;
+  g.lanternStats.brazierLit = 1; g.lanternStats.fireRecovered = 3;
+  t.w.poll(g);
+  for (const r of ROAD7) assert.ok(t.cx.has(B3('road', r)), r);
+});
+test('finish: 마지막으로 훑고 판 끝 보장과 저장을 한다', () => {
+  const t = mkWatch({ char: 'oren' });
+  t.w.begin();
+  t.w.finish(fakeG({ weapons: [wp('ember', 2)] }));
+  assert.strictEqual(t.cx.evoStage(0), 2);           // 오렌의 주무기 조합이 보장으로 공개
+  assert.strictEqual(t.cx.recording(), false);
+  assert.ok(t.mem.v && t.mem.v.bits.length >= 32);   // flush됨
+  const bits = t.mem.v.bits;
+  t.w.finish(fakeG());                                // 기록이 끝난 뒤 다시 불러도 바뀌지 않는다
+  assert.strictEqual(t.cx.bitsHex(), bits);
+});
+test('기록하지 않는 판과 도감을 쓰지 않는 실행은 아무것도 읽거나 쓰지 않는다', () => {
+  const off = mkWatch({ on: false });
+  off.w.begin();
+  off.w.poll(fakeG({ weapons: [wp('ember', 8)], passives: [ps('P2', 1)], chestsOpened: 3 }));
+  off.w.finish(fakeG({ weapons: [wp('ember', 8)] }));
+  assert.strictEqual(off.cx.bitsHex(), Z32);
+  const dis = mkWatch({ enabled: false });
+  dis.w.begin();
+  dis.w.poll(fakeG({ weapons: [wp('ember', 8)] }));
+  assert.strictEqual(dis.cx.bitsHex(), Z32);
+  assert.strictEqual(dis.cx.recording(), false);
+});
+test('판 상태를 바꾸지 않는다(poll, finish 전후 같음)', () => {
+  const t = mkWatch();
+  t.w.begin();
+  const g = fakeG({ weapons: [wp('ember', 8), wp('orbit', 2)], passives: [ps('P2', 1), ps('P4', 3)], bossesSeen: ['colossus'], chestsOpened: 1 });
+  const snap = () => JSON.stringify(g, (k, v) => (k === 'def' ? v.id : v));
+  const before = snap();
+  t.w.poll(g); t.w.finish(g);
+  assert.strictEqual(snap(), before);
+});
+test('종류별 처치(markKill)는 기록하는 판에서만 비트를 켠다', () => {
+  const t = mkWatch();
+  t.cx.markKill('moth', false);                       // 판 시작 전(기록 꺼짐)
+  assert.ok(!t.cx.has(B3('enemy', 'moth')));
+  t.w.begin();
+  t.cx.markKill('moth', false);
+  t.cx.markKill('queen', true);
+  assert.ok(t.cx.has(B3('enemy', 'moth')));
+  assert.strictEqual(t.cx.bossStage(1), 2);
+});
+test('retroAgain: 로그인으로 기록이 늘면 더 열고, 늘지 않으면 저장하지 않는다', () => {
+  const rec = { bestTime: 0, wins: 0, runs: 0, fullDawns: 0 };
+  const mem = { v: undefined, saves: 0 };
+  const cx = LW3.createCodex({
+    data: LW3.CODEX, evolutions: LW3.EVOLUTIONS, characters: LW3.CHARACTERS, waves: LW3.WAVES, events: LW3.EVENTS,
+    storage: { load: () => mem.v, save: (x) => { mem.v = JSON.parse(JSON.stringify(x)); mem.saves++; } },
+    records: () => rec, charUnlocked: (id) => id === 'oren'
+  });
+  assert.strictEqual(cx.retroAgain(), false);          // init 전에는 아무것도 하지 않는다
+  assert.strictEqual(mem.saves, 0);
+  cx.init();
+  assert.ok(!cx.has(B3('weapon', 'ember')));
+  const s0 = mem.saves;
+  assert.strictEqual(cx.retroAgain(), false);          // 기록이 그대로면 바뀌지 않는다
+  assert.strictEqual(mem.saves, s0);
+  rec.runs = 6; rec.bestTime = 200;                    // 로그인으로 계정 기록이 들어옴
+  assert.strictEqual(cx.retroAgain(), true);
+  assert.ok(cx.has(B3('weapon', 'ember')) && cx.has(B3('weapon', 'seed')) && cx.has(B3('road', 'chest')));
+  assert.strictEqual(cx.evoStage(5), 2);               // runs 6이면 조합 6개가 공개됨
+  assert.strictEqual(cx.evoStage(6), 1);               // 일곱째 조합은 공개되지 않고 무기만 얻은 단계
+  const s1 = mem.saves;
+  assert.strictEqual(cx.retroAgain(), false);
+  assert.strictEqual(mem.saves, s1);
+  assert.strictEqual(mem.v.retro, 1);
+});
+test('관찰 모듈은 난수와 시계를 쓰지 않고 금지 기호가 없다', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/systems/codex-watch.js'), 'utf8');
+  for (const w of ['LW.rand', 'LW.fxRand', 'Math.random', 'Date.now', 'performance.now']) assert.ok(!src.includes(w), w);
+  assert.ok(!/[·—]/.test(src));
+});
+test('훅이 index.html과 게임 코드에 연결되어 있다', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const order = ['js/data/lantern.js', 'js/data/codex.js', 'js/meta.js', 'js/codex.js', 'js/systems/skill.js', 'js/systems/codex-watch.js'];
+  let at = -1;
+  for (const f of order) { const i = html.indexOf('./' + f); assert.ok(i > at, f + ' 순서'); at = i; }
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/weapons/behaviors.js'), 'utf8').includes('LW.codex.markKill('));
+  const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
+  for (const w of ['LW.codexWatch.begin()', 'LW.codexWatch.poll(g)', 'LW.codexWatch.finish(g)', 'LW.codex.flush()']) assert.ok(game.includes(w), w);
 });
 
 if (failed) { console.log(failed + '개 실패'); process.exit(1); }
