@@ -291,6 +291,20 @@
       return true;
     }
 
+    // 로그인으로 계정 기록이 들어온 뒤 소급 해제를 다시 돌린다(열린 비트는 그대로 두고 더 열 수 있는 것만 연다).
+    // 도감을 쓰지 않는 실행(init 전)에서는 아무것도 하지 않는다. 바뀐 것이 없으면 저장하지 않는다.
+    function retroAgain() {
+      if (!loaded) return false;
+      const was = dirty, n0 = countOpen();
+      retroDone = false;
+      retro();
+      const more = countOpen() > n0;
+      if (!more) dirty = was;
+      flush();
+      return more;
+    }
+    function countOpen() { let n = 0; for (let b = 0; b < BITS; b++) n += have[b]; return n; }
+
     // ----- 합치기(계정 동기화용, 6.4) -----
     // 받은 16진수 값을 OR로 합친다. 새로 열린 비트는 이 기기에서 처음 보는 것이므로 새 항목으로 둔다. 새로 열린 비트 수를 돌려준다.
     function merge(hex) {
@@ -355,7 +369,7 @@
     return {
       init: init, flush: flush, has: has, mark: mark, markKill: markKill, bitOf: bitOf,
       evoStage: evoStage, bossStage: bossStage, beginRun: beginRun, endRun: endRun,
-      evalNotes: evalNotes, retro: retro, merge: merge, bitsHex: bitsHex,
+      evalNotes: evalNotes, retro: retro, retroAgain: retroAgain, merge: merge, bitsHex: bitsHex,
       isFresh: isFresh, freshCount: freshCount, clearFresh: clearFresh, toastNext: toastNext,
       runNew: function () { return runNew; },
       recording: function () { return recording; }

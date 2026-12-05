@@ -1,0 +1,98 @@
+// 도감 관찰(DESIGN-140-CODEX.md 7장). 판 상태(g)를 읽기만 하고, 도감 모듈(LW.codex)의 mark를 부른다.
+// 난수를 쓰지 않고 판 상태를 바꾸지 않는다. poll은 game.js의 frame()이 PLAYING일 때 30프레임마다 부른다.
+// 종류별 처치는 LW.killEnemy가 LW.codex.markKill로 직접 알린다(이 파일을 거치지 않는다).
+(function () {
+  const WEAPON_MAX = 8;   // 진화 조건 레벨(무기 데이터의 maxLv와 같다). 데이터의 maxLv를 우선한다.
+
+  // deps: codex(상태 모듈), data(LW.CODEX), evolutions, enabled()(도감을 쓰는 실행인지), on()(이번 판을 기록하는지), charId()(지금 캐릭터 id)
+  function createCodexWatch(deps) {
+    const cx = deps.codex, D = deps.data, EVO = deps.evolutions;
+    const weaponBit = Object.create(null), passiveBit = Object.create(null), meetBit = Object.create(null);
+    const evoOf = Object.create(null);           // 기반 무기 id로 진화 번호를 찾는다
+    const evoPassive = [], evoReveal = [], evoDone = [];
+    let i;
+    for (i = 0; i < D.ENTRIES.length; i++) {
+      const e = D.ENTRIES[i];
+      if (e.group === 'weapon') weaponBit[e.ref] = e.bit;
+      else if (e.group === 'passive') passiveBit[e.ref] = e.bit;
+      else if (e.group === 'boss') meetBit[e.ref] = e.bit;
+    }
+    for (i = 0; i < EVO.length; i++) {
+      evoOf[EVO[i].weapon] = i;
+      evoPassive.push(EVO[i].passive);
+      evoReveal.push(cx.bitOf('evo', EVO[i].id, false));
+      evoDone.push(cx.bitOf('evo', EVO[i].id, true));
+    }
+    const roadChest = cx.bitOf('road', 'chest', false), roadCandle = cx.bitOf('road', 'candle', false);
+    const roadOil = cx.bitOf('road', 'oil', false), roadBell = cx.bitOf('road', 'bell', false);
+    const roadLight = cx.bitOf('road', 'light', false), roadBrazier = cx.bitOf('road', 'brazier', false);
+    const roadFlame = cx.bitOf('road', 'flamepick', false);
+    let seenN = 0;                                // g.bossesSeen에서 이미 본 칸 수
+
+    // 판 시작(g.newRun 끝). 기록하는 판이 아니면 도감을 읽지도 쓰지도 않는다.
+    function begin() {
+      seenN = 0;
+      if (!deps.enabled()) return;
+      cx.beginRun(deps.charId(), deps.on());
+    }
+
+    // 무기, 패시브, 진화, 보스 만남, 등불과 길을 한 번 훑는다. 할당 없음(무기 6개 이하, 패시브 6개 이하의 이중 반복).
+    function poll(g) {
+      if (!cx.recording()) return;
+      const ws = g.weapons, ps = g.passives;
+      let a, b;
+      for (a = 0; a < ws.length; a++) {
+        const w = ws[a], id = w.def.id;
+        const wb = weaponBit[id];
+        if (wb !== undefined) cx.mark(wb);
+        const k = evoOf[id];
+        if (k === undefined) continue;
+        if (w.evolved) {
+          cx.mark(evoReveal[k]);
+          cx.mark(evoDone[k]);
+        } else if (w.lv >= (w.def.maxLv || WEAPON_MAX)) {
+          cx.mark(evoReveal[k]);
+        } else {
+          for (b = 0; b < ps.length; b++) {
+            if (ps[b].def.id === evoPassive[k] && ps[b].lv >= 1) { cx.mark(evoReveal[k]); break; }
+          }
+        }
+      }
+      for (b = 0; b < ps.length; b++) {
+        const pb = passiveBit[ps[b].def.id];
+        if (pb !== undefined) cx.mark(pb);
+      }
+      const bs = g.bossesSeen;
+      for (; seenN < bs.length; seenN++) {
+        const mb = meetBit[bs[seenN]];
+        if (mb !== undefined) cx.mark(mb);
+      }
+      if (g.chestsOpened > 0) cx.mark(roadChest);
+      const ms = g.mapStats, ls = g.lanternStats;
+      if (ms.candleBroken > 0) cx.mark(roadCandle);
+      if (ms.oil > 0) cx.mark(roadOil);
+      if (ms.bell > 0) cx.mark(roadBell);
+      if (ms.light > 0) cx.mark(roadLight);
+      if (ls.brazierLit > 0) cx.mark(roadBrazier);
+      if (ls.fireRecovered > 0) cx.mark(roadFlame);
+    }
+
+    // 판 끝(g.end). 마지막으로 한 번 훑고, 판 끝 보장과 수첩 평가와 저장을 한다.
+    function finish(g) {
+      if (!cx.recording()) return;
+      poll(g);
+      cx.endRun(deps.charId(), !!g.won);
+    }
+
+    return { begin: begin, poll: poll, finish: finish };
+  }
+
+  LW.createCodexWatch = createCodexWatch;
+  // 자동 검사에서는 &codex=1일 때만 도감을 쓴다(결정론 유지). 기록하는 판은 &codex=1이거나 시험 매개변수가 없는 실제 판이다.
+  LW.codexWatch = createCodexWatch({
+    codex: LW.codex, data: LW.CODEX, evolutions: LW.EVOLUTIONS,
+    enabled: function () { return !LW.autotest.active || LW.params.codex; },
+    on: function () { return LW.params.codex || (!LW.params.cheat && !LW.autotest.active); },
+    charId: function () { return LW.curChar().id; }
+  });
+})();
