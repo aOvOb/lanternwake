@@ -451,7 +451,7 @@ async function test(name, fn) {
     assert.deepStrictEqual(urls, ['leaderboard?board=time&limit=50', 'leaderboard?board=kills&limit=50',
       'leaderboard?board=time&diff=easy&limit=50', 'leaderboard?board=kills&diff=hell&limit=50']);
     assert.strictEqual(A.boards['time.easy'].rows.length, 2);
-    assert.strictEqual(A.boards['time.easy'].rows[0].val, '1:30');
+    assert.strictEqual(A.boards['time.easy'].rows[0].val, '01:30');
     assert.strictEqual(A.boards['kills.hell'].rows[0].val, '40');
     assert.strictEqual(A.boards['time.hard'].rows.length, 0, '받지 않은 보드는 비어 있다');
     const sv = JSON.parse(store['lanternwake.v1.board']);
@@ -492,6 +492,62 @@ async function test(name, fn) {
     assert.strictEqual(rl('hell'), '순위 반영(지옥): 생존 3위, 처치 5위');
     assert.strictEqual(rl('normal'), '순위 반영: 생존 3위, 처치 5위');
     assert.strictEqual(rl(undefined), '순위 반영: 생존 3위, 처치 5위');
+  });
+
+  // ===== 난이도별 로컬 최고(records.byDiff) =====
+  const RECK = 'lanternwake.v1.records';
+  await test('byDiff: 옛 저장본(byDiff 없음)은 최상위 값이 normal 칸으로 옮겨지고 나머지는 0', async () => {
+    const { LW } = makeEnv({ [RECK]: JSON.stringify({ bestTime: 300, bestKills: 90, bestLevel: 12, wins: 1, runs: 5, fullDawns: 0, era: 2 }) });
+    const r = LW.records;
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(r.byDiff.normal)), { bestTime: 300, bestKills: 90, bestLevel: 12 });
+    for (const d of ['easy', 'hard', 'hell']) assert.deepStrictEqual(JSON.parse(JSON.stringify(r.byDiff[d])), { bestTime: 0, bestKills: 0, bestLevel: 0 }, d);
+    assert.strictEqual(r.bestTime, 300, '최상위 값은 그대로');
+  });
+
+  await test('byDiff: 쉬움 판은 easy 와 통합 최고만 올리고 normal 칸은 그대로', async () => {
+    const { LW, store } = makeEnv({ [RECK]: JSON.stringify({ bestTime: 300, bestKills: 90, bestLevel: 12, wins: 0, runs: 5, fullDawns: 0, era: 2 }) });
+    const r = LW.records;
+    LW.finishRun({ time: 450, kills: 200, level: 15, diff: 'easy' }, false, false);
+    assert.strictEqual(r.byDiff.easy.bestTime, 450);
+    assert.strictEqual(r.byDiff.easy.bestKills, 200);
+    assert.strictEqual(r.byDiff.normal.bestTime, 300, 'normal 은 그대로');
+    assert.strictEqual(r.byDiff.normal.bestKills, 90);
+    assert.strictEqual(r.bestTime, 450, '통합 최고는 오른다');
+    assert.strictEqual(r.runs, 6);
+    LW.finishRun({ time: 100, kills: 10, level: 3, diff: 'hell' }, false, false);
+    assert.strictEqual(r.byDiff.hell.bestTime, 100, '낮은 기록도 그 난이도에서는 처음이라 들어간다');
+    assert.strictEqual(r.bestTime, 450, '통합 최고는 내려가지 않는다');
+    // 저장되고 다시 읽혀도 같다
+    const again = JSON.parse(store[RECK]);
+    assert.strictEqual(again.byDiff.easy.bestKills, 200);
+    assert.strictEqual(LW.storage.loadRecords().byDiff.hell.bestLevel, 3);
+  });
+
+  await test('byDiff: commitProgress 는 g.diff 가 없으면 normal 로 본다', async () => {
+    const { LW } = makeEnv();
+    LW.commitProgress({ time: 70, kills: 4, level: 2 });
+    assert.strictEqual(LW.records.byDiff.normal.bestTime, 70);
+    assert.strictEqual(LW.records.byDiff.easy.bestTime, 0);
+  });
+
+  await test('byDiff: 깨진 값은 숫자 칸만 걸러 복구하고, 있는 byDiff 는 최상위로 덮지 않는다', async () => {
+    const bad = { bestTime: 500, bestKills: 50, bestLevel: 9, wins: 0, runs: 3, fullDawns: 0, era: 2,
+      byDiff: { easy: { bestTime: '9', bestKills: -4, bestLevel: 7.8 }, normal: 'x', hard: null, hell: { bestTime: 1e999 }, extra: 1 } };
+    const { LW } = makeEnv({ [RECK]: JSON.stringify(bad) });
+    const b = JSON.parse(JSON.stringify(LW.records.byDiff));
+    assert.deepStrictEqual(b.easy, { bestTime: 0, bestKills: 0, bestLevel: 7 });
+    assert.deepStrictEqual(b.normal, { bestTime: 0, bestKills: 0, bestLevel: 0 });
+    assert.deepStrictEqual(b.hard, { bestTime: 0, bestKills: 0, bestLevel: 0 });
+    assert.deepStrictEqual(b.hell, { bestTime: 0, bestKills: 0, bestLevel: 0 });
+    assert.strictEqual(b.extra, undefined);
+    // byDiff 자체가 배열이나 문자열이면 없는 것으로 보고 normal 을 최상위로 채운다
+    for (const v of [[], 'x', 5, null]) {
+      const e = makeEnv({ [RECK]: JSON.stringify(Object.assign({}, bad, { byDiff: v })) });
+      assert.strictEqual(e.LW.records.byDiff.normal.bestTime, 500, JSON.stringify(v));
+    }
+    // JSON 이 아예 깨져도 기본값으로 뜬다
+    const e2 = makeEnv({ [RECK]: '{not json' });
+    assert.strictEqual(e2.LW.records.byDiff.normal.bestTime, 0);
   });
 
   await test('게스트: 서버를 부르지 않고 안내 줄만 남긴다', async () => {

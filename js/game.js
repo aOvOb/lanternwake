@@ -93,8 +93,10 @@
     var rn = g.runStat;
     rn.kpm.fill(0); rn.lvm.fill(0); rn.minute = 0; rn.elites = 0; rn.bosses = 0;
     g.toastT = 0; g.full = false; g.lastBossKilled = false;
-    var rc = LW.records, pb = g.prevBest;
-    pb.time = rc.bestTime; pb.kills = rc.bestKills; pb.level = rc.bestLevel; pb.runs = rc.runs;
+    // 신기록 비교는 이번 판 난이도의 최고와 한다. 그 난이도에서 처음 하는 판이면 runs 를 0으로 두어 갱신 표시를 하지 않는다.
+    var rc = LW.records, pb = g.prevBest, bd = rc.byDiff[g.diff];
+    pb.time = bd.bestTime; pb.kills = bd.bestKills; pb.level = bd.bestLevel;
+    pb.runs = bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0 ? rc.runs : 0;
     var ms = g.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
     var ls = g.lanternStats;

@@ -74,8 +74,30 @@
     try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) { /* 무시 */ }
   }
 
+  // 난이도별 개인 최고(이 기기에만 저장한다). 모양은 { easy: {bestTime, bestKills, bestLevel}, normal: {...}, hard: {...}, hell: {...} }.
+  // 최상위 bestTime 등은 모든 난이도를 합친 최고로 남는다(캐릭터 해금, 계정 가져오기가 쓴다).
+  // 저장본에 byDiff 가 없거나 객체가 아니면(1.3.2 이전 기록) 최상위 값을 normal 로 옮긴다. 있으면 숫자 칸만 걸러 담고 나머지는 0이다.
+  var DIFFS = ['easy', 'normal', 'hard', 'hell'];
+  function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+  function cleanByDiff(raw, top) {
+    var out = {}, i, d, e, src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    for (i = 0; i < DIFFS.length; i++) {
+      d = DIFFS[i];
+      e = src && src[d] && typeof src[d] === 'object' ? src[d] : null;
+      out[d] = { bestTime: num(e && e.bestTime), bestKills: num(e && e.bestKills), bestLevel: num(e && e.bestLevel) };
+    }
+    if (!src) out.normal = { bestTime: top.bestTime, bestKills: top.bestKills, bestLevel: top.bestLevel };
+    return out;
+  }
+  function loadRecords() {
+    var r = migrateRecords(load(KEY_REC, DEF_REC)), raw = null;
+    try { var t = localStorage.getItem(KEY_REC); if (t) raw = JSON.parse(t).byDiff; } catch (e) { /* 무시 */ }
+    r.byDiff = cleanByDiff(raw, r);
+    return r;
+  }
+
   LW.storage = {
-    loadRecords: function () { return migrateRecords(load(KEY_REC, DEF_REC)); },
+    loadRecords: loadRecords,
     saveRecords: function (r) { save(KEY_REC, r); },
     loadSettings: function () {
       var s = load(KEY_SET, DEF_SET);
@@ -143,10 +165,15 @@
   // 진행 중인 판의 최고 기록(시간, 처치, 레벨)만 갱신해 저장한다. 백그라운드 전환 때 부른다(강제 종료 대비).
   // 판 수, 승리 수는 올리지 않는다. 바뀐 것이 있으면 true.
   LW.commitProgress = function (g) {
-    var r = LW.records, t = Math.floor(g.time), ch = false;
+    var r = LW.records, t = Math.floor(g.time), ch = false, bd = r.byDiff && r.byDiff[g.diff || 'normal'];
     if (t > r.bestTime) { r.bestTime = t; ch = true; }
     if (g.kills > r.bestKills) { r.bestKills = g.kills; ch = true; }
     if (g.level > r.bestLevel) { r.bestLevel = g.level; ch = true; }
+    if (bd) {     // 이번 판 난이도의 최고
+      if (t > bd.bestTime) { bd.bestTime = t; ch = true; }
+      if (g.kills > bd.bestKills) { bd.bestKills = g.kills; ch = true; }
+      if (g.level > bd.bestLevel) { bd.bestLevel = g.level; ch = true; }
+    }
     if (ch) LW.storage.saveRecords(r);
     return ch;
   };

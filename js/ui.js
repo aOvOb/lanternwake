@@ -272,7 +272,7 @@
       case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); break;
       case 'set_d_easy': case 'set_d_normal': case 'set_d_hard': case 'set_d_hell':
         // 난이도는 설정에 저장만 한다. 진행 중인 판은 g.diff로 고정돼 있어 다음 판부터 바뀐다.
-        if (cfg.difficulty !== id.slice(6)) { cfg.difficulty = id.slice(6); LW.saveSettings(); }
+        if (cfg.difficulty !== id.slice(6)) { cfg.difficulty = id.slice(6); LW.saveSettings(); ui.refreshBest(); }
         break;
       case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
       case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); break;
@@ -307,8 +307,8 @@
   function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   // 홈의 기록 카드 문구를 다시 만든다(저장된 기록이 바뀔 때만 부른다)
   ui.refreshBest = function () {
-    var r = LW.records, o = ui.rec;
-    o.has = r.runs > 0 || r.bestTime > 0;
+    var r = LW.records.byDiff[LW.settings.difficulty] || LW.records.byDiff.normal, o = ui.rec;     // 고른 난이도의 최고
+    o.has = r.bestTime > 0 || r.bestKills > 0 || r.bestLevel > 0;
     o.time = LW.fmtTime(r.bestTime); o.kills = fmtNum(r.bestKills); o.lvl = 'Lv ' + r.bestLevel;
   };
 
