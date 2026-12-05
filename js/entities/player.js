@@ -6,6 +6,7 @@
     hurtFx: 0, gemGlow: 0,      // 그리기 전용: 피격 테두리 남은 시간(초), 보석 흡수로 커진 등불 빛(1에서 0으로 감쇠)
     // 스킬: dashT 질주 남은 시간(양수면 입력 대신 질주), dashDx, dashDy 질주 방향, dashSp 질주 속도, dashStep 이번 스텝에 질주로 움직였는지, skillInv 스킬 무적 표시용 남은 시간
     dashT: 0, dashDx: 1, dashDy: 0, dashSp: 0, dashStep: false, skillInv: 0,
+    stolen: 0,                  // 심지 도둑이 들고 달아나는 불의 합(그리기 전용, enemies.update가 채운다)
     surviveUsed: false,         // 재주 "꺼지지 않는 불씨"를 이번 판에 썼는지(판마다 초기화)
     stats: { might: 1, cooldown: 1, area: 1, duration: 1, projSpeed: 1, amount: 0 }
   };
@@ -39,7 +40,7 @@
     P.x = 0; P.y = 0;
     P.invuln = 0; P.facing = 1; P.lastDx = 1; P.lastDy = 0; P.animT = 0;
     P.dashT = 0; P.dashStep = false; P.skillInv = 0; P.hurtFx = 0; P.gemGlow = 0;
-    P.surviveUsed = false;
+    P.surviveUsed = false; P.stolen = 0;
     P.maxHp = LW.curChar().base.maxHp;
     P.recomputeStats();
     P.hp = P.maxHp;

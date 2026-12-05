@@ -135,8 +135,44 @@
     while (sp.evIdx < events.length && events[sp.evIdx].t < t - STALE) sp.evIdx++;
   };
 
+  // 심지 도둑(DESIGN-130-LANTERN.md 3.4): 웨이브 표와 따로 도는 타이머. 0:50부터 16초 간격이 판 끝에 9초가 되도록 줄이고, 한 번에 1에서 3마리.
+  // 살아 있는 도둑이 maxAlive면 내지 않는다. 노리는 곳은 플레이어에게서 seekR 안의 불이 남은 켜진 봉화(가장 가까운 것), 없으면 플레이어.
+  // &nolantern=1이면 만들지 않고 난수도 쓰지 않는다.
+  var thiefT = LW.LANTERN.thief.first;
+  sp.spawnThief = function () {
+    var L = LW.LANTERN;
+    if (!L.on) return null;
+    var T = L.thief, items = LW.enemies.items, n = LW.enemies.n, alive = 0, i;
+    for (i = 0; i < n; i++) if (items[i].active && items[i].def.ai === 'thief') alive++;
+    if (alive >= T.maxAlive) return null;
+    borderPoint();
+    var e = LW.enemies.spawnEnemy('thief', pt.x, pt.y, LW.game.time / 60);
+    if (!e) return null;      // 풀이 차면 건너뛴다(오류가 아니다)
+    e.special = true;
+    var P = LW.player, bl = LW.braziers.items, bd = T.seekR * T.seekR;
+    for (i = 0; i < bl.length; i++) {
+      var b = bl[i];
+      if (!b.on || !b.lit || b.fire <= 0) continue;
+      var dx = b.x - P.x, dy = b.y - P.y, d2 = dx * dx + dy * dy;
+      if (d2 <= bd) { bd = d2; e.tgt = i; }
+    }
+    LW.game.lanternStats.thiefSpawned++;
+    return e;
+  };
+  function thiefStep(g, dt) {
+    var T = LW.LANTERN.thief;
+    thiefT -= dt;
+    if (thiefT > 0) return;
+    var f = g.time / LW.WIN_TIME;
+    thiefT += T.every0 + (T.every1 - T.every0) * (f < 0 ? 0 : (f > 1 ? 1 : f));
+    var cnt = T.n[0];
+    for (var k = 1; k < T.n.length; k++) if (g.time >= T.nAt[k] * LW.WIN_TIME / 600) cnt = T.n[k];
+    for (var j = 0; j < cnt; j++) sp.spawnThief();
+  }
+
   sp.reset = function () {
     sp.acc = 0; sp.evIdx = 0; sp.fired = {}; sp.spawned = {};
+    thiefT = LW.LANTERN.thief.first;
     prepare();
   };
 
@@ -148,6 +184,8 @@
     // 이벤트
     sp.skipTo(g.time);
     while (sp.evIdx < events.length && events[sp.evIdx].t <= g.time) fire(events[sp.evIdx++]);
+
+    if (LW.LANTERN.on) thiefStep(g, dt);
 
     count();
     var normal = scan.normal;

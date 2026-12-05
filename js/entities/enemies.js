@@ -7,7 +7,8 @@
       active: false, uid: 0, def: null, x: 0, y: 0, vx: 0, vy: 0, r: 8,
       hp: 1, maxHp: 1, speed: 0, dmg: 0, xp: 0, elite: false, boss: false, special: false,
       summoned: false, kbRes: 0, kbX: 0, kbY: 0, slowT: 0, slowMul: 1, freezeT: 0, flashT: 0, skillCd: 0,
-      aiState: 0, aiT: 0, aiT2: 0, ax: 0, ay: 0, hitCd: new Float32Array(6)
+      aiState: 0, aiT: 0, aiT2: 0, ax: 0, ay: 0, hitCd: new Float32Array(6),
+      carry: 0, carryFrom: 0, tgt: -1       // 심지 도둑: 훔쳐 든 불의 양, 어디서 훔쳤나(0 플레이어, 1 봉화), 노리는 봉화 칸(-1이면 플레이어)
     };
   }
   var pool = LW.enemies = LW.makePool(LW.POOL.enemies, make);
@@ -36,6 +37,36 @@
       e.vx = e.ax * dashSp; e.vy = e.ay * dashSp;
       e.aiT -= dt;
       if (e.aiT <= 0) { e.aiState = 0; e.aiT = cycle; }
+    }
+  }
+
+  // 심지 도둑. 0 노림: 목표(켜진 봉화 또는 플레이어)를 쫓는다. 플레이어에게 닿아 피해를 입히는 것은 collision.js가 처리한다.
+  // 봉화에 닿으면 봉화의 불을 가져가 1 달아남으로 넘어간다. 1 달아남: 플레이어 반대쪽으로 fleeMul배 속도로 fleeTime초.
+  // 시간이 다하거나 화면에서 멀어지면 처치 처리 없이 사라지고 든 불은 잃는다. 달아나는 동안은 접촉 피해가 없다(dmg 0).
+  function thief(e, dt, dx, dy, d, sp, ux, uy) {
+    var T = LW.LANTERN.thief;
+    if (e.aiState === 1) {
+      e.vx = -ux * sp * T.fleeMul; e.vy = -uy * sp * T.fleeMul;
+      e.aiT -= dt;
+      var v = LW.view, far = Math.max(v.w, v.h) / 2 + 400;
+      if (e.aiT <= 0 || d > far) { e.active = false; LW.game.lanternStats.thiefEscaped++; }
+      return;
+    }
+    var tb = e.tgt >= 0 ? LW.braziers.items[e.tgt] : null;
+    if (tb && (!tb.on || !tb.lit || tb.fire <= 0)) { tb = null; e.tgt = -1; }      // 봉화가 꺼졌다: 플레이어로 바꾼다
+    if (tb) {
+      var bx = tb.x - e.x, by = tb.y - e.y, bd = Math.sqrt(bx * bx + by * by);
+      chase(e, bx, by, bd, sp);
+      tb.hunted = 0.3;
+      if (bd <= e.r + LW.LANTERN.brazier.r) {
+        e.carry = LW.braziers.steal(tb, T.brazierSteal); e.carryFrom = 1;
+        e.aiState = 1; e.aiT = T.fleeTime; e.dmg = 0;
+      }
+    } else {
+      chase(e, dx, dy, d, sp);
+      // 플레이어를 못 따라잡아 멀어지면 다른 적처럼 앞쪽 테두리로 옮긴다(noReloc은 달아나는 도둑이 사라지게 하려는 표시다)
+      var v2 = LW.view, far2 = Math.max(v2.w, v2.h) / 2 + 400;
+      if (d > far2) LW.spawner.relocate(e);
     }
   }
 
@@ -105,6 +136,9 @@
           LW.ebullets.ring(e.x, e.y, 16, LW.rand() * TAU, 150, 6, 14, 6);
         }
         break;
+      case 'thief':
+        thief(e, dt, dx, dy, d, sp, ux, uy);
+        break;
       default:
         chase(e, dx, dy, d, sp);
     }
@@ -128,6 +162,7 @@
     e.kbRes = d.kbRes; e.kbX = 0; e.kbY = 0;
     e.slowT = 0; e.slowMul = 1; e.freezeT = 0; e.flashT = 0; e.skillCd = 0;
     e.aiState = 0; e.aiT = 0; e.aiT2 = 0; e.ax = 0; e.ay = 0;
+    e.carry = 0; e.carryFrom = 0; e.tgt = -1;
     // 첫 행동 시점을 흩어 놓는다
     if (d.ai === 'shoot') e.aiT = LW.rand() * 2.8;
     else if (d.ai === 'charge') e.aiT = 1 + LW.rand() * 3;
@@ -195,7 +230,8 @@
     var far = Math.max(v.w, v.h) / 2 + 400, far2 = far * far;
     var i;
 
-    // 1) 이동, 넉백, 타이머
+    // 1) 이동, 넉백, 타이머. 심지 도둑이 들고 있는 불의 합은 P.stolen(그리기용)에 둔다.
+    var stolen = 0;
     for (i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active) continue;
@@ -210,10 +246,13 @@
         ai(e, dt, dx, dy, d);
         if (!e.active) continue;      // 까마귀가 수명이 다해 사라졌다
       }
+      if (e.carry > 0) stolen += e.carry;
       e.x += (e.vx + e.kbX * KB) * dt;
       e.y += (e.vy + e.kbY * KB) * dt;
       e.kbX *= kbDecay; e.kbY *= kbDecay;
     }
+
+    P.stolen = stolen;
 
     // 2) 밀어내기: 시야 안의 적만, 이웃 최대 8
     var left = P.x - v.w / 2 - 32, right = P.x + v.w / 2 + 32;

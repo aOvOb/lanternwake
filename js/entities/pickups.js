@@ -4,12 +4,12 @@
   var gems = LW.gems = LW.makePool(LW.POOL.gems, function () {
     return { active: false, x: 0, y: 0, value: 0, homing: false, spd: 0, seq: 0, merged: false };
   });
-  // 맵 아이템 풀. kind: 0 상자, 1 보스 상자, 2 촛대, 3 등잔 기름, 4 자석종, 5 정화의 빛
+  // 맵 아이템 풀. kind: 0 상자, 1 보스 상자, 2 촛대, 3 등잔 기름, 4 자석종, 5 정화의 빛, 6 불꽃(val 불의 양, src 0 플레이어에게서 훔친 불, 1 봉화에서 훔친 불)
   // life는 남은 수명(초)이다. 0이면 사라지지 않는다(상자, 촛대).
   var pk = LW.pickups = LW.makePool(LW.POOL.pickups, function () {
-    return { active: false, kind: 0, x: 0, y: 0, life: 0 };
+    return { active: false, kind: 0, x: 0, y: 0, life: 0, val: 0, src: 0 };
   });
-  var K = LW.PK = { CHEST: 0, BOSS_CHEST: 1, CANDLE: 2, OIL: 3, BELL: 4, LIGHT: 5 };
+  var K = LW.PK = { CHEST: 0, BOSS_CHEST: 1, CANDLE: 2, OIL: 3, BELL: 4, LIGHT: 5, FLAME: 6 };
   var starT = -1, starN = 0;       // 이번 스텝에 낸 보석 반짝임 수(스텝마다 새로 센다)
   var CANDLE_MAX = 3, ITEM_LIFE = 30, CANDLE_HIT_R = 10, CANDLE_FAR = 1000;
   var candleT = 40;           // 촛대 간격은 판 시작 때 LW.meta.snap.candleEvery로 정한다(기본 40초)
@@ -28,6 +28,13 @@
     var it = pk.spawn();
     if (!it) { if (force) LW.player.heal(LW.meta.snap.oilHeal); return; }
     it.kind = K.OIL; it.x = x; it.y = y; it.life = ITEM_LIFE;
+  };
+
+  // 불꽃: 불을 든 도둑을 잡으면 그 자리에 떨어진다. 훔쳐 간 만큼 불을 돌려준다. 풀이 가득 차면 바로 돌려준다.
+  LW.dropFlame = function (x, y, val, src) {
+    var it = pk.spawn();
+    if (!it) { LW.player.heal(val); if (src === 0) LW.game.lanternStats.fireRecovered += val; return; }
+    it.kind = K.FLAME; it.x = x; it.y = y; it.life = LW.LANTERN.flame.life; it.val = val; it.src = src;
   };
 
   pk.nCandle = 0;     // 지금 있는 촛대 수(투사체마다 풀 전체를 훑지 않으려고 따로 센다)
@@ -120,6 +127,12 @@
         gems.attractAll(); ms.bell++; g.toast('자석종  보석이 모여든다');
         LW.effects.ring(LW.player.x, LW.player.y, 10, 300, 0.5, 0);
         LW.effects.emit(LW.FX.ID.STAR_GOLD8, LW.player.x, LW.player.y, 0, 0);
+        break;
+      case K.FLAME:
+        LW.player.heal(it.val); if (it.src === 0) g.lanternStats.fireRecovered += it.val;
+        g.toast('불꽃  불 +' + Math.round(it.val));
+        LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
+        LW.effects.ring(LW.player.x, LW.player.y, 8, 50, 0.45, LW.FX.SOFT);
         break;
       case K.LIGHT: ms.purified += purify(); ms.light++; g.toast('정화의 빛'); break;
     }

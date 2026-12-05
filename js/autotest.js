@@ -396,6 +396,16 @@
     LW.braziers.spawn(true);
   }
 
+  var thiefT = 0;
+  // &thief=1: 5초마다 심지 도둑 1마리를 시야 테두리에 만든다(훔치기, 불꽃, 달아남 경로 검사용)
+  function thiefStep(g, dt) {
+    if (!LW.params.thief) return;
+    thiefT += dt;
+    if (thiefT < 5) return;
+    thiefT -= 5;
+    LW.spawner.spawnThief();
+  }
+
   var eliteT = 0, eliteRR = 0;
   // &elite=1: 15초마다 엘리트를 하나 만든다(엘리트, 상자 경로 검사용)
   function eliteStep(g, dt) {
@@ -629,7 +639,7 @@
 
   // 프레임이 아니라 게임 시간 1스텝마다 호출(game.update에서)
   at.step = function (dt) {
-    buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt); brazierStep(LW.game, dt);
+    buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt); brazierStep(LW.game, dt); thiefStep(LW.game, dt);
     // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
     if (LW.params.skillForce && LW.skill.def && LW.skill.cdT <= 0) LW.skill.request = true;
     if (BOT) {

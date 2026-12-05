@@ -488,6 +488,11 @@
     if (e.elite) rn.elites++;
     if (e.boss) rn.bosses++;
     LW.spawnGem(e.x, e.y, e.xp);
+    // 불을 든 도둑이 처치되면 훔쳐 간 만큼의 불꽃이 떨어진다(DESIGN-130-LANTERN.md 3.3)
+    if (e.def.ai === 'thief') {
+      g.lanternStats.thiefKilled++;
+      if (e.carry > 0) { LW.dropFlame(e.x, e.y, e.carry, e.carryFrom); e.carry = 0; }
+    }
     // 기름: 일반 적 0.3%, 엘리트는 상자와 함께 50%(재주 "넉넉한 상자"는 65%)
     if (e.elite) { LW.dropChest(e.x, e.y, false); if (LW.rand() < LW.meta.snap.eliteOil) LW.dropOil(e.x + 16, e.y, true); }
     else if (!e.boss && LW.rand() < 0.003) LW.dropOil(e.x, e.y, false);

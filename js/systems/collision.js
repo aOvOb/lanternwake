@@ -4,14 +4,25 @@
     update: function (dt) {
       var P = LW.player, g = LW.game, buf = LW.qbuf, items = LW.enemies.items;
       var m = LW.grid.queryRadius(P.x, P.y, P.r + LW.MAX_ENEMY_R, buf);
-      var best = 0;
+      var best = 0, bestE = null;
       for (var k = 0; k < m; k++) {
         var e = items[buf[k]];
         if (!e.active) continue;
         var dx = e.x - P.x, dy = e.y - P.y, rr = P.r + e.r;
-        if (dx * dx + dy * dy <= rr * rr && e.dmg > best) best = e.dmg;
+        if (dx * dx + dy * dy <= rr * rr && e.dmg > best) { best = e.dmg; bestE = e; }
       }
-      if (best > 0 && P.invuln <= 0 && !g.god) P.hurt(best);
+      if (best > 0 && P.invuln <= 0 && !g.god) {
+        var before = P.hp;
+        P.hurt(best);
+        // 심지 도둑의 접촉: 실제로 줄어든 불을 들고 달아난다(DESIGN-130-LANTERN.md 3.3)
+        if (bestE.def.ai === 'thief' && bestE.aiState === 0) {
+          var lost = before - P.hp;
+          if (lost > 0) {
+            bestE.carry = lost; bestE.carryFrom = 0; bestE.aiState = 1; bestE.aiT = LW.LANTERN.thief.fleeTime; bestE.dmg = 0;
+            g.lanternStats.fireStolen += lost;
+          }
+        }
+      }
 
       // 적 탄: 이동, 수명, 플레이어 피격
       var bp = LW.ebullets, bi = bp.items;
