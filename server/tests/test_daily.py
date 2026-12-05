@@ -646,6 +646,74 @@ class DailyBonusTest(DailyRunBase):
         self.assertEqual((third["coins"], third["bonus"]), (self.BASE + 60, 60))
 
 
+class RebuildMetaTest(DailyRunBase):
+    def snapshot(self):
+        return (self.db("SELECT id, coins, lux FROM runs ORDER BY id"),
+                self.db("SELECT coins, coins_total, xp FROM meta WHERE user_id=?", (self.p.id,)))
+
+    def mixed_history(self):
+        self.play()                                    # 첫 판: 보상
+        self.play(300000, 100)                         # 같은 날 둘째 판: 보상 없음
+        self.play(59000, 20)                           # 59초: 보상 조건 밖
+        self.play(300000, 200, grow=2)                 # 순위 밖
+        self.p.play(200000, 100)                       # 일반 판
+        self.set_now(T1 + 86400)
+        self.play(120000, 50)                          # 다음 날 첫 판: 보상
+        self.play(120000, 50)
+
+    def test_rebuild_matches_live_values_and_is_repeatable(self):               # B18
+        self.mixed_history()
+        live = self.snapshot()
+        self.assertEqual(sum(r[1] for r in live[0]), live[1][0][1])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM runs WHERE coins>=60 AND daily<>''")[0][0], 2)
+        for _ in range(2):
+            game_api.rebuild_meta(self.app)
+            self.assertEqual(self.snapshot(), live)
+
+    def test_rebuild_restores_tampered_values_including_the_bonus(self):
+        self.mixed_history()
+        live = self.snapshot()
+        with self.app.db.tx() as c:
+            c.execute("UPDATE runs SET coins=0, lux=0")
+            c.execute("UPDATE meta SET coins=999, coins_total=999, xp=999")
+        game_api.rebuild_meta(self.app)
+        self.assertEqual(self.snapshot(), live)
+
+    def test_rebuild_pays_the_bonus_to_the_first_run_by_submission_order(self):
+        self.play(100000, 50)
+        self.play(300000, 200)
+        game_api.rebuild_meta(self.app)
+        first, second = [r[0] for r in self.db("SELECT coins FROM runs ORDER BY id")]
+        self.assertEqual((first, second), (100000 // 1000 // 10 + 50 // 40 + 60, 35))
+
+    def test_rebuild_respects_the_cap(self):
+        d = load_json(DAILY_BOUNDS)
+        d["meta"]["dailyCoinCap"] = 70
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "bounds.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        self.srv.close()
+        self.srv = TestServer(bounds_path=path)
+        self.app = self.srv.app
+        self.set_now(T1)
+        self.p = Player(self.srv, "capped")
+        self.c = self.p.c
+        self.play()
+        self.play()
+        live = self.snapshot()
+        self.assertEqual([r[1] for r in live[0]], [70, 0])
+        game_api.rebuild_meta(self.app)
+        self.assertEqual(self.snapshot(), live)
+
+    def test_rebuild_without_daily_area_gives_no_bonus(self):
+        self.play()
+        self.app.bounds.daily = None
+        game_api.rebuild_meta(self.app)
+        self.assertEqual(self.db("SELECT coins FROM runs"), [(35,)])
+
+
 def load_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)

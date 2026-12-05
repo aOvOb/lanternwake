@@ -1604,7 +1604,8 @@ def rebuild_meta(app, user_id=None):
     """runs에서 불씨와 빛을 다시 계산한다(DESIGN-META.md 7.5). runs.coins, runs.lux, meta.coins_total, meta.xp,
     meta.guest_runs를 채우고 coins = coins_total - 산 강화의 비용 합(0 미만이면 0)으로 맞춘다.
     강화, 재주, treeRev, updated_at은 건드리지 않는다. 같은 DB에 여러 번 돌려도 결과가 같다.
-    배율은 지금 가진 재주로(맨몸 판 grow = 0은 배율 1), 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다."""
+    배율은 지금 가진 재주로(맨몸 판 grow = 0은 배율 1), 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다.
+    오늘의 도전 보상은 제출 순서로 돌면서 날짜마다 보상 조건(ranked, bonusMinMs 이상)을 처음 채운 판에만 더한다(process_run과 같다)."""
     m = app.bounds.meta
     if m is None:
         raise ValueError("bounds.json에 meta 영역이 없어 성장 기능이 꺼져 있음")
@@ -1620,19 +1621,26 @@ def rebuild_meta(app, user_id=None):
             st = read_meta(c, m, uid, now)
             pct = m.coin_pct(st["tree"])
             window = []                  # (제출 시각, 준 불씨): 게스트가 아닌 판의 최근 24시간
+            bonus_days = set()           # 도전 보상 조건을 이미 채운 날짜
             total = lux_total = guests = 0
             rows = c.execute(
                 "SELECT id, ver, time_ms, kills, elites, bosses, won, full_dawn, status, reason, submitted_at,"
-                " grow, coins, lux FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
+                " grow, coins, lux, daily FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
             for row in rows:
                 coins = lux = 0
+                bonus = 0
+                dr = app.bounds.daily
+                if dr is not None and row["daily"] and row["status"] == "ranked" and row["time_ms"] >= dr.bonus_min_ms:
+                    if row["daily"] not in bonus_days:
+                        bonus = dr.bonus
+                    bonus_days.add(row["daily"])
                 guest = row["reason"] == "guest"
                 ver = parse_version(row["ver"])
                 # 평생 칸은 meta.minVersion 이상인 게스트 판만 쓴다(process_run과 같다).
                 guests += 1 if guest and ver is not None and ver >= m.min_version else 0
                 if row["status"] != "rejected" and row["reason"] != "guest_limit" \
                         and ver is not None and ver >= m.min_version:
-                    coins, lux = m.coins_of(row, pct if row["grow"] else 100), m.lux_of(row)
+                    coins, lux = m.coins_of(row, pct if row["grow"] else 100) + bonus, m.lux_of(row)
                     if not guest:
                         t = row["submitted_at"]
                         window = [(ts, cn) for ts, cn in window if ts > t - 86400]
