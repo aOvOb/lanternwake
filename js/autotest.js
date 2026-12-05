@@ -876,6 +876,7 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
+    if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew() };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
     // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.
     // finish 뒤에는 at.done으로 frame이 멈추므로 판이 이어지지 않는다(같은 프레임의 남은 스텝은 이미 만든 결과에 닿지 않는다).
     res.stateHash = stateHash(g);

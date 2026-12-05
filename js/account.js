@@ -57,6 +57,7 @@
     acc.meta = d.meta ? metaOf(d.meta) : null;          // meta 가 없는 옛 서버에서는 계정 성장을 쓰지 않는다
     viewDirty = true;
     LW.storage.saveAccount(acc);
+    if (LW.codex) LW.codex.retroAgain();                              // 계정 기록이 들어왔으니 도감 소급 해제를 다시 돌린다
     if (switched) rebuildBoards(true);                  // 이전 계정의 "내 순위"와 강조 줄을 지운다
   }
   function recordsOf(r) {
@@ -224,6 +225,7 @@
       if (res.ok && res.data && res.data.records) {
         acc.records = recordsOf(res.data.records); acc.importDone = true; acc.imported = true;
         LW.storage.saveAccount(acc);
+        if (LW.codex) LW.codex.retroAgain();
       } else if (res.status === 409) {
         acc.importDone = true; LW.storage.saveAccount(acc);
       }

@@ -73,7 +73,9 @@ window.LW = window.LW || {};
     // firepct=0.3: 자동 검사에서 불(HP)을 그 비율로 고정한다(어둠 덮개 스냅샷용, god=1과 함께 쓴다)
     firePct: Math.max(0, Math.min(1, Number(q.get('firepct')) || 0)),
     // diff=easy|hard|hell: 자동 검사에서 난이도를 강제한다(없으면 설정값). 순위에는 중간 난이도 판만 오른다
-    diff: ['easy', 'hard', 'hell'].indexOf(q.get('diff')) >= 0 ? q.get('diff') : ''
+    diff: ['easy', 'hard', 'hell'].indexOf(q.get('diff')) >= 0 ? q.get('diff') : '',
+    // codex=1: 자동 검사에서 도감 기록을 켠다(없으면 도감을 읽지도 쓰지도 않아 결과가 예전과 같다). 결과 JSON에 codex 항목이 생긴다.
+    codex: q.get('codex') === '1'
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).

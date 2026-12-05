@@ -47,7 +47,7 @@
     }
   }
 
-  var last = 0, acc = 0;
+  var last = 0, acc = 0, pollN = 0;     // pollN: 도감 관찰(codexWatch.poll)까지 센 프레임
   var BURN = LW.params.burn;
   // bench: 프레임 간격(ms)을 미리 잡아 둔 배열에 기록한다(측정 중 할당 없음). 최대 240fps로 계산.
   // render 시간(ms)도 같은 방식으로 기록해 p95를 낸다
@@ -61,7 +61,7 @@
     if (prev === s) return;
     g.state = s;
     if (prev === 'GROWTH') LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
-    if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); }
+    if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); LW.codex.flush(); }
     // 새 버전이 대기 중이었다면 타이틀로 돌아올 때 새로고침한다
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
     if (s === 'TITLE') LW.platform.setMenu(true);
@@ -115,6 +115,7 @@
     LW.levelup.rerollsLeft = LW.meta.snap.rerolls; LW.levelup.rerollsUsed = 0;
     perf.maxEnemies = 0; perf.maxNormal = 0; perf.maxAreas = 0;
     LW.account.onRunStart();
+    LW.codexWatch.begin();
     last = performance.now(); acc = 0;
   };
 
@@ -176,6 +177,7 @@
     nb.kills = pb.runs > 0 && g.kills > pb.kills;
     nb.level = pb.runs > 0 && g.level > pb.level;
     LW.finishRun(g, g.won, g.full);
+    LW.codexWatch.finish(g);
     payout(g.won);
     LW.account.onRunEnd(g);
     LW.ui.refreshBest();
@@ -190,6 +192,7 @@
     if (g.state === 'PLAYING') g.setState('PAUSED');
     LW.audio.suspend();
     LW.commitProgress(g);
+    LW.codex.flush();
     LW.platform.wakeLock(false);
     LW.input.resetPointers();
   };
@@ -260,6 +263,7 @@
       acc -= DT; steps++;
     }
     if (steps === maxSteps) acc = 0;
+    if (g.state === 'PLAYING' && ++pollN >= 30) { pollN = 0; LW.codexWatch.poll(g); }
     var t1 = performance.now();
     LW.quality.sample(frameDt, perf.rndLast);
     LW.render.frame(g);

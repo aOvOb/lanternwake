@@ -487,6 +487,7 @@
     rn.kpm[mi > 14 ? 14 : mi]++;
     if (e.elite) rn.elites++;
     if (e.boss) rn.bosses++;
+    LW.codex.markKill(e.def.id, e.boss);       // 도감: 종류별 처치(난수와 판 상태를 건드리지 않는다)
     LW.spawnGem(e.x, e.y, e.xp);
     // 불을 든 도둑이 처치되면 훔쳐 간 만큼의 불꽃이 떨어진다(DESIGN-130-LANTERN.md 3.3)
     if (e.def.ai === 'thief') {
