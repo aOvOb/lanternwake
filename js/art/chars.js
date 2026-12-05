@@ -58,18 +58,19 @@
   function face(ctx, o, plumage, id) {
     const side = o.view === 1;
     const miru = id === 'miru';
-    const near = side ? 6 : 5;
-    const far = side ? -2.5 : -5;
+    // 옆 보기도 두 눈을 같은 크기로 그린다(먼 쪽 눈을 줄이면 짝짝이로 보인다). 진행 방향은 눈 위치와 동공으로 보인다.
+    const near = side ? 6.4 : 5;
+    const far = side ? -1.8 : -5;
     const eyeY = -8.5;
     if (miru) {
       heart(ctx, side);
     } else {
-      oval(ctx, far, eyeY, side ? 4 : 5.8, 5.9, plumage.mask);
-      oval(ctx, near, eyeY, side ? 5 : 5.8, 5.9, plumage.mask);
+      oval(ctx, far, eyeY, side ? 4.6 : 5.8, 5.9, plumage.mask);
+      oval(ctx, near, eyeY, side ? 4.6 : 5.8, 5.9, plumage.mask);
     }
 
     for (const x of [far, near]) {
-      const rx = side && x === far ? 2.65 : 4;
+      const rx = side ? 3.4 : 4;
       if (o.blink) {
         ctx.beginPath();
         ctx.moveTo(x - rx, eyeY);
@@ -86,7 +87,7 @@
       }
     }
 
-    const beak = side ? 4.5 : 0;
+    const beak = side ? 2.6 : 0;
     ctx.beginPath();
     ctx.moveTo(beak - 2.1, -4);
     ctx.quadraticCurveTo(beak, -5.6, beak + 2.1, -4);
