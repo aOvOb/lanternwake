@@ -24,6 +24,7 @@
   // 등잔 기름을 떨어뜨린다. force가 true(엘리트)이고 풀이 가득 차면 바로 HP를 회복한다.
   // 일반 적은 풀 끝 4칸을 촛대와 상자 몫으로 남겨 두고, 없으면 그냥 떨어뜨리지 않는다.
   LW.dropOil = function (x, y, force) {
+    if (LW.game.mod.noOil) return;      // 오늘의 도전: 마른 등잔(난수는 부르기 전에 이미 썼으므로 흐름이 같다)
     if (!force && pk.n >= pk.size - 4) return;
     var it = pk.spawn();
     if (!it) { if (force) LW.player.heal(LW.meta.snap.oilHeal); return; }
@@ -59,6 +60,9 @@
     var r = LW.rand();
     it.kind = r < 0.6 ? K.OIL : (r < 0.85 ? K.BELL : K.LIGHT);
     it.life = ITEM_LIFE;
+    // 오늘의 도전: 무딘 손은 자석종 자리에 기름, 마른 등잔은 기름 자리에 아무것도 남기지 않는다(다음 갱신에서 사라진다)
+    if (it.kind === K.BELL && LW.game.mod.noMagnetBell) it.kind = K.OIL;
+    if (it.kind === K.OIL && LW.game.mod.noOil) it.life = 0.001;
     pk.nCandle--;
     LW.game.mapStats.candleBroken++;
     LW.effects.burst(it.x, it.y, 6, 0);

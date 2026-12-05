@@ -19,7 +19,11 @@
     metaGain: { coins: 0, lux: 0, xpBefore: 0, lvBefore: 1, lvAfter: 1 },     // 판 끝에 로컬로 받은 불씨와 빛(결과 화면용, 지급하지 않은 판은 0)
     pureRun: false,    // 이번 판이 맨몸 도전 판인가(판 시작 때 정함, HUD에 "맨몸"을 보인다)
     // 이번 판의 난이도(판 시작 때 정함. 판 중에 설정을 바꿔도 다음 판부터 적용). 배율은 LW.DIFFICULTY 표에서 가져온다.
-    diff: 'normal', hpMul: 1, dmgMul: 1, spdMul: 1
+    diff: 'normal', hpMul: 1, dmgMul: 1, spdMul: 1,
+    // 오늘의 도전(없으면 null, 있으면 { day, seed, mod, char }). 변형자 값은 g.mod의 고정 칸에 판 시작 때 채운다(DESIGN-132-BOARDS.md 3.4).
+    // 배율 칸이 1이면 각 적용 지점이 계산을 건너뛰므로 일반 판은 예전과 같다.
+    daily: null,
+    mod: { hp: 1, spd: 1, dmg: 1, maxHp: 1, magnet: 1, eliteHp: 1, xpNeed: 1, slots: LW.WEAPON_SLOTS, noMagnetBell: false, noOil: false, fixedChar: false }
   };
   var perf = LW.perf = {
     updSum: 0, updN: 0, rndSum: 0, rndN: 0, updLast: 0, rndLast: 0, fps: 60, maxEnemies: 0, maxNormal: 0, maxAreas: 0
@@ -73,16 +77,44 @@
   };
 
   // 새 판 시작: 모든 풀과 상태를 처음으로 돌린다
-  g.newRun = function () {
+  // 오늘의 도전 변형자 값을 g.mod의 고정 칸에 채운다. 정의에 없는 칸은 기본값(배율 1, 무기 칸 최대, 꺼짐)이다. 새 객체를 만들지 않는다.
+  function fillMod(id) {
+    var m = g.mod, d = (LW.DAILY.mods[id]) || {};
+    m.hp = d.hp || 1; m.spd = d.spd || 1; m.dmg = d.dmg || 1; m.maxHp = d.maxHp || 1; m.magnet = d.magnet || 1;
+    m.eliteHp = d.eliteHp || 1; m.xpNeed = d.xpNeed || 1; m.slots = d.slots || LW.WEAPON_SLOTS;
+    m.noMagnetBell = !!d.noMagnetBell; m.noOil = !!d.noOil; m.fixedChar = !!d.fixedChar;
+  }
+
+  // 레벨 n의 경험치 요구량(변형자 배율을 곱한다. 배율이 1이면 건너뛴다)
+  function xpReqOf(n) {
+    var v = LW.xpReq(n);
+    return g.mod.xpNeed !== 1 ? Math.round(v * g.mod.xpNeed) : v;
+  }
+
+  g.newRun = function (daily) {
+    // 자동 검사에서 &daily=변형자 id가 있으면 서버 없이 그 변형자와 seed로 도전 판을 연다. 캐릭터는 char 매개변수나 오렌이다.
+    if (!daily && LW.autotest.active && LW.params.daily && LW.DAILY.mods[LW.params.daily]) {
+      daily = { day: 'test', seed: LW.params.seed, mod: LW.params.daily, char: LW.params.char || 'oren' };
+    }
+    // 도전 판의 난수와 변형자는 가장 먼저 정한다. 일반 판은 직전 판이 도전 판이었을 때만 난수를 원래대로 돌린다(일반 판의 난수 호출 순서는 그대로).
+    if (daily) {
+      LW.seedRun(daily.seed >>> 0 || 1);
+      g.daily = daily; fillMod(daily.mod);
+    } else if (g.daily) {
+      LW.seedRun(null);
+      g.daily = null; fillMod('');
+    }
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
-    // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다.
-    if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
+    // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다. 도전 판은 맨몸이다.
+    if (daily) LW.meta.begin(null, true);
+    else if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
     else LW.meta.begin(null, !!LW.settings.pure);
-    g.pureRun = !!LW.settings.pure;
-    var dn = LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty, dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
+    g.pureRun = daily ? true : !!LW.settings.pure;
+    var dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
     g.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
     g.hpMul = dm.hp; g.dmgMul = dm.dmg; g.spdMul = dm.spd;
-    g.time = 0; g.kills = 0; g.level = 1; g.xp = 0; g.xpNeed = LW.xpReq(1); g.pending = 0;
+    if (daily) { g.hpMul *= g.mod.hp; g.dmgMul *= g.mod.dmg; g.spdMul *= g.mod.spd; }
+    g.time = 0; g.kills = 0; g.level = 1; g.xp = 0; g.xpNeed = xpReqOf(1); g.pending = 0;
     g.won = false;
     g.god = LW.params.stress || LW.params.god;
     g.dmgBySlot.fill(0);
@@ -119,8 +151,8 @@
     last = performance.now(); acc = 0;
   };
 
-  g.start = function () {
-    g.newRun();
+  g.start = function (daily) {
+    g.newRun(daily);
     g.setState('PLAYING');
     LW.audio.start();
   };
@@ -130,7 +162,7 @@
     while (g.xp >= g.xpNeed) {
       g.xp -= g.xpNeed;
       g.level++;
-      g.xpNeed = LW.xpReq(g.level);
+      g.xpNeed = xpReqOf(g.level);
       g.pending++;
     }
   };

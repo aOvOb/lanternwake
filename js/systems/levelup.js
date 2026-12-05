@@ -39,7 +39,7 @@
       if (w.lv >= w.def.maxLv || w.evolved) continue;
       addCand(0, w.def, w.lv, 1.5);
     }
-    if (list.length < LW.WEAPON_SLOTS) {
+    if (list.length < g.mod.slots) {     // 오늘의 도전 한 자루는 slots가 1이다
       for (i = 0; i < LW.WEAPONS.length; i++) {
         var def = LW.WEAPONS[i], owned = false;
         for (j = 0; j < list.length; j++) if (list[j].def === def) owned = true;

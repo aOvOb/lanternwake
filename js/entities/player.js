@@ -23,6 +23,10 @@
     LW.meta.applyStats(P);      // 성장(강화, 재주): 캐릭터 기본값 뒤, 패시브 앞. 성장 0이면 아무것도 바꾸지 않는다
     var list = LW.game ? LW.game.passives : null;
     if (list) for (var i = 0; i < list.length; i++) list[i].def.apply(P, list[i].lv);
+    // 오늘의 도전 변형자(배율이 1이면 건너뛴다): 짧은 심지는 최대 불, 무딘 손은 보석 끌어오는 거리
+    var md = LW.game ? LW.game.mod : null;
+    if (md && md.maxHp !== 1) P.maxHp = Math.max(1, Math.round(P.maxHp * md.maxHp));
+    if (md && md.magnet !== 1) P.magnet *= md.magnet;
     if (P.maxHp > old) P.hp += P.maxHp - old;
     if (P.hp > P.maxHp) P.hp = P.maxHp;
   };
