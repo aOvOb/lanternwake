@@ -1,5 +1,7 @@
 // 등불지기 앱 아이콘. OwL 판화 올빼미 그림(tools/appicon-src/owl.png) 위에 등불과 그 빛을 얹는다.
 // opts.owlImg 로 올빼미 그림을 받는다. 등불의 선과 불티는 고정된 씨앗에서 만든다.
+// opts.hero 는 홈 화면용 변형이다. 그림을 안쪽으로 줄여 놓고 가장자리를 검정으로 부드럽게 지운다.
+// 검정 바탕이라 홈에서 screen 으로 합성하면 사각형 경계 없이 배경에 녹는다.
 function drawAppIcon(ctx, size, opts = {}) {
   const small = size <= 48;
   const medium = !small && size <= 256;
@@ -17,6 +19,12 @@ function drawAppIcon(ctx, size, opts = {}) {
   const FY = LY + 3.4 * group;
   const minLine = medium ? 80 / (size * group) : 0;
   let seed = 20261205;
+  // 홈용: 그림 폭 W, 높이 H(안쪽 좌표). 오른쪽은 등불 바탕을 더 늘이고, 줄이는 배율과 자리는 바깥 좌표 100 기준이다.
+  const W = opts.hero ? 125 : 100;
+  const H = opts.hero ? 102 : 100;
+  const HERO_S = 0.74;
+  const HERO_X = 4;
+  const HERO_Y = 12;
 
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -64,7 +72,7 @@ function drawAppIcon(ctx, size, opts = {}) {
   function blend(mode, x, y, radius, stops) {
     ctx.globalCompositeOperation = mode;
     ctx.fillStyle = wash(x, y, radius, stops);
-    ctx.fillRect(0, 0, 100, 100);
+    ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -128,8 +136,18 @@ function drawAppIcon(ctx, size, opts = {}) {
   ctx.scale(size / 100, size / 100);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  if (opts.hero) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 100, 100);
+    ctx.save();
+    ctx.translate(HERO_X, HERO_Y);
+    ctx.scale(HERO_S, HERO_S);
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.clip();
+  }
   ctx.fillStyle = '#2c0208';
-  ctx.fillRect(0, 0, 100, 100);
+  ctx.fillRect(0, 0, W, H);
 
   const img = opts.owlImg;
   if (img) {
@@ -138,7 +156,7 @@ function drawAppIcon(ctx, size, opts = {}) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     // 그림 오른쪽 끝 한 줄을 늘여 등불이 설 바탕을 잇는다.
-    ctx.drawImage(img, img.width - 3, 0, 1, img.height, edge - 0.5, owlY, 100 - edge + 1, side);
+    ctx.drawImage(img, img.width - 3, 0, 1, img.height, edge - 0.5, owlY, W - edge + 1, side);
     ctx.drawImage(img, owlX, owlY, side, side);
   }
   // 가장자리를 가라앉히고, 등불에서 먼 쪽을 조금 어둡게 한다.
@@ -180,6 +198,27 @@ function drawAppIcon(ctx, size, opts = {}) {
       oval(x, y, r, r * 1.3, i % 4 ? '#ffb054' : '#e16c32', 0.32);
     }
     ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+  if (opts.hero) {
+    // 네 변에서 안쪽으로 검정을 부드럽게 올린다. 그림이 끝나는 줄에서 완전한 검정이 된다.
+    // 줄 단위: 왼쪽 0, 위 -2, 오른쪽 W, 아래 H(등불 바깥쪽과 아래쪽은 등불과 겹치지 않게 폭을 정했다).
+    const ramp = [[0, 1], [0.35, 0.72], [0.7, 0.25], [1, 0]];
+    for (const [x0, y0, x1, y1] of [[0, 0, 26, 0], [W, 0, 100, 0], [0, -2, 0, 22], [0, H, 0, 80]]) {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      for (const [at, alpha] of ramp) g.addColorStop(at, 'rgba(0,0,0,' + alpha + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(-10, -10, W + 20, H + 20);
+    }
+    // 붉은 바탕이 네모로 남지 않게 타원 모양으로도 지운다. 등불이 거의 가려지지 않게 중심을 오른쪽으로 둔다.
+    ctx.save();
+    ctx.translate(56, 52);
+    ctx.scale(82, 66);
+    const vignette = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, alpha] of [[0, 0], [0.55, 0], [0.75, 0.35], [0.9, 0.8], [1, 1]]) vignette.addColorStop(at, 'rgba(0,0,0,' + alpha + ')');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(-3, -3, 6, 6);
+    ctx.restore();
     ctx.restore();
   }
   ctx.restore();

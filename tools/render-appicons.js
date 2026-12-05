@@ -18,8 +18,13 @@ const ICONS = [
   ['icon-maskable-512.png', 512, true]
 ];
 
+// 홈 대표 그림. 크기와 JPEG 품질은 200KB 이하를 목표로 잡는다.
+const HERO_SIZE = 768;
+const HERO_NAME = 'hero.jpg';
+const HERO_QUALITY = 0.85;
+
 // art-preview.html처럼 한 페이지에서 캔버스를 그려 PNG를 DOM으로 돌려준다.
-function renderPage(icons, owlImg) {
+function renderPage(icons, owlImg, HERO_SIZE, HERO_NAME, HERO_QUALITY) {
   function canvas(width, height = width) {
     const element = document.createElement('canvas');
     element.width = width;
@@ -42,6 +47,14 @@ function renderPage(icons, owlImg) {
 
   const gap = 20;
   const width = icons.reduce((sum, [, size]) => sum + size + gap, gap);
+  // 홈 대표 그림(JPEG). 검정 바탕에 가장자리를 지워 홈 배경 위에 screen 으로 얹는다.
+  const hero = canvas(HERO_SIZE);
+  drawAppIcon(hero.getContext('2d'), HERO_SIZE, { hero: true, owlImg });
+  const heroData = document.createElement('pre');
+  heroData.id = HERO_NAME;
+  heroData.textContent = hero.toDataURL('image/jpeg', HERO_QUALITY).split(',')[1];
+  document.body.append(heroData);
+
   const sheet = canvas(width, 1312);
   const ctx = sheet.getContext('2d');
   ctx.fillStyle = '#223036';
@@ -114,7 +127,7 @@ async function serve() {
 <script src="/appicon-art.js"></script>
 <script>
 const owl = new Image();
-owl.onload = () => (${renderPage.toString()})(${JSON.stringify(ICONS)}, owl);
+owl.onload = () => (${renderPage.toString()})(${JSON.stringify(ICONS)}, owl, ${HERO_SIZE}, '${HERO_NAME}', ${HERO_QUALITY});
 owl.src = '/owl.jpg';
 </script>`;
   const server = http.createServer((req, res) => {
@@ -187,6 +200,8 @@ async function main() {
       ([, name, data]) => [name, data]
     ));
     const icons = ICONS.map(([name, size]) => [name, readPng(outputs, name, size)]);
+    const heroJpg = Buffer.from(outputs.get(HERO_NAME) || '', 'base64');
+    if (heroJpg.length < 4 || heroJpg.subarray(0, 3).toString('hex') !== 'ffd8ff') throw new Error('JPEG 형식 오류: ' + HERO_NAME);
     const sheetWidth = ICONS.reduce((sum, [, size]) => sum + size + 20, 20);
     const sheet = readPng(outputs, 'appicon-sheet', sheetWidth, 1312);
     await fs.promises.mkdir(path.dirname(SHEET), { recursive: true });
@@ -195,6 +210,9 @@ async function main() {
       await fs.promises.writeFile(path.join(ROOT, 'icons', name), png);
       console.log(`icons/${name}`);
     }
+    await fs.promises.mkdir(path.join(ROOT, 'img'), { recursive: true });
+    await fs.promises.writeFile(path.join(ROOT, 'img', HERO_NAME), heroJpg);
+    console.log('img/' + HERO_NAME + ' (' + heroJpg.length + ' bytes)');
     console.log(SHEET);
   } finally {
     if (server) server.close();
