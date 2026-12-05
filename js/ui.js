@@ -229,7 +229,8 @@
       case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING' || g.state === 'GROWTH' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('SELECT'); break;
       case 'growth': if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'RANKING' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('GROWTH'); break;
       case 'codex':
-        if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'GROWTH' || g.state === 'RANKING') { ui.codexFrom = 'TITLE'; g.setState('CODEX'); }
+        if (g.state === 'PAUSED') { ui.codexFrom = 'PAUSED'; g.setState('CODEX'); }
+        else if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'GROWTH' || g.state === 'RANKING') { ui.codexFrom = 'TITLE'; g.setState('CODEX'); }
         break;
       case 'g_up': case 'g_tree': growAct(id); break;
       case 'pure': if (g.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
@@ -850,7 +851,7 @@
   var L_TITLE = '홈으로 나가기', L_TITLE2 = '정말 나갈까요? 한 번 더';
   var pauseSpec = {
     title: '일시정지', sub: '',
-    items: [{ label: '설정', tone: 'accent', pressed: false }, { label: L_TITLE, tone: 'danger', pressed: false }],
+    items: [{ label: '도감', tone: 'accent', pressed: false }, { label: '설정', tone: 'accent', pressed: false }, { label: L_TITLE, tone: 'danger', pressed: false }],
     close: { label: '계속', primary: true, pressed: false }
   };
   var pz = { x: 0, y: 0, w: 0, h: 0 };
@@ -860,9 +861,10 @@
     if (v.portrait) { pz.w = Math.min(v.w - 16, 520); pz.y = v.h - s.b - 8 - total; }
     else { pz.w = 420; pz.y = Math.max(s.t + 8, (v.h - total) / 2); }
     pz.x = (v.w - pz.w) / 2; pz.h = total;
-    addBtn('settings', pz.x, pz.y + head, pz.w, hi, '설정', 3);
-    addBtn('title', pz.x, pz.y + head + hi, pz.w, hi, confirmTitle ? L_TITLE2 : L_TITLE, 3);
-    addBtn('resume', pz.x, pz.y + head + hi * 2 + 8, pz.w, hi, '계속', 3);
+    addBtn('codex', pz.x, pz.y + head, pz.w, hi, '도감', 3);
+    addBtn('settings', pz.x, pz.y + head + hi, pz.w, hi, '설정', 3);
+    addBtn('title', pz.x, pz.y + head + hi * 2, pz.w, hi, confirmTitle ? L_TITLE2 : L_TITLE, 3);
+    addBtn('resume', pz.x, pz.y + head + hi * 3 + 8, pz.w, hi, '계속', 3);
   }
   function drawPaused(ctx, g) {
     var v = LW.view, off = 0, sec = Math.floor(g.time);
@@ -873,9 +875,10 @@
       pauseSub.str = LW.fmtTime(sec) + '   Lv ' + g.level + '   처치 ' + g.kills;
     }
     pauseSpec.sub = pauseSub.str;
-    pauseSpec.items[1].label = confirmTitle ? L_TITLE2 : L_TITLE;
-    pauseSpec.items[0].pressed = nPress > 0 && isPressed('settings');
-    pauseSpec.items[1].pressed = nPress > 0 && isPressed('title');
+    pauseSpec.items[2].label = confirmTitle ? L_TITLE2 : L_TITLE;
+    pauseSpec.items[0].pressed = nPress > 0 && isPressed('codex');
+    pauseSpec.items[1].pressed = nPress > 0 && isPressed('settings');
+    pauseSpec.items[2].pressed = nPress > 0 && isPressed('title');
     pauseSpec.close.pressed = nPress > 0 && isPressed('resume');
     // 시트가 아래를 덮는 세로 화면에서는 무기 칸을 시트 머리 바로 위로 옮겨 그린다
     drawSlots(ctx, g, LW.safe.l + 8, v.portrait ? pz.y + off - 8 - SLOT_SHORT : LW.safe.t + 48);
@@ -1532,7 +1535,7 @@
     curFont = '';
     ui.layout();
     var v = LW.view, i, st = g.state;
-    if (st !== 'RESULT' && st !== 'SETTINGS') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }   // 설정은 HUD 글자가 비치지 않게 월드만 깐다
+    if (st !== 'RESULT' && st !== 'SETTINGS' && st !== 'CODEX') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }   // 설정과 도감은 HUD 글자가 비치지 않게 월드만 깐다
     if (st === 'PLAYING') {
       drawJoystick(ctx);
       for (i = 0; i < nBtn; i++) {
@@ -1546,6 +1549,7 @@
     else if (st === 'CHEST') drawChest(ctx);
     else if (st === 'PAUSED') drawPaused(ctx, g);
     else if (st === 'SETTINGS') { fillDim(ctx, UF.dimHeavy); drawSettings(ctx); }       // 판 중에 연 설정은 월드 위에 dimHeavy
+    else if (st === 'CODEX') drawCodex(ctx, g);                                       // 일시정지에서 연 도감(월드 위 dimHeavy, 탭 바 없음)
     else if (st === 'RESULT') drawResult(ctx, g);
     if (ui.dbgOverlay && LW.params.debug) drawDebug(ctx);
   };
@@ -2377,6 +2381,14 @@
   }
   function cxDot() { return cxOn() && LW.records.runs >= 1 && LW.codex.freshCount() > 0; }
   function cxFresh(e) { return cxOn() && LW.codex.isFresh(e.id); }
+  // 일시정지에서 연 도감이면 지금 가진 무기(진화 전)의 조합 줄에 "보유" 칩을 붙인다
+  function cxHeld(weaponId) {
+    if (ui.codexFrom !== 'PAUSED') return false;
+    var ws = LW.game.weapons, i;
+    for (i = 0; i < ws.length; i++) if (ws[i].def.id === weaponId && !ws[i].evolved) return true;
+    return false;
+  }
+
   // 레벨업 카드가 "진화 짝"인가(C7): 패시브 카드가 가진 무기(진화 전)의 짝이거나, 새 무기 카드의 짝 패시브를 이미 가졌고,
   // 그 조합이 도감에서 단계 2 이상일 때. 그리기에서만 부르고 판 상태는 읽기만 한다(levelup.js를 고치지 않는다).
   function cardEvoMate(c) {
@@ -2586,7 +2598,7 @@
   // ----- 목록 -----
   function drawCxEvoRow(ctx, e, ei, st, b, sel) {
     var idx = CX_EVO_IDX[e.ref], evo = LW.EVOLUTIONS[idx], h = b.h - 6, isz = cl.rowH >= 60 ? 34 : 30, cy = b.y + h / 2, x0 = b.x + 12 + isz / 2;
-    var px = x0 + isz + 18, ex = px + isz + 18, tx = ex + isz / 2 + 12, fresh = cxFresh(e), tw = b.w - (tx - b.x) - (fresh ? 44 : 14);
+    var px = x0 + isz + 18, ex = px + isz + 18, tx = ex + isz / 2 + 12, fresh = cxFresh(e), held = cxHeld(evo.weapon), tw = b.w - (tx - b.x) - (fresh ? 44 : 14) - (held ? 44 : 0);
     UIK.drawSurface(ctx, sel ? 'cardSel' : 'card', b.x, b.y, b.w, h, UIK.R.md, nPress > 0 && isPressed(CX_EID[ei]), false);
     UIK.entryIcon(ctx, 'weapon', evo.weapon, x0, cy, isz, st === 0);
     text(ctx, '+', x0 + isz / 2 + 9, cy, 15, UC.muted, 'center', '600');
@@ -2599,6 +2611,10 @@
     } else if (st === 1) text(ctx, CX_EVO_Q[idx], tx, cy, 14, UC.bone, 'left', '600', tw);
     else text(ctx, '???', tx, cy, 15, UC.faint, 'left', '600', tw);
     if (fresh) cxChip(ctx, b.x + b.w - 12 - 26, cy - 9);
+    if (held) {
+      UIK.drawSurface(ctx, 'tag', b.x + b.w - 12 - (fresh ? 32 : 0) - 36, cy - 9, 36, 18, 9, false, false);
+      text(ctx, '보유', b.x + b.w - 12 - (fresh ? 32 : 0) - 18, cy, 11.5, UC.bone, 'center', '600');
+    }
   }
   function drawCxCell(ctx, e, ei, st, b, sel) {
     var cw = b.w - 6, ch = b.h - 6, x = b.x + 3, cx = b.x + b.w / 2, locked = st === 0, fresh = cxFresh(e);

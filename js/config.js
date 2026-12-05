@@ -76,8 +76,8 @@ window.LW = window.LW || {};
     diff: ['easy', 'hard', 'hell'].indexOf(q.get('diff')) >= 0 ? q.get('diff') : '',
     // codex=1: 자동 검사에서 도감 기록을 켠다(없으면 도감을 읽지도 쓰지도 않아 결과가 예전과 같다). 결과 JSON에 codex 항목이 생긴다.
     codex: q.get('codex') === '1',
-    // codexUi: 자동 검사에서 도감 화면을 읽고 그린다(codex=1, codexall=1, snapstate=CODEX, codextab). 기록하지는 않는다. 기본 검사는 도감 저장소를 건드리지 않는다.
-    codexUi: q.get('codex') === '1' || q.get('codexall') === '1' || q.get('snapstate') === 'CODEX' || q.get('codextab') !== null,
+    // codexUi: 자동 검사에서 도감 화면을 읽고 그린다(codex=1, codexall=1, snapstate=CODEX, codextab, codexpause). 기록하지는 않는다. 기본 검사는 도감 저장소를 건드리지 않는다.
+    codexUi: q.get('codex') === '1' || q.get('codexall') === '1' || q.get('snapstate') === 'CODEX' || q.get('codextab') !== null || q.get('codexpause') === '1',
     // codexall=1: 자동 검사 시작 전에 도감 저장소에 모든 항목이 열린 값과, 등불지기 4명이 열리는 기록을 심는다(화면 확인용)
     codexAll: q.get('codexall') === '1',
     // codexfresh=1: codexall과 함께 쓰면 본 항목이 없는 상태로 심는다(새 칩과 점 확인용)

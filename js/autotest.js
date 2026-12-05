@@ -8,6 +8,7 @@
 //           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음, &codexfresh=1을 더하면 본 항목 없음),
 //           &codextab=0~4(CODEX 스냅샷의 구획), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
+//           &codexpause=1(snapstate=PAUSED와 snap=T1,T2: 시트를 찍고 도감을 열어 찍고 닫은 뒤 판 시간과 처치 수가 같은지 확인),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &nolantern=1(등불 규칙 끄기, 1.2.7과 같은 결과), &brazier=1(8초마다 가까이 꺼진 봉화), &thief=1(5초마다 심지 도둑 1마리), &firepct=0.3(불을 그 비율로 고정, god=1과 함께),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
@@ -358,6 +359,7 @@
   // 연속 판 검사: 판이 시작된 직후의 풀 활성 수와 상태를 기록해 초기화가 됐는지 본다
   var ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
   var toastSeen = 0;
+  var cxPause = { stage: 0, time: 0, kills: 0 };      // codexpause=1: 일시정지 시트, 도감 열기, 닫기 뒤 판 시간과 처치 수 비교
   at.roundStarts = [];
   at.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
@@ -653,6 +655,7 @@
           takeSnap(snaps[snapIdx++]);
         }
         sceneAt = 0;
+        if (cxPause.stage === 1) cxPause.stage = 2;
         LW.ui.act('back');
       }
       return;
@@ -712,6 +715,20 @@
       }
       return;
     } else if (g.state === 'PAUSED' || g.state === 'SETTINGS') {
+      // codexpause=1: 일시정지 시트를 찍고(snap 첫째), 도감을 열어 찍고(둘째, CODEX 분기), 닫은 뒤 판 시간과 처치 수가 같은지 확인하고 계속한다
+      if (QS.get('codexpause') === '1' && g.state === 'PAUSED') {
+        if (!sceneAt) sceneAt = now;
+        if (cxPause.stage === 0 && now - sceneAt >= 500 && snapIdx < snaps.length) {
+          takeSnap(snaps[snapIdx++]);
+          cxPause.time = g.time; cxPause.kills = g.kills; cxPause.stage = 1; sceneAt = 0;
+          LW.ui.act('codex');
+        } else if (cxPause.stage === 2 && now - sceneAt >= 300) {
+          if (g.time !== cxPause.time || g.kills !== cxPause.kills) push('codex: 도감을 열고 닫자 판이 바뀜 time ' + cxPause.time + ' -> ' + g.time + ', kills ' + cxPause.kills + ' -> ' + g.kills);
+          cxPause.stage = 3; sceneAt = 0;
+          LW.ui.act('resume');
+        }
+        return;
+      }
       // 화면 스냅샷 시나리오: 일시정지와 설정을 연 뒤 찍고 되돌린다
       if (!sceneAt) sceneAt = now;
       if (now - sceneAt >= 500 && snapIdx < snaps.length) {
