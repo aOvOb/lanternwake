@@ -288,6 +288,18 @@
       var dx = pk.items[i].x - P.x, dy = pk.items[i].y - P.y, d2 = dx * dx + dy * dy;
       if (d2 < best && d2 < 640000) { best = d2; var d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
     }
+    // 봉화: 꺼진 봉화는 곁에 머물러 밝히고, 켜진 봉화는 불이 모자랄 때 곁에 선다(진행 원 안에서는 멈춘다)
+    var bl = LW.braziers.items, bb = null, bbd = 640000;
+    for (var bi2 = 0; bi2 < bl.length; bi2++) {
+      var br = bl[bi2];
+      if (!br.on || (br.lit && !(P.hp < P.maxHp * 0.8 && br.fire > 0))) continue;
+      var bx = br.x - P.x, by = br.y - P.y, bd2 = bx * bx + by * by;
+      if (bd2 < bbd) { bbd = bd2; bb = br; }
+    }
+    if (bb) {
+      var bdd = Math.sqrt(bbd) || 1;
+      if (bdd < 30) { dir.x = 0; dir.y = 0; } else { dir.x = (bb.x - P.x) / bdd; dir.y = (bb.y - P.y) / bdd; }
+    }
     LW.input.auto = dir;
   };
 
@@ -372,6 +384,16 @@
     if (candleT < 6) return;
     candleT -= 6;
     LW.spawnCandle(true);
+  }
+
+  var brazierT = 0;
+  // &brazier=1: 8초마다 가까이 꺼진 봉화를 만든다(밝히기, 빛 터짐, 불 받기 경로 검사용)
+  function brazierStep(g, dt) {
+    if (!LW.params.brazier) return;
+    brazierT += dt;
+    if (brazierT < 8) return;
+    brazierT -= 8;
+    LW.braziers.spawn(true);
   }
 
   var eliteT = 0, eliteRR = 0;
@@ -607,7 +629,7 @@
 
   // 프레임이 아니라 게임 시간 1스텝마다 호출(game.update에서)
   at.step = function (dt) {
-    buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt);
+    buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt); brazierStep(LW.game, dt);
     // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
     if (LW.params.skillForce && LW.skill.def && LW.skill.cdT <= 0) LW.skill.request = true;
     if (BOT) {

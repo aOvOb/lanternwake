@@ -1,0 +1,144 @@
+// 봉화(DESIGN-130-LANTERN.md 2장). 맵의 큰 화로. 꺼진 봉화 곁에 머물러 밝히면 빛 터짐이 일어나고,
+// 켜진 봉화는 곁에 선 플레이어에게 불을 나눠 준다. 풀(LW.pickups)을 쓰지 않는 고정 4칸 배열이라 갱신 중 할당이 없다.
+// LW.LANTERN.on이 false(&nolantern=1)이면 아무것도 하지 않고 난수도 쓰지 않는다.
+(function () {
+  var L = LW.LANTERN, B = L.brazier, TAU = Math.PI * 2;
+  var N = 4;
+  var items = [];
+  for (var i = 0; i < N; i++) {
+    // on: 칸이 쓰이는가, lit: 켜졌는가, prog: 밝히기 진행 0~1, fire: 봉화가 가진 불, life: 켜진 뒤 남은 시간(초),
+    // hunted: 도둑이 노리는 중이면 남은 표시 시간(그리기 전용), seen: 진행이 한 번이라도 찼는가(실패 집계용), age: 그리기 애니메이션 시계
+    items.push({ on: false, lit: false, x: 0, y: 0, prog: 0, fire: 0, life: 0, hunted: 0, seen: false, age: 0, burstT: 0 });
+  }
+  var br = LW.braziers = { items: items, n: N, nUnlit: 0, nLit: 0 };
+  var spawnT = B.first;
+
+  function count() {
+    var u = 0, l = 0;
+    for (var k = 0; k < N; k++) { if (!items[k].on) continue; if (items[k].lit) l++; else u++; }
+    br.nUnlit = u; br.nLit = l;
+  }
+
+  // 꺼진 봉화를 만든다. near가 true면 가까이(자동 검사용), 아니면 플레이어에게서 distMin~distMax 떨어진 곳. 만들었으면 그 칸, 아니면 null.
+  br.spawn = function (near) {
+    if (!L.on) return null;
+    count();
+    if (br.nUnlit >= B.maxUnlit) return null;
+    var b = null, k;
+    for (k = 0; k < N; k++) if (!items[k].on) { b = items[k]; break; }
+    if (!b) return null;
+    var P = LW.player, a = LW.rand() * TAU;
+    var d = near ? 150 + LW.rand() * 100 : B.distMin + LW.rand() * (B.distMax - B.distMin);
+    b.on = true; b.lit = false; b.x = P.x + Math.cos(a) * d; b.y = P.y + Math.sin(a) * d;
+    b.prog = 0; b.fire = 0; b.life = 0; b.hunted = 0; b.seen = false; b.age = 0; b.burstT = 0;
+    br.nUnlit++;
+    LW.game.lanternStats.brazierSpawned++;
+    return b;
+  };
+
+  // 켜진 봉화의 불을 도둑이 훔친다. 실제로 가져간 양을 돌려준다.
+  br.steal = function (b, amt) {
+    var t = b.fire < amt ? b.fire : amt;
+    if (t < 0) t = 0;
+    b.fire -= t;
+    LW.game.lanternStats.brazierFireStolen += t;
+    return t;
+  };
+
+  function expire(b) {
+    b.on = false;
+    LW.game.lanternStats.brazierExpired++;
+  }
+
+  // 빛 터짐: 반경 안 일반 적 처치, 엘리트 기절, 보스 감속, 적 탄 삭제. 처치가 있었으면 true(호출한 쪽이 풀을 정리한다).
+  function burst(b) {
+    var fxe = LW.effects, FXI = LW.FX.ID, st = LW.game.lanternStats;
+    var items = LW.enemies.items, n = LW.enemies.n, r2 = B.burstR * B.burstR, kills = 0, i;
+    // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
+    fxe.flash(0, 0.4, 0.45);
+    fxe.ring(b.x, b.y, 14, B.burstR, 0.5, 0);
+    LW.ringLater(0.12, b.x, b.y, 14, B.burstR * 0.8, 0.5, LW.FX.SOFT);
+    fxe.emit(FXI.PILLAR_GOLD, b.x, b.y - 40, 0, 0);
+    fxe.emit(FXI.FLARE_GOLD, b.x, b.y - 8, 0, 0);
+    fxe.emit(FXI.STAR_GOLD8, b.x, b.y - 8, 0, 0);
+    fxe.shake(4, 0.3);
+    b.burstT = 0.5;
+    for (i = 0; i < n; i++) {
+      var e = items[i];
+      if (!e.active) continue;
+      var dx = e.x - b.x, dy = e.y - b.y;
+      if (dx * dx + dy * dy > r2) continue;
+      if (e.boss) { LW.slowEnemy(e, B.bossSlow, B.bossSlowDur); st.burstStuns++; }
+      else if (e.elite) { if (e.freezeT < B.eliteFreeze) e.freezeT = B.eliteFreeze; st.burstStuns++; }
+      else { e.hp = 0; LW.killEnemy(e); kills++; }
+    }
+    var bp = LW.ebullets, bi = bp.items;
+    for (i = bp.n - 1; i >= 0; i--) {
+      var bu = bi[i], bx = bu.x - b.x, by = bu.y - b.y, rr = B.burstR + bu.r;
+      if (bx * bx + by * by <= rr * rr) bp.remove(i);
+    }
+    st.burstKills += kills;
+    if (kills > st.burstKillsMax) st.burstKillsMax = kills;
+    LW.audio.skill();
+    return kills > 0;
+  }
+
+  // 밝히기가 끝난 봉화를 켠다. 켜진 봉화가 이미 maxLit이면 남은 시간이 가장 짧은 것을 꺼서 자리를 낸다.
+  function light(b) {
+    var k, c = 0, old = null;
+    for (k = 0; k < N; k++) {
+      var o = items[k];
+      if (!o.on || !o.lit) continue;
+      c++;
+      if (!old || o.life < old.life) old = o;
+    }
+    if (c >= B.maxLit && old) expire(old);
+    b.lit = true; b.fire = B.fire; b.life = B.life; b.prog = 1;
+    LW.game.lanternStats.brazierLit++;
+  }
+
+  br.reset = function () {
+    for (var k = 0; k < N; k++) items[k].on = false;
+    br.nUnlit = 0; br.nLit = 0;
+    spawnT = B.first;
+  };
+
+  // 갱신 한 스텝. 처치가 있었으면 true를 돌려준다(game.js가 LW.enemies.compact()를 한 번 더 부른다).
+  br.update = function (dt) {
+    if (!L.on) return false;
+    var P = LW.player, st = LW.game.lanternStats, killed = false, k;
+    spawnT -= dt;
+    if (spawnT <= 0) { spawnT += B.every; br.spawn(false); }
+    var lr2 = B.lightR * B.lightR, dr2 = B.drawR * B.drawR, far2 = B.far * B.far;
+    for (k = 0; k < N; k++) {
+      var b = items[k];
+      if (!b.on) continue;
+      b.age += dt;
+      if (b.burstT > 0) b.burstT -= dt;
+      if (b.hunted > 0) b.hunted -= dt;
+      var dx = P.x - b.x, dy = P.y - b.y, d2 = dx * dx + dy * dy;
+      if (!b.lit) {
+        if (d2 > far2) { b.on = false; continue; }
+        if (d2 <= lr2) {
+          b.prog += dt / B.lightTime;
+          b.seen = true;
+          if (b.prog >= 1) { light(b); if (burst(b)) killed = true; }
+        } else if (b.prog > 0) {
+          b.prog -= B.decay * dt;
+          if (b.prog <= 0) { b.prog = 0; if (b.seen) { st.lightBroken++; b.seen = false; } }
+        }
+        continue;
+      }
+      // 켜진 봉화: 곁에 서면 불을 받는다
+      b.life -= dt;
+      if (d2 <= dr2 && P.hp < P.maxHp && b.fire > 0) {
+        var amt = B.drawRate * dt;
+        if (amt > b.fire) amt = b.fire;
+        if (amt > P.maxHp - P.hp) amt = P.maxHp - P.hp;
+        P.hp += amt; b.fire -= amt; st.fireDrawn += amt;
+      }
+      if (b.life <= 0 || b.fire <= 0.0001) expire(b);
+    }
+    return killed;
+  };
+})();

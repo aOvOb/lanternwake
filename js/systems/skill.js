@@ -74,6 +74,8 @@
     e.slowMul = mul; e.slowT = t;
   }
 
+  LW.slowEnemy = slowE;      // 봉화 빛 터짐(js/entities/braziers.js)도 같은 감속을 쓴다
+
   function dmgOf(d) { return (d.dmgBase + d.dmgPerLv * LW.game.level) * LW.player.stats.might * d.dmgMul; }
 
   // ===== 새벽 섬광(오렌) =====

@@ -94,7 +94,7 @@
     var ls = g.lanternStats;
     for (var lk in ls) ls[lk] = 0;
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
-    LW.gems.reset(); LW.pickups.reset(); LW.effects.reset();
+    LW.gems.reset(); LW.pickups.reset(); LW.braziers.reset(); LW.effects.reset();
     rqOn.fill(0);
     LW.player.reset();
     LW.skill.reset();
@@ -213,6 +213,7 @@
     LW.collision.update(dt);               // 8
     LW.enemies.compact();
     LW.pickups.update(dt);                 // 9
+    if (LW.braziers.update(dt)) LW.enemies.compact();      // 9.5 봉화(빛 터짐으로 처치가 있었으면 풀을 한 번 더 정리)
     LW.effects.update(dt);                 // 10
     stepRingQ(dt);
     if (LW.enemies.n > perf.maxEnemies) perf.maxEnemies = LW.enemies.n;
