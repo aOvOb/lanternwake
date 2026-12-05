@@ -98,8 +98,8 @@
   }
 
   // 제스처와 기본 동작 차단
-  // 닉네임 입력 폼(#nick) 안은 막지 않는다(막으면 입력란에 초점이 가지 않는다)
-  function inNick(e) { var t = e.target; return !!(t && t.closest && t.closest('#nick')); }
+  // 닉네임 입력 폼(#nick)과 설치 안내(#guide) 안은 막지 않는다(막으면 입력란 초점, 스크롤, 버튼이 안 된다)
+  function inNick(e) { var t = e.target; return !!(t && t.closest && t.closest('#nick, #guide')); }
   function prevent(e) { if (inNick(e)) return; e.preventDefault(); }
   document.addEventListener('touchstart', prevent, { passive: false });
   document.addEventListener('touchmove', prevent, { passive: false });
@@ -161,8 +161,10 @@
     pwa.deferred = null;
     try { d.prompt(); } catch (e) { /* 무시 */ }
   };
-  // iOS Safari는 설치 이벤트가 없어 안내 문구만 보인다
-  pwa.showIosHint = function () { return pwa.ios && !pwa.standalone; };
+  // 카카오톡 같은 앱 안 브라우저는 홈 화면에 추가할 수 없다
+  pwa.inapp = /KAKAOTALK|Instagram|NAVER|Line\/|FBAN|FBAV|everytimeApp|DaumApps/i.test(ua);
+  // iOS Safari는 설치 이벤트가 없고, 앱 안 브라우저는 설치가 안 된다. 둘 다 "앱 설치 방법" 안내 버튼을 보인다.
+  pwa.showIosHint = function () { return (pwa.ios || pwa.inapp) && !pwa.standalone; };
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pwa.deferred = e; });
   window.addEventListener('appinstalled', function () { pwa.deferred = null; pwa.standalone = true; });
   // 대기 중이던 새로고침을 실행한다(TITLE로 들어올 때 game.js가 부른다). 실행했으면 true.
