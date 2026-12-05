@@ -8,7 +8,8 @@
   // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide, shake, reduceFx, fxInit는 이 기기에만 저장한다(syncSig에 넣지 않는다).
   // shake는 화면 흔들림, reduceFx는 강한 효과 줄이기, fxInit는 첫 실행 때 시스템의 "동작 줄이기" 설정을 한 번 반영했는지다.
   // pure는 맨몸 도전(성장을 끄고 하는 판, 순위에 오른다)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다.
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false };
+  // difficulty는 난이도('easy', 'normal', 'hard', 'hell')이다. 이 기기에만 저장하고(서버 설정 동기화 제외) 모르는 값은 normal로 읽는다.
+  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal' };
   var KEY_META = 'lanternwake.v1.meta';
   var KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
   var KEY_ACC = 'lanternwake.v1.account';
@@ -76,7 +77,11 @@
   LW.storage = {
     loadRecords: function () { return migrateRecords(load(KEY_REC, DEF_REC)); },
     saveRecords: function (r) { save(KEY_REC, r); },
-    loadSettings: function () { return load(KEY_SET, DEF_SET); },
+    loadSettings: function () {
+      var s = load(KEY_SET, DEF_SET);
+      if (s.difficulty !== 'easy' && s.difficulty !== 'hard' && s.difficulty !== 'hell') s.difficulty = 'normal';
+      return s;
+    },
     saveSettings: function (s) { save(KEY_SET, s); },
     loadAccount: function () {
       var a = load(KEY_ACC, DEF_ACC);
