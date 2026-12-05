@@ -257,6 +257,91 @@
     polygon(ctx, p.flameCore, [-3.2, -6.7, -0.8, -7.3, 1.4, -6.5, 0.8, -3.3, -2, -4.7, -3, -2.2]);
   });
 
+  // 봉화 화로: 돌 받침과 무쇠 그릇. 불꽃은 게임이 그릇 위(0, -7 부근)에 따로 그린다. v0 식은 재, v1 숯불.
+  register('brazier', 36, 48, 2, function (ctx, v) {
+    var stone = '#77726c', stoneDark = '#47433f', stoneLight = '#a49d93';
+    // 바닥 판과 기둥
+    polygon(ctx, stone, [-16, 23, 16, 23, 14, 17.5, -14, 17.5], 1.3);
+    line(ctx, stoneLight, 1, [-13, 18.6, 12.6, 18.6]);
+    polygon(ctx, stone, [-9.5, 17.5, 9.5, 17.5, 7.5, 6, -7.5, 6], 1.3);
+    line(ctx, p.ink, 0.9, [-8.6, 12, 8.6, 12]);
+    line(ctx, stoneLight, 1, [-8.3, 16.4, -6.4, 7.2]);
+    // 받침 윗돌
+    polygon(ctx, stoneDark, [-11, 7.2, 11, 7.2, 12.5, 2.5, -12.5, 2.5], 1.2);
+    // 무쇠 그릇
+    ctx.beginPath();
+    ctx.moveTo(-16, -6);
+    ctx.bezierCurveTo(-16, 2.5, -8, 8.4, 0, 8.4);
+    ctx.bezierCurveTo(8, 8.4, 16, 2.5, 16, -6);
+    ctx.closePath();
+    paint(ctx, p.iron, 1.4);
+    line(ctx, p.ironLight, 1.1, [-14.6, -3, -13.6, 1.4, -9.5, 5.4]);
+    // 그릇 입구 테두리와 속
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 16.4, 3.8, 0, 0, tau);
+    paint(ctx, '#4b4e59', 1.3);
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 13.4, 2.6, 0, 0, tau);
+    paint(ctx, v ? '#3a130e' : '#3b3633', 0.8);
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 15.2, 3.3, 0, Math.PI * 1.04, Math.PI * 1.9);
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = p.ironLight;
+    ctx.stroke();
+    if (v) {
+      // 숯불: 그릇 속에 붉고 주황 덩이, 가운데는 밝다
+      var coals = [[-8.5, -5.6, 3.1, 1.3, p.emberDeep], [-2.6, -6.6, 3.6, 1.5, p.amber],
+        [4.2, -5.9, 3.2, 1.35, p.emberDeep], [9, -6.2, 2.2, 1, p.amber],
+        [1.4, -4.9, 2.6, 1, p.emberDeep]];
+      for (var i = 0; i < coals.length; i++) {
+        var c = coals[i];
+        ctx.beginPath();
+        ctx.ellipse(c[0], c[1], c[2], c[3], 0, 0, tau);
+        paint(ctx, c[4]);
+      }
+      ctx.beginPath();
+      ctx.ellipse(-2.2, -6.7, 2, 0.8, 0, 0, tau);
+      paint(ctx, p.flame);
+    } else {
+      // 식은 재: 회색 재 덩이와 타다 남은 검은 숯
+      var ashes = [[-7, -6.1, 3.4, 1.2, '#6c635b'], [-1, -6.6, 4, 1.4, '#7d746b'],
+        [6, -6.1, 3.6, 1.2, '#6c635b']];
+      for (var j = 0; j < ashes.length; j++) {
+        var a = ashes[j];
+        ctx.beginPath();
+        ctx.ellipse(a[0], a[1], a[2], a[3], 0, 0, tau);
+        paint(ctx, a[4]);
+      }
+      polygon(ctx, '#1c1a1a', [2.4, -7.2, 4.6, -7.6, 5.4, -6.6, 3, -6.2]);
+    }
+  });
+
+  // 불꽃 덩이: 작은 불꽃 한 뭉치. 겹친 네 겹에 가운데 심이 가장 밝다.
+  register('flamepick', 16, 20, 1, function (ctx) {
+    function blob() {
+      ctx.beginPath();
+      ctx.moveTo(0, 8.5);
+      ctx.bezierCurveTo(-6.5, 8.5, -7, 2, -4.8, -1.5);
+      ctx.bezierCurveTo(-4.6, -4, -3, -5, -3.2, -7.2);
+      ctx.bezierCurveTo(-1.2, -6, -0.5, -4.5, 0, -3);
+      ctx.bezierCurveTo(0.6, -6, 1.8, -8.5, 2.8, -9);
+      ctx.bezierCurveTo(3.2, -6, 7, -3, 6.6, 2.5);
+      ctx.bezierCurveTo(6.3, 6.5, 3.5, 8.5, 0, 8.5);
+      ctx.closePath();
+    }
+    blob();
+    paint(ctx, p.emberDeep, 1.2);
+    var layers = [[0.74, 2.4, p.amber], [0.5, 3.6, p.flame], [0.26, 4.6, p.flameCore]];
+    for (var i = 0; i < layers.length; i++) {
+      ctx.save();
+      ctx.translate(-0.2, layers[i][1]);
+      ctx.scale(layers[i][0], layers[i][0]);
+      blob();
+      ctx.restore();
+      paint(ctx, layers[i][2]);
+    }
+  });
+
   register('oil', 18, 22, 1, function (ctx) {
     ctx.beginPath();
     ctx.moveTo(-2.4, -6.2);

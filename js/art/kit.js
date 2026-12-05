@@ -27,7 +27,7 @@
       'oil', 'lock', 'skill_oren', 'skill_hanui', 'skill_sol', 'skill_miru'
     ],
     chars: ['oren', 'hanui', 'sol', 'miru'],
-    enemies: ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar', 'crow', 'colossus', 'queen', 'last'],
+    enemies: ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar', 'crow', 'colossus', 'queen', 'last', 'thief'],
     fx: [
       { id: 'lantern', w: 12, h: 14, n: 2 }, { id: 'flame', w: 16, h: 24, n: 1 },
       { id: 'ember', w: 16, h: 16, n: 2 }, { id: 'disc', w: 32, h: 32, n: 2 },
@@ -48,7 +48,9 @@
       { id: 'star', w: 12, h: 12, n: 3 }, { id: 'puff', w: 32, h: 32, n: 3 },
       { id: 'spark_bit', w: 12, h: 4, n: 2 }, { id: 'ray_fan', w: 128, h: 128, n: 2 },
       { id: 'pillar', w: 32, h: 128, n: 2 }, { id: 'wing_arc', w: 128, h: 96, n: 1 },
-      { id: 'drop', w: 8, h: 10, n: 2 }, { id: 'slash', w: 48, h: 16, n: 2 }
+      { id: 'drop', w: 8, h: 10, n: 2 }, { id: 'slash', w: 48, h: 16, n: 2 },
+      // 등불 규칙용(DESIGN-130-LANTERN.md 3.5)
+      { id: 'brazier', w: 36, h: 48, n: 2 }, { id: 'flamepick', w: 16, h: 20, n: 1 }
     ]
   };
 })();

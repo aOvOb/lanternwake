@@ -82,6 +82,67 @@
     pair(ctx, () => oval(ctx, 0.27, -0.22, 0.14, 0.13, p.enemyEye));
   });
 
+  // 심지 도둑: 길고 낮은 그림자 족제비, 오른쪽을 본다. 등에 빈 무쇠 등롱 틀을 졌고 눈은 작은 붉은 점 하나다.
+  // 몸이 어둡고 다리가 가늘어 외곽선에 묻히므로, 어두운 밑선 위에 밝은 선을 겹치고 등 윗면에 밝은 테두리 빛을 둔다.
+  register('thief', 10, (ctx, frame) => {
+    const rim = '#b4c8e4';
+    // 다리: 앞다리 둘과 뒷다리 둘, 프레임마다 뻗고 모은다. 먼 쪽 다리는 어둡게 먼저 그린다.
+    const reach = frame ? 0.5 : 1.05;
+    const kick = frame ? -0.4 : -1.05;
+    function leg(x, foot, y, color) {
+      const pts = [x, 0.2, (x + foot) / 2 + 0.08, 0.55, foot, y];
+      line(ctx, pts, p.ink, 0.4);
+      line(ctx, pts, color, 0.21);
+    }
+    leg(0.5, reach - 0.3, 0.72, '#6a7a96');
+    leg(-0.8, kick + 0.3, 0.72, '#6a7a96');
+    // 몸통과 꼬리: 가로로 긴 한 덩이
+    ctx.beginPath();
+    ctx.moveTo(-1.76, 0.14);
+    ctx.bezierCurveTo(-1.45, -0.14, -1.2, -0.3, -0.9, -0.32);
+    ctx.bezierCurveTo(-0.4, -0.56, 0.3, -0.5, 0.8, -0.4);
+    ctx.lineTo(1.08, -0.4);
+    ctx.bezierCurveTo(1.35, -0.3, 1.5, -0.06, 1.64, 0.12);
+    ctx.bezierCurveTo(1.5, 0.28, 1.3, 0.34, 1, 0.42);
+    ctx.bezierCurveTo(0.4, 0.46, -0.3, 0.44, -0.9, 0.34);
+    ctx.bezierCurveTo(-1.2, 0.28, -1.45, 0.24, -1.76, 0.14);
+    ctx.closePath();
+    fill(ctx, '#3b4862', true);
+    // 배 쪽 그늘
+    shape(ctx, [-0.9, 0.26, 0.3, 0.16, 1.3, 0.14, 1.32, 0.28, 1, 0.42, 0.4, 0.45, -0.3, 0.43], '#232c3e', false);
+    // 귀
+    shape(ctx, [0.76, -0.38, 0.88, -0.7, 1.05, -0.39], '#3b4862');
+    // 등 윗면의 밝은 테두리 빛(꼬리 끝에서 코까지)
+    line(ctx, [-1.66, 0.08, -1.2, -0.23, -0.9, -0.26, -0.4, -0.47, 0.3, -0.45, 0.8, -0.36], rim, 0.13);
+    line(ctx, [1.1, -0.35, 1.38, -0.2, 1.54, 0.02], rim, 0.1);
+    // 등롱 틀: 지붕, 바닥판, 세로 살, 걸이 고리. 안은 비어 어둡다.
+    const cx = -0.2;
+    shape(ctx, [cx - 0.46, -0.54, cx + 0.46, -0.54, cx + 0.5, -0.42, cx - 0.5, -0.42], p.iron);
+    shape(ctx, [cx - 0.4, -1.28, cx + 0.4, -1.28, cx + 0.52, -1.08, cx - 0.52, -1.08], p.iron);
+    shape(ctx, [cx - 0.44, -1.08, cx + 0.44, -1.08, cx + 0.44, -0.54, cx - 0.44, -0.54], '#10161e', false);
+    for (const dx of [-0.44, 0, 0.44]) {
+      line(ctx, [cx + dx, -1.08, cx + dx, -0.54], p.ink, 0.27);
+      line(ctx, [cx + dx, -1.08, cx + dx, -0.54], '#b6bac2', 0.12);
+    }
+    line(ctx, [cx - 0.38, -1.26, cx + 0.38, -1.26], '#c4c7cd', 0.08);
+    ctx.beginPath();
+    ctx.arc(cx, -1.28, 0.22, Math.PI, 0);
+    ctx.save();
+    ctx.strokeStyle = p.ink;
+    ctx.lineWidth = 0.27;
+    ctx.stroke();
+    ctx.strokeStyle = '#b6bac2';
+    ctx.lineWidth = 0.12;
+    ctx.stroke();
+    ctx.restore();
+    // 가까운 쪽 다리
+    leg(0.75, reach + 0.1, 0.76, '#c2d0e4');
+    leg(-0.55, kick - 0.1, 0.76, '#c2d0e4');
+    // 눈 하나, 작고 붉다
+    oval(ctx, 1.12, -0.1, 0.12, 0.1, p.enemyEye, true);
+    oval(ctx, 1.1, -0.12, 0.04, 0.035, '#ffc0a8');
+  });
+
   register('moth', 9, (ctx, frame) => {
     const top = frame ? -1.06 : -0.67;
     pair(ctx, () => {
