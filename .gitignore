@@ -1,2 +1,5 @@
 node_modules/
 .DS_Store
+
+# 앱 아이콘 입력 그림(OwL 원본, 큰 파일이라 레포에 올리지 않는다. 원본: Owl-player/resources/OwL.png)
+tools/appicon-src/

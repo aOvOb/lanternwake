@@ -1,17 +1,21 @@
-﻿// 판화의 선과 점은 고정된 씨앗에서 만든다.
+// 등불지기 앱 아이콘. OwL 판화 올빼미 그림(tools/appicon-src/owl.png) 위에 등불과 그 빛을 얹는다.
+// opts.owlImg 로 올빼미 그림을 받는다. 등불의 선과 불티는 고정된 씨앗에서 만든다.
 function drawAppIcon(ctx, size, opts = {}) {
-  const ink = '#100b0b';
-  const bone = '#ead7bf';
-  const midBone = '#c9b49c';
-  const darkBone = '#9f8f84';
   const small = size <= 48;
-  const medium = size <= 256;
-  const inset = opts.maskable ? 0.77 : 1;
+  const medium = !small && size <= 256;
+  const detail = small ? 0 : Math.min(1, (size - 48) / 464);
   const turn = Math.PI * 2;
-  const lanternScale = 0.704;
-  const eyeX = 67;
-  const eyeY = 43;
-  const headScale = 1.075;
+  // 올빼미 그림의 배율과 자리. 왼쪽으로 밀어 부리 앞에 등불 자리를 낸다.
+  // maskable 은 등불을 줄이고 안쪽으로 당겨 눈, 부리, 불꽃이 중심 반지름 40 안에 온다.
+  const zoom = opts.maskable ? 1 : 1.04;
+  const owlX = -22;
+  const owlY = opts.maskable ? 0 : -2;
+  const LX = opts.maskable ? 77.5 : 81;
+  const LY = opts.maskable ? 66 : 68.5;
+  const group = (opts.maskable ? 0.76 : 0.9) / 0.85;
+  const FX = LX;
+  const FY = LY + 3.4 * group;
+  const minLine = medium ? 80 / (size * group) : 0;
   let seed = 20261205;
 
   function random() {
@@ -31,234 +35,151 @@ function drawAppIcon(ctx, size, opts = {}) {
     ctx.fill(path);
   }
 
-  function hatch(count, draw) {
-    for (let i = 0; i < count; i++) {
-      const keep = !medium || i % 5 === 0 || i % 5 === 3;
-      draw(i, keep);
-    }
+  function filled(path, color) {
+    shape(new Path2D(path), color);
   }
 
-  function cut(x, y, cx, cy, ex, ey, color, width, keep = true, localScale = 1) {
-    if (!keep) return;
+  function wash(x, y, radius, stops) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    for (const [at, color] of stops) gradient.addColorStop(at, color);
+    return gradient;
+  }
+
+  function slope(x0, y0, x1, y1, stops) {
+    const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (const [at, color] of stops) gradient.addColorStop(at, color);
+    return gradient;
+  }
+
+  function cut(x, y, cx, cy, ex, ey, color, width, localScale = 1) {
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(cx, cy, ex, ey);
     ctx.strokeStyle = color;
-    ctx.lineWidth = medium ? Math.max(70 / (size * inset * localScale), width * 1.6) : width;
+    ctx.lineWidth = Math.max(width, minLine / localScale);
     ctx.stroke();
   }
 
-  const outline = new Path2D('M -15 57 C -13 35 -9 14 15 5 C 34 -4 57 0 72 10 C 84 18 88 29 86 41 C 87 48 93 53 89 63 Q 88 66 85 67 Q 86 61 81 60 C 79 67 76 72 70 75 C 78 83 87 101 98 118 L -15 118 Z');
-  const disk = new Path2D('M 84 47 C 88 32 84 18 71 13 C 57 7 42 13 34 25 C 23 42 32 57 48 66 C 61 73 73 73 80 61 Q 84 56 84 47 Z');
+  // 빛과 그늘은 그림 위에 색을 섞는 방식으로만 얹는다. 선을 덧그리지 않는다.
+  function blend(mode, x, y, radius, stops) {
+    ctx.globalCompositeOperation = mode;
+    ctx.fillStyle = wash(x, y, radius, stops);
+    ctx.fillRect(0, 0, 100, 100);
+    ctx.globalCompositeOperation = 'source-over';
+  }
 
-  function plumage() {
-    shape(outline, '#221818');
-    ctx.save();
-    ctx.clip(outline);
-
-    // 아래쪽 깃부터 그려 윗줄이 뿌리를 덮게 한다.
-    for (let row = 0; row < 15; row++) {
-      for (let col = 0; col < 12; col++) {
-        const x = -23 + col * 10 + (row % 2) * 5 + random() * 3;
-        const y = 99 - row * 7.7 + 0.0036 * (x - 37) ** 2 + random() * 2;
-        const w = 5.5 + random() * 3.5;
-        const h = 14 + random() * 9;
-        const angle = y < 47 ? 0.79 - x * 0.012 : 0.30 - x * 0.014;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        const feather = new Path2D();
-        feather.moveTo(-w, 0);
-        feather.bezierCurveTo(-w, h * 0.58, -w * 0.41, h * 0.87, 0, h);
-        feather.bezierCurveTo(w * 0.62, h * 0.87, w, h * 0.45, w, 0);
-        feather.closePath();
-        const shade = ctx.createLinearGradient(-w, 0, w, h * 0.66);
-        shade.addColorStop(0, '#120c0c');
-        shade.addColorStop(0.48, '#2b1e1d');
-        shade.addColorStop(0.77, '#675044');
-        shade.addColorStop(1, '#9c806b');
-        shape(feather, shade);
-        ctx.clip(feather);
-        hatch(70, (i, keep) => {
-          const t = i / 69;
-          const side = i % 2 ? -1 : 1;
-          const spread = (0.4 + random() * 0.68) * w;
-          const sy = t * h;
-          const ey = sy - h * (0.11 + random() * 0.48);
-          const color = random() > (side > 0 ? 0.40 : 0.68) ? midBone : darkBone;
-          cut(side * spread * 0.07, sy, side * spread * 0.68, sy - h * 0.06,
-            side * spread, ey, color, 0.07 + random() * 0.18, keep);
-        });
-        oval((random() - 0.5) * w, h * (0.52 + random() * 0.22),
-          w * (0.12 + random() * 0.11), h * 0.078, '#1b1313', 0.23);
-        ctx.restore();
-      }
+  function staff() {
+    const crook = new Path2D('M 100 140 C 98.5 104 96 72 94 57 C 92.2 44.5 80.4 40.5 80 51');
+    ctx.strokeStyle = '#120a09';
+    ctx.lineWidth = 3.6;
+    ctx.stroke(crook);
+    if (small) return;
+    ctx.strokeStyle = '#a06c44';
+    ctx.lineWidth = Math.max(0.55, minLine * 0.8);
+    ctx.stroke(new Path2D('M 98.7 140 C 97.2 104 94.7 72 92.7 57.4 C 91.2 47 82 43 81 50'));
+    // 나뭇결을 따라 짧은 칼자국을 넣는다.
+    for (let i = 0; i < Math.round(detail * 26); i++) {
+      const y = 56 + random() * 60;
+      const x = 94.2 + (y - 57) * 0.062 + (random() - 0.3) * 1.6;
+      cut(x, y, x + 0.3, y + 2, x + 0.3, y + 3 + random() * 3, i % 3 ? '#050303' : '#6d4a32', 0.2);
     }
-    ctx.restore();
   }
-
-  function face() {
-    const shade = ctx.createRadialGradient(eyeX, eyeY, 2, 59, 40, 35);
-    shade.addColorStop(0, '#221819');
-    shade.addColorStop(0.52, '#5b493f');
-    shade.addColorStop(0.84, '#8b7463');
-    shade.addColorStop(1, '#4d3934');
-    ctx.save();
-    ctx.clip(disk);
-    // ?? ?? ??? ??? ?? ??? ??.
-    for (let x = 28; x < 49; x += 0.5) {
-      ctx.globalAlpha = Math.min(1, ((x - 28) / 20) ** 1.3);
-      ctx.fillStyle = shade;
-      ctx.fillRect(x, 8, 0.5, 66);
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = shade;
-    ctx.fillRect(49, 8, 39, 66);
-    ctx.restore();
-
-    // 원반 둘레의 두 줄은 서로 어긋나게 짧은 깃을 얹는다.
-    ctx.save();
-    ctx.clip(outline);
-    for (let row = 0; row < 2; row++) {
-      hatch(125, (i, keep) => {
-        const a = (i + row * 0.5) * turn / 125;
-        const r = 1 + row * 0.036;
-        const x = 57.5 + Math.cos(a) * 28.8 * r + Math.sin(a) * 3;
-        const y = 40.7 + Math.sin(a) * 29.6 * r;
-        const tangentX = -Math.sin(a);
-        const tangentY = Math.cos(a);
-        const nx = Math.cos(a);
-        const ny = Math.sin(a);
-        const jitter = random();
-        ctx.globalAlpha = 0.12 + 0.48 * Math.max(0, (nx + 1) / 2);
-        cut(x - tangentX, y - tangentY, x + nx * 0.9, y + ny * 0.9,
-          x + tangentX * 1.7 - nx, y + tangentY * 1.7 - ny,
-          row ? '#665149' : '#ab927d', 0.17 + jitter * 0.13, keep);
-        ctx.globalAlpha = 1;
-      });
-    }
-
-    ctx.restore();
-
-    ctx.save();
-    ctx.clip(disk);
-    hatch(2000, (i, keep) => {
-      const a = (i + random()) * turn / 2000;
-      const dx = Math.cos(a);
-      const dy = Math.sin(a);
-      const x = 57.5 + dx * 32 + dy * 3;
-      const y = 40.7 + dy * 32;
-      const t = 0.30 + random() * 0.77;
-      const end = 0.02 + random() * Math.min(0.54, t - 0.02);
-      const sx = eyeX + (x - eyeX) * t;
-      const sy = eyeY + (y - eyeY) * t;
-      const ex = eyeX + (x - eyeX) * end;
-      const ey = eyeY + (y - eyeY) * end;
-      const bend = (t - end) * (4 + random() * 10);
-      const warm = sx > 72 && sy > 48;
-      const tint = random();
-      const color = tint < 0.21 ? '#312323' :
-        tint < 0.48 ? darkBone : tint < 0.77 ? midBone : warm ? '#f2d3a0' : bone;
-      ctx.globalAlpha = Math.min(1, Math.max(0.06, (sx - 28) / 17)) * (0.38 + 0.62 * Math.min(1, t * 1.6));
-      cut(sx, sy, (sx + ex) / 2 + dy * bend, (sy + ey) / 2 - dx * bend,
-        ex, ey, color, 0.065 + random() * 0.18, keep);
-    });
-    ctx.restore();
-  }
-
-  function features() {
-    const beak = new Path2D('M 76 48 Q 80 45 85 48 C 90 51 91 58 89 63 Q 88 66 85 67 Q 87 61 81 58 Q 77 55 76 48 Z');
-    const horn = ctx.createLinearGradient(83, 48, 86, 64);
-    horn.addColorStop(0, '#867365');
-    horn.addColorStop(0.42, '#362a27');
-    horn.addColorStop(1, ink);
-    shape(beak, horn);
-    hatch(15, (i, keep) => {
-      const t = i / 14;
-      cut(80.4 + t * 5, 50 + t * 0.2, 83 + t * 6, 52 + t * 3,
-        83.6 + t * 5, 56 + t * 6, darkBone, 0.12, keep);
-    });
-
-    ctx.save();
-    ctx.translate(eyeX, eyeY);
-    ctx.scale(0.89, 0.89);
-    ctx.translate(-65, -37);
-    shape(new Path2D('M 56 34 Q 63 31 70 34 Q 75 37 71 41 Q 67 45 61 41 Q 57 39 56 34 Z'), '#342622');
-    shape(new Path2D('M 57 34.8 Q 63 33 69 35 Q 73 36.7 70.6 40 Q 67 43 62 40.7 Q 58.6 39.1 57 34.8 Z'), '#100d0e');
-    const brow = ctx.createLinearGradient(0, 28, 0, 36);
-    brow.addColorStop(0, '#30211d00');
-    brow.addColorStop(1, '#30211de6');
-    shape(new Path2D('M 52 29 Q 66 26 75 35 Q 71 37 68 35 Q 62 32 56 35 Z'), brow);
-    hatch(31, (i, keep) => {
-      const t = i / 30;
-      const x = 54 + t * 20;
-      const y = 34 + 2.8 * t - 3.1 * Math.sin(t * Math.PI);
-      cut(x - 2.1, y - 2.1 - random() * 1.8, x - 0.9, y - 0.6,
-        x, y + 0.55, i % 3 ? '#2a1e1c' : '#42312c', 0.24, keep);
-    });
-    cut(59, 38.8, 64.2, 44.2, 70.6, 40.7, darkBone, 0.22);
-    oval(67.1, 36.7, 0.49, 0.46, '#f8e4ce');
-    ctx.restore();
-  }
-
-  function flame(x, y, w, h, color) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(w, h);
-    shape(new Path2D('M 0.15 -0.62 C 0.03 -0.22 0.55 -0.07 0.49 0.2 C 0.43 0.59 -0.52 0.6 -0.49 0.15 C -0.48 -0.14 -0.16 -0.32 0.15 -0.62 Z'), color);
-    ctx.restore();
-  }
-
   function lantern() {
-    const glow = ctx.createRadialGradient(82, 79, 0, 82, 79, 21);
-    glow.addColorStop(0, 'rgba(255, 194, 84, 0.32)');
-    glow.addColorStop(0.45, 'rgba(255, 194, 84, 0.10)');
-    glow.addColorStop(1, 'rgba(255, 194, 84, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(61, 58, 42, 42);
-    oval(82, 69.4, 2.5, 2.8, '#34363e');
-    oval(82, 69.2, 1.3, 1.5, ink);
-    shape(new Path2D('M 78 71 H 86 L 90 74 L 88.4 84 L 90 87 L 89 88 H 75 L 74 87 L 75.6 84 L 74 74 Z'), '#34363e');
-    shape(new Path2D('M 76 75 H 88 L 86.4 84 H 77.6 Z'), '#211715');
-    cut(75.5, 74, 77, 73, 78.5, 72, darkBone, 0.53, true, lanternScale);
-    cut(77, 86, 82, 87, 87, 86, darkBone, 0.53, true, lanternScale);
-    flame(82, 79.4, 7.8, 9.2, '#ff9a3c');
-    flame(82, 80.1, 5.8, 7.3, '#ffd34d');
-    flame(82, 81, 3.3, 4.7, '#fff6d0');
+    const ring = 'M 82 57 C 81 51 89 51 89 56 Q 89 59 86 60 L 85 58 C 89 57 87 53 85 54 Q 83 54 84 57 Z';
+    const roof = new Path2D('M 82 57 L 88 57 L 91 61 L 96 64 L 95 66 L 77 66 L 74 64 L 79 61 Z');
+    const glass = 'M 76 65 L 94 65 L 92 82 L 89 85 L 80 84 L 77 81 Z';
+    const base = new Path2D('M 77 81 L 81 83 L 90 83 L 92 81 L 93 85 L 95 87 L 93 89 L 80 90 L 75 87 Z');
+    filled(ring, '#77533a');
+    filled(glass, wash(85, 76, 12, [[0, '#f6a64a'], [0.3, '#aa4e22'], [0.65, '#4d241a'], [1, '#201112']]));
+    filled('M 85.2 81 C 83.5 80.9 82.8 79.3 83.4 77.4 C 84 75.5 85.7 74.1 85.3 72.1 C 85 70.1 86.2 68.4 87.3 67.5 C 86.6 69.6 88 71 87.2 73.8 C 86.7 75.7 88.1 77.4 87.2 79.5 Q 86.5 80.9 85.2 81 Z',
+      wash(85.4, 78.5, 10, [[0, '#fff6d0'], [0.24, '#fff6d0'], [0.48, '#ffd34d'], [0.73, '#ff9a3c'], [1, '#c2410c']]));
+    const frame = new Path2D();
+    frame.addPath(roof);
+    frame.addPath(base);
+    for (const post of ['M 75 64 L 77 65 L 79.1 83 L 77.1 84 Z', 'M 79 65 L 80.3 65.2 L 81.5 84 L 79.9 84 Z',
+      'M 90.8 65 L 92.6 64.8 L 90.4 85 L 88.6 85 Z', 'M 94 64 L 95.7 64 L 93.2 84 L 91.7 83 Z']) {
+      frame.addPath(new Path2D(post));
+    }
+    shape(frame, slope(75, 62, 94, 88, [[0, '#422a24'], [0.4, '#241816'], [0.69, '#62402d'], [1, '#251614']]));
+    if (small) return;
+    ctx.save();
+    ctx.clip(frame);
+    for (let i = 0; i < Math.round(40 + detail * 310); i++) {
+      const x = 74 + random() * 22;
+      const y = 57 + random() * 33;
+      const length = 1 + random() * 3;
+      cut(x, y, x + 0.6, y + length * 0.42, x + 1.3, y + length,
+        ['#c29167', '#9c512e', '#44241d', '#1a1010', '#694639'][i % 5], 0.25, 0.85);
+    }
+    ctx.restore();
+    cut(75, 64, 81, 65.5, 95, 64, '#af8060', 0.43, 0.85);
+    cut(79, 61, 82, 61.8, 91, 61, '#916248', 0.39, 0.85);
+    cut(80.3, 66.6, 80.6, 75, 81.2, 82.4, '#d9a778', 0.45, 0.85);
+    cut(90.9, 66.4, 90.5, 75, 89.3, 83.5, '#cc9568', 0.45, 0.85);
+    cut(76.7, 86.2, 85, 88.7, 93.9, 86.4, '#a47455', 0.43, 0.85);
+    for (const [x, y] of [[76.7, 65.1], [79.8, 65.5], [91.7, 65.5], [94.4, 65.1],
+      [78.5, 85.6], [81.2, 86.1], [90, 85.8], [92.7, 85.2]]) {
+      oval(x, y, 0.47, 0.43, '#201211');
+      oval(x - 0.12, y - 0.12, 0.24, 0.15, '#d1a278');
+    }
   }
 
   ctx.save();
   ctx.scale(size / 100, size / 100);
   ctx.lineCap = 'round';
-  const night = opts.bg === 'night';
-  const sky = ctx.createRadialGradient(50, 50, 0, 50, 50, 70.71);
-  sky.addColorStop(0, night ? '#2a1a1c' : '#5a0f16');
-  sky.addColorStop(1, night ? '#0c0809' : '#2a0509');
-  ctx.fillStyle = sky;
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = '#2c0208';
   ctx.fillRect(0, 0, 100, 100);
-  ctx.translate(50, 50);
-  ctx.scale(inset, inset);
-  ctx.translate(-50, -50);
+
+  const img = opts.owlImg;
+  if (img) {
+    const side = 100 * zoom;
+    const edge = owlX + side;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    // 그림 오른쪽 끝 한 줄을 늘여 등불이 설 바탕을 잇는다.
+    ctx.drawImage(img, img.width - 3, 0, 1, img.height, edge - 0.5, owlY, 100 - edge + 1, side);
+    ctx.drawImage(img, owlX, owlY, side, side);
+  }
+  // 가장자리를 가라앉히고, 등불에서 먼 쪽을 조금 어둡게 한다.
+  blend('source-over', 44, 42, 86, [[0, 'rgba(8,1,3,0)'], [0.55, 'rgba(8,1,3,0)'], [0.82, 'rgba(8,1,3,0.42)'], [1, 'rgba(8,1,3,0.82)']]);
+  blend('multiply', FX, FY, 112, [[0, '#ffffff'], [0.3, '#f4ebe6'], [0.7, '#a89a98'], [1, '#6c6064']]);
+  // 등불 빛이 부리, 얼굴 아래쪽, 가슴깃에 닿는다.
+  blend('overlay', FX, FY, 46, [[0, 'rgba(255,150,48,0.95)'], [0.3, 'rgba(255,128,40,0.6)'], [0.7, 'rgba(236,96,30,0.2)'], [1, 'rgba(220,80,24,0)']]);
+  blend('soft-light', FX, FY, 64, [[0, 'rgba(255,170,80,0.8)'], [0.5, 'rgba(255,140,60,0.35)'], [1, 'rgba(255,120,40,0)']]);
+  blend('screen', FX, FY, 30, [[0, 'rgba(255,132,52,0.5)'], [0.4, 'rgba(214,84,32,0.2)'], [1, 'rgba(180,50,20,0)']]);
 
   if (small) {
-    const silhouette = new Path2D('M 8 42 C 9 24 23 11 42 9 C 63 6 80 18 81 38 Q 81 43 84 47 Q 87 53 81 59 Q 81 54 76 53 Q 72 67 60 70 Q 66 75 68 83 C 44 88 18 81 11 65 Q 6 55 8 42 Z');
-    shape(silhouette, bone);
-    oval(64, 39, 4.1, 3.6, ink);
-    flame(86, 69, 8.5, 11.5, '#ffd34d');
+    oval(FX, FY, 9, 9, wash(FX, FY, 9, [[0, 'rgba(255,150,60,0.9)'], [1, 'rgba(255,120,40,0)']]));
+    oval(FX, FY, 4.6, 6.4, '#ff9a3c');
+    oval(FX, FY + 0.8, 2.7, 4.2, '#fff0c0');
   } else {
     ctx.save();
-    ctx.translate(85, 51);
-    ctx.scale(headScale, headScale);
-    ctx.translate(-85, -51);
-    plumage();
-    face();
-    features();
-    ctx.restore();
+    ctx.translate(LX, LY);
+    ctx.scale(group, group);
+    ctx.translate(-80, -67);
+    // 등불 뒤에 깔리는 그늘. 등불이 그림 위에 떠 보이지 않게 한다.
+    oval(82.5, 72, 13, 18, wash(82.5, 72, 18, [[0, 'rgba(6,1,2,0.5)'], [0.6, 'rgba(6,1,2,0.2)'], [1, 'rgba(6,1,2,0)']]));
+    staff();
     ctx.save();
-    ctx.translate(89, 77);
-    ctx.scale(lanternScale, lanternScale);
-    ctx.translate(-82, -79);
+    ctx.translate(80, 67);
+    ctx.scale(0.85, 0.85);
+    ctx.translate(-85, -72);
     lantern();
+    ctx.restore();
+    ctx.globalCompositeOperation = 'screen';
+    oval(80, 70.4, 14, 14, wash(80, 70.4, 14, [[0, 'rgba(255,176,90,0.5)'], [0.3, 'rgba(240,120,48,0.14)'], [1, 'rgba(200,70,30,0)']]));
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowColor = '#ff9a3c';
+    ctx.shadowBlur = size * 0.012;
+    for (let i = 0; i < Math.round(5 + detail * 9); i++) {
+      const rise = (i + random()) / 14;
+      const x = 79 + rise * 5 + (random() - 0.5) * (3 + rise * 9);
+      const y = 47 - 26 * rise;
+      const r = (medium ? 0.55 : 0.2) + 0.32 * (1 - rise);
+      oval(x, y, r, r * 1.3, i % 4 ? '#ffb054' : '#e16c32', 0.32);
+    }
+    ctx.shadowBlur = 0;
     ctx.restore();
   }
   ctx.restore();

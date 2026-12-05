@@ -19,7 +19,7 @@ const ICONS = [
 ];
 
 // art-preview.html처럼 한 페이지에서 캔버스를 그려 PNG를 DOM으로 돌려준다.
-function renderPage(icons) {
+function renderPage(icons, owlImg) {
   function canvas(width, height = width) {
     const element = document.createElement('canvas');
     element.width = width;
@@ -36,7 +36,7 @@ function renderPage(icons) {
 
   for (const [name, size, maskable] of icons) {
     const icon = canvas(size);
-    drawAppIcon(icon.getContext('2d'), size, { maskable });
+    drawAppIcon(icon.getContext('2d'), size, { maskable, owlImg });
     output(name, icon);
   }
 
@@ -55,7 +55,7 @@ function renderPage(icons) {
     else if (crop === 'rounded') ctx.roundRect(0, 0, size, size, size * 0.22);
     else ctx.rect(0, 0, size, size);
     ctx.clip();
-    drawAppIcon(ctx, size, options);
+    drawAppIcon(ctx, size, { ...options, owlImg });
     ctx.restore();
   }
 
@@ -81,25 +81,42 @@ function renderPage(icons) {
     }
   }
 
-  for (const [column, bg] of ['crimson', 'night'].entries()) {
-    const left = gap + column * (width / 2);
-    for (const [size, offset] of [[512, 0], [180, 532]]) {
-      preview(left + offset, 780, size, { bg });
-    }
-    ctx.fillStyle = '#1c1c1e';
-    ctx.fillRect(left + 532, 980, 180, 114);
-    preview(left + 544, 991, 60, { bg }, 'rounded');
-    preview(left + 626, 1005, 32, { bg }, 'rounded');
+  // 큰 그림 옆에 홈 화면 크기를 놓고, 60px 칸은 6배로 키워 읽히는지 본다.
+  preview(gap, 780, 512, {});
+  preview(gap + 532, 780, 180, {});
+  ctx.fillStyle = '#1c1c1e';
+  ctx.fillRect(gap + 532, 980, 180, 114);
+  preview(gap + 544, 991, 60, {}, 'rounded');
+  preview(gap + 626, 1005, 32, {}, 'rounded');
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(gap + 544, 1110, 60, 60, 13);
+  ctx.clip();
+  ctx.drawImage(owlImg, gap + 544, 1110, 60, 60);
+  ctx.restore();
+  ctx.imageSmoothingEnabled = false;
+  // 차례로 60px 직접, 192px를 줄인 것, OwL 원본 60px.
+  for (const [column, source] of [60, 192, 0].entries()) {
+    const tile = canvas(source || 60);
+    if (source) drawAppIcon(tile.getContext('2d'), source, { owlImg });
+    const home = canvas(60);
+    home.getContext('2d').drawImage(source ? tile : owlImg, 0, 0, 60, 60);
+    ctx.drawImage(home, gap + 732 + column * 260, 780, 240, 240);
   }
   output('appicon-sheet', sheet);
 }
 
-// art-shot.js와 같은 루프백 정적 서버를 쓰고 필요한 두 경로만 제공한다.
+// art-shot.js와 같은 루프백 정적 서버를 쓰고 필요한 세 경로만 제공한다.
 async function serve() {
   const art = fs.readFileSync(path.join(__dirname, 'appicon-art.js'));
+  const owl = fs.readFileSync(path.join(__dirname, 'appicon-src', 'owl.png'));
   const page = `<!doctype html><meta charset="utf-8"><body hidden>
 <script src="/appicon-art.js"></script>
-<script>(${renderPage.toString()})(${JSON.stringify(ICONS)});</script>`;
+<script>
+const owl = new Image();
+owl.onload = () => (${renderPage.toString()})(${JSON.stringify(ICONS)}, owl);
+owl.src = '/owl.png';
+</script>`;
   const server = http.createServer((req, res) => {
     if (req.url === '/') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -107,6 +124,9 @@ async function serve() {
     } else if (req.url === '/appicon-art.js') {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
       res.end(art);
+    } else if (req.url === '/owl.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png' });
+      res.end(owl);
     } else {
       res.writeHead(404).end();
     }
