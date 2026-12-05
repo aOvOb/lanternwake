@@ -2320,7 +2320,7 @@
   var CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4'], CX_SEC_NAMES = [], CX_EID = [];
   var CX_EVO_IDX = Object.create(null), CX_BOSS_IDX = Object.create(null);
   var CX_NAME = [], CX_ITEMS = [[], [], [], [], []], CX_PAIR = [];     // 항목 이름, 구획별 목록(음수는 묶음 제목), 패시브의 짝 진화 번호
-  var CX_EVO_Q = [], CX_EVO_FORM = [];                                  // 진화 단계 1의 "무기 Lv8 + ???", 단계 2 이후의 "무기 Lv8 + 패시브"
+  var CX_EVO_Q = [], CX_EVO_FORM = [];                                  // 진화 단계 1의 "무기 Lv6 + ???", 단계 2 이후의 "무기 Lv6 + 패시브"
   var cdx = {
     open: false, sec: 0, sel: '', scroll: [0, 0, 0, 0, 0],
     left: 0, listW: 0, titleY: 0, segX: 0, segY: 0, segW: 0, ruleY: 0, listTop: 0, listBot: 0, dx: 0, dy: 0, dw: 0, dh: 0,
@@ -2335,8 +2335,8 @@
     for (i = 0; i < LW.EVOLUTIONS.length; i++) {
       var ev = LW.EVOLUTIONS[i], wn = LW.WEAPON_BY_ID[ev.weapon].name;
       CX_EVO_IDX[ev.id] = i;
-      CX_EVO_Q.push(wn + ' Lv8 + ???');
-      CX_EVO_FORM.push(wn + ' Lv8 + ' + LW.PASSIVE_BY_ID[ev.passive].name);
+      CX_EVO_Q.push(wn + ' Lv6 + ???');
+      CX_EVO_FORM.push(wn + ' Lv6 + ' + LW.PASSIVE_BY_ID[ev.passive].name);
     }
     for (i = 0; i < CXD.ENTRIES.length; i++) {
       e = CXD.ENTRIES[i];

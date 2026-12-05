@@ -30,7 +30,7 @@
     pType[pn] = type; pDef[pn] = def; pLv[pn] = lv; pW[pn] = w; pn++;
   }
 
-  // 보유 무기 중 Lv8 미만, 슬롯이 남았으면 아직 없는 무기. 보유 1.5, 새 항목 1.0
+  // 보유 무기 중 최대 레벨 미만, 슬롯이 남았으면 아직 없는 무기. 보유 1.5, 새 항목 1.0
   function buildPool() {
     var g = LW.game, list = g.weapons, i, j;
     pn = 0;
@@ -162,7 +162,7 @@
     out.length = 0;
     for (i = 0; i < list.length; i++) {
       var w = list[i];
-      if (w.evolved || w.lv < w.def.maxLv) continue;
+      if (w.evolved || w.lv < LW.EVO_LV) continue;
       var evo = LW.EVO_BY_WEAPON[w.def.id];
       if (!evo) continue;
       for (j = 0; j < g.passives.length; j++) {
