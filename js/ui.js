@@ -327,7 +327,7 @@
   // 결과 화면에 보일 문자열과 무기별 누적 피해 줄을 판이 끝날 때 한 번 만든다.
   // vals와 best는 기록 카드의 세 칸(생존, 레벨, 처치) 순서다. best가 참인 칸은 금색과 "최고" 칩으로 보인다.
   var RES_NAMES = ['생존', '레벨', '처치'];
-  var res = ui.res = { head: '', sub: '', vals: ['', '', ''], best: [false, false, false], unlock: '', rows: [], total: 0,
+  var res = ui.res = { head: '', sub: '', vals: ['', '', ''], best: [false, false, false], unlock: '', codex: '', rows: [], total: 0,
     hasGain: false, coinStr: '', luxStr: '', lvStr: '', coinW: 0, gainW: 0 };
   ui.buildResult = function (g) {
     var won = g.won;
@@ -340,6 +340,7 @@
     var nm = LW.charUnlockMask() & ~g.unlockMask, names = '';
     for (var ci = 0; ci < LW.CHARACTERS.length; ci++) if (nm & (1 << ci)) names += (names ? ', ' : '') + LW.CHARACTERS[ci].name;
     res.unlock = names ? '새 등불지기: ' + names : '';
+    res.codex = cxResultLine();
     // 판 끝에 받은 불씨와 빛, 밝기가 올랐으면 깃털(지급하지 않은 판은 줄을 보이지 않는다)
     var mg = g.metaGain;
     res.hasGain = mg.coins > 0 || mg.lux > 0;
@@ -676,6 +677,26 @@
     if (g.toastT > 0 && g.state === 'PLAYING') {
       UIK.drawToast(ctx, g.toastText, v.w / 2, LW.safe.t + 92, v.w - 48, g.toastT > 0.5 ? 1 : g.toastT / 0.5, true);
     }
+    if (g.state === 'PLAYING') drawCodexToast(ctx, g);
+  }
+
+  // 도감 알림(DESIGN-140-CODEX.md 4.1): 판 상태를 건드리지 않으려고 g.toast를 쓰지 않고 도감 모듈의 대기열에서 꺼낸다.
+  // 게임 안내(g.toastT)가 떠 있는 동안에는 꺼내지도 그리지도 않는다. 시간은 performance.now()로 재서 1.6초 보인다.
+  var cxToast = { str: '', until: 0 };
+  ui.codexToastLog = [];                       // 자동 검사(&codex=1)에서 보인 도감 알림의 [게임 초, 문구]
+  function drawCodexToast(ctx, g) {
+    if (g.toastT > 0) return;
+    var now = performance.now(), left;
+    if (cxToast.str !== '' && now >= cxToast.until) cxToast.str = '';
+    if (cxToast.str === '') {
+      cxToast.str = LW.codex.toastNext();
+      if (cxToast.str === '') return;
+      cxToast.until = now + 1600;
+      if (LW.params.codex) ui.codexToastLog.push([Math.round(g.time * 10) / 10, cxToast.str]);
+    }
+    left = cxToast.until - now;
+    UIK.drawToast(ctx, cxToast.str, LW.view.w / 2, LW.safe.t + 92, LW.view.w - 48, left > 400 ? 1 : left / 400, false);
+    curFont = '';
   }
 
   // 버튼 라벨은 칸마다 문자 캐시를 쓴다(그릴 때 폰트를 바꾸지 않는다)
@@ -1390,7 +1411,7 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
   function layoutResult(MIN) {
     var v = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
@@ -1423,6 +1444,7 @@
       rz.cardY = (res.sub ? rz.subY : rz.headY) + 24;
       y = rz.cardY + 68 + 12;
       if (res.unlock) { rz.unlockY = y + 14; y += 36; }
+      if (res.codex) { rz.codexY = y + 8; y += 24; }
       if (res.hasGain) { rz.gainY = y + 10; rz.lvY = y + 32; y += res.lvStr ? 50 : 28; }
       if (LW.game.diff !== 'normal') { rz.diffY = y + 8; y += 24; }
       if (line) { rz.lineY = y + 8; y += 24; }
@@ -1467,6 +1489,7 @@
     if (res.sub) text(ctx, res.sub, rz.cx, rz.subY, 13, UC.muted, 'center', 'normal');
     drawStatCard(ctx, rz.cardX, rz.cardY, rz.cardW, res.vals, RES_NAMES, res.best);
     if (res.unlock) text(ctx, res.unlock, rz.cx, rz.unlockY, 17, UC.accent, 'center', '600', rz.cardW);
+    if (res.codex) text(ctx, res.codex, rz.cx, rz.codexY, 13, UC.goldSoft, 'center', '600', rz.cardW);
     if (res.hasGain) {
       var gx = rz.cx - res.gainW / 2;
       UIK.icon(ctx, 'ember', gx + 8, rz.gainY, 16, UC.gold);
@@ -2346,6 +2369,34 @@
   }
   function cxDot() { return cxOn() && LW.records.runs >= 1 && LW.codex.freshCount() > 0; }
   function cxFresh(e) { return cxOn() && LW.codex.isFresh(e.id); }
+  // 결과 화면의 "새 도감" 줄(4.2): 이번 판에 처음 열린 항목을 조합, 수첩, 보스, 나머지 순으로 이름 2개까지 적고 나머지는 "외 n"이다.
+  // 등불지기는 열림을 저장하지 않으므로 세지 않는다. 판이 끝날 때 한 번만 만든다.
+  var CX_ORDER = [];
+  (function () {
+    var pri = ['evo', 'note', 'boss'], i, p;
+    for (p = 0; p < pri.length; p++) for (i = 0; i < CXD.ENTRIES.length; i++) if (CXD.ENTRIES[i].group === pri[p]) CX_ORDER.push(i);
+    for (i = 0; i < CXD.ENTRIES.length; i++) if (pri.indexOf(CXD.ENTRIES[i].group) < 0) CX_ORDER.push(i);
+  })();
+  function cxResultName(e, i, a, b) {
+    if (e.group === 'evo') return CX_NAME[i] + (b ? ' 기록' : ' 조합');
+    if (e.group === 'note') return '수첩 "' + CX_NAME[i] + '"';
+    if (e.group === 'boss' && b && !a) return CX_NAME[i] + ' 이야기';
+    return CX_NAME[i];
+  }
+  function cxResultLine() {
+    if (!cxOn()) return '';
+    var rb = LW.codex.runBits(), k, i, e, a, b, n = 0, names = [];
+    for (k = 0; k < CX_ORDER.length; k++) {
+      i = CX_ORDER[k]; e = CXD.ENTRIES[i];
+      if (e.group === 'char') continue;
+      a = rb[e.bit] === 1; b = e.bit2 >= 0 && rb[e.bit2] === 1;
+      if (!a && !b) continue;
+      n++;
+      if (names.length < 2) names.push(cxResultName(e, i, a, b));
+    }
+    if (n === 0) return '';
+    return '새 도감 ' + n + '개: ' + names.join(', ') + (n > 2 ? ' 외 ' + (n - 2) : '');
+  }
 
   // 자동 검사용: 구획, 고른 항목, 끌기 위치를 정해 화면을 찍을 수 있게 한다
   ui.codexSnap = function (sec, sel, scroll) {

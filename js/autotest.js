@@ -357,6 +357,7 @@
 
   // 연속 판 검사: 판이 시작된 직후의 풀 활성 수와 상태를 기록해 초기화가 됐는지 본다
   var ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
+  var toastSeen = 0;
   at.roundStarts = [];
   at.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
@@ -733,6 +734,8 @@
     if (g.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'GROWTH' && sst !== 'CODEX' && sst !== 'LEVELUP') {
       while (snapIdx < snaps.length && g.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
     }
+    // snaptoast=1(&codex=1과 함께): 도감 알림이 처음 그려진 다음 틱에 찍는다(알림은 실제 시간 1.6초만 보여 게임 초로는 맞추기 어렵다)
+    if (LW.params.snapToast && LW.ui.codexToastLog.length > toastSeen) { toastSeen = LW.ui.codexToastLog.length; takeSnap('toast' + toastSeen); }
     // 레벨업 스냅샷: 스냅샷 시각이 되면 경험치를 채워 레벨업 창을 연다
     if (g.state === 'PLAYING' && sst === 'LEVELUP' && snapIdx < snaps.length && g.time >= snaps[snapIdx] && g.pending === 0) g.addXp(g.xpNeed - g.xp);
     // 일시정지, 설정 화면 스냅샷: 스냅샷 시각이 되면 일시정지를 연다
@@ -905,7 +908,7 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
-    if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew() };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
+    if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew(), toasts: LW.ui.codexToastLog, resultLine: LW.ui.res.codex };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
     // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.
     // finish 뒤에는 at.done으로 frame이 멈추므로 판이 이어지지 않는다(같은 프레임의 남은 스텝은 이미 만든 결과에 닿지 않는다).
     res.stateHash = stateHash(g);

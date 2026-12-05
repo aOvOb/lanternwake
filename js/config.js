@@ -81,7 +81,9 @@ window.LW = window.LW || {};
     // codexall=1: 자동 검사 시작 전에 도감 저장소에 모든 항목이 열린 값과, 등불지기 4명이 열리는 기록을 심는다(화면 확인용)
     codexAll: q.get('codexall') === '1',
     // codexfresh=1: codexall과 함께 쓰면 본 항목이 없는 상태로 심는다(새 칩과 점 확인용)
-    codexFresh: q.get('codexfresh') === '1'
+    codexFresh: q.get('codexfresh') === '1',
+    // snaptoast=1: codex=1과 함께 쓰면 도감 알림이 그려질 때마다 스냅샷(toast1, toast2, ...)을 찍는다
+    snapToast: q.get('snaptoast') === '1'
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
