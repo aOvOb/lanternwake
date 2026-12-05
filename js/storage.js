@@ -15,6 +15,8 @@
   var KEY_QUEUE = 'lanternwake.v1.queue';
   var KEY_TICKETS = 'lanternwake.v1.tickets';
   var KEY_BOARD = 'lanternwake.v1.board';
+  // 도감 해제 상태(DESIGN-140-CODEX.md 6.1). 이 기기에만 저장한다.
+  var KEY_CODEX = 'lanternwake.v1.codex';
   // 계정 정보: uid 0이면 게스트. records는 서버 기록(ms 단위)의 사본이다.
   var DEF_ACC = {
     uid: 0, nickname: '', nicknameSet: false, imported: false, importDone: false,
@@ -95,7 +97,10 @@
     loadGuestRuns: function () { return loadRaw(KEY_GUESTRUNS, []); },
     saveGuestRuns: function (r) { save(KEY_GUESTRUNS, r); },
     loadBoard: function () { return loadRaw(KEY_BOARD, {}); },
-    saveBoard: function (b) { save(KEY_BOARD, b); }
+    saveBoard: function (b) { save(KEY_BOARD, b); },
+    // 도감: { v, bits, seen, retro } 객체. 없거나 깨졌으면 빈 객체(해석은 js/codex.js가 한다)
+    loadCodex: function () { return loadRaw(KEY_CODEX, {}); },
+    saveCodex: function (c) { save(KEY_CODEX, c); }
   };
   // 저장된 객체의 숫자 필드만 기본값 위에 얹는다
   function load2(o, def) {
