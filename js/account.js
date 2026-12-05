@@ -686,6 +686,9 @@
     LW.storage.saveBoard(saved);
   }
 
+  // 자동 검사용: 서버 응답 모양의 data 로 보드를 채운다(저장하지 않는다)
+  A.injectBoard = function (board, diff, data) { A.boards[A.boardKey(board, diff)] = prepare(board, data, Date.now()); };
+
   // 성공하면 저장하고, 실패하면 저장본을 그대로 둔 채 stale(저장본) 표시를 켠다
   // diff 가 없거나 normal 이면 옛 클라이언트와 같은 주소(diff 매개변수 없음)로 중간 보드를 받는다.
   A.fetchBoard = function (board, diff) {

@@ -230,13 +230,22 @@
       case 'ranking':
         if (g.state !== 'TITLE' && g.state !== 'SELECT' && g.state !== 'GROWTH') break;
         rank.board = 'time';
+        rank.diff = LW.DIFFICULTY[LW.settings.difficulty] ? LW.settings.difficulty : 'normal';     // 들어올 때는 설정 난이도로 맞춘다
+        setRankKey();
         g.setState('RANKING');
-        LW.account.fetchBoard('time');
-        LW.account.fetchBoard('kills');
+        fetchRank(true);
         break;
       case 'tab_time': case 'tab_kills':
         rank.board = id === 'tab_time' ? 'time' : 'kills';
+        setRankKey();
         rank.scroll = 0;
+        break;
+      case 'rk_easy': case 'rk_normal': case 'rk_hard': case 'rk_hell':
+        if (g.state !== 'RANKING') break;
+        rank.diff = id.slice(3);
+        setRankKey();
+        rank.scroll = 0;
+        fetchRank(false);
         break;
       case 'glogin': LW.account.login(); break;
       case 'nick_edit': ui.openNick(); break;
@@ -395,6 +404,7 @@
       else if (code === 'ArrowUp') rank.scroll -= ROW_H * 3;
       else if (code === 'ArrowLeft') ui.act('tab_time');
       else if (code === 'ArrowRight') ui.act('tab_kills');
+      else if (code >= 'Digit1' && code <= 'Digit4' && code.length === 6) ui.act('rk_' + LW.DIFFICULTY.order[code.charCodeAt(5) - 49]);
     } else if (st === 'PLAYING') {
       if (code === 'Escape' || code === 'KeyP') g.setState('PAUSED');
       else if (code === 'Space') LW.skill.request = true;
@@ -1584,7 +1594,7 @@
   // ===== 계정과 순위표 화면 =====
   // 배경은 메뉴 배경(drawMenuBg)이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
   var nickOpen = false, delLabel = '';
-  var rank = { board: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, stripX: 0, stripY: 0, stripW: 0 };
+  var rank = { board: 'time', diff: 'normal', key: 'time', scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, dx: 0, dw: 0, bx: 0, bw: 0, by: 0, stripX: 0, stripY: 0, stripW: 0 };
   var ROW_H = 48;                      // 순위표 줄 높이(화면 높이가 620보다 낮으면 44)
   var ac = { cx: 0, cs: 64, circY: 0, nameY: 0, statusY: 0, hw: 0, gx: 0, gy: 0, gw: 0, rx: 0, rw: 0, rowH: 52, ry: [0, 0, 0, 0, 0], textX: 0, textY: 0, textW: 0, toastY: 0 };
   var confirmDelete = false;
@@ -1778,27 +1788,52 @@
     rank.titleY = mn.top + 34;
     rank.segY = mn.top + 62;
     ROW_H = v.h < 620 ? 44 : 48;
-    // 생존 시간과 처치 수: 그림 높이는 36, 터치 영역은 44 이상
-    var sy = rank.segY + 18 - h44 / 2;
-    addBtn('tab_time', rank.left, sy, cw / 2, h44, '생존 시간', 12);
-    addBtn('tab_kills', rank.left + cw / 2, sy, cw / 2, h44, '처치 수', 12);
+    // 난이도 4칸과 생존 시간, 처치 수 2칸: 그림 높이는 36, 터치 영역은 44 이상.
+    // 폭이 500 이상이면 한 줄에 나란히(난이도 62%, 사이 8), 아니면 두 줄로 쌓고 둘째 줄을 h44 + 4 내려 터치 영역이 겹치지 않게 한다.
+    var wide = cw >= 500, dn = LW.DIFFICULTY.order, i;
+    rank.dw = wide ? Math.floor((cw - 8) * 0.62) : cw;
+    rank.bw = wide ? cw - 8 - rank.dw : cw;
+    rank.dx = rank.left; rank.bx = wide ? rank.left + rank.dw + 8 : rank.left;
+    rank.by = wide ? rank.segY : rank.segY + h44 + 4;
+    var sy = rank.segY + 18 - h44 / 2, by = rank.by + 18 - h44 / 2;
+    for (i = 0; i < dn.length; i++) addBtn('rk_' + dn[i], rank.dx + rank.dw * i / dn.length, sy, rank.dw / dn.length, h44, LW.DIFFICULTY.names[dn[i]], 12);
+    addBtn('tab_time', rank.bx, by, rank.bw / 2, h44, '생존 시간', 12);
+    addBtn('tab_kills', rank.bx + rank.bw / 2, by, rank.bw / 2, h44, '처치 수', 12);
     rank.stripW = Math.min(mn.w - 16, cw + 24); rank.stripX = mn.cx - rank.stripW / 2;
     rank.stripY = mn.bottom - 8 - 56;
     if (!A.loggedIn) addBtn('account', rank.stripX, rank.stripY, rank.stripW, 56, '', 12);
-    rank.top = rank.segY + 36 + 8;
+    rank.top = rank.by + 36 + 8;
     rank.bottom = rank.stripY - 8;
-    var n = A.boards[rank.board].rows.length;
+    var n = A.boards[rank.key].rows.length;
     rank.maxScroll = Math.max(0, n * ROW_H - (rank.bottom - rank.top));
     if (rank.scroll > rank.maxScroll) rank.scroll = rank.maxScroll;
     if (rank.scroll < 0) rank.scroll = 0;
   }
 
+  // 보드 키는 고를 때 한 번만 만든다(그리는 중에는 문자열을 만들지 않는다)
+  function setRankKey() { rank.key = LW.account.boardKey(rank.board, rank.diff); }
+  var rkFetchAt = Object.create(null);     // 보드 키별로 마지막 조회를 시작한 시각(ms)
+  // 고른 난이도의 두 보드만 받는다. force 가 아니면 30초 안에 받은 보드는 건너뛴다.
+  function fetchRank(force) {
+    var A = LW.account, now = Date.now(), bs = ['time', 'kills'], i, k;
+    for (i = 0; i < 2; i++) {
+      k = A.boardKey(bs[i], rank.diff);
+      if (!force && now - (rkFetchAt[k] || 0) < 30000) continue;
+      rkFetchAt[k] = now;
+      A.fetchBoard(bs[i], rank.diff);
+    }
+  }
+  ui.rankSnap = function (diff, fake) {      // 자동 검사: 난이도를 맞추고 가짜 보드를 넣는다(저장하지 않는다)
+    rank.diff = LW.DIFFICULTY[diff] ? diff : 'normal'; setRankKey();
+    if (fake) { LW.account.injectBoard('time', rank.diff, fake); LW.account.injectBoard('kills', rank.diff, fake); }
+  };
+
   var rkStat = { f: -1, st: false, board: '', str: '' };
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
   function rankStatus(b) {
     if (b.loading) return '불러오는 중';
-    if (rkStat.f !== b.fetchedAt || rkStat.st !== b.stale || rkStat.board !== rank.board) {
-      rkStat.f = b.fetchedAt; rkStat.st = b.stale; rkStat.board = rank.board;
+    if (rkStat.f !== b.fetchedAt || rkStat.st !== b.stale || rkStat.board !== rank.key) {
+      rkStat.f = b.fetchedAt; rkStat.st = b.stale; rkStat.board = rank.key;
       var at = '';
       if (b.fetchedAt) { var d = new Date(b.fetchedAt); at = pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
       if (b.stale) rkStat.str = at ? '오프라인: 저장된 순위표 (갱신 ' + at + ')' : '오프라인: 저장된 순위표가 없어요';
@@ -1807,15 +1842,18 @@
     return rkStat.str;
   }
 
+  var RK_DIFF_LABELS = LW.DIFFICULTY.order.map(function (d) { return LW.DIFFICULTY.names[d]; });
+  var RK_BOARD_LABELS = ['생존 시간', '처치 수'];
   var K_ROWHI = 'rgba(224,65,74,0.10)';
   var rkMe = { raw: null, board: '', rank: '', val: '', rankW: 0 };
   function drawRanking(ctx, g) {
-    var A = LW.account, i, b = A.boards[rank.board], rows = b.rows, n = rows.length;
+    var A = LW.account, i, b = A.boards[rank.key], rows = b.rows, n = rows.length;
     var cx = rank.left, cw = rank.w, top = rank.top, h = rank.bottom - rank.top;
     drawMenuBg(ctx);
     text(ctx, '순위', cx, rank.titleY, 30, UC.bone, 'left', '800');
     text(ctx, rankStatus(b), cx + cw, rank.titleY + 6, 12, b.stale ? UC.danger : UC.muted, 'right', 'normal', cw - 90);
-    UIK.drawSegmented(ctx, cx, rank.segY, cw, ['생존 시간', '처치 수'], rank.board === 'time' ? 0 : 1, false);
+    UIK.drawSegmented(ctx, rank.dx, rank.segY, rank.dw, RK_DIFF_LABELS, LW.DIFFICULTY.order.indexOf(rank.diff), false);
+    UIK.drawSegmented(ctx, rank.bx, rank.by, rank.bw, RK_BOARD_LABELS, rank.board === 'time' ? 0 : 1, false);
     curFont = '';
 
     if (n === 0) {
@@ -1863,8 +1901,8 @@
       return;
     }
     if (!b.hasMe || !me) { text(ctx, '아직 순위에 오른 기록이 없어요', x + 16, cy, 15, UC.muted, 'left', 'normal', w - 32); return; }
-    if (rkMe.raw !== b.raw || rkMe.board !== rank.board) {
-      rkMe.raw = b.raw; rkMe.board = rank.board;
+    if (rkMe.raw !== b.raw || rkMe.board !== rank.key) {
+      rkMe.raw = b.raw; rkMe.board = rank.key;
       rkMe.rank = me.rank + '위';
       rkMe.val = rank.board === 'time' ? LW.fmtTime(me.timeMs / 1000) : String(me.kills);
       rkMe.rankW = Math.ceil(UIK.measure(rkMe.rank, '800', 17));
