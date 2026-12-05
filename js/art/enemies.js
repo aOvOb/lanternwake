@@ -56,24 +56,30 @@
     };
   }
 
+  // 그을음 진드기: 가장 작고 많은 적이라 어두운 바닥에서 묻히지 않게 다리와 몸을 밝은 회보라로, 등에 불씨 무늬를 둔다.
   register('mite', 8, (ctx, frame) => {
     const stride = frame ? 0.16 : -0.16;
     for (const side of [-1, 1]) {
       const swing = side * stride;
-      shape(ctx, [side * 0.48, -0.3, side * 1.01, -0.71, side * 1.42, -0.34 + swing,
-        side * 1.02, -0.34, side * 0.69, -0.10], '#696276');
-      shape(ctx, [side * 0.56, 0.12, side * 1.03, 0.21, side * 1.35, 0.75 - swing,
-        side * 0.91, 0.52, side * 0.58, 0.43], '#5c546a');
+      // 다리는 가는 다각형에 외곽선을 두르면 외곽선에 묻힌다. 어두운 밑선 위에 밝은 선을 겹쳐 긋는다.
+      const front = [side * 0.55, -0.25, side * 1.02, -0.62, side * 1.4, -0.3 + swing];
+      const back = [side * 0.6, 0.25, side * 1.0, 0.32, side * 1.32, 0.78 - swing];
+      line(ctx, front, p.ink, 0.36);
+      line(ctx, back, p.ink, 0.36);
+      line(ctx, front, '#b4a8c6', 0.17);
+      line(ctx, back, '#a093b4', 0.17);
     }
-    oval(ctx, 0, 0, 0.83, 0.68, '#20202a', true);
+    oval(ctx, 0, 0, 0.83, 0.68, '#5a4f68', true);
+    oval(ctx, 0, 0.12, 0.42, 0.3, '#e0684a');
+    oval(ctx, 0, 0.1, 0.2, 0.14, '#ffc06a');
     ctx.save();
-    ctx.strokeStyle = '#898397';
+    ctx.strokeStyle = '#d6cbe4';
     ctx.lineWidth = 0.16;
     ctx.beginPath();
     ctx.ellipse(0, 0, 0.64, 0.5, 0, 3.42, 5.43);
     ctx.stroke();
     ctx.restore();
-    pair(ctx, () => oval(ctx, 0.25, 0.15, 0.13, 0.12, p.enemyEye));
+    pair(ctx, () => oval(ctx, 0.27, -0.22, 0.14, 0.13, p.enemyEye));
   });
 
   register('moth', 9, (ctx, frame) => {
