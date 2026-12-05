@@ -8,11 +8,15 @@
 //   bossSlow는 속도 배율이다(0.5면 속도 x0.5, slowMul에 그대로 넣는다). slow는 감속 비율이다(0.4면 40% 느려져 slowMul = 1 - 0.4).
 //   freeze, freezeElite는 빙결 초, bossSlowDur는 보스 감속 초. dashDur 질주 시간(초), dashSpeed 초속, invulnAfter 질주 뒤 무적 추가 시간(초).
 //   dur 등불 지속(초), tick 피해 간격(초).
+// sig: 주무기 보너스. 이 캐릭터가 시작 무기로 쓰는 weapon(과 그 진화형)의 모든 레벨 수치에 곱한다. 다른 캐릭터가 같은 무기를 얻으면 적용하지 않는다.
+//   stat 곱할 무기 수치 키(js/data/weapons.js의 keys), mul 배율, also 같이 곱할 키 목록(표에 없으면 무기 base 값을 쓴다), label 화면 문구.
+//   적용은 js/weapons/behaviors.js의 LW.weaponLevel 한 곳에서 하고, 레벨이나 진화가 바뀔 때만 다시 계산한다. 조정은 이 파일에서만 한다.
 // unlock: 해금 조건. 적힌 항목 중 하나라도 만족하면 열린다(bestTime 초, wins 승리 수, runs 판 수). 없으면 처음부터.
 (function () {
   LW.CHARACTERS = [
     {
       id: 'oren', name: '오렌', species: '수리부엉이', weapon: 'ember',
+      sig: { stat: 'cd', mul: 0.5, also: ['interval'], label: '공격 속도 2배' },
       base: { maxHp: 100, speed: 150, magnet: 60, might: 1 },
       skill: {
         id: 'dawnflash', name: '새벽 섬광', cd: 40,
@@ -23,6 +27,7 @@
     },
     {
       id: 'hanui', name: '하늬', species: '흰올빼미', weapon: 'scythe',
+      sig: { stat: 'range', mul: 2, label: '사거리 2배' },
       base: { maxHp: 120, speed: 150, magnet: 60, might: 1.1 },
       skill: {
         id: 'snowwing', name: '눈보라 날갯짓', cd: 50,
@@ -33,6 +38,7 @@
     },
     {
       id: 'sol', name: '솔', species: '소쩍새', weapon: 'seed',
+      sig: { stat: 'dmg', mul: 2, label: '피해 2배' },
       base: { maxHp: 90, speed: 165, magnet: 80, might: 1.1 },
       skill: {
         id: 'featherdash', name: '깃털 질주', cd: 10,
@@ -43,6 +49,7 @@
     },
     {
       id: 'miru', name: '미루', species: '가면올빼미', weapon: 'bell',
+      sig: { stat: 'r', mul: 2, label: '범위 2배' },
       base: { maxHp: 110, speed: 150, magnet: 60, might: 1.1 },
       skill: {
         id: 'beaconplant', name: '등불 심기', cd: 35,

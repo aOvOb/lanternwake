@@ -31,16 +31,56 @@
   var hitTime = -1, hitSp = 0;      // 이번 스텝에 낸 명중 불똥 수(스텝마다 새로 센다)
   var lastBellShake = -9;
 
+  // 주무기 보너스(js/data/characters.js의 sig). 지금 캐릭터의 주무기일 때만 정의를 돌려주고 아니면 null이다.
+  function sigFor(id) {
+    var c = LW.curChar();
+    return c && c.weapon === id && c.sig ? c.sig : null;
+  }
+  // 보너스를 곱한 레벨 표 값을 새로 만든다. 레벨이나 진화가 바뀔 때만 부른다.
+  function applySig(w, L) {
+    var s = w.sig, o = {}, k, i;
+    for (k in L) o[k] = L[k];
+    if (o[s.stat] !== undefined) o[s.stat] = L[s.stat] * s.mul;
+    if (s.also) {
+      for (i = 0; i < s.also.length; i++) {
+        k = s.also[i];
+        var v = L[k] !== undefined ? L[k] : w.def.base[k];
+        if (v !== undefined) o[k] = v * s.mul;
+      }
+    }
+    return o;
+  }
+
+  // 레벨업 카드용: 정의 def의 lv레벨(1부터) 표 값에 지금 캐릭터의 주무기 보너스를 곱한 값. 정의마다 한 번 만들어 둔다.
+  var rowCache = {};
+  LW.weaponRow = function (def, lv) {
+    var s = sigFor(def.id);
+    if (!s) return def.levels[lv - 1];
+    var t = rowCache[def.id];
+    if (!t || t.sig !== s) {
+      t = rowCache[def.id] = { sig: s, rows: [] };
+      var pw = { sig: s, def: def };
+      for (var i = 0; i < def.levels.length; i++) t.rows.push(applySig(pw, def.levels[i]));
+    }
+    return t.rows[lv - 1];
+  };
+
   // 무기 인스턴스를 만든다. 슬롯 번호는 보유 순서다.
   LW.makeWeapon = function (id, slot) {
     return {
       def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdT: 0.2, burstLeft: 0, burstT: 0,
-      evolved: false, evo: null,
+      evolved: false, evo: null, sig: sigFor(id), sigSrc: null, sigL: null,
       ang: 0, on: false, stT: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
       px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0
     };
   };
-  LW.weaponLevel = function (w) { return w.evo ? w.evo.L : w.def.levels[w.lv - 1]; };
+  // 레벨 표 값(진화하면 진화 표 값). 주무기 보너스가 있으면 곱한 값을 캐시해 두고 원본 표가 바뀔 때만 다시 만든다.
+  LW.weaponLevel = function (w) {
+    var L = w.evo ? w.evo.L : w.def.levels[w.lv - 1];
+    if (!w.sig) return L;
+    if (w.sigSrc !== L) { w.sigSrc = L; w.sigL = applySig(w, L); }
+    return w.sigL;
+  };
   LW.weaponName = function (w) { return w.evo ? w.evo.name : w.def.name; };
   LW.weaponColor = function (w) { return w.evo ? w.evo.color : w.def.color; };
 

@@ -12,9 +12,9 @@
 
   function fmt(v) { return String(Math.round(v * 100) / 100); }
 
-  // 다음 레벨에서 바뀌는 수치 한 줄
+  // 다음 레벨에서 바뀌는 수치 한 줄(주무기 보너스를 곱한 값)
   function weaponDiff(def, lv) {
-    var a = def.levels[lv - 1], b = def.levels[lv], out = '', keys = def.keys;
+    var a = LW.weaponRow(def, lv), b = LW.weaponRow(def, lv + 1), out = '', keys = def.keys;
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       if (a[k] !== b[k]) out += (out ? ', ' : '') + def.labels[k] + ' ' + fmt(a[k]) + '→' + fmt(b[k]);
