@@ -8,6 +8,8 @@
     weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
     god: false, won: false, unlockMask: 0,
     mapStats: { candleSpawned: 0, candleBroken: 0, candleMax: 0, oil: 0, bell: 0, light: 0, purified: 0 },
+    // 등불 규칙 집계(DESIGN-130-LANTERN.md 5장). 자동 검사 결과 JSON의 lantern 항목이 된다. 판 요약과 서버 기록에는 넣지 않는다.
+    lanternStats: { brazierSpawned: 0, brazierLit: 0, brazierExpired: 0, lightBroken: 0, burstKills: 0, burstKillsMax: 0, burstStuns: 0, fireDrawn: 0, brazierFireStolen: 0, thiefSpawned: 0, thiefKilled: 0, thiefEscaped: 0, fireStolen: 0, fireRecovered: 0 },
     toastText: '', toastT: 0,
     full: false, lastBossKilled: false,
     // 판 요약 버퍼(계정 제출용). 분마다 처치 수와 레벨, 엘리트와 보스 처치 수. 갱신 중에는 새 객체를 만들지 않는다.
@@ -89,6 +91,8 @@
     pb.time = rc.bestTime; pb.kills = rc.bestKills; pb.level = rc.bestLevel; pb.runs = rc.runs;
     var ms = g.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
+    var ls = g.lanternStats;
+    for (var lk in ls) ls[lk] = 0;
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
     LW.gems.reset(); LW.pickups.reset(); LW.effects.reset();
     rqOn.fill(0);

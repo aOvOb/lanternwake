@@ -282,6 +282,23 @@
       ctx.strokeStyle = flash ? '#fff' : '#3a3a40'; ctx.lineWidth = 2; ctx.beginPath();
       ctx.moveTo(-r * 0.5, -r * 0.8); ctx.lineTo(-r * 0.3, -r * (1.15 + (frame ? 0.1 : 0))); ctx.moveTo(r * 0.5, -r * 0.8); ctx.lineTo(r * 0.3, -r * (1.15 + (frame ? 0.1 : 0))); ctx.stroke();
     },
+    // 심지 도둑(그림이 없을 때): 길고 낮은 그림자, 등에 빈 무쇠 등롱 틀, 붉은 눈 하나
+    thief: function (ctx, r, frame, flash) {
+      var body = flash ? '#fff' : '#17121f', edge = flash ? '#fff' : '#08060d', iron = flash ? '#fff' : '#5a5d68';
+      var lift = frame ? 0.8 : -0.8;
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.lineWidth = 1.6; ctx.strokeStyle = edge; ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.6, r * 0.3 + lift); ctx.quadraticCurveTo(-r * 0.7, -r * 0.55, 0, -r * 0.35);
+      ctx.quadraticCurveTo(r * 0.7, -r * 0.55, r * 1.6, r * 0.3 - lift);
+      ctx.quadraticCurveTo(r * 0.7, r * 0.75, 0, r * 0.7); ctx.quadraticCurveTo(-r * 0.7, r * 0.75, -r * 1.6, r * 0.3 + lift);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // 빈 등롱 틀
+      ctx.lineWidth = 1.2; ctx.strokeStyle = iron;
+      ctx.strokeRect(-r * 0.32, -r * 0.95, r * 0.64, r * 0.75);
+      ctx.beginPath(); ctx.moveTo(-r * 0.32, -r * 0.95); ctx.lineTo(0, -r * 1.25); ctx.lineTo(r * 0.32, -r * 0.95); ctx.stroke();
+      if (!flash) { ctx.fillStyle = '#e04a4a'; circle(ctx, r * 0.55, r * 0.05, 1.3); ctx.fill(); }
+    },
     // 검은 V자(날개를 편 실루엣)
     crow: function (ctx, r, frame, flash) {
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
