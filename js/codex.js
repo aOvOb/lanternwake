@@ -197,7 +197,7 @@
       setBit(bitOf('road', 'lantern', false), true, true);
       setBit(bitOf('road', 'gem', false), true, true);
     }
-    // 판 끝. 1.4.1부터 조합을 공짜로 열어 주는 판 끝 보장은 없다(조합은 그 판에서 무기와 짝 패시브를 함께 갖거나 무기 Lv8일 때만 열린다).
+    // 판 끝. 1.4.1부터 조합을 공짜로 열어 주는 판 끝 보장은 없다(조합은 그 판에서 무기와 짝 패시브를 함께 갖거나 무기 Lv6일 때만 열린다).
     // 타이틀로 나간 판은 부르지 않는다.
     function endRun(charId, won) {
       if (!recording) return;

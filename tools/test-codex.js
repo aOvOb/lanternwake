@@ -606,12 +606,12 @@ test('poll: 기반 무기와 짝 패시브를 함께 가지면 조합이 공개�
   u.w.poll(fakeG({ weapons: [wp('ember', 3)], passives: [ps('P2', 0)] }));    // 레벨 0은 가진 것이 아니다
   assert.strictEqual(u.cx.evoStage(0), 1);
 });
-test('poll: 기반 무기가 Lv6이 되면 짝이 없어도 조합이 공개된다(1.4.1)', () => {
+test('poll: 기반 무기가 Lv4가 되면 짝이 없어도 조합이 공개된다(1.4.1)', () => {
   const t = mkWatch();
   t.w.begin();
-  t.w.poll(fakeG({ weapons: [wp('orbit', 5)] }));
+  t.w.poll(fakeG({ weapons: [wp('orbit', 3)] }));
   assert.strictEqual(t.cx.evoStage(1), 1);
-  t.w.poll(fakeG({ weapons: [wp('orbit', 6)] }));
+  t.w.poll(fakeG({ weapons: [wp('orbit', 4)] }));
   assert.strictEqual(t.cx.evoStage(1), 2);
 });
 test('poll: 진화한 무기는 단계 3이고 되돌아가지 않는다', () => {

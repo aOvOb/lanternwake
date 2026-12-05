@@ -2,7 +2,7 @@
 // 난수를 쓰지 않고 판 상태를 바꾸지 않는다. poll은 game.js의 frame()이 PLAYING일 때 30프레임마다 부른다.
 // 종류별 처치는 LW.killEnemy가 LW.codex.markKill로 직접 알린다(이 파일을 거치지 않는다).
 (function () {
-  const REVEAL_LV = 6;    // 짝 패시브 없이 조합이 공개되는 무기 레벨(1.4.1, 진화 조건 Lv8보다 낮춰 최대 레벨 전에 짝을 고를 수 있게 한다)
+  const REVEAL_LV = 4;    // 짝 패시브 없이 조합이 공개되는 무기 레벨(1.4.1, 진화 조건 Lv6보다 두 단계 낮춰 짝 패시브를 고를 시간을 준다)
 
   // deps: codex(상태 모듈), data(LW.CODEX), evolutions, enabled()(도감을 쓰는 실행인지), on()(이번 판을 기록하는지), charId()(지금 캐릭터 id)
   function createCodexWatch(deps) {
