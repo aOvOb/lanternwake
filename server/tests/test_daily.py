@@ -646,6 +646,68 @@ class DailyBonusTest(DailyRunBase):
         self.assertEqual((third["coins"], third["bonus"]), (self.BASE + 60, 60))
 
 
+class DayBoardTest(DailyRunBase):
+    def board(self, client=None, **query):
+        qs = "&".join("%s=%s" % kv for kv in query.items())
+        return (client or self.c).get("/api/leaderboard?" + qs)
+
+    def test_today_board_shape(self):
+        self.p2 = Player(self.srv, "second-player", nickname="Second")
+        self.play(300000, 100)
+        tid, info = self.ticket_of(self.p2)
+        self.srv.clock.advance(401)
+        self.p2.submit_ok(self.run_for(tid, info, 400000, 100))
+        r = self.board(day=D1)
+        self.assertEqual(r.status, 200, r.body)
+        b = r.json
+        self.assertEqual((b["board"], b["day"], b["total"], b["diff"]), ("time", D1, 2, "normal"))
+        self.assertEqual(b["mod"], self.daily()["mod"])
+        self.assertEqual([e["timeMs"] for e in b["entries"]], [400000, 300000])
+        self.assertEqual([e["nickname"] for e in b["entries"]][0], "Second")
+        self.assertEqual(b["me"], {"rank": 2, "timeMs": 300000, "kills": 100})
+        self.assertNotIn("me", self.board(self.srv.client(), day=D1).json)
+        self.assertEqual(self.board(day=D1, limit=1).json["total"], 2)
+        self.assertEqual(len(self.board(day=D1, limit=1).json["entries"]), 1)
+
+    def test_day_range(self):                                                # B19
+        self.play()
+        self.set_now(T1 + 8 * 86400)                                         # 오늘은 D1 + 8일
+        for back, status in ((0, 200), (1, 200), (7, 200), (8, 400)):
+            day = game_api.day_shift(game_api.kst_day(self.app.now()), -back)
+            self.assertEqual(self.board(day=day).status, status, back)
+        self.assertEqual(self.board(day=D1).status, 400)                     # D1은 8일 전
+        self.assertEqual(self.board(day=game_api.day_shift(D1, 1)).status, 200)    # 7일 전
+        tomorrow = game_api.day_shift(game_api.kst_day(self.app.now()), 1)
+        self.assertEqual(self.board(day=tomorrow).status, 400)
+
+    def test_bad_day_queries_are_400(self):
+        for q in (dict(day="x"), dict(day=""), dict(day="2026-02-30"), dict(day="20261201"), dict(day=D1, diff="easy"),
+                  dict(day=D1, diff="normal"), dict(day=D1, board="kills")):
+            r = self.board(**q)
+            self.assertEqual((r.status, r.json), (400, {"error": "bad_request"}), q)
+
+    def test_day_board_without_daily_feature_is_404(self):
+        self.app.bounds.daily = None
+        self.assertEqual(self.board(day=D1).status, 404)
+
+    def test_day_board_is_cached_separately_from_difficulty_boards(self):
+        self.play()
+        self.p.play(200000, 100)
+        self.assertEqual(len(self.board(day=D1).json["entries"]), 1)
+        self.assertEqual(self.board(board="time").json["entries"][0]["timeMs"], 200000)
+        self.assertEqual(sorted(self.app.boards), ["time", "time.d20261201"])
+
+    def test_no_row_for_the_day_gives_null_mod_and_empty_board(self):
+        self.set_now(T1 + 3 * 86400)
+        b = self.board(day=D1).json
+        self.assertEqual((b["entries"], b["total"], b["mod"]), ([], 0, None))
+
+    def test_day_param_does_not_change_the_plain_response(self):
+        self.p.play(200000, 100)
+        b = self.board(board="time").json
+        self.assertEqual(sorted(b), ["board", "diff", "entries", "me", "updatedAt"])
+
+
 class RebuildMetaTest(DailyRunBase):
     def snapshot(self):
         return (self.db("SELECT id, coins, lux FROM runs ORDER BY id"),

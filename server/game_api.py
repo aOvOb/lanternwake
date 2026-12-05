@@ -1203,7 +1203,8 @@ class DailyRules:
 
     def __init__(self, d):
         mods = d["mods"]
-        if not isinstance(mods, list) or not mods or any(not isinstance(x, str) or not MOD_RE.fullmatch(x) for x in mods)                 or len(set(mods)) != len(mods):
+        if not isinstance(mods, list) or not mods or any(not isinstance(x, str) or not MOD_RE.fullmatch(x) for x in mods) \
+                or len(set(mods)) != len(mods):
             raise ValueError("daily.mods 오류")
         self.mods = list(mods)
         self.kpm_mul = {str(k): float(v) for k, v in d.get("kpmMul", {}).items()}     # 변형자 id -> kpm 상한 배율
@@ -1212,7 +1213,8 @@ class DailyRules:
         self.bonus_min_ms = int(d["bonusMinMs"])
         self.grace_sec = int(d["graceSec"])
         self.keep_days = int(d["keepDays"])
-        if self.min_version is None or self.bonus < 0 or self.bonus_min_ms < 0 or self.grace_sec < 0                 or self.keep_days < 1 or any(v <= 0 for v in self.kpm_mul.values()):
+        if self.min_version is None or self.bonus < 0 or self.bonus_min_ms < 0 or self.grace_sec < 0 \
+                or self.keep_days < 1 or any(v <= 0 for v in self.kpm_mul.values()):
             raise ValueError("daily 값 오류")
 
 
@@ -2135,12 +2137,24 @@ def h_leaderboard(app, req):
     diff = req.query.get("diff", "normal")
     if diff not in DIFFS:
         raise ApiError(400, "bad_request")
-    key = board_key(board, diff)
+    now = app.now()
+    day = req.query.get("day")
+    if day is not None:
+        # 하루 순위(DESIGN-132-BOARDS.md 3.5): time 보드만, diff와 같이 올 수 없고, 오늘부터 keepDays일 전까지만 본다
+        rules = app.bounds.daily
+        if rules is None:
+            raise ApiError(404, "not_found")
+        today = kst_day(now)
+        if board != "time" or "diff" in req.query or parse_day(day) is None or day > today \
+                or day < day_shift(today, -rules.keep_days):
+            raise ApiError(400, "bad_request")
+        key = daily_board(day)
+    else:
+        key = board_key(board, diff)
     ls = req.query.get("limit", str(BOARD_DEFAULT))
     if not is_uint(ls, 6) or int(ls) < 1:
         raise ApiError(400, "bad_request")
     limit = min(int(ls), BOARD_MAX)
-    now = app.now()
     cached = app.boards.get(key)
     if cached is None or now - cached[0] >= BOARD_CACHE_SEC:
         with app.db.read() as c:
@@ -2150,12 +2164,19 @@ def h_leaderboard(app, req):
                 " WHERE b.board=? AND u.banned=0 AND r.hidden=0"
                 " ORDER BY b.v1 DESC, b.v2 DESC, b.achieved_at ASC, b.user_id ASC LIMIT ?",
                 (key, BOARD_MAX)).fetchall()
+            total = board_total(c, key) if day is not None else None
         entries = [{"rank": i + 1, "nickname": r["nickname"], "timeMs": r["time_ms"], "kills": r["kills"],
                     "level": r["level"], "fullDawn": bool(r["full_dawn"]), "char": r["char"], "at": r["achieved_at"]}
                    for i, r in enumerate(rows)]
-        cached = (now, entries)
+        cached = (now, entries, total)
         app.boards[key] = cached
     out = {"board": board, "diff": diff, "updatedAt": cached[0], "entries": cached[1][:limit]}
+    if day is not None:
+        with app.db.read() as c:
+            row = c.execute("SELECT mod FROM daily_days WHERE day=?", (day,)).fetchone()
+        out["day"] = day
+        out["mod"] = row["mod"] if row is not None else None      # 행이 없는 날(서버가 그날 규칙을 만든 적 없음)은 null
+        out["total"] = cached[2]
     u = req.user
     if u is not None and not u["banned"]:
         with app.db.read() as c:
