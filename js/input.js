@@ -84,7 +84,7 @@
     nHeld = addId(held, nHeld, e.pointerId);
     if (performance.now() < inp.lockUntil) { nIgn = addId(ign, nIgn, e.pointerId); return; }
     var x = toLx(e.clientX), y = toLy(e.clientY);
-    if (LW.game.state === 'RANKING') { drag.id = e.pointerId; drag.y = e.clientY; drag.total = 0; }
+    if (LW.game.state === 'RANKING' || LW.game.state === 'CODEX') { drag.id = e.pointerId; drag.y = e.clientY; drag.total = 0; }
     if (LW.game.state === 'PLAYING' && !joy.active && !LW.ui.hit(x, y)) {
       joy.active = true; joy.id = e.pointerId;
       joy.cx = joy.x = e.clientX; joy.cy = joy.y = e.clientY;
@@ -93,7 +93,7 @@
       pushEv(0, e.pointerId, x, y);
     }
   });
-  // 순위표 목록의 세로 끌기: 프레임 사이에 쌓인 이동량(CSS px)을 ui 가 가져간다. 8px 넘게 움직이면 탭이 아니라 끌기로 본다.
+  // 순위표와 도감 목록의 세로 끌기: 프레임 사이에 쌓인 이동량(CSS px)을 ui 가 가져간다. 8px 넘게 움직이면 탭이 아니라 끌기로 본다.
   var drag = { id: -1, y: 0, total: 0 };
   inp.dragDy = 0;
   canvas.addEventListener('pointermove', function (e) {

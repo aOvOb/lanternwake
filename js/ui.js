@@ -110,6 +110,9 @@
     confirmTitle = false; confirmDelete = false;
     if (s === 'PAUSED') ui.pausedAt = performance.now();
     if (s === 'RANKING') rank.scroll = 0;
+    // 도감: 나가면 보던 구획의 새 표시를 지운다. 들어오면 조합 구획부터 보인다.
+    if (cdx.open && s !== 'CODEX') { cdx.open = false; if (cxOn()) LW.codex.clearFresh(cdx.sec); }
+    if (s === 'CODEX') { cdx.open = true; cdx.sec = 0; cdx.sel = ''; cdx.scroll.fill(0); }
     if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
     if (s === 'GROWTH') { gr.sel = ''; gr.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
@@ -161,6 +164,8 @@
       layoutRanking(MIN);
     } else if (st === 'GROWTH') {
       layoutGrowth(MIN);
+    } else if (st === 'CODEX') {
+      layoutCodex(MIN);
     } else if (st === 'PAUSED') {
       layoutPause(v, s);
     } else if (st === 'SETTINGS') {
@@ -220,15 +225,18 @@
         if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
         break;
       // 아래 탭 바. 탭 화면(홈, 등불지기, 성장, 순위)끼리 오간다.
-      case 'tab_home': if (g.state === 'SELECT' || g.state === 'RANKING' || g.state === 'GROWTH') g.setState('TITLE'); break;
-      case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING' || g.state === 'GROWTH') g.setState('SELECT'); break;
-      case 'growth': if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'RANKING') g.setState('GROWTH'); break;
+      case 'tab_home': if (g.state === 'SELECT' || g.state === 'RANKING' || g.state === 'GROWTH' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('TITLE'); break;
+      case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING' || g.state === 'GROWTH' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('SELECT'); break;
+      case 'growth': if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'RANKING' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('GROWTH'); break;
+      case 'codex':
+        if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'GROWTH' || g.state === 'RANKING') { ui.codexFrom = 'TITLE'; g.setState('CODEX'); }
+        break;
       case 'g_up': case 'g_tree': growAct(id); break;
       case 'pure': if (g.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
       case 'tree_learn': case 'tree_reset': growAct(id); break;
       case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
       case 'ranking':
-        if (g.state !== 'TITLE' && g.state !== 'SELECT' && g.state !== 'GROWTH') break;
+        if (g.state !== 'TITLE' && g.state !== 'SELECT' && g.state !== 'GROWTH' && !(g.state === 'CODEX' && ui.codexFrom === 'TITLE')) break;
         rank.board = 'time';
         rank.diff = LW.DIFFICULTY[LW.settings.difficulty] ? LW.settings.difficulty : 'normal';     // 들어올 때는 설정 난이도로 맞춘다
         setRankKey();
@@ -263,6 +271,7 @@
       case 'settings': ui.settingsFrom = g.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; g.setState('SETTINGS'); break;
       case 'back':
         if (g.state === 'ACCOUNT') g.setState(ui.acctFrom);
+        else if (g.state === 'CODEX') g.setState(ui.codexFrom);
         else g.setState(g.state === 'RANKING' || g.state === 'SELECT' || g.state === 'GROWTH' ? 'TITLE' : ui.settingsFrom);
         break;
       case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
@@ -299,7 +308,10 @@
       case 'd_time': g.time += 60; break;
       case 'd_lvl': g.addXp(g.xpNeed - g.xp); break;
       case 'd_ovl': ui.dbgOverlay = !ui.dbgOverlay; break;
-      default: if (g.state === 'GROWTH') growAct(id); break;     // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc)
+      default:      // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc), 도감의 구획(cx_t)과 항목(cx_e)
+        if (g.state === 'GROWTH') growAct(id);
+        else if (g.state === 'CODEX') codexAct(id);
+        break;
     }
   };
 
@@ -398,6 +410,8 @@
       else if (code === 'Enter') pickChar(sel.focus);
     } else if (st === 'SETTINGS' || st === 'ACCOUNT' || st === 'GROWTH') {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
+    } else if (st === 'CODEX') {
+      codexKey(code);
     } else if (st === 'RANKING') {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
       else if (code === 'ArrowDown') rank.scroll += ROW_H * 3;
@@ -439,6 +453,7 @@
   ui.handleInput = function () {
     var inp = LW.input, g = LW.game, i, k;
     if (g.state === 'RANKING') { rank.scroll -= inp.dragDy / LW.view.scale; }
+    else if (g.state === 'CODEX') { cdx.scroll[cdx.sec] -= inp.dragDy / LW.view.scale; }
     inp.dragDy = 0;
     // 로그인 직후 닉네임을 아직 안 정했으면 한 번 입력을 연다(자동 검사 중에는 열지 않는다)
     if (LW.account.promptNick && g.state === 'TITLE' && !nickOpen && !LW.autotest.active) {
@@ -987,10 +1002,11 @@
     { id: 'tab_home', st: 'TITLE', icon: 'home', label: '홈', on: true, acct: false },
     { id: 'select', st: 'SELECT', icon: 'owl', label: '등불지기', on: true, acct: false },
     { id: 'growth', st: 'GROWTH', icon: 'growth', label: '성장', on: true, acct: false },
+    { id: 'codex', st: 'CODEX', icon: 'book', label: '도감', on: true, acct: false },
     { id: 'ranking', st: 'RANKING', icon: 'rank', label: '순위', on: true, acct: true }
   ];
-  var tabOn = [null, null, null, null], nTab = 0;
-  var tabCell = [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }];
+  var tabOn = [null, null, null, null, null], nTab = 0;
+  var tabCell = [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }];
   // 탭 화면이 쓸 수 있는 영역: x0, x1은 좌우, top, bottom은 위(안전 영역 아래)와 탭 바 위. bar는 탭 바의 두께.
   var mn = { x0: 0, x1: 0, top: 0, bottom: 0, w: 0, cx: 0, bar: 0 };
 
@@ -1037,6 +1053,8 @@
       UIK.icon(ctx, t.icon, cx, cy, 24, col);
       // 성장 탭의 점: 살 수 있는 강화나 남은 깃털이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
       if (t.id === 'growth' && gi.dot && t.st !== g.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
+      // 도감 탭의 점: 새로 열렸고 아직 안 본 항목이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
+      if (t.id === 'codex' && t.st !== g.state && cxDot()) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       text(ctx, t.label, cx, cy + 22, 12, col, 'center', '600');
     }
   }
@@ -1292,6 +1310,7 @@
     if (st === 'SELECT') return drawSelect(ctx, g);
     if (st === 'RANKING') return drawRanking(ctx, g);
     if (st === 'GROWTH') return drawGrowth(ctx, g);
+    if (st === 'CODEX') return drawCodex(ctx, g);
     // 설정과 계정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경)
     drawMenuBg(ctx);
     if (st === 'ACCOUNT') return drawAccount(ctx);
@@ -2256,6 +2275,136 @@
     else drawGrowTree(ctx);
 
     drawTabBar(ctx, g);
+  }
+
+  // ===== 도감 =====
+  // 구획 5개(조합, 장비, 그림자, 등불, 수첩)의 목록과 설명 칸(DESIGN-140-CODEX.md 5장). 해제 상태는 LW.codex(js/codex.js)가 들고 있고 여기서는 읽기만 한다.
+  // 자동 검사에서는 &codex=1 등(LW.params.codexUi)일 때만 도감을 읽는다. 그 밖의 자동 검사는 도감 저장소를 건드리지 않는다.
+  var CXD = LW.CODEX;
+  ui.codexFrom = 'TITLE';                  // 도감을 연 곳(TITLE은 탭, PAUSED는 일시정지 시트)
+  var CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4'], CX_SEC_NAMES = [], CX_EID = [];
+  var CX_EVO_IDX = Object.create(null), CX_BOSS_IDX = Object.create(null);
+  var cdx = {
+    open: false, sec: 0, sel: '', scroll: [0, 0, 0, 0, 0],
+    left: 0, listW: 0, titleY: 0, segX: 0, segY: 0, segW: 0, ruleY: 0, listTop: 0, listBot: 0, dx: 0, dy: 0, dw: 0, dh: 0,
+    cnt: -1, countStr: ''
+  };
+  (function () {
+    var i, nb = 0;
+    for (i = 0; i < CXD.SECTIONS.length; i++) CX_SEC_NAMES.push(CXD.SECTIONS[i].name);
+    for (i = 0; i < CXD.ENTRIES.length; i++) {
+      CX_EID.push('cx_e' + i);
+      if (CXD.ENTRIES[i].group === 'boss') CX_BOSS_IDX[CXD.ENTRIES[i].ref] = nb++;
+    }
+    for (i = 0; i < LW.EVOLUTIONS.length; i++) CX_EVO_IDX[LW.EVOLUTIONS[i].id] = i;
+  })();
+  function cxOn() { return !LW.autotest.active || LW.params.codexUi; }
+  // 항목의 열린 정도: 진화 0~3, 보스 0~2, 등불지기 0 잠김, 1 열림, 2 새벽을 맞음, 나머지 0 또는 1
+  function cxStage(e) {
+    if (!cxOn()) return 0;
+    var cx = LW.codex;
+    switch (e.group) {
+      case 'evo': return cx.evoStage(CX_EVO_IDX[e.ref]);
+      case 'boss': return cx.bossStage(CX_BOSS_IDX[e.ref]);
+      case 'char': return LW.charUnlocked(e.ref) ? (cx.has(e.bit) ? 2 : 1) : 0;
+      default: return cx.has(e.bit) ? 1 : 0;
+    }
+  }
+  // 열린 항목 수(조금이라도 보이면 센다)
+  function cxCount() {
+    var n = 0, i;
+    for (i = 0; i < CXD.ENTRIES.length; i++) if (cxStage(CXD.ENTRIES[i]) > 0) n++;
+    return n;
+  }
+  function cxDot() { return cxOn() && LW.records.runs >= 1 && LW.codex.freshCount() > 0; }
+
+  // 자동 검사용: 구획, 고른 항목, 끌기 위치를 정해 화면을 찍을 수 있게 한다
+  ui.codexSnap = function (sec, sel, scroll) {
+    cdx.sec = sec >= 0 && sec < CXD.SECTIONS.length ? sec : 0;
+    cdx.sel = sel || '';
+    cdx.scroll[cdx.sec] = scroll || 0;
+  };
+
+  function codexAct(id) {
+    var i;
+    if (id.charCodeAt(3) === 116) {          // cx_t0~cx_t4
+      i = id.charCodeAt(4) - 48;
+      if (i >= 0 && i < CXD.SECTIONS.length && i !== cdx.sec) {
+        if (cxOn()) LW.codex.clearFresh(cdx.sec);
+        cdx.sec = i; cdx.sel = '';
+      }
+    }
+  }
+  function codexKey(code) {
+    var n = CXD.SECTIONS.length;
+    if (code === 'Escape' || code === 'Backspace') ui.act('back');
+    else if (code === 'ArrowLeft') codexAct(CX_SEC_IDS[(cdx.sec + n - 1) % n]);
+    else if (code === 'ArrowRight') codexAct(CX_SEC_IDS[(cdx.sec + 1) % n]);
+    else if (code === 'ArrowDown') cdx.scroll[cdx.sec] += 60;
+    else if (code === 'ArrowUp') cdx.scroll[cdx.sec] -= 60;
+  }
+
+  // 자리 잡기. 세로 화면은 구획 선택, 목록, 설명 칸을 위에서 아래로 쌓고, 가로 화면은 왼쪽 56%에 구획 선택과 목록, 오른쪽에 설명 칸을 둔다.
+  // 탭으로 열면 아래 탭 바(가로는 왼쪽 세로 줄), 일시정지에서 열면 탭 바 없이 왼쪽 위 뒤로 버튼이다.
+  function layoutCodex(MIN) {
+    var v = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', i, cw, lw, ruleH;
+    if (paused) {
+      mn.x0 = s.l; mn.x1 = v.w - s.r; mn.top = s.t + 48; mn.bottom = v.h - s.b; mn.bar = 0;
+      mn.w = mn.x1 - mn.x0; mn.cx = (mn.x0 + mn.x1) / 2;
+      addBtn('back', s.l + 36 - h44 / 2, s.t + 24 - h44 / 2, h44, h44, '', 3);
+    } else layoutMenu();
+    if (v.portrait) {
+      cw = Math.min(mn.w - 40, 520);
+      cdx.left = mn.cx - cw / 2; cdx.listW = cw;
+      cdx.titleY = paused ? s.t + 25 : mn.top + 34;
+      cdx.segY = paused ? mn.top + 8 : mn.top + 62;
+    } else {
+      lw = Math.floor((mn.w - 40 - 12) * 0.56);
+      cdx.left = mn.x0 + 20; cdx.listW = lw;
+      cdx.titleY = paused ? s.t + 25 : mn.top + 30;
+      cdx.segY = paused ? mn.top + 8 : mn.top + 56;
+    }
+    cdx.segX = cdx.left; cdx.segW = cdx.listW;
+    for (i = 0; i < CXD.SECTIONS.length; i++) addBtn(CX_SEC_IDS[i], cdx.segX + cdx.segW * i / CXD.SECTIONS.length, cdx.segY + 18 - h44 / 2, cdx.segW / CXD.SECTIONS.length, h44, CX_SEC_NAMES[i], 12);
+    ruleH = cdx.sec === 0 ? 28 : 0;
+    cdx.ruleY = cdx.segY + 36 + 8 + 14;
+    cdx.listTop = cdx.segY + 36 + 8 + ruleH;
+    if (v.portrait) {
+      cdx.dh = Math.max(150, Math.min(190, (mn.bottom - cdx.listTop) * 0.34));
+      cdx.dx = cdx.left; cdx.dw = cdx.listW; cdx.dy = mn.bottom - 8 - cdx.dh;
+      cdx.listBot = cdx.dy - 8;
+    } else {
+      cdx.dx = cdx.left + cdx.listW + 12; cdx.dw = mn.x1 - 20 - cdx.dx; cdx.dy = mn.top + 12;
+      cdx.dh = mn.bottom - 8 - cdx.dy;
+      cdx.listBot = mn.bottom - 8;
+    }
+  }
+
+  function drawCodex(ctx, g) {
+    var v = LW.view, s = LW.safe, paused = ui.codexFrom === 'PAUSED', i, n, x, y, cw, on = cxOn();
+    if (paused) fillDim(ctx, UF.dimHeavy); else drawMenuBg(ctx);
+    n = on ? cxCount() : 0;
+    if (cdx.cnt !== n) { cdx.cnt = n; cdx.countStr = n + ' / ' + CXD.ENTRIES.length; }
+    if (paused) {
+      mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
+      text(ctx, '도감', v.w / 2, cdx.titleY, 17, UC.text, 'center', '600');
+      text(ctx, cdx.countStr, cdx.left + cdx.listW, cdx.titleY, 13, UC.muted, 'right', 'normal');
+    } else {
+      text(ctx, '도감', cdx.left, cdx.titleY, 30, UC.bone, 'left', '800');
+      text(ctx, cdx.countStr, cdx.left + cdx.listW, cdx.titleY + 6, 13, UC.muted, 'right', 'normal');
+    }
+    UIK.drawSegmented(ctx, cdx.segX, cdx.segY, cdx.segW, CX_SEC_NAMES, cdx.sec, false);
+    // 다른 구획에 새 항목이 있으면 그 칸 위에 점
+    if (on) {
+      cw = Math.floor((cdx.segW - 4) / CXD.SECTIONS.length);
+      for (i = 0; i < CXD.SECTIONS.length; i++) {
+        if (i === cdx.sec || LW.codex.freshCount(i) === 0) continue;
+        x = cdx.segX + 2 + i * cw + cw / 2 + 20; y = cdx.segY + 9;
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill();
+      }
+    }
+    curFont = '';
+    if (!paused) drawTabBar(ctx, g);
   }
 
   ui.refreshBest();
