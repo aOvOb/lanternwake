@@ -17,7 +17,9 @@
     prevBest: { time: 0, kills: 0, level: 0, runs: 0 },
     newBest: { time: false, kills: false, level: false },
     metaGain: { coins: 0, lux: 0, xpBefore: 0, lvBefore: 1, lvAfter: 1 },     // 판 끝에 로컬로 받은 불씨와 빛(결과 화면용, 지급하지 않은 판은 0)
-    pureRun: false     // 이번 판이 맨몸 도전 판인가(판 시작 때 정함, HUD에 "맨몸"을 보인다)
+    pureRun: false,    // 이번 판이 맨몸 도전 판인가(판 시작 때 정함, HUD에 "맨몸"을 보인다)
+    // 이번 판의 난이도(판 시작 때 정함. 판 중에 설정을 바꿔도 다음 판부터 적용). 배율은 LW.DIFFICULTY 표에서 가져온다.
+    diff: 'normal', hpMul: 1, dmgMul: 1, spdMul: 1
   };
   var perf = LW.perf = {
     updSum: 0, updN: 0, rndSum: 0, rndN: 0, updLast: 0, rndLast: 0, fps: 60, maxEnemies: 0, maxNormal: 0, maxAreas: 0
@@ -77,6 +79,9 @@
     if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
     else LW.meta.begin(null, !!LW.settings.pure);
     g.pureRun = !!LW.settings.pure;
+    var dn = LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty, dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
+    g.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
+    g.hpMul = dm.hp; g.dmgMul = dm.dmg; g.spdMul = dm.spd;
     g.time = 0; g.kills = 0; g.level = 1; g.xp = 0; g.xpNeed = LW.xpReq(1); g.pending = 0;
     g.won = false;
     g.god = LW.params.stress || LW.params.god;
