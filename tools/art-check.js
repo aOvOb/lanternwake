@@ -17,7 +17,7 @@ const KINDS = ['icons', 'chars', 'enemies', 'fx'];
 const FILES = ['kit', 'icons', 'chars', 'enemies', 'fx'];
 const FORBID_CALL = ['drawImage', 'getImageData', 'createPattern', 'fillText', 'strokeText', 'measureText', 'putImageData'];
 const FORBID_SET = ['shadowBlur', 'shadowColor', 'filter'];
-const ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40 };
+const ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40, thief: 10 };
 const BOSS = { colossus: 1, queen: 1, last: 1 };
 
 function parseArgs(argv) {

@@ -25,7 +25,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
 (function () {
   var sheet = (location.search.match(/[?&]sheet=(\w+)/) || [0, 'icons'])[1];
   var ART = LW.ART, BG = '#12242b', PAD = 8, MAXW = 1200, MEASURE = 4, SLACK = 16;
-  var ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40 };
+  var ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40, thief: 10 };
 
   // 항목: { label, id, box: 그림 좌표의 허용 상자, scales: 그릴 배율 목록, draw(ctx), missing, icon }
   var items = [], i, id;
