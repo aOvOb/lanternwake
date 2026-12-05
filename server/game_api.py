@@ -391,13 +391,17 @@ class App:
             raise rate_limited(wait)
 
     def cleanup(self):
-        """만료된 세션과 표, 30일 지난 rejected 판을 지운다."""
+        """만료된 세션과 표, 30일 지난 rejected 판을 지우고, 보관 기간이 지난 하루 순위 행(best)을 지운다.
+        runs와 daily_days는 남긴다(rebuild-best, rebuild-meta의 원본이다)."""
         now = self.now()
         with self.db.tx() as c:
             c.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
             c.execute("DELETE FROM tickets WHERE expires_at < ?", (now,))
             c.execute("DELETE FROM runs WHERE status = 'rejected' AND submitted_at < ?",
                       (now - 30 * 86400,))
+            if self.bounds.daily is not None:
+                c.execute("DELETE FROM best WHERE board LIKE 'time.d%' AND board < ?",
+                          (daily_board(daily_cutoff_day(self.bounds.daily, now)),))
 
     def start_janitor(self):
         def loop():
@@ -1582,21 +1586,28 @@ def update_best(c, user_id, run_id, time_ms, kills, at, diff="normal"):
 
 
 def rebuild_best(app, user_id=None):
-    """ranked이고 숨기지 않았고 minRankedVersion 이상인 판으로 best를 다시 만든다."""
+    """ranked이고 숨기지 않았고 minRankedVersion 이상인 판으로 best를 다시 만든다.
+    도전 판(runs.daily)은 하루 보드에만 넣고, 보관 기간(cleanup과 같은 기준) 안의 날짜만 넣는다."""
     min_ver = app.bounds.min_ranked
+    rules = app.bounds.daily
+    oldest = daily_cutoff_day(rules, app.now()) if rules is not None else None
     with app.db.tx() as c:
         if user_id is None:
             c.execute("DELETE FROM best")
-            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff FROM runs"
+            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff, daily FROM runs"
                              " WHERE status='ranked' AND hidden=0 ORDER BY submitted_at, id").fetchall()
         else:
             c.execute("DELETE FROM best WHERE user_id=?", (user_id,))
-            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff FROM runs"
+            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff, daily FROM runs"
                              " WHERE user_id=? AND status='ranked' AND hidden=0 ORDER BY submitted_at, id",
                              (user_id,)).fetchall()
         for r in rows:
             v = parse_version(r["ver"])
             if v is None or v < min_ver:
+                continue
+            if r["daily"]:
+                if oldest is not None and r["daily"] >= oldest:
+                    update_best_daily(c, r["user_id"], r["id"], r["time_ms"], r["kills"], r["submitted_at"], r["daily"])
                 continue
             update_best(c, r["user_id"], r["id"], r["time_ms"], r["kills"], r["submitted_at"], r["diff"])
     app.boards.clear()

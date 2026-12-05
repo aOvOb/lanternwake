@@ -708,6 +708,97 @@ class DayBoardTest(DailyRunBase):
         self.assertEqual(sorted(b), ["board", "diff", "entries", "me", "updatedAt"])
 
 
+class KeepTest(DailyRunBase):
+    def day_rows(self):
+        return [r[0] for r in self.db("SELECT board FROM best WHERE board LIKE 'time.d%' ORDER BY board")]
+
+    def test_cleanup_deletes_only_day_rows_older_than_eight_days(self):      # B20
+        self.p.play(200000, 100)                                             # 난이도 보드 행
+        self.play()
+        self.set_now(T1 + 8 * 86400)
+        self.app.cleanup()
+        self.assertEqual(self.day_rows(), ["time.d20261201"])                # 8일 전 행은 아직 남는다
+        self.set_now(T1 + 9 * 86400)
+        self.app.cleanup()
+        self.assertEqual(self.day_rows(), [])
+        self.assertEqual(self.boards(), ["kills", "time"])                   # 난이도 보드 행은 남는다
+        self.assertEqual(self.db("SELECT COUNT(*) FROM runs WHERE daily=?", (D1,)), [(1,)])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM daily_days WHERE day=?", (D1,)), [(1,)])
+
+    def test_cleanup_keeps_newer_day_rows_and_uses_keep_days(self):
+        self.play()
+        self.set_now(T1 + 86400)
+        self.play(200000, 50)
+        self.set_now(T1 + 9 * 86400)
+        self.app.cleanup()
+        self.assertEqual(self.day_rows(), ["time.d20261202"])
+        self.app.bounds.daily.keep_days = 1
+        self.app.cleanup()
+        self.assertEqual(self.day_rows(), [])
+
+    def test_cleanup_without_daily_area_leaves_day_rows(self):
+        self.play()
+        self.app.bounds.daily = None
+        self.set_now(T1 + 30 * 86400)
+        self.app.cleanup()
+        self.assertEqual(self.day_rows(), ["time.d20261201"])
+
+    def test_rebuild_best_restores_day_boards_inside_the_keep_period(self):  # B21
+        self.p.play(200000, 100)
+        self.play()
+        before = self.db("SELECT user_id, board, run_id, v1, v2 FROM best ORDER BY board")
+        with self.app.db.tx() as c:
+            c.execute("DELETE FROM best")
+        game_api.rebuild_best(self.app)
+        self.assertEqual(self.db("SELECT user_id, board, run_id, v1, v2 FROM best ORDER BY board"), before)
+        self.assertEqual(self.board_total(), 1)
+
+    def test_rebuild_best_skips_days_older_than_the_keep_period(self):
+        self.p.play(200000, 100)
+        self.play()
+        self.set_now(T1 + 9 * 86400)
+        game_api.rebuild_best(self.app)
+        self.assertEqual(self.boards(), ["kills", "time"])
+        self.set_now(T1 + 8 * 86400)
+        game_api.rebuild_best(self.app)
+        self.assertEqual(self.boards(), ["kills", "time", "time.d20261201"])
+
+    def test_rebuild_best_for_one_user_touches_only_that_user(self):
+        other = Player(self.srv, "someone-else")
+        self.play(300000, 100)
+        tid, info = self.ticket_of(other)
+        self.srv.clock.advance(401)
+        other.submit_ok(self.run_for(tid, info, 400000, 100))
+        game_api.rebuild_best(self.app, self.p.id)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM best WHERE board='time.d20261201'"), [(2,)])
+
+    def test_daily_runs_never_enter_difficulty_boards_on_rebuild(self):
+        self.play()
+        game_api.rebuild_best(self.app)
+        self.assertEqual(self.boards(), ["time.d20261201"])
+
+    def board_total(self):
+        return self.daily()["total"]
+
+    def test_hidden_run_leaves_the_day_board(self):                          # B22
+        res, run = self.play()
+        rid = self.db("SELECT id FROM runs")[0][0]
+        self.assertEqual(self.board_total(), 1)
+        game_api.set_run_hidden(self.app, rid, True)
+        self.assertEqual(self.boards(), [])
+        self.assertEqual(self.board_total(), 0)
+        game_api.set_run_hidden(self.app, rid, False)
+        self.assertEqual(self.boards(), ["time.d20261201"])
+
+    def test_deleting_the_account_removes_day_rows(self):
+        self.play()
+        r = self.c.delete("/api/me", {"confirm": "DELETE"})
+        self.assertEqual(r.status, 200)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM best"), [(0,)])
+        self.assertEqual(self.daily(self.srv.client())["total"], 0)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM daily_days"), [(1,)])  # 그날의 규칙은 남는다
+
+
 class RebuildMetaTest(DailyRunBase):
     def snapshot(self):
         return (self.db("SELECT id, coins, lux FROM runs ORDER BY id"),
