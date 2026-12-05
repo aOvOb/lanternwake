@@ -3,6 +3,7 @@
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d', { alpha: false });
   var safeEl = document.getElementById('safe');
+  var standalone = window.navigator.standalone === true;
 
   LW.canvas = canvas;
   LW.ctx = ctx;
@@ -36,6 +37,15 @@
     var sr = safeEl.getBoundingClientRect();
     var cssW = Math.max(1, window.innerWidth, Math.round(sr.width));
     var cssH = Math.max(1, window.innerHeight, Math.round(sr.height));
+    // iOS 홈 화면 앱(black-translucent) 세로 화면: 그림은 상태 표시줄 밑(화면 맨 위)부터 그려지는데
+    // 높이는 상태 표시줄만큼 빼고 알려 줘서, 화면 아래에 그 높이만큼 빈 띠가 남는다.
+    // "모자란 높이 = 위쪽 안전 영역"일 때만 이 증상으로 보고 화면 높이까지 늘린다.
+    // 1.1.2처럼 무조건 screen 높이를 쓰면, 이 증상이 없는 기기에서 아래가 잘린다.
+    if (standalone && cssH >= cssW) {
+      var safeTop = parseFloat(getComputedStyle(safeEl).paddingTop) || 0;
+      var gap = screen.height - cssH;
+      if (safeTop > 0 && screen.width === cssW && Math.abs(gap - safeTop) <= 2) cssH = screen.height;
+    }
     // screen 크기로 높이를 늘리면 안 된다(1.1.2에서 시도): iOS 홈 화면 앱은 화면 아래 일부를 웹 화면에 주지 않아
     // 늘린 만큼 HUD 아래쪽이 잘렸다. innerHeight와 #safe가 실제로 보이는 높이다.
     var short = Math.min(cssW, cssH);
