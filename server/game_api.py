@@ -1381,7 +1381,7 @@ def parse_run(raw):
     else:
         r["grow"] = 0
         r["bad"] = "range"
-    # 난이도. 없으면 normal(1.3.x 이하 클라이언트). 허용 4값이 아니면 형식 오류다. 값만 들고 있고 판정과 저장에는 아직 쓰지 않는다.
+    # 난이도. 없으면 normal(1.3.x 이하 클라이언트). 허용 4값이 아니면 형식 오류다. 순위 판정은 process_run이 한다.
     diff = raw.get("diff", "normal")
     if isinstance(diff, str) and diff in DIFFS:
         r["diff"] = diff
@@ -1560,6 +1560,9 @@ def process_run(app, c, user_id, raw, now):
     elif r["grow"] > 0:
         # 성장 판은 순위에 올리지 않는다(DESIGN-META.md 6.1). 표를 쓰지 않으므로 표는 그대로 남는다.
         status, reason = "unranked", "grown"
+    elif r["diff"] != "normal":
+        # 지금 순위표는 하나뿐이라 중간이 아닌 난이도 판은 올리지 않는다(난이도별 순위는 1.3.3). 표는 쓰지 않아 그대로 남는다.
+        status, reason = "unranked", "difficulty"
     elif r["ticket"] is None:
         status, reason = "unranked", "no_ticket"
     else:

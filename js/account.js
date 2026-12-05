@@ -271,8 +271,8 @@
     runChar = LW.curChar().id;
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     A.resultLine = ''; A.lastRunId = ''; A.lastStatus = '';
-    // 성장 판은 서버가 순위에 올리지 않고 표도 쓰지 않으므로 표를 예약하거나 요청하지 않는다(미리 받은 표는 풀에 그대로 남는다)
-    if (!A.enabled || !A.loggedIn || growNow() > 0) return;
+    // 성장 판과 중간이 아닌 난이도 판은 서버가 순위에 올리지 않고 표도 쓰지 않으므로 표를 예약하거나 요청하지 않는다(미리 받은 표는 풀에 그대로 남는다)
+    if (!A.enabled || !A.loggedIn || growNow() > 0 || LW.game.diff !== 'normal') return;
     var list = validTickets();
     // 끝나지 않은 판의 표가 돌아와 풀이 넘치면 가장 최근 표를 쓰고 새 표는 요청하지 않는다.
     // 서버는 미사용 표가 6장을 넘으면 가장 오래된 표를 지우므로, 풀을 넘겨 요청하면 들고 있는 표가 지워진다.
@@ -345,8 +345,8 @@
     }
     var t = fresh || reserved;
     if (fresh && reserved) pool(reserved);       // 새 표가 도착했으면 그것을 쓰고 미리 받은 표는 돌려놓는다
-    // 30초 미만 판은 서버가 표를 쓰지 않고, 성장 판은 순위에 오르지 않으므로 표를 붙이지 않고 돌려놓는다
-    if (s.timeMs < 30000 || s.grow > 0) { pool(t); t = null; }
+    // 30초 미만 판은 서버가 표를 쓰지 않고, 성장 판과 중간이 아닌 난이도 판은 순위에 오르지 않으므로 표를 붙이지 않고 돌려놓는다
+    if (s.timeMs < 30000 || s.grow > 0 || s.diff !== 'normal') { pool(t); t = null; }
     s.ticket = t ? t.id : null;
     reserved = null; fresh = null;
     queue.push({ uid: A.uid, run: s });
@@ -364,7 +364,8 @@
     no_ticket: '순위 제외: 시작 표가 없었어요',
     ticket_expired: '순위 제외: 시작 표가 만료됐어요',
     too_short: '순위 제외: 30초 미만',
-    grown: '성장 판: 순위 제외'
+    grown: '성장 판: 순위 제외',
+    difficulty: '순위 제외: 중간 난이도만 순위에 올라요'
   };
   function lineOf(res) {
     var st = res.status === 'duplicate' ? res.first : res.status;

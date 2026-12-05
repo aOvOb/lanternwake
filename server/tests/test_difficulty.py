@@ -1,4 +1,4 @@
-"""난이도(diff) 필드: 없으면 중간과 같고, 허용 4값은 받고, 이상한 값은 거부한다. 순위 판정에는 아직 쓰지 않는다."""
+"""난이도(diff) 필드: 없으면 중간과 같고, 허용 4값은 받고, 이상한 값은 거부한다. 중간이 아니면 순위에 오르지 않는다(1.3.2)."""
 import unittest
 
 import game_api
@@ -12,12 +12,23 @@ class DifficultyTest(RunsBase):
         self.assertNotIn("diff", run)
         self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked")
 
-    def test_allowed_diffs_parse_and_rank_for_now(self):
+    def test_allowed_diffs_parse(self):
         for d in game_api.DIFFS:
-            run, _ = self.valid_ticket_run(diff=d)
-            r, why = game_api.parse_run(run)
+            r, why = game_api.parse_run(make_run(diff=d))
             self.assertEqual((r["diff"], r["bad"], why), (d, None, None))
-            self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked", d)
+
+    def test_normal_diff_is_ranked(self):
+        run, _ = self.valid_ticket_run(diff="normal")
+        self.assertEqual(self.p.submit_ok(run)[0]["status"], "ranked")
+
+    def test_other_diffs_are_unranked_and_keep_ticket(self):
+        for d in ("easy", "hard", "hell"):
+            run, tid = self.valid_ticket_run(diff=d)
+            res = self.p.submit_ok(run)[0]
+            self.assertEqual((res["status"], res["reason"]), ("unranked", "difficulty"), d)
+            self.assertEqual(self.db("SELECT used_at FROM tickets WHERE id=?", (tid,)), [(None,)])
+        self.assertEqual(self.db("SELECT COUNT(*) FROM best"), [(0,)])
+        self.assertEqual(self.records()["runs"], 3)      # 개인 기록(판 수)은 올라간다
 
     def test_missing_diff_parses_as_normal(self):
         r, _ = game_api.parse_run(make_run())
