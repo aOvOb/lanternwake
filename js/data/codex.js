@@ -6,7 +6,7 @@
 //   bit 해제 비트. 진화는 조합 공개, 보스는 만남, 등불지기는 그 등불지기로 새벽을 맞은 비트(해금 자체는 저장하지 않고 계산한다)
 //   bit2 진화는 달성, 보스는 처치. 없으면 -1
 //   text 열리면 보이는 문구, text2 둘째 문구(보스 처치, 등불지기 새벽), text2Lock 둘째 문구가 잠겼을 때 문구
-//   hint 진화의 실마리(단계 1), effect 진화의 효과 한 줄(단계 3), cond 잠겼을 때 보이는 조건 문구, title 수첩 제목
+//   hint 진화의 실마리(단계 1), effect 진화의 효과 한 줄(단계 3), cond 잠겼을 때 보이는 조건 문구, title 수첩 제목, name 등불과 길의 이름(게임 데이터에 이름이 없는 항목)
 //   inRun 참이면 판 중에 열릴 때 도감 알림을 띄운다(수첩)
 // 한 문구는 3문장 이하, 120자 이하다(tools/test-codex.js가 고정한다).
 (function () {
@@ -165,23 +165,23 @@
       text2: '미루가 등불을 심었던 자리에는 새벽이 지나도 온기가 남는다.' }),
 
     // 등불(등불과 길 9). 비트 49~57. 그림 참조 id는 LW.ART.fx의 이름과 같다.
-    E('road_lantern', 3, 'road', 'lantern', 49, { cond: '판을 시작하면 열린다',
+    E('road_lantern', 3, 'road', 'lantern', 49, { name: '등불의 불', cond: '판을 시작하면 열린다',
       text: '등불지기의 등불에 담긴 불. 그림자에 닿을 때마다 줄어들고, 다 꺼지면 그 밤은 끝난다.' }),
-    E('road_gem', 3, 'road', 'gem', 50, { cond: '판을 시작하면 열린다',
+    E('road_gem', 3, 'road', 'gem', 50, { name: '보석', cond: '판을 시작하면 열린다',
       text: '그림자가 쓰러지면 삼켰던 빛이 굳어 떨어진다. 모으면 등불지기가 자란다.' }),
-    E('road_chest', 3, 'road', 'chest', 51, { cond: '상자를 처음 열면 열린다',
+    E('road_chest', 3, 'road', 'chest', 51, { name: '보물 상자', cond: '상자를 처음 열면 열린다',
       text: '힘센 그림자가 품고 있던 상자. 끝까지 벼린 무기와 그 짝이 함께 있으면 상자 안에서 새 빛이 깨어난다.' }),
-    E('road_candle', 3, 'road', 'candle', 52, { cond: '촛대를 처음 부수면 열린다',
+    E('road_candle', 3, 'road', 'candle', 52, { name: '촛대', cond: '촛대를 처음 부수면 열린다',
       text: '옛 등불지기들이 길에 꽂아 둔 촛대. 치면 넘어지며 쓸 만한 것을 내놓는다.' }),
-    E('road_oil', 3, 'road', 'oil', 53, { cond: '등잔 기름을 처음 주우면 열린다',
+    E('road_oil', 3, 'road', 'oil', 53, { name: '등잔 기름', cond: '등잔 기름을 처음 주우면 열린다',
       text: '등불에 부으면 불이 다시 커진다.' }),
-    E('road_bell', 3, 'road', 'bell', 54, { cond: '자석종을 처음 주우면 열린다',
+    E('road_bell', 3, 'road', 'bell', 54, { name: '자석종', cond: '자석종을 처음 주우면 열린다',
       text: '한 번 울리면 흩어진 보석이 모두 모여든다.' }),
-    E('road_light', 3, 'road', 'light', 55, { cond: '정화의 빛을 처음 주우면 열린다',
+    E('road_light', 3, 'road', 'light', 55, { name: '정화의 빛', cond: '정화의 빛을 처음 주우면 열린다',
       text: '잠깐 열리는 맑은 빛. 눈에 보이는 그림자를 한꺼번에 걷어 낸다. 힘센 것들은 버틴다.' }),
-    E('road_brazier', 3, 'road', 'brazier', 56, { cond: '봉화를 처음 밝히면 열린다',
+    E('road_brazier', 3, 'road', 'brazier', 56, { name: '봉화', cond: '봉화를 처음 밝히면 열린다',
       text: '길가의 꺼진 화로. 곁에 머물러 불을 밝히면 빛이 터져 둘레의 그림자를 걷어 낸다. 켜진 봉화 곁에서는 불을 나눠 받는다.' }),
-    E('road_flamepick', 3, 'road', 'flamepick', 57, { cond: '빼앗긴 불을 처음 되찾으면 열린다',
+    E('road_flamepick', 3, 'road', 'flamepick', 57, { name: '불꽃', cond: '빼앗긴 불을 처음 되찾으면 열린다',
       text: '도둑이 떨어뜨린 불. 주우면 빼앗긴 만큼 돌아온다. 오래 두면 꺼진다.' }),
 
     // 수첩(이야기 조각 10). 비트 62~71
