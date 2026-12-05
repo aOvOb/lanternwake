@@ -62,6 +62,7 @@
     if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); }
     // 새 버전이 대기 중이었다면 타이틀로 돌아올 때 새로고침한다
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
+    if (s === 'TITLE') LW.platform.setMenu(true);
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
     LW.platform.wakeLock(s === 'PLAYING' || s === 'LEVELUP' || s === 'CHEST');
     if (s === 'PAUSED' || s === 'RESULT' || s === 'TITLE' || s === 'SETTINGS' || s === 'ACCOUNT' || s === 'RANKING' || s === 'SELECT' || s === 'GROWTH') LW.input.onOverlayOpen();
@@ -99,6 +100,7 @@
     LW.player.reset();
     LW.skill.reset();
     LW.quality.reset();
+    LW.view.menu = false;
     LW.platform.resize();
     LW.spawner.reset();
     g.weapons = [LW.makeWeapon(LW.curChar().weapon, 0)];

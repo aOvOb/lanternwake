@@ -7,7 +7,9 @@
 
   LW.canvas = canvas;
   LW.ctx = ctx;
-  LW.view = { w: 450, h: 800, cssW: 450, cssH: 800, scale: 1, offX: 0, offY: 0, dpr: 1, dprUsed: 1, portrait: true, letterbox: false };
+  // menu: 메뉴 화면이면 참. 메뉴는 기기 DPR(최대 3)로 그리고, 판 안에서는 화질 단계의 상한을 쓴다.
+  // extraB: iOS 홈 화면 앱에서 캔버스를 화면 높이까지 늘린 만큼(CSS px). 아래 안전 영역을 이만큼은 비운다.
+  LW.view = { w: 450, h: 800, cssW: 450, cssH: 800, scale: 1, offX: 0, offY: 0, dpr: 1, dprUsed: 1, portrait: true, letterbox: false, menu: true, extraB: 0 };
   LW.safe = { t: 0, r: 0, b: 0, l: 0 };
   LW.platform = {};
 
@@ -16,7 +18,8 @@
     var cs = getComputedStyle(safeEl);
     var pt = parseFloat(cs.paddingTop) || 0;
     var pr = parseFloat(cs.paddingRight) || 0;
-    var pb = parseFloat(cs.paddingBottom) || 0;
+    // 늘린 아래쪽은 기기에 따라 화면 밖으로 잘린다(1.2.9 아이폰에서 탭 이름이 안 보임). 아래 UI는 늘리기 전 높이 안에 둔다.
+    var pb = Math.max(parseFloat(cs.paddingBottom) || 0, v.extraB);
     var pl = parseFloat(cs.paddingLeft) || 0;
     // 레터박스로 이미 비워진 폭만큼은 빼고, 논리 단위로 바꾼다
     LW.safe.t = Math.max(0, pt - v.offY) / v.scale;
@@ -41,10 +44,11 @@
     // 높이는 상태 표시줄만큼 빼고 알려 줘서, 화면 아래에 그 높이만큼 빈 띠가 남는다.
     // "모자란 높이 = 위쪽 안전 영역"일 때만 이 증상으로 보고 화면 높이까지 늘린다.
     // 1.1.2처럼 무조건 screen 높이를 쓰면, 이 증상이 없는 기기에서 아래가 잘린다.
+    v.extraB = 0;
     if (standalone && cssH >= cssW) {
       var safeTop = parseFloat(getComputedStyle(safeEl).paddingTop) || 0;
       var gap = screen.height - cssH;
-      if (safeTop > 0 && screen.width === cssW && Math.abs(gap - safeTop) <= 2) cssH = screen.height;
+      if (safeTop > 0 && screen.width === cssW && Math.abs(gap - safeTop) <= 2) { cssH = screen.height; v.extraB = gap; }
     }
     // screen 크기로 높이를 늘리면 안 된다(1.1.2에서 시도): iOS 홈 화면 앱은 화면 아래 일부를 웹 화면에 주지 않아
     // 늘린 만큼 HUD 아래쪽이 잘렸다. innerHeight와 #safe가 실제로 보이는 높이다.
@@ -61,7 +65,7 @@
     v.offY = (cssH - v.h * scale) / 2;
     v.letterbox = v.offX > 1 || v.offY > 1;
     v.dpr = window.devicePixelRatio || 1;
-    v.dprUsed = Math.min(v.dpr, LW.quality.dprCap);
+    v.dprUsed = Math.min(v.dpr, v.menu ? 3 : LW.quality.dprCap);
     if (built.w === cssW && built.h === cssH && built.dpr === v.dprUsed) { readSafe(); return; }
     built.w = cssW; built.h = cssH; built.dpr = v.dprUsed;
     canvas.width = Math.round(cssW * v.dprUsed);
@@ -72,6 +76,13 @@
     readSafe();
     if (LW.grid) LW.grid.resize();
     if (LW.render) LW.render.onResize();
+  };
+
+  // 메뉴와 판 사이를 오갈 때 부른다. DPR이 바뀌면 백버퍼와 그림 캐시를 다시 만든다.
+  LW.platform.setMenu = function (on) {
+    if (LW.view.menu === on) return;
+    LW.view.menu = on;
+    LW.platform.resize();
   };
 
   // 방향 전환 한 번에 resize, orientationchange, visualViewport resize가 연달아 온다.

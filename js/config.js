@@ -106,8 +106,8 @@ window.LW = window.LW || {};
 
   // 화질 단계(해상도와 데미지 숫자). 이펙트 한도는 아래 LW.FXQ가 따로 정한다.
   LW.QUALITY = [
-    { name: 'HIGH', dpr: 2, dmgNums: 40 },
-    { name: 'MID', dpr: 1.5, dmgNums: 20 },
+    { name: 'HIGH', dpr: 3, dmgNums: 40 },
+    { name: 'MID', dpr: 2, dmgNums: 20 },
     { name: 'LOW', dpr: 1, dmgNums: 0 }
   ];
   // 이펙트 단계 fxLevel(DESIGN-110-TIME-FX.md F.2). 해상도 단계와 따로 내려간다.
