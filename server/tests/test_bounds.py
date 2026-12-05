@@ -17,6 +17,7 @@ WAVES_REAL = os.path.join(ROOT, "js", "data", "waves.js")
 # 15분 설계 고정본(waves-design.js, bounds-design.json)과 짝인 config. 실제 config는 1.1.0부터 10분이다.
 CONFIG_DESIGN = os.path.join(FIXTURES, "config-design.js")
 CONFIG_REAL = os.path.join(ROOT, "js", "config.js")
+DAILY_DESIGN = os.path.join(FIXTURES, "daily-design.js")
 NODE = shutil.which("node")
 
 # DESIGN.md 5.4 표에서 직접 옮긴 값. gen-bounds와 별개의 정답이다.
@@ -133,6 +134,63 @@ class GenBoundsTest(unittest.TestCase):
         with open(self.out, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["chars"], ["a", "b"])
 
+    def gen_daily(self, daily=DAILY_DESIGN):
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--daily", daily, "--out", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            return json.load(f), r.stdout
+
+    def test_daily_area_comes_from_daily_data_with_default_manual_values(self):
+        b, _ = self.gen_daily()
+        self.assertEqual(b["daily"], {"mods": ["swift", "tough", "sharp"], "kpmMul": {"tough": 1.5},
+                                      "minVersion": "1.5.0", "bonus": 60, "bonusMinMs": 60000,
+                                      "graceSec": 21600, "keepDays": 7})
+
+    def test_daily_manual_values_are_preserved_and_auto_ones_overwritten(self):
+        b, _ = self.gen_daily()
+        b["daily"].update(minVersion="2.0.0", bonus=90, bonusMinMs=1000, graceSec=5, keepDays=3,
+                          mods=["x"], kpmMul={"x": 9})
+        with open(self.out, "w", encoding="utf-8") as f:
+            json.dump(b, f)
+        b2, _ = self.gen_daily()
+        self.assertEqual(b2["daily"], {"mods": ["swift", "tough", "sharp"], "kpmMul": {"tough": 1.5},
+                                       "minVersion": "2.0.0", "bonus": 90, "bonusMinMs": 1000,
+                                       "graceSec": 5, "keepDays": 3})
+
+    def test_daily_area_is_kept_when_daily_data_is_missing(self):
+        b, _ = self.gen_daily()
+        b["daily"]["mods"] = ["hand"]
+        with open(self.out, "w", encoding="utf-8") as f:
+            json.dump(b, f)
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN,
+                     "--daily", os.path.join(self.tmp.name, "none.js"), "--out", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["daily"], b["daily"])
+
+    def test_no_daily_area_without_data_and_without_old_area(self):
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN,
+                     "--daily", os.path.join(self.tmp.name, "none.js"), "--out", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            self.assertNotIn("daily", json.load(f))
+
+    def test_daily_second_run_is_unchanged_and_loadable(self):
+        self.gen_daily()
+        _, out = self.gen_daily()
+        self.assertIn("unchanged", out)
+        b = game_api.load_bounds(self.out)
+        self.assertEqual((b.daily.mods, b.daily.kpm_mul, b.daily.bonus), (["swift", "tough", "sharp"], {"tough": 1.5}, 60))
+
+    def test_broken_daily_data_fails(self):
+        bad = os.path.join(self.tmp.name, "bad.js")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("LW.DAILY={mods:{a:{on:false}},order:['a']};")
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--daily", bad, "--out", self.out)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("gen-bounds", r.stderr)
+        self.assertFalse(os.path.exists(self.out))
+
     def test_second_run_is_unchanged(self):
         self.gen()
         r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--out", self.out)
@@ -205,6 +263,28 @@ class BoundsClassTest(unittest.TestCase):
         b = game_api.load_bounds(os.path.join(SERVER_DIR, "bounds.json"))
         self.assertEqual(b.win_ms, 600000)              # 1.1.0부터 10분 판
         self.assertEqual(b.xp_to_reach[2], 3)           # 5 x xpScale(2/3)을 반올림
+        self.assertEqual((b.daily.bonus, b.daily.bonus_min_ms, b.daily.grace_sec, b.daily.keep_days), (60, 60000, 21600, 7))
+        self.assertEqual(b.daily.min_version, (1, 5, 0))
+        self.assertEqual(len(b.daily.mods), 10)
+
+    def test_daily_area_missing_means_off(self):
+        self.assertIsNone(self.b.daily)
+
+    def test_bad_daily_areas_are_rejected(self):
+        with open(os.path.join(FIXTURES, "bounds-daily-design.json"), encoding="utf-8") as f:
+            good = json.load(f)
+        self.assertEqual(game_api.Bounds(good).daily.kpm_mul, {"tough": 2.0})
+        for key, value in (("mods", []), ("mods", ["a", "a"]), ("mods", ["A"]), ("mods", "swift"), ("minVersion", "1.5"),
+                           ("bonus", -1), ("keepDays", 0), ("graceSec", -5), ("kpmMul", {"swift": 0}),
+                           ("bonusMinMs", "x")):
+            bad = dict(good)
+            bad["daily"] = dict(good["daily"], **{key: value})
+            with self.assertRaises(ValueError, msg=key):
+                game_api.Bounds(bad)
+        bad = dict(good)
+        bad["daily"] = {k: v for k, v in good["daily"].items() if k != "bonus"}
+        with self.assertRaises(ValueError):
+            game_api.Bounds(bad)
 
     def test_bad_files_are_rejected(self):
         with open(os.path.join(FIXTURES, "bounds-design.json"), encoding="utf-8") as f:
