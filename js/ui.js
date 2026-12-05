@@ -1083,6 +1083,40 @@
   var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
     rowY: 0, hasRow: false, iosY: 0, ios: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, chipX: 0 };
 
+  // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
+  // 그림은 검정 바탕에 가장자리가 지워져 있어 screen 으로 얹으면 배경에 녹는다. 보이는 부분은 그림 정사각형의 위 12%에서 아래 87.5%까지다.
+  var HERO_TOP = 0.12, HERO_BOT = 0.875, HERO_SPAN = HERO_BOT - HERO_TOP;
+  var hero = { img: null, ok: false, cv: null, px: 0 };
+  try {
+    hero.img = new Image();
+    hero.img.onload = function () { hero.ok = true; };
+    hero.img.src = 'img/hero.jpg';
+  } catch (e) { hero.img = null; }
+  // 화면 크기가 바뀔 때만 목표 픽셀 크기로 한 번 줄여 둔다(큰 그림을 매 프레임 줄이면 판화 선이 깨진다).
+  function heroFit(D) {
+    var px = Math.max(1, Math.round(D * LW.view.scale * LW.view.dprUsed));
+    if (hero.px === px) return;
+    hero.px = px;
+    if (!hero.cv) hero.cv = document.createElement('canvas');
+    hero.cv.width = px; hero.cv.height = px;
+    var hx = hero.cv.getContext('2d');
+    hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high';
+    var step = hero.img.width;
+    if (step > px * 2) {
+      // 한 번에 3배 넘게 줄이면 거칠어지므로 절반씩 줄여 간다
+      var a = document.createElement('canvas'), ax, cur = step;
+      a.width = a.height = cur; ax = a.getContext('2d'); ax.drawImage(hero.img, 0, 0);
+      while (cur / 2 > px) {
+        var half = Math.ceil(cur / 2), b = document.createElement('canvas'), bx;
+        b.width = b.height = half; bx = b.getContext('2d');
+        bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high';
+        bx.drawImage(a, 0, 0, half, half);
+        a = b; cur = half;
+      }
+      hx.drawImage(a, 0, 0, px, px);
+    } else hx.drawImage(hero.img, 0, 0, px, px);
+  }
+
   function layoutHome(MIN) {
     var v = LW.view, s = LW.safe, A = LW.account, portrait = v.portrait, h44 = Math.max(MIN, 44), yb, startY;
     layoutMenu();
@@ -1119,11 +1153,20 @@
       // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
       // 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다.
       hm.ox = mn.cx;
-      var fit = (hm.cardY - 10 - 12 - 30 - 28 - (s.t + 12)) / 1.58;
-      if (hm.size > fit) hm.size = Math.max(60, fit);
-      var oyMin = s.t + 12 + hm.size * 0.85, oyMax = hm.cardY - 10 - 12 - 30 - 28 - hm.size * 0.73;
-      hm.oy = Math.max(oyMin, Math.min(v.h * 0.24, oyMax));
-      hm.titleY = hm.oy + hm.size * 0.73 + 28; hm.subY = hm.titleY + 30;
+      if (hero.ok) {
+        // 대표 그림: 짧은 변의 75%를 쓰되 위쪽 줄과 기록 카드 사이(글자 두 줄 자리 제외)에 들어가게 줄인다. 남는 높이는 위아래로 나눈다.
+        var avail = hm.cardY - 10 - 12 - 30 - 28 - (s.t + 8);
+        hm.size = Math.max(120, Math.min(Math.min(v.w, v.h) * 0.75, avail / HERO_SPAN));
+        var spare = Math.max(0, avail - hm.size * HERO_SPAN);
+        hm.oy = s.t + 8 + spare * 0.6 + hm.size * HERO_SPAN / 2;   // oy 는 보이는 부분의 세로 중심
+        hm.titleY = hm.oy + hm.size * HERO_SPAN / 2 + 28; hm.subY = hm.titleY + 30;
+      } else {
+        var fit = (hm.cardY - 10 - 12 - 30 - 28 - (s.t + 12)) / 1.58;
+        if (hm.size > fit) hm.size = Math.max(60, fit);
+        var oyMin = s.t + 12 + hm.size * 0.85, oyMax = hm.cardY - 10 - 12 - 30 - 28 - hm.size * 0.73;
+        hm.oy = Math.max(oyMin, Math.min(v.h * 0.24, oyMax));
+        hm.titleY = hm.oy + hm.size * 0.73 + 28; hm.subY = hm.titleY + 30;
+      }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
       var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : (ios ? 26 : 0)) + 28 + (hm.pure ? 22 : 0);
@@ -1135,6 +1178,12 @@
       if (inst) { hm.instY = yb; yb += 36 + 12; } else if (ios) { hm.iosY = yb + 6; yb += 26; }
       hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
       hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
+      if (hero.ok) {
+        // 대표 그림: 짧은 변의 72%, 왼쪽 칸 폭과 위아래 여백 안에 들어가게 줄인다
+        var colL = hm.cx - colW / 2 - 16 - mn.x0;
+        hm.size = Math.max(120, Math.min(Math.min(v.w, v.h) * 0.72, colL / 0.97, (mn.bottom - mn.top - 24) / HERO_SPAN));
+        hm.ox = mn.x0 + colL / 2;
+      }
     }
     addBtn('start', hm.cx - 120, startY, 240, 56, '시작', 11);
     if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
@@ -1158,12 +1207,19 @@
     drawMenuBg(ctx);
     // 올빼미와 등불 빛(금색은 빛에만 쓴다)
     var size = hm.size;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.7;
-    ctx.drawImage(R.glow, hm.ox - size * 1.3, hm.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    drawOwlBig(ctx, hm.ox, hm.oy, size, tl.flame, blink, bob);
+    if (hero.ok) {
+      heroFit(size);
+      ctx.globalCompositeOperation = 'screen';
+      ctx.drawImage(hero.cv, hm.ox - size / 2, hm.oy - size * (HERO_TOP + HERO_BOT) / 2, size, size);
+      ctx.globalCompositeOperation = 'source-over';
+    } else {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.7;
+      ctx.drawImage(R.glow, hm.ox - size * 1.3, hm.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      drawOwlBig(ctx, hm.ox, hm.oy, size, tl.flame, blink, bob);
+    }
     text(ctx, 'Lanternwake', hm.cx, hm.titleY, 30, UC.bone, 'center', '800');
     text(ctx, '등불지기', hm.cx, hm.subY, 17, UC.muted, 'center', '600');
 
