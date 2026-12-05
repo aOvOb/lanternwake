@@ -154,5 +154,406 @@ test('잠긴 조건 문구: 등불지기 외 항목(진화 제외)에 cond, 수�
   assert.deepStrictEqual(plain(byGroup('note').filter((e) => e.inRun).map((e) => e.ref)), ['2', '3', '4', '6', '7']);
 });
 
+// ===== C2: 상태 모듈 =====
+
+const env2 = makeEnv([...DATA_FILES, 'js/storage.js', 'js/codex.js']);
+const LW2 = env2.LW;
+const BIT = (g, r, second) => LW2.CODEX.BY_ID[g + '_' + r][second ? 'bit2' : 'bit'];
+const ALL_CHARS = ['oren', 'hanui', 'sol', 'miru'];
+
+// 메모리 저장소와 가짜 기록으로 격리된 인스턴스를 만든다
+function mk(rec, opts) {
+  const o = opts || {};
+  const mem = { v: o.initial, saves: 0 };
+  const records = { bestTime: 0, wins: 0, runs: 0, fullDawns: 0, ...(rec || {}) };
+  const open = new Set(o.chars || ['oren']);
+  const storage = o.storage || {
+    load: () => mem.v,
+    save: (x) => { mem.v = JSON.parse(JSON.stringify(x)); mem.saves++; }
+  };
+  const cx = LW2.createCodex({
+    data: LW2.CODEX, evolutions: LW2.EVOLUTIONS, characters: LW2.CHARACTERS, waves: LW2.WAVES, events: LW2.EVENTS,
+    storage, records: () => records, charUnlocked: (id) => open.has(id)
+  });
+  return { cx, mem, records, open };
+}
+const EVO_N = LW2.EVOLUTIONS.length;
+const stages = (cx) => Array.from({ length: EVO_N }, (_, i) => cx.evoStage(i));
+const Z32 = '0'.repeat(32);
+
+test('저장 형식: 비트 n은 n >> 2번째 글자의 1 << (n & 3)', () => {
+  const t = mk();
+  t.cx.init();
+  t.cx.merge('8');                                   // 비트 3
+  t.cx.merge('01');                                  // 비트 4(둘째 글자의 1)
+  t.cx.flush();
+  assert.strictEqual(t.mem.v.bits, '81' + '0'.repeat(30));
+  assert.ok(t.cx.has(3) && t.cx.has(4) && !t.cx.has(0) && !t.cx.has(5));
+  const u = mk();
+  u.cx.init();
+  u.cx.merge('0'.repeat(31) + '8');                  // 비트 127(마지막 글자의 8)
+  assert.ok(u.cx.has(127));
+  assert.strictEqual(u.cx.bitsHex().length, 32);
+  assert.strictEqual(u.cx.bitsHex().slice(-1), '8');
+});
+test('진화 단계 0, 1, 2, 3으로 오르고 되돌아가지 않는다', () => {
+  const t = mk();
+  const cx = t.cx;
+  cx.beginRun('oren', true);
+  assert.strictEqual(cx.evoStage(0), 0);
+  cx.mark(BIT('weapon', 'ember'));
+  assert.strictEqual(cx.evoStage(0), 1);
+  assert.strictEqual(cx.evoStage(1), 0);
+  cx.mark(BIT('evo', 'sunlance'));
+  assert.strictEqual(cx.evoStage(0), 2);
+  cx.mark(BIT('evo', 'sunlance', true));
+  assert.strictEqual(cx.evoStage(0), 3);
+  cx.mark(BIT('evo', 'sunlance'));
+  cx.mark(BIT('weapon', 'ember'));
+  assert.strictEqual(cx.evoStage(0), 3);
+  cx.flush();
+  const again = mk({}, { initial: t.mem.v });         // 다시 읽어도 같다
+  assert.strictEqual(again.cx.evoStage(0), 3);
+  assert.strictEqual(again.cx.evoStage(1), 0);
+});
+test('보스 단계: 만남 1, 처치 2', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  assert.deepStrictEqual([0, 1, 2].map((i) => t.cx.bossStage(i)), [0, 0, 0]);
+  t.cx.markKill('queen', true);
+  assert.deepStrictEqual([0, 1, 2].map((i) => t.cx.bossStage(i)), [0, 2, 0]);
+  t.cx.mark(BIT('boss', 'colossus'));
+  assert.strictEqual(t.cx.bossStage(0), 1);
+});
+test('markKill: 일반 적은 처치 비트, 모르는 id는 무시', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  t.cx.markKill('thief', false);
+  t.cx.markKill('nobody', false);
+  assert.ok(t.cx.has(BIT('enemy', 'thief')));
+  assert.ok(!t.cx.has(BIT('enemy', 'mite')));
+});
+test('판 끝 보장: 오렌 1판이면 햇살 화살비 단계 2, 다른 조합은 그대로', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  t.cx.endRun('oren', false);
+  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 0, 0, 0, 0, 0]);
+  assert.strictEqual(t.cx.recording(), false);
+});
+test('판 끝 보장: 하늬 1판이면 얼음 반달, 이어서 LW.EVOLUTIONS 순서로 하나씩', () => {
+  const t = mk({}, { chars: ALL_CHARS });
+  t.cx.beginRun('hanui', true); t.cx.endRun('hanui', false);
+  assert.deepStrictEqual(stages(t.cx), [0, 0, 0, 2, 0, 0, 0, 0]);
+  t.cx.beginRun('hanui', true); t.cx.endRun('hanui', false);   // 주무기는 이미 열렸으니 첫 미공개
+  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 2, 0, 0, 0, 0]);
+});
+test('판 끝 보장: 8판이면 조합 8개가 모두 열린다(판마다 1개 이상)', () => {
+  const t = mk();
+  let prev = 0;
+  for (let n = 1; n <= 8; n++) {
+    t.cx.beginRun('oren', true); t.cx.endRun('oren', false);
+    const open = stages(t.cx).filter((s) => s >= 2).length;
+    assert.ok(open > prev, n + '판 끝 ' + open);
+    prev = open;
+  }
+  assert.deepStrictEqual(stages(t.cx), [2, 2, 2, 2, 2, 2, 2, 2]);
+});
+test('판 끝: 완주한 등불지기의 새벽 비트, 지고 나가면 없음', () => {
+  const t = mk({}, { chars: ALL_CHARS });
+  t.cx.beginRun('sol', true); t.cx.endRun('sol', false);
+  assert.ok(!t.cx.has(BIT('char', 'sol')));
+  t.cx.beginRun('sol', true); t.cx.endRun('sol', true);
+  assert.ok(t.cx.has(BIT('char', 'sol')));
+  assert.ok(!t.cx.has(BIT('char', 'oren')));
+});
+test('beginRun: 등불의 불과 보석이 열리고 새 항목으로 센다', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  assert.ok(t.cx.has(BIT('road', 'lantern')) && t.cx.has(BIT('road', 'gem')));
+  assert.strictEqual(t.cx.runNew(), 2);
+  assert.ok(t.cx.isFresh('road_lantern'));
+});
+test('기록을 끈 판은 아무것도 바뀌지 않는다', () => {
+  const t = mk();
+  t.cx.init();
+  const before = JSON.stringify(t.mem.v), savesBefore = t.mem.saves, hex = t.cx.bitsHex();
+  t.cx.beginRun('oren', false);
+  t.cx.mark(BIT('weapon', 'ember'));
+  t.cx.markKill('mite', false);
+  t.cx.markKill('colossus', true);
+  t.cx.endRun('oren', true);
+  t.cx.flush();
+  assert.strictEqual(t.cx.bitsHex(), hex);
+  assert.strictEqual(t.cx.runNew(), 0);
+  assert.strictEqual(t.cx.toastNext(), '');
+  assert.strictEqual(JSON.stringify(t.mem.v), before);
+  assert.strictEqual(t.mem.saves, savesBefore);
+  assert.deepStrictEqual(stages(t.cx), [0, 0, 0, 0, 0, 0, 0, 0]);
+});
+
+// 소급 해제. 시각은 WIN_TIME 600 기준(K = 2/3): 나방 40, 진흙 덩이 80, 포자 120, 투구병 160, 눈과 멧돼지 240, 까마귀 떼 100, 거인 200, 여왕 400, 마지막 560
+const openSet = (cx, group) => plain(LW2.CODEX.ENTRIES.filter((e) => e.group === group && cx.has(e.bit)).map((e) => e.ref));
+test('소급: 기록이 없으면 아무것도 열지 않고 한 번 했다고 적는다', () => {
+  const t = mk();
+  t.cx.init();
+  assert.strictEqual(t.cx.bitsHex(), Z32);
+  assert.strictEqual(t.mem.v.retro, 1);
+  assert.strictEqual(t.cx.freshCount(), 0);
+});
+test('소급: 1판, 최고 60초', () => {
+  const t = mk({ runs: 1, bestTime: 60 });
+  t.cx.init();
+  assert.deepStrictEqual(openSet(t.cx, 'road'), ['lantern', 'gem']);
+  assert.deepStrictEqual(openSet(t.cx, 'weapon'), ['ember']);
+  assert.deepStrictEqual(openSet(t.cx, 'enemy'), ['mite']);
+  assert.deepStrictEqual(openSet(t.cx, 'passive'), []);
+  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepStrictEqual(openSet(t.cx, 'note'), ['1']);
+  // 조합 공개만 새 항목으로 남는다
+  assert.strictEqual(t.cx.freshCount(), 1);
+  assert.ok(t.cx.isFresh('evo_sunlance'));
+  assert.ok(!t.cx.isFresh('weapon_ember') && !t.cx.isFresh('note_1'));
+});
+test('소급: 5판, 최고 250초', () => {
+  const t = mk({ runs: 5, bestTime: 250 });
+  t.cx.init();
+  assert.strictEqual(openSet(t.cx, 'weapon').length, 8);
+  assert.strictEqual(openSet(t.cx, 'passive').length, 10);
+  assert.deepStrictEqual(openSet(t.cx, 'road'), ['lantern', 'gem', 'chest', 'candle', 'oil', 'bell', 'light']);
+  assert.deepStrictEqual(stages(t.cx), [2, 2, 2, 2, 2, 1, 1, 1]);     // 무기를 모두 얻었으니 나머지는 실마리
+  assert.deepStrictEqual(openSet(t.cx, 'enemy').sort(), ['crow', 'mite', 'moth', 'mudling', 'rusthelm', 'spore']);
+  assert.deepStrictEqual([0, 1, 2].map((i) => t.cx.bossStage(i)), [1, 0, 0]);
+});
+test('소급: 30판, 완주 2회, 완전한 새벽 1회, 등불지기 모두 열림', () => {
+  const t = mk({ runs: 30, wins: 2, fullDawns: 1, bestTime: 600 }, { chars: ALL_CHARS });
+  t.cx.init();
+  assert.strictEqual(openSet(t.cx, 'enemy').length, 8);                // 심지 도둑은 열 수 없다
+  assert.ok(!t.cx.has(BIT('enemy', 'thief')));
+  assert.deepStrictEqual([0, 1, 2].map((i) => t.cx.bossStage(i)), [1, 1, 2]);
+  assert.deepStrictEqual(stages(t.cx), [2, 2, 2, 2, 2, 2, 2, 2]);      // 달성(단계 3)은 추정하지 않는다
+  assert.deepStrictEqual(openSet(t.cx, 'note'), ['1', '5', '8', '9', '10']);
+  assert.ok(!t.cx.has(BIT('road', 'brazier')) && !t.cx.has(BIT('road', 'flamepick')));
+  assert.ok(!t.cx.has(BIT('char', 'oren')));                           // 등불지기별 새벽은 열 수 없다
+  assert.strictEqual(t.cx.freshCount(0), 8);
+  assert.strictEqual(t.cx.freshCount(1), 0);
+});
+test('소급: 두 번 불러도 같고, 다시 읽어도 다시 하지 않는다', () => {
+  const t = mk({ runs: 5, bestTime: 250 });
+  t.cx.init();
+  const hex = t.cx.bitsHex(), saved = JSON.stringify(t.mem.v);
+  assert.strictEqual(t.cx.retro(), false);
+  assert.strictEqual(t.cx.bitsHex(), hex);
+  t.records.runs = 99; t.records.bestTime = 600;                       // 기록이 늘어도 소급은 한 번뿐
+  const again = mk(t.records, { initial: t.mem.v });
+  again.cx.init();
+  assert.strictEqual(again.cx.bitsHex(), hex);
+  assert.strictEqual(JSON.stringify(again.mem.v), saved);
+});
+test('수첩: 기록에서 계산하고 파생 수첩은 다른 비트를 따른다', () => {
+  const t = mk({ runs: 1 });
+  t.cx.init();
+  t.records.wins = 1;
+  assert.strictEqual(t.cx.evalNotes(false), 1);                        // 8번 첫 새벽
+  assert.ok(t.cx.isFresh('note_8'));
+  t.cx.beginRun('oren', true);
+  t.cx.markKill('thief', false);
+  t.cx.markKill('colossus', true);
+  t.cx.markKill('queen', true);
+  t.cx.mark(BIT('road', 'brazier'));
+  t.cx.mark(BIT('evo', 'halfmoon', true));
+  t.cx.evalNotes(false);
+  assert.deepStrictEqual(openSet(t.cx, 'note'), ['1', '2', '3', '4', '6', '7', '8']);
+  t.open.add('hanui');
+  t.cx.evalNotes(false);
+  assert.ok(t.cx.has(BIT('note', '5')) && !t.cx.has(BIT('note', '9')));
+  ALL_CHARS.forEach((c) => t.open.add(c));
+  t.cx.evalNotes(false);
+  assert.ok(t.cx.has(BIT('note', '9')));
+});
+test('수첩 1번: 이번 판을 끝내면 기록이 아직 안 올랐어도 열린다', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true); t.cx.endRun('oren', false);
+  assert.ok(t.cx.has(BIT('note', '1')));
+});
+
+test('저장 왕복: 다시 읽어도 열린 비트와 새 표시가 같다', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  t.cx.mark(BIT('weapon', 'ember'));
+  t.cx.mark(BIT('passive', 'P2'));
+  t.cx.flush();
+  const u = mk({}, { initial: t.mem.v });
+  u.cx.init();
+  assert.strictEqual(u.cx.bitsHex(), t.cx.bitsHex());
+  assert.strictEqual(u.cx.freshCount(), t.cx.freshCount());
+  assert.ok(u.cx.isFresh('weapon_ember'));
+  assert.ok(u.cx.clearFresh(1));
+  assert.ok(!u.cx.isFresh('weapon_ember') && u.cx.isFresh('road_lantern'));
+  const w = mk({}, { initial: u.mem.v });                              // 지운 뒤 저장되어 있다
+  assert.ok(!w.cx.isFresh('weapon_ember') && w.cx.has(BIT('weapon', 'ember')));
+  assert.strictEqual(w.cx.freshCount(3), 2);
+});
+test('저장 왕복: 실제 storage.js를 거쳐 lanternwake.v1.codex에 { v, bits, seen, retro }로 쓴다', () => {
+  const cx = LW2.createCodex({
+    data: LW2.CODEX, evolutions: LW2.EVOLUTIONS, characters: LW2.CHARACTERS, waves: LW2.WAVES, events: LW2.EVENTS,
+    storage: { load: () => LW2.storage.loadCodex(), save: (o) => LW2.storage.saveCodex(o) },
+    records: () => ({ bestTime: 0, wins: 0, runs: 0, fullDawns: 0 }), charUnlocked: () => false
+  });
+  cx.beginRun('oren', true);
+  cx.mark(BIT('weapon', 'ember'));
+  cx.flush();
+  const o = JSON.parse(env2.store['lanternwake.v1.codex']);
+  assert.deepStrictEqual(Object.keys(o).sort(), ['bits', 'retro', 'seen', 'v']);
+  assert.strictEqual(o.v, 1);
+  assert.strictEqual(o.retro, 1);
+  assert.ok(/^[0-9a-f]{32}$/.test(o.bits) && /^[0-9a-f]{32}$/.test(o.seen));
+  assert.deepStrictEqual(plain(LW2.storage.loadCodex()), o);
+  assert.strictEqual(o.bits, cx.bitsHex());
+  assert.notStrictEqual(o.bits, o.seen);                               // 새 항목은 seen에 없다
+});
+test('깨진 저장 값: 예외 없이 빈 상태로 읽는다', () => {
+  env2.store['lanternwake.v1.codex'] = '깨진 값';
+  assert.deepStrictEqual(plain(LW2.storage.loadCodex()), {});
+  env2.store['lanternwake.v1.codex'] = '[1,2]';
+  assert.deepStrictEqual(plain(LW2.storage.loadCodex()), {});
+  delete env2.store['lanternwake.v1.codex'];
+  assert.deepStrictEqual(plain(LW2.storage.loadCodex()), {});
+  for (const bad of [null, undefined, 5, 'x', [], {}, { bits: 7 }, { bits: 'zz' }, { bits: null, seen: 'ff' }]) {
+    const t = mk({}, { initial: bad });
+    t.cx.init();
+    assert.strictEqual(t.cx.bitsHex(), Z32, JSON.stringify(bad));
+  }
+  const t = mk({}, { initial: { bits: 'f', seen: 'xx', retro: 1 } });  // seen만 깨지면 본 것으로 읽는다
+  t.cx.init();
+  assert.ok(t.cx.has(0) && t.cx.has(3) && !t.cx.has(4));
+  assert.strictEqual(t.cx.freshCount(), 0);
+});
+test('길이가 다른 16진수: 짧으면 0으로 채우고 길면 뒤를 그대로 보존한다', () => {
+  const s = mk({}, { initial: { bits: '3', seen: '', retro: 1 } });
+  s.cx.init();
+  assert.ok(s.cx.has(0) && s.cx.has(1) && !s.cx.has(2));
+  assert.strictEqual(s.cx.bitsHex(), '3' + '0'.repeat(31));
+  s.cx.merge('0'.repeat(32) + 'abcdef');                                // 128비트 뒤(모르는 비트)가 있어도 받는다
+  assert.strictEqual(s.cx.bitsHex(), '3' + '0'.repeat(31) + 'abcdef');
+  const longBits = 'f' + '0'.repeat(30) + '8' + 'abcdef0123', longSeen = Z32 + 'ff';
+  const t = mk({}, { initial: { bits: longBits, seen: longSeen, retro: 1 } });
+  t.cx.init();
+  assert.ok(t.cx.has(127));                                             // 예비 비트도 읽는다
+  t.cx.beginRun('oren', true);
+  t.cx.mark(BIT('weapon', 'ember'));
+  t.cx.flush();
+  assert.strictEqual(t.mem.v.bits.length, 42);
+  assert.strictEqual(t.mem.v.bits.slice(32), 'abcdef0123');           // 모르는 비트 보존
+  assert.strictEqual(t.mem.v.seen.slice(32), 'ff');
+  assert.strictEqual(t.mem.v.bits.charAt(31), '8');
+  const u = mk({}, { initial: t.mem.v });
+  u.cx.init();
+  assert.strictEqual(u.cx.bitsHex(), t.cx.bitsHex());
+});
+test('merge는 OR이고 새로 열린 것만 센다', () => {
+  const t = mk({}, { initial: { bits: '5' + '0'.repeat(31), seen: '5' + '0'.repeat(31), retro: 1 } });
+  t.cx.init();
+  assert.strictEqual(t.cx.merge('3'), 1);                               // 5(비트 0, 2) | 3(비트 0, 1) = 7
+  assert.strictEqual(t.cx.bitsHex(), '7' + '0'.repeat(31));
+  assert.strictEqual(t.cx.merge('3'), 0);                               // 두 번 합쳐도 같다
+  assert.strictEqual(t.cx.merge('zz'), 0);
+  assert.strictEqual(t.cx.merge(5), 0);
+  assert.strictEqual(t.cx.bitsHex(), '7' + '0'.repeat(31));
+  t.cx.flush();
+  assert.strictEqual(t.mem.v.bits, '7' + '0'.repeat(31));
+  assert.strictEqual(t.mem.v.seen, '5' + '0'.repeat(31));               // 합쳐 들어온 비트는 이 기기에서 아직 안 본 것
+  const m = mk(), n = mk();
+  m.cx.init(); n.cx.init();
+  m.cx.merge('a5'); n.cx.merge('5a'); m.cx.merge('5a'); n.cx.merge('a5');
+  assert.strictEqual(m.cx.bitsHex(), n.cx.bitsHex());                    // 순서와 상관없다
+});
+test('알림 대기열: 조합 공개, 달성, 수첩만 문구가 있고 판당 4개까지', () => {
+  const t = mk({}, { chars: ALL_CHARS });
+  const cx = t.cx;
+  cx.beginRun('oren', true);
+  assert.strictEqual(cx.toastNext(), '');
+  cx.mark(BIT('weapon', 'ember'));
+  cx.mark(BIT('road', 'chest'));
+  assert.strictEqual(cx.toastNext(), '');
+  cx.mark(BIT('evo', 'sunlance'));
+  cx.mark(BIT('evo', 'sunlance', true));
+  cx.mark(BIT('evo', 'lanternring', true));
+  cx.mark(BIT('evo', 'halfmoon', true));
+  assert.strictEqual(cx.toastNext(), '도감: 햇살 화살비 조합을 알아냈다');
+  assert.strictEqual(cx.toastNext(), '도감: 햇살 화살비를 기록했다');
+  assert.strictEqual(cx.toastNext(), '도감: 꺼지지 않는 등불을 기록했다');
+  assert.strictEqual(cx.toastNext(), '도감: 얼음 반달을 기록했다');
+  assert.strictEqual(cx.toastNext(), '');
+  cx.mark(BIT('evo', 'sanctuary'));                                      // 5번째는 버린다
+  assert.strictEqual(cx.toastNext(), '');
+  assert.ok(cx.has(BIT('evo', 'sanctuary')));
+  cx.beginRun('oren', true);                                             // 다음 판에는 다시 4개
+  cx.mark(BIT('road', 'brazier'));
+  cx.evalNotes(false);
+  assert.strictEqual(cx.toastNext(), '도감: 수첩 "화로 곁에서"');
+  assert.strictEqual(cx.toastNext(), '도감: 수첩 "새 빛"');           // 앞 판의 달성이 이제 수첩 6번으로 평가된다
+  assert.strictEqual(cx.toastNext(), '');
+});
+test('알림 문구: 받침에 따라 을, 를을 고른다', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  const names = plain(LW2.EVOLUTIONS.map((e) => e.name));
+  LW2.EVOLUTIONS.forEach((e) => t.cx.mark(BIT('evo', e.id, true)));
+  const out = [];
+  let s;
+  while ((s = t.cx.toastNext()) !== '') out.push(s);
+  assert.strictEqual(out.length, 4);                                     // 판당 4개
+  assert.ok(out[0].startsWith('도감: ' + names[0] + '를 '));
+  assert.ok(out[1].startsWith('도감: ' + names[1] + '을 '));
+  assert.ok(out[2].startsWith('도감: ' + names[2] + '를 '));
+});
+test('새 표시: 구획별로 세고 지운다', () => {
+  const t = mk();
+  t.cx.beginRun('oren', true);
+  t.cx.mark(BIT('weapon', 'ember'));
+  t.cx.mark(BIT('evo', 'sunlance'));
+  t.cx.mark(BIT('evo', 'sunlance', true));                               // 같은 항목의 두 비트는 한 번만 센다
+  t.cx.mark(BIT('boss', 'last'));
+  assert.strictEqual(t.cx.freshCount(0), 1);
+  assert.strictEqual(t.cx.freshCount(1), 1);
+  assert.strictEqual(t.cx.freshCount(2), 1);
+  assert.strictEqual(t.cx.freshCount(3), 2);
+  assert.strictEqual(t.cx.freshCount(), 5);
+  t.cx.clearFresh(0);
+  assert.strictEqual(t.cx.freshCount(0), 0);
+  assert.strictEqual(t.cx.freshCount(), 4);
+  t.cx.clearFresh();
+  assert.strictEqual(t.cx.freshCount(), 0);
+  assert.strictEqual(t.cx.clearFresh(), false);
+});
+test('flush는 바뀐 것이 있을 때만 쓴다', () => {
+  const t = mk();
+  t.cx.init();
+  const n = t.mem.saves;
+  assert.strictEqual(t.cx.flush(), false);
+  t.cx.beginRun('oren', true);
+  assert.strictEqual(t.cx.flush(), true);
+  assert.strictEqual(t.mem.saves, n + 1);
+  assert.strictEqual(t.cx.flush(), false);
+});
+test('저장소가 예외를 던져도 판을 막지 않는다', () => {
+  const bad = { load: () => { throw new Error('x'); }, save: () => { throw new Error('y'); } };
+  const t = mk({ runs: 1 }, { storage: bad });
+  t.cx.beginRun('oren', true);
+  t.cx.mark(BIT('weapon', 'ember'));
+  assert.strictEqual(t.cx.flush(), false);
+  assert.ok(t.cx.has(BIT('weapon', 'ember')));
+});
+test('도감 모듈은 난수와 시계를 쓰지 않고 금지 기호가 없다', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/codex.js'), 'utf8');
+  for (const w of ['LW.rand', 'LW.fxRand', 'Math.random', 'Date.now', 'performance.now']) assert.ok(!src.includes(w), w);
+  assert.ok(!/[·—]/.test(src));
+});
+test('LW.codex 전역은 로딩만으로 저장소를 쓰지 않는다', () => {
+  const e = makeEnv([...DATA_FILES, 'js/storage.js', 'js/codex.js']);
+  assert.strictEqual(typeof e.LW.codex.init, 'function');
+  assert.ok(!('lanternwake.v1.codex' in e.store));
+});
+
 if (failed) { console.log(failed + '개 실패'); process.exit(1); }
 console.log('모두 통과');
