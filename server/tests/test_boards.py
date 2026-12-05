@@ -39,7 +39,7 @@ class MigrationV5Test(unittest.TestCase):
         build_v4_db(self.path).close()
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 5)
+            self.assertEqual(db.version, len(game_api.MIGRATIONS))
             self.assertEqual([tuple(r) for r in db.conn.execute("SELECT id, diff FROM runs ORDER BY id")],
                              [(1, "normal"), (2, "normal")])
             self.assertEqual([tuple(r) for r in db.conn.execute("SELECT board, run_id, v1, v2 FROM best ORDER BY board")],
