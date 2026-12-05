@@ -57,7 +57,7 @@
     if (align === 1) x -= s.w / 2; else if (align === 2) x -= s.w;
     ctx.drawImage(s.cv, x, y, s.w, s.h);
   }
-  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr(), sprPure = makeSpr();
+  var sprTime = makeSpr(), sprKills = makeSpr(), sprBoss = makeSpr(), sprBanner = makeSpr(), sprPure = makeSpr(), sprDiff = makeSpr();
   var sprG = makeSpr();
 
   // ===== 글자 도우미(오버레이와 타이틀용) =====
@@ -599,6 +599,11 @@
       if (spChg(sprPure, 'pure')) setSpr(sprPure, 'pure', '맨몸', 12, UC.bone, '600');
       drawSpr(ctx, sprPure, v.w / 2 + sprTime.w / 2 + 2, s.t + 18, 0);
     }
+    // 중간이 아닌 난이도 판: 시간 왼쪽에 작은 글자(맨몸 꼬리표와 겹치지 않게 반대쪽)
+    if (g.diff !== 'normal') {
+      if (spChg(sprDiff, g.diff)) setSpr(sprDiff, g.diff, LW.DIFFICULTY.names[g.diff], 12, UC.bone, '600');
+      drawSpr(ctx, sprDiff, v.w / 2 - sprTime.w / 2 - 2, s.t + 18, 2);
+    }
     if (spChg(sprKills, g.kills)) setSpr(sprKills, g.kills, '처치 ' + g.kills, 13, UC.text, '600');
     drawSpr(ctx, sprKills, v.w - s.r - 60, s.t + 15, 2);
 
@@ -1087,7 +1092,7 @@
   try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
   var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
   var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
-    rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, chipX: 0 };
+    rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, diff: '', diffY: 0, chipX: 0 };
 
   // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
   // 그림은 검정 바탕에 가장자리가 지워져 있어 screen 으로 얹으면 배경에 녹는다. 보이는 부분은 그림 정사각형의 위 12%에서 아래 87.5%까지다.
@@ -1146,13 +1151,15 @@
     hm.cx = portrait ? mn.cx : mn.x0 + mn.w * 0.7;
     hm.cardW = colW; hm.cardX = hm.cx - colW / 2;
     hm.pure = !!LW.settings.pure;
+    hm.diff = LW.settings.difficulty !== 'normal' && LW.DIFFICULTY.names[LW.settings.difficulty] ? LW.settings.difficulty : '';
     hm.hasRow = false; hm.canInst = canInst; hm.inst = inst; hm.size = Math.min(v.w, v.h) * 0.32;
     if (portrait) {
       hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
       yb = hm.hintY - 18;
       if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
       if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
-      // 맨몸 도전이 켜져 있으면 시작 버튼 아래에 한 줄을 둔다
+      // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
+      if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
       if (hm.pure) { hm.pureY = yb - 10; yb -= 24; }
       startY = yb - 56;
       hm.cardY = startY - 16 - 68;
@@ -1175,12 +1182,14 @@
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.pure ? 22 : 0);
+      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.pure ? 22 : 0) + (hm.diff ? 22 : 0);
       var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
       hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
       startY = hm.cardY + 68 + 16;
       yb = startY + 56 + 12;
-      if (hm.pure) { hm.pureY = startY + 56 + 16; yb += 22; }
+      var ly = startY + 56 + 16;
+      if (hm.diff) { hm.diffY = ly; ly += 22; yb += 22; }
+      if (hm.pure) { hm.pureY = ly; yb += 22; }
       if (inst) { hm.instY = yb; yb += 36 + 12; }
       hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
       hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
@@ -1256,6 +1265,7 @@
     mbtn(ctx, 'glass', mn.x1 - 16 - 40, ty, 40, 40, '', 'settings', 'settings');
     drawCoinChip(ctx, hm.chipX, hm.topY + 4, nPress > 0 && isPressed('growth'));
     curFont = '';
+    if (hm.diff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[hm.diff], hm.cx, hm.diffY, 13, UC.bone, 'center', '600');
     if (hm.pure) text(ctx, '맨몸 도전: 순위 반영', hm.cx, hm.pureY, 13, UC.bone, 'center', '600');
 
     text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, v.portrait ? 'left' : 'center', 'normal');
@@ -1351,7 +1361,7 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, gainY: 0, lvY: 0, lineY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
   function layoutResult(MIN) {
     var v = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
@@ -1385,6 +1395,7 @@
       y = rz.cardY + 68 + 12;
       if (res.unlock) { rz.unlockY = y + 14; y += 36; }
       if (res.hasGain) { rz.gainY = y + 10; rz.lvY = y + 32; y += res.lvStr ? 50 : 28; }
+      if (LW.game.diff !== 'normal') { rz.diffY = y + 8; y += 24; }
       if (line) { rz.lineY = y + 8; y += 24; }
       if (v.portrait) {
         rz.listX = rz.cardX; rz.listW = rz.cardW;
@@ -1434,6 +1445,7 @@
       text(ctx, res.luxStr, gx + 20 + res.coinW + 20, rz.gainY, 15, UC.goldSoft, 'left', '600');
       if (res.lvStr) text(ctx, res.lvStr, rz.cx, rz.lvY, 13, UC.goldSoft, 'center', '600', rz.cardW);
     }
+    if (g.diff !== 'normal') text(ctx, '난이도: ' + LW.DIFFICULTY.names[g.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
     text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');

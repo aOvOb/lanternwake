@@ -587,6 +587,7 @@
       metaSeeded = true;
       LW.meta.setGuest({ coins: 1240, xp: 1500, up: { hp: 3, might: 2, cool: 1, magnet: 5 }, tree: ['a1', 'a2', 'b1', 'c1'], treeRev: 1 });
       if (QS.get('pure') === '1') LW.settings.pure = true;     // 홈의 맨몸 도전 표시 확인용(저장하지 않는다)
+      if (LW.params.diff) LW.settings.difficulty = LW.params.diff;     // 홈의 난이도 표시 확인용(저장하지 않는다)
     }
     if (g.state === 'TITLE') {
       if (LW.params.acct && !acctReady(now)) return;
