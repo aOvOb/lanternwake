@@ -272,7 +272,7 @@
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     A.resultLine = ''; A.lastRunId = ''; A.lastStatus = '';
     // 성장 판과 중간이 아닌 난이도 판은 서버가 순위에 올리지 않고 표도 쓰지 않으므로 표를 예약하거나 요청하지 않는다(미리 받은 표는 풀에 그대로 남는다)
-    if (!A.enabled || !A.loggedIn || growNow() > 0 || LW.game.diff !== 'normal') return;
+    if (!A.enabled || !A.loggedIn || growNow() > 0 || (LW.game && LW.game.diff || 'normal') !== 'normal') return;
     var list = validTickets();
     // 끝나지 않은 판의 표가 돌아와 풀이 넘치면 가장 최근 표를 쓰고 새 표는 요청하지 않는다.
     // 서버는 미사용 표가 6장을 넘으면 가장 오래된 표를 지우므로, 풀을 넘겨 요청하면 들고 있는 표가 지워진다.
