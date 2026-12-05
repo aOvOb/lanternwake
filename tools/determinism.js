@@ -33,8 +33,10 @@ const STRICT = ['ok', 'reached', 'died', 'errors', 'gameTime', 'level', 'kills',
   'dmgBySlot', 'bossesSeen', 'eventsFired', 'spawned', 'chestsOpened', 'mapItems', 'lantern', 'carryLog',
   'bossActive', 'full', 'lastBossKilled', 'rounds', 'roundsDone', 'roundStarts', 'roundEnds', 'records',
   'bot', 'stateHash', 'rngProbe'];
-// 5.3: 두 번 실행이 같을 때만 비교하는 필드
-const CONDITIONAL = ['fx', 'audioPlayed'];
+// 5.3: 두 번 실행이 같을 때만 비교하는 필드. 비워 둔다.
+// fx(areaSkip 등)와 audioPlayed는 실제 시간과 화질에 기대 같은 코드를 돌려도 실행마다 달랐다. 두 번이 우연히 같아 기준선에 들어간
+// 값이 check에서 실패했다(quick의 fx.areaSkip 188 / 196). 그래서 무시 필드로 다룬다.
+const CONDITIONAL = [];
 // 5.3: 무시하는 필드(avgUpdateMs, avgRenderMs, bench, snaps, account)는 위 목록에 없어 비교하지 않는다.
 // bot 안에서 지우는 값(실행마다 다름)
 const BOT_IGNORE = [['summary', 'clientRunId'], ['summary', 'endedAt']];
