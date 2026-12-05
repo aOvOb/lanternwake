@@ -1298,6 +1298,7 @@ TICKET_MAX_COUNT = 5
 RUN_BATCH_MAX = 20
 INT_CAP = 2 ** 62
 GROW_MAX = 70                    # 강화 8종 x 5단계 + 재주 30칸
+DIFFS = ("easy", "normal", "hard", "hell")      # 난이도(요약의 diff 허용 값)
 
 
 def parse_version(text):
@@ -1379,6 +1380,13 @@ def parse_run(raw):
         r["grow"] = grow
     else:
         r["grow"] = 0
+        r["bad"] = "range"
+    # 난이도. 없으면 normal(1.3.x 이하 클라이언트). 허용 4값이 아니면 형식 오류다. 값만 들고 있고 판정과 저장에는 아직 쓰지 않는다.
+    diff = raw.get("diff", "normal")
+    if isinstance(diff, str) and diff in DIFFS:
+        r["diff"] = diff
+    else:
+        r["diff"] = "normal"
         r["bad"] = "range"
     r["guest"] = raw.get("guest") is True
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")

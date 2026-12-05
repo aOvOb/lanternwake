@@ -321,7 +321,7 @@
     return {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
-      endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow()
+      endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow(), diff: g.diff || 'normal'
     };
   }
   A.buildSummary = buildSummary;
