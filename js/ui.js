@@ -895,7 +895,15 @@
   // 꼬리표 문구: 새 항목은 무기와 패시브를 가르고, 레벨 올림은 levelup.js의 문구 그대로
   function cardTag(c) { return c.tag === '새로 얻음' ? (c.type === 'weapon' ? '새 무기' : '새 패시브') : c.tag; }
   // x는 칩의 왼쪽(center면 가운데), cy는 세로 가운데. plain이면 칩 없이 muted 글자만 둔다.
-  function drawTag(ctx, label, plain, x, cy, center) {
+  // mate가 참이면 원래 꼬리표 옆에 금색 "진화 짝" 칩을 붙인다(도감에서 알게 된 조합의 짝일 때, 그리기에서만 계산한다)
+  function drawTag(ctx, label, plain, x, cy, center, mate) {
+    if (mate) {
+      var wA = plain ? Math.ceil(meas(label, '600', 12)) : tagWidth(label), wB = tagWidth('진화 짝'), x0 = center ? x - (wA + 6 + wB) / 2 : x;
+      drawTag(ctx, label, plain, x0, cy, false, false);
+      UIK.drawSurface(ctx, 'tagEvo', x0 + wA + 6, cy - 10, wB, 20, 10, false, false);
+      text(ctx, '진화 짝', x0 + wA + 6 + 8, cy, 11.5, UC.gold, 'left', '600');
+      return;
+    }
     if (plain) { text(ctx, label, x, cy, 12, UC.muted, center ? 'center' : 'left', '600'); return; }
     var w = tagWidth(label), x0 = center ? x - w / 2 : x;
     UIK.drawSurface(ctx, 'tag', x0, cy - 10, w, 20, 10, false, false);
@@ -912,7 +920,7 @@
 
   function drawCard(ctx, b, c, i, csc) {
     var lu = LW.levelup, port = LW.view.portrait, label = cardTag(c), plain = c.tag.indexOf('Lv') === 0, desc = cardDesc(c);
-    var kind = c.type === 'weapon' ? 'weapon' : 'passive';
+    var kind = c.type === 'weapon' ? 'weapon' : 'passive', mate = cardEvoMate(c);
     if (csc < 1) {
       var mx = b.x + b.w / 2, my = b.y + b.h / 2;
       ctx.save();
@@ -924,13 +932,13 @@
       var tx = b.x + 84;
       UIK.itemIcon(ctx, c.id, kind, b.x + 42, b.y + b.h / 2, 56);
       text(ctx, c.name, tx, b.y + b.h * 0.25, 17, UC.text, 'left', '600', b.w - 84 - 32);
-      drawTag(ctx, label, plain, tx, b.y + b.h * 0.5, false);
+      drawTag(ctx, label, plain, tx, b.y + b.h * 0.5, false, mate);
       text(ctx, desc, tx, b.y + b.h * 0.77, 13, UC.muted, 'left', 'normal', b.w - 84 - 14);
     } else {
       var cx = b.x + b.w / 2;
       UIK.itemIcon(ctx, c.id, kind, cx, b.y + 42, 56);
       text(ctx, c.name, cx, b.y + 96, 17, UC.text, 'center', '600', b.w - 40);
-      drawTag(ctx, label, plain, cx, b.y + 118, true);
+      drawTag(ctx, label, plain, cx, b.y + 118, true, mate);
       text(ctx, desc, cx, b.y + 139, 13, UC.muted, 'center', 'normal', b.w - 20);
     }
     text(ctx, LW.numStr[i + 1], b.x + b.w - 12, b.y + 16, 12, UC.faint, 'right', 'normal');
@@ -2369,6 +2377,24 @@
   }
   function cxDot() { return cxOn() && LW.records.runs >= 1 && LW.codex.freshCount() > 0; }
   function cxFresh(e) { return cxOn() && LW.codex.isFresh(e.id); }
+  // 레벨업 카드가 "진화 짝"인가(C7): 패시브 카드가 가진 무기(진화 전)의 짝이거나, 새 무기 카드의 짝 패시브를 이미 가졌고,
+  // 그 조합이 도감에서 단계 2 이상일 때. 그리기에서만 부르고 판 상태는 읽기만 한다(levelup.js를 고치지 않는다).
+  function cardEvoMate(c) {
+    if (!cxOn()) return false;
+    var g = LW.game, i, k, evo;
+    if (c.type === 'passive') {
+      for (k = 0; k < LW.EVOLUTIONS.length; k++) {
+        evo = LW.EVOLUTIONS[k];
+        if (evo.passive !== c.id) continue;
+        for (i = 0; i < g.weapons.length; i++) if (g.weapons[i].def.id === evo.weapon && !g.weapons[i].evolved) return LW.codex.evoStage(k) >= 2;
+      }
+    } else if (c.type === 'weapon' && c.tag === '새로 얻음') {
+      evo = LW.EVO_BY_WEAPON[c.id];
+      if (evo) for (i = 0; i < g.passives.length; i++) if (g.passives[i].def.id === evo.passive) return LW.codex.evoStage(CX_EVO_IDX[evo.id]) >= 2;
+    }
+    return false;
+  }
+
   // 결과 화면의 "새 도감" 줄(4.2): 이번 판에 처음 열린 항목을 조합, 수첩, 보스, 나머지 순으로 이름 2개까지 적고 나머지는 "외 n"이다.
   // 등불지기는 열림을 저장하지 않으므로 세지 않는다. 판이 끝날 때 한 번만 만든다.
   var CX_ORDER = [];
