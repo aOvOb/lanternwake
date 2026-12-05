@@ -6,7 +6,7 @@
 //           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|CODEX|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
 //           &rankdiff=easy|normal|hard|hell(RANKING 스냅샷의 난이도 줄. 설정 난이도로 들어오는 경로도 함께 확인하며 저장하지 않는다. 가짜 순위 20줄을 넣으므로 &acct=1만 있으면 서버 없이 찍힌다),
 //           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
-//           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음),
+//           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음, &codexfresh=1을 더하면 본 항목 없음),
 //           &codextab=0~4(CODEX 스냅샷의 구획), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &nolantern=1(등불 규칙 끄기, 1.2.7과 같은 결과), &brazier=1(8초마다 가까이 꺼진 봉화), &thief=1(5초마다 심지 도둑 1마리), &firepct=0.3(불을 그 비율로 고정, god=1과 함께),
@@ -35,7 +35,7 @@
   // 도감 심기: codexall=1이면 도감 저장소를 모두 열린 값으로 채우고(retro 완료), 등불지기가 모두 열리도록 기록도 심는다. storage.js와 codex.js보다 먼저 실행된다.
   if (LW.params.codexAll && N > 0) {
     try {
-      localStorage.setItem('lanternwake.v1.codex', JSON.stringify({ v: 1, bits: new Array(33).join('f'), seen: new Array(33).join('f'), retro: 1 }));
+      localStorage.setItem('lanternwake.v1.codex', JSON.stringify({ v: 1, bits: new Array(33).join('f'), seen: LW.params.codexFresh ? new Array(33).join('0') : new Array(33).join('f'), retro: 1 }));
       if (!LW.params.guestRec) localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 700, bestKills: 900, bestLevel: 20, wins: 3, runs: 25, fullDawns: 1, era: 2 }));
     } catch (e) { /* 무시 */ }
   }
@@ -646,7 +646,11 @@
     } else if (g.state === 'CODEX') {
       if (!sceneAt) { sceneAt = now; LW.ui.codexSnap(+QS.get('codextab') || 0, QS.get('codexsel') || '', +QS.get('codexscroll') || 0); }
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        if (snapIdx < snaps.length) {
+          var cxOv = LW.ui.codexOverlaps();
+          if (cxOv > 0) push('codex: 항목 버튼이 겹침 ' + cxOv + '쌍');
+          takeSnap(snaps[snapIdx++]);
+        }
         sceneAt = 0;
         LW.ui.act('back');
       }

@@ -2,6 +2,7 @@
 // C1: js/data/codex.js(항목 61개, 비트 표, 문구 규칙)를 게임 데이터와 대조한다.
 // C2: js/codex.js(상태 모듈)의 단계, 판 끝 보장, 소급 해제, 저장 왕복, 합치기를 확인한다.
 // C3: js/systems/codex-watch.js(관찰)를 가짜 판 상태로 확인한다.
+// C4, C5: 도감 화면에 쓰는 데이터와 상태 목록을 정적으로 확인한다(화면 자체는 스냅샷으로 본다).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -731,6 +732,43 @@ test('훅이 index.html과 게임 코드에 연결되어 있다', () => {
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/weapons/behaviors.js'), 'utf8').includes('LW.codex.markKill('));
   const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
   for (const w of ['LW.codexWatch.begin()', 'LW.codexWatch.poll(g)', 'LW.codexWatch.finish(g)', 'LW.codex.flush()']) assert.ok(game.includes(w), w);
+});
+
+// ===== C4, C5: 화면(js/ui.js)의 정적 확인 =====
+
+test('등불과 길 항목에는 이름이 있고 설계의 이름과 같다', () => {
+  const want = { lantern: '등불의 불', gem: '보석', chest: '보물 상자', candle: '촛대', oil: '등잔 기름', bell: '자석종', light: '정화의 빛', brazier: '봉화', flamepick: '불꽃' };
+  for (const e of byGroup('road')) assert.strictEqual(e.name, want[e.ref], e.ref);
+  assert.strictEqual(byGroup('road').length, Object.keys(want).length);
+});
+test('도감 그림이 모두 있다: 무기, 패시브, 진화(아이콘), 적과 보스(적 그림), 등불과 길(이펙트 그림)', () => {
+  const env = makeEnv(['js/config.js', 'js/art/kit.js', 'js/art/icons.js', 'js/art/enemies.js', 'js/art/fx.js']);
+  const art = env.LW.ART;
+  for (const g of ['weapon', 'passive', 'evo']) for (const e of byGroup(g)) assert.strictEqual(typeof art.icons[e.ref], 'function', e.id);
+  for (const g of ['enemy', 'boss']) for (const e of byGroup(g)) assert.strictEqual(typeof art.enemies[e.ref], 'function', e.id);
+  for (const e of byGroup('road')) assert.ok(art.fx[e.ref] && art.fx[e.ref].w > 0, e.id);
+});
+test('book 아이콘이 있고 도감 탭이 순위 탭 앞에 있다', () => {
+  const env = makeEnv(['js/config.js', 'js/ui-icons.js']);
+  assert.ok(env.LW.UI_ICONS.book && env.LW.UI_ICONS.book.d.length > 20);
+  const ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+  const a = ui.indexOf("id: 'codex', st: 'CODEX', icon: 'book'"), b = ui.indexOf("id: 'ranking', st: 'RANKING'");
+  assert.ok(a > 0 && b > a);
+  assert.ok(ui.includes('var tabOn = [null, null, null, null, null]'));
+});
+test('CODEX 상태가 상태 목록(오버레이 열림, 메뉴 배경, 세로 끌기)에 들어 있다', () => {
+  const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
+  assert.ok(/s === 'GROWTH' \|\| s === 'CODEX'\) LW\.input\.onOverlayOpen/.test(game));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/render.js'), 'utf8').includes("g.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED'"));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/input.js'), 'utf8').includes("LW.game.state === 'CODEX'"));
+});
+test('도감 화면 코드는 난수를 쓰지 않는다', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+  const a = ui.indexOf('// ===== 도감 ====='), b = ui.indexOf('ui.refreshBest();', a);
+  assert.ok(a > 0 && b > a);
+  const body = ui.slice(a, b);
+  for (const w of ['LW.rand', 'LW.fxRand', 'Math.random']) assert.ok(!body.includes(w), w);
+  assert.ok(!/[·—]/.test(body));
 });
 
 if (failed) { console.log(failed + '개 실패'); process.exit(1); }

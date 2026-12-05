@@ -79,7 +79,9 @@ window.LW = window.LW || {};
     // codexUi: 자동 검사에서 도감 화면을 읽고 그린다(codex=1, codexall=1, snapstate=CODEX, codextab). 기록하지는 않는다. 기본 검사는 도감 저장소를 건드리지 않는다.
     codexUi: q.get('codex') === '1' || q.get('codexall') === '1' || q.get('snapstate') === 'CODEX' || q.get('codextab') !== null,
     // codexall=1: 자동 검사 시작 전에 도감 저장소에 모든 항목이 열린 값과, 등불지기 4명이 열리는 기록을 심는다(화면 확인용)
-    codexAll: q.get('codexall') === '1'
+    codexAll: q.get('codexall') === '1',
+    // codexfresh=1: codexall과 함께 쓰면 본 항목이 없는 상태로 심는다(새 칩과 점 확인용)
+    codexFresh: q.get('codexfresh') === '1'
   };
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
