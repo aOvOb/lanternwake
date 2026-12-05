@@ -38,6 +38,18 @@ class DifficultyTest(RunsBase):
         res = self.p.submit_ok(make_run(300000, 99999999, diff="hell"))[0]      # 처치 수가 kpm 상한을 넘는다
         self.assertEqual(res["status"], "rejected")
 
+    def test_easy_uses_its_own_kpm_cap(self):
+        """커밋된 bounds.json: 쉬움만 kpmMaxByDiff 상한을 쓰고 나머지는 kpmMax를 쓴다."""
+        import json, os
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bounds.json")
+        with open(path, encoding="utf-8") as f:
+            b = game_api.Bounds(json.load(f))
+        for d in ("normal", "hard", "hell"):
+            self.assertEqual(b.kpm_for(d), b.kpm_max)
+        self.assertTrue(all(e > n for e, n in zip(b.kpm_for("easy"), b.kpm_max)))
+        r = {"diff": "easy"}
+        self.assertIs(b.kpm_for(r.get("diff", "normal")), b.kpm_by_diff["easy"])
+
     def test_bad_diff_is_rejected(self):
         for bad in ("EASY", "", "extreme", 1, None, True, ["hard"]):
             res = self.p.submit_ok(make_run(time_ms=180000, kills=100, diff=bad))[0]

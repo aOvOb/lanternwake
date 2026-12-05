@@ -1138,6 +1138,9 @@ def h_me_delete(app, req):
 class Bounds:
     """server/bounds.json을 읽어 판 검사에 쓰는 표를 만든다(DESIGN-ACCOUNT.md 6.2)."""
 
+    def kpm_for(self, diff):
+        return self.kpm_by_diff.get(diff, self.kpm_max)
+
     def __init__(self, d):
         try:
             self.win_ms = int(d["winMs"])
@@ -1145,6 +1148,8 @@ class Bounds:
             self.last_boss_ms = d["lastBossT"] * 1000
             self.xp_to_reach = [int(v) for v in d["xpToReach"]]
             self.kpm_max = [int(v) for v in d["kpmMax"]]
+            # 난이도별 분당 처치 상한(손으로 정한다). 없는 난이도는 kpmMax를 쓴다. 쉬움은 적 체력이 낮아 처치가 빠르다.
+            self.kpm_by_diff = {k: [int(v) for v in arr] for k, arr in d.get("kpmMaxByDiff", {}).items()}
             self.min_ranked = parse_version(d["minRankedVersion"])
             elites = sorted((float(t) * 1000, int(n)) for t, n in d["elites"])
             bosses = sorted(float(t) * 1000 for t in d["bosses"])
@@ -1156,7 +1161,7 @@ class Bounds:
             self.meta = MetaRules(d["meta"]) if "meta" in d else None
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
-        if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES:
+        if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES                 or any(len(a) != MAX_MINUTES for a in self.kpm_by_diff.values()):
             raise ValueError("bounds.json 값 오류")
         self.elite_times = [t for t, _ in elites]
         self.elite_cum = [0]
@@ -1342,7 +1347,8 @@ def check_run(b, r):
         return "shape"
     if sum(kpm) != r["kills"] or any(lvm[i] > lvm[i + 1] for i in range(minutes - 1)) or lvm[-1] != r["level"]:
         return "shape"
-    if any(kpm[i] > b.kpm_max[i] for i in range(minutes)):
+    kmax = b.kpm_for(r.get("diff", "normal"))
+    if any(kpm[i] > kmax[i] for i in range(minutes)):
         return "kpm"
     cum = 0
     for i in range(minutes):
