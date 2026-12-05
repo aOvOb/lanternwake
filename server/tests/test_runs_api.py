@@ -139,7 +139,7 @@ class RunCheckTest(RunsBase):
         run, _ = self.valid_ticket_run()
         res = self.p.submit_ok(run)[0]
         self.assertEqual(res, {"clientRunId": run["clientRunId"], "status": "ranked",
-                               "rank": {"time": 1, "kills": 1}})
+                               "diff": "normal", "rank": {"time": 1, "kills": 1}})
         rec = self.records()
         self.assertEqual(rec, {"bestTimeMs": 300000, "bestKills": 200, "bestLevel": run["level"],
                                "wins": 0, "runs": 1, "fullDawns": 0})

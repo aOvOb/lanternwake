@@ -106,7 +106,7 @@ class ResponseShapeTest(BoardBase):
         res = a.play(300000, 200)
         self.assertEqual(res["rank"], {"time": 1, "kills": 1})
         j = self.board("time")
-        self.assertEqual(set(j), {"board", "updatedAt", "entries"})
+        self.assertEqual(set(j), {"board", "diff", "updatedAt", "entries"})
         self.assertEqual(j["board"], "time")
         (e,) = j["entries"]
         self.assertEqual(set(e), {"rank", "nickname", "timeMs", "kills", "level", "fullDawn", "char", "at"})
