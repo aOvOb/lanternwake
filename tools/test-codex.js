@@ -235,30 +235,29 @@ test('markKill: 일반 적은 처치 비트, 모르는 id는 무시', () => {
   assert.ok(t.cx.has(BIT('enemy', 'thief')));
   assert.ok(!t.cx.has(BIT('enemy', 'mite')));
 });
-test('판 끝 보장: 오렌 1판이면 햇살 화살비 단계 2, 다른 조합은 그대로', () => {
-  const t = mk();
-  t.cx.beginRun('oren', true);
-  t.cx.endRun('oren', false);
-  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 0, 0, 0, 0, 0]);
+test('판 끝: 조합을 공짜로 열지 않는다(1.4.1). 8판을 해도 조합 공개는 0개', () => {
+  const t = mk({}, { chars: ALL_CHARS });
+  for (let n = 1; n <= 8; n++) { t.cx.beginRun(n % 2 ? 'oren' : 'hanui', true); t.cx.endRun(n % 2 ? 'oren' : 'hanui', false); }
+  assert.deepStrictEqual(stages(t.cx), [0, 0, 0, 0, 0, 0, 0, 0]);
   assert.strictEqual(t.cx.recording(), false);
 });
-test('판 끝 보장: 하늬 1판이면 얼음 반달, 이어서 LW.EVOLUTIONS 순서로 하나씩', () => {
-  const t = mk({}, { chars: ALL_CHARS });
-  t.cx.beginRun('hanui', true); t.cx.endRun('hanui', false);
-  assert.deepStrictEqual(stages(t.cx), [0, 0, 0, 2, 0, 0, 0, 0]);
-  t.cx.beginRun('hanui', true); t.cx.endRun('hanui', false);   // 주무기는 이미 열렸으니 첫 미공개
-  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 2, 0, 0, 0, 0]);
-});
-test('판 끝 보장: 8판이면 조합 8개가 모두 열린다(판마다 1개 이상)', () => {
+test('판 중: 무기와 짝 패시브 공개 비트를 mark하면 그 조합만 단계 2', () => {
   const t = mk();
-  let prev = 0;
-  for (let n = 1; n <= 8; n++) {
-    t.cx.beginRun('oren', true); t.cx.endRun('oren', false);
-    const open = stages(t.cx).filter((s) => s >= 2).length;
-    assert.ok(open > prev, n + '판 끝 ' + open);
-    prev = open;
-  }
-  assert.deepStrictEqual(stages(t.cx), [2, 2, 2, 2, 2, 2, 2, 2]);
+  t.cx.beginRun('oren', true);
+  t.cx.mark(BIT('weapon', 'ember'));
+  t.cx.mark(BIT('evo', 'sunlance'));
+  t.cx.endRun('oren', false);
+  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 0, 0, 0, 0, 0]);
+});
+test('v1 저장값: 진화하지 않은 조합 공개는 한 번 닫고 v2로 저장한다(1.4.1)', () => {
+  const bits = '0000cf70000000000000000000000000';                              // 조합 공개 8개(비트 18~25)와 햇살 화살비 달성(26)
+  const t = mk({ runs: 30 }, { initial: { v: 1, bits: bits, seen: bits, retro: 1 } });
+  t.cx.init();
+  assert.deepStrictEqual(stages(t.cx), [3, 0, 0, 0, 0, 0, 0, 0]);
+  assert.strictEqual(t.mem.v.v, 2);
+  const w = mk({}, { initial: { v: 2, bits: bits, seen: bits, retro: 1 } });   // v2는 그대로 읽는다
+  w.cx.init();
+  assert.deepStrictEqual(stages(w.cx), [3, 2, 2, 2, 2, 2, 2, 2]);
 });
 test('판 끝: 완주한 등불지기의 새벽 비트, 지고 나가면 없음', () => {
   const t = mk({}, { chars: ALL_CHARS });
@@ -309,11 +308,9 @@ test('소급: 1판, 최고 60초', () => {
   assert.deepStrictEqual(openSet(t.cx, 'weapon'), ['ember']);
   assert.deepStrictEqual(openSet(t.cx, 'enemy'), ['mite']);
   assert.deepStrictEqual(openSet(t.cx, 'passive'), []);
-  assert.deepStrictEqual(stages(t.cx), [2, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepStrictEqual(stages(t.cx), [1, 0, 0, 0, 0, 0, 0, 0]);     // 조합 공개는 소급하지 않는다(1.4.1). 무기를 얻었으니 실마리
   assert.deepStrictEqual(openSet(t.cx, 'note'), ['1']);
-  // 조합 공개만 새 항목으로 남는다
-  assert.strictEqual(t.cx.freshCount(), 1);
-  assert.ok(t.cx.isFresh('evo_sunlance'));
+  assert.strictEqual(t.cx.freshCount(), 0);
   assert.ok(!t.cx.isFresh('weapon_ember') && !t.cx.isFresh('note_1'));
 });
 test('소급: 5판, 최고 250초', () => {
@@ -322,7 +319,7 @@ test('소급: 5판, 최고 250초', () => {
   assert.strictEqual(openSet(t.cx, 'weapon').length, 8);
   assert.strictEqual(openSet(t.cx, 'passive').length, 10);
   assert.deepStrictEqual(openSet(t.cx, 'road'), ['lantern', 'gem', 'chest', 'candle', 'oil', 'bell', 'light']);
-  assert.deepStrictEqual(stages(t.cx), [2, 2, 2, 2, 2, 1, 1, 1]);     // 무기를 모두 얻었으니 나머지는 실마리
+  assert.deepStrictEqual(stages(t.cx), [1, 1, 1, 1, 1, 1, 1, 1]);     // 무기를 모두 얻었으니 실마리, 조합 공개는 소급하지 않는다
   assert.deepStrictEqual(openSet(t.cx, 'enemy').sort(), ['crow', 'mite', 'moth', 'mudling', 'rusthelm', 'spore']);
   assert.deepStrictEqual([0, 1, 2].map((i) => t.cx.bossStage(i)), [1, 0, 0]);
 });
@@ -332,11 +329,11 @@ test('소급: 30판, 완주 2회, 완전한 새벽 1회, 등불지기 모두 열
   assert.strictEqual(openSet(t.cx, 'enemy').length, 8);                // 심지 도둑은 열 수 없다
   assert.ok(!t.cx.has(BIT('enemy', 'thief')));
   assert.deepStrictEqual([0, 1, 2].map((i) => t.cx.bossStage(i)), [1, 1, 2]);
-  assert.deepStrictEqual(stages(t.cx), [2, 2, 2, 2, 2, 2, 2, 2]);      // 달성(단계 3)은 추정하지 않는다
+  assert.deepStrictEqual(stages(t.cx), [1, 1, 1, 1, 1, 1, 1, 1]);      // 조합 공개와 달성은 추정하지 않는다
   assert.deepStrictEqual(openSet(t.cx, 'note'), ['1', '5', '8', '9', '10']);
   assert.ok(!t.cx.has(BIT('road', 'brazier')) && !t.cx.has(BIT('road', 'flamepick')));
   assert.ok(!t.cx.has(BIT('char', 'oren')));                           // 등불지기별 새벽은 열 수 없다
-  assert.strictEqual(t.cx.freshCount(0), 8);
+  assert.strictEqual(t.cx.freshCount(0), 0);
   assert.strictEqual(t.cx.freshCount(1), 0);
 });
 test('소급: 두 번 불러도 같고, 다시 읽어도 다시 하지 않는다', () => {
@@ -406,7 +403,7 @@ test('저장 왕복: 실제 storage.js를 거쳐 lanternwake.v1.codex에 { v, bi
   cx.flush();
   const o = JSON.parse(env2.store['lanternwake.v1.codex']);
   assert.deepStrictEqual(Object.keys(o).sort(), ['bits', 'retro', 'seen', 'v']);
-  assert.strictEqual(o.v, 1);
+  assert.strictEqual(o.v, 2);
   assert.strictEqual(o.retro, 1);
   assert.ok(/^[0-9a-f]{32}$/.test(o.bits) && /^[0-9a-f]{32}$/.test(o.seen));
   assert.deepStrictEqual(plain(LW2.storage.loadCodex()), o);
@@ -652,11 +649,11 @@ test('poll: 상자, 촛대, 기름, 자석종, 정화의 빛, 봉화, 불꽃 집
   t.w.poll(g);
   for (const r of ROAD7) assert.ok(t.cx.has(B3('road', r)), r);
 });
-test('finish: 마지막으로 훑고 판 끝 보장과 저장을 한다', () => {
+test('finish: 마지막으로 훑고 저장한다. 짝 패시브 없이 끝난 조합은 공개하지 않는다', () => {
   const t = mkWatch({ char: 'oren' });
   t.w.begin();
   t.w.finish(fakeG({ weapons: [wp('ember', 2)] }));
-  assert.strictEqual(t.cx.evoStage(0), 2);           // 오렌의 주무기 조합이 보장으로 공개
+  assert.strictEqual(t.cx.evoStage(0), 1);           // 무기만 얻은 실마리 단계(1.4.1부터 판 끝 보장 없음)
   assert.strictEqual(t.cx.recording(), false);
   assert.ok(t.mem.v && t.mem.v.bits.length >= 32);   // flush됨
   const bits = t.mem.v.bits;
@@ -712,8 +709,7 @@ test('retroAgain: 로그인으로 기록이 늘면 더 열고, 늘지 않으면 
   rec.runs = 6; rec.bestTime = 200;                    // 로그인으로 계정 기록이 들어옴
   assert.strictEqual(cx.retroAgain(), true);
   assert.ok(cx.has(B3('weapon', 'ember')) && cx.has(B3('weapon', 'seed')) && cx.has(B3('road', 'chest')));
-  assert.strictEqual(cx.evoStage(5), 2);               // runs 6이면 조합 6개가 공개됨
-  assert.strictEqual(cx.evoStage(6), 1);               // 일곱째 조합은 공개되지 않고 무기만 얻은 단계
+  assert.strictEqual(cx.evoStage(0), 1);               // 조합 공개는 소급하지 않는다(1.4.1). 무기만 얻은 단계
   const s1 = mem.saves;
   assert.strictEqual(cx.retroAgain(), false);
   assert.strictEqual(mem.saves, s1);
@@ -728,7 +724,7 @@ test('runBits: 이번 판에 처음 열린 비트만 담고 다음 판 시작에
   t.cx.markKill('moth', false);
   assert.strictEqual(rb[B3('enemy', 'moth')], 1);
   assert.strictEqual(rb[B3('enemy', 'mite')], 0);
-  t.w.finish(fakeG({ weapons: [wp('ember', 2)] }));          // 판 끝 보장으로 조합 공개
+  t.w.finish(fakeG({ weapons: [wp('ember', 2)], passives: [ps('P2', 1)] }));   // 마지막 훑기에서 무기와 짝 패시브로 조합 공개
   assert.strictEqual(rb[B3('evo', 'sunlance')], 1);
   t.w.begin();                                               // 다음 판 시작: 이미 열린 것은 다시 담지 않는다
   assert.strictEqual(rb[B3('enemy', 'moth')], 0);

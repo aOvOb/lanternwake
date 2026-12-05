@@ -36,7 +36,7 @@
   // 도감 심기: codexall=1이면 도감 저장소를 모두 열린 값으로 채우고(retro 완료), 등불지기가 모두 열리도록 기록도 심는다. storage.js와 codex.js보다 먼저 실행된다.
   if (LW.params.codexAll && N > 0) {
     try {
-      localStorage.setItem('lanternwake.v1.codex', JSON.stringify({ v: 1, bits: new Array(33).join('f'), seen: LW.params.codexFresh ? new Array(33).join('0') : new Array(33).join('f'), retro: 1 }));
+      localStorage.setItem('lanternwake.v1.codex', JSON.stringify({ v: 2, bits: new Array(33).join('f'), seen: LW.params.codexFresh ? new Array(33).join('0') : new Array(33).join('f'), retro: 1 }));
       if (!LW.params.guestRec) localStorage.setItem('lanternwake.v1.records', JSON.stringify({ bestTime: 700, bestKills: 900, bestLevel: 20, wins: 3, runs: 25, fullDawns: 1, era: 2 }));
     } catch (e) { /* 무시 */ }
   }

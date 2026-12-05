@@ -1,8 +1,8 @@
-// 도감 상태 모듈(DESIGN-140-CODEX.md 2, 4, 6, 7장). 해제 비트 128개를 들고, 읽기, 쓰기, 단계 계산, 판 끝 보장, 소급 해제를 맡는다.
+// 도감 상태 모듈(DESIGN-140-CODEX.md 2, 4, 6, 7장). 해제 비트 128개를 들고, 읽기, 쓰기, 단계 계산, 소급 해제를 맡는다.
 // 판 상태(g)를 직접 읽지 않는다. 판 쪽 관찰 코드(C3의 codex-watch.js)가 mark, markKill을 부른다.
 // 난수를 쓰지 않는다(판 난수와 연출 난수를 모두 부르지 않는다). 로딩 때 부수 효과가 없고, LW.codex.init()이 저장소를 읽는다.
 //
-// 저장 형식: { v: 1, bits: '<16진수 32자>', seen: '<16진수 32자>', retro: 0|1 }
+// 저장 형식: { v: 2, bits: '<16진수 32자>', seen: '<16진수 32자>', retro: 0|1 }
 //   비트 n은 n번째 16진수 자리(n >> 2)의 (n & 3)번째 비트(값 1 << (n & 3))다. 비트 0은 첫 글자의 1, 비트 3은 첫 글자의 8, 비트 4는 둘째 글자의 1이다.
 //   32자보다 긴 값은 32자 뒤를 그대로 보존한다(나중 버전이 비트를 더해도 지우지 않는다). 짧으면 모자란 자리를 0으로 읽는다.
 //   seen에 없고 bits에 있는 비트가 "새" 항목이다(fresh).
@@ -129,6 +129,11 @@
           for (let b = 0; b < BITS; b++) fresh[b] = have[b] && !seenArr[b] ? 1 : 0;
         }
         retroDone = o.retro === 1;
+        // v2(1.4.1): 조합 공개는 그 판에서 직접 해 본 것만 남긴다. v1의 소급과 판 끝 보장으로 열린 공개는 한 번 닫는다(진화까지 한 조합은 그대로).
+        if (o.v !== 2) {
+          for (let i = 0; i < evoReveal.length; i++) if (have[evoReveal[i]] && !have[evoDone[i]]) { have[evoReveal[i]] = 0; fresh[evoReveal[i]] = 0; }
+          dirty = true;
+        }
       }
       loaded = true;
       if (!retroDone) retro(); else evalNotes(false);
@@ -137,7 +142,7 @@
     function ensure() { if (!loaded) init(); }
     function flush() {
       if (!loaded || !dirty) return false;
-      const out = { v: 1, bits: toHex(have, false) + tailBits, seen: toHex(have, true) + tailSeen, retro: retroDone ? 1 : 0 };
+      const out = { v: 2, bits: toHex(have, false) + tailBits, seen: toHex(have, true) + tailSeen, retro: retroDone ? 1 : 0 };
       try { deps.storage.save(out); } catch (e) { /* 저장 실패는 다음 기회에 다시 쓴다 */ return false; }
       dirty = false;
       return true;
@@ -192,21 +197,11 @@
       setBit(bitOf('road', 'lantern', false), true, true);
       setBit(bitOf('road', 'gem', false), true, true);
     }
-    // 판 끝 보장(2.3). 이번 판 캐릭터의 주무기 조합이 단계 2 미만이면 올리고, 아니면 단계 2 미만인 첫 조합 하나를 올린다.
-    // 타이틀로 나간 판은 부르지 않는다. 판 끝 알림은 결과 화면 줄에 맡기므로 대기열에는 넣지 않는다.
+    // 판 끝. 1.4.1부터 조합을 공짜로 열어 주는 판 끝 보장은 없다(조합은 그 판에서 무기와 짝 패시브를 함께 갖거나 무기 Lv8일 때만 열린다).
+    // 타이틀로 나간 판은 부르지 않는다.
     function endRun(charId, won) {
       if (!recording) return;
       recording = false; ended = true;
-      let idx = -1;
-      for (let k = 0; k < CHARS.length; k++) {
-        if (CHARS[k].id !== charId) continue;
-        for (let j = 0; j < EVO.length; j++) if (EVO[j].weapon === CHARS[k].weapon) idx = j;
-      }
-      if (idx < 0 || evoStage(idx) >= 2) {
-        idx = -1;
-        for (let j = 0; j < EVO.length; j++) if (evoStage(j) < 2) { idx = j; break; }
-      }
-      if (idx >= 0) setBit(evoReveal[idx], true, true);
       if (won && dawnBit[charId] !== undefined) setBit(dawnBit[charId], true, true);
       evalNotes(false);
       flush();
@@ -242,7 +237,7 @@
 
     // ----- 소급 해제(6.3) -----
     // 도감이 생기기 전의 기록(판 수, 최고 생존 시간, 완주, 완전한 새벽)으로 한 번 연다. 두 번째부터는 아무것도 하지 않는다.
-    // 소급으로 연 것은 본 것으로 넣는다. 조합 공개 비트만 새 항목으로 남긴다.
+    // 소급으로 연 것은 본 것으로 넣는다. 조합 공개는 소급하지 않는다(1.4.1).
     function retro() {
       ensure();
       if (retroDone) return false;
@@ -255,8 +250,6 @@
         open(bitOf('weapon', 'ember', false));
         open(KILL_BIT.mite);
       }
-      const n = Math.min(Math.floor(r.runs), EVO.length);
-      for (k = 0; k < n; k++) setBit(evoReveal[k], true, false);
       if (r.runs >= 5) {
         for (k = 0; k < D.ENTRIES.length; k++) {
           const e = D.ENTRIES[k];
