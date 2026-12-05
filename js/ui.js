@@ -1031,13 +1031,15 @@
     menuGlow = c;
   }
   function drawMenuBg(ctx) {
-    var v = LW.view;
+    var v = LW.view, st = LW.safe.t;
     ctx.fillStyle = LW.render.bgPat;
     ctx.fillRect(0, 0, v.w, v.h);
     ctx.fillStyle = UF.dim;
     ctx.fillRect(0, 0, v.w, v.h);
     if (!menuGlow) buildMenuGlow();
-    ctx.drawImage(menuGlow, -v.w * 0.1, 0, v.w * 1.2, v.h * 0.5);
+    // 진홍 빛은 상태 표시줄 아래에서 시작한다. 위 버튼 뒤가 붉게 번져 흐려 보였다(1.2.9 아이폰).
+    ctx.drawImage(menuGlow, -v.w * 0.1, st, v.w * 1.2, v.h * 0.5);
+    if (st > 0) { ctx.fillStyle = UF.dimHeavy; ctx.fillRect(0, 0, v.w, st); }
   }
 
   // 글자 폭은 한 번만 잰다
@@ -1121,7 +1123,8 @@
     var v = LW.view, s = LW.safe, A = LW.account, portrait = v.portrait, h44 = Math.max(MIN, 44), yb, startY;
     layoutMenu();
     // 위 줄: 왼쪽 계정(서버 기능이 켜진 환경에서만), 오른쪽 설정. 그림은 40, 터치 영역은 44 이상.
-    hm.topY = s.t + 8;
+    // 다이나믹 아일랜드, 상태 표시줄과 붙어 보이지 않게 안전 영역 아래로 20 띄운다
+    hm.topY = s.t + 20;
     if (A.enabled) {
       var nk = A.nickname;
       if (nk !== lastNick) { lastNick = nk; acctLabel = nk.length > 7 ? nk.slice(0, 7) + '…' : nk; }
@@ -1155,10 +1158,10 @@
       hm.ox = mn.cx;
       if (hero.ok) {
         // 대표 그림: 짧은 변의 75%를 쓰되 위쪽 줄과 기록 카드 사이(글자 두 줄 자리 제외)에 들어가게 줄인다. 남는 높이는 위아래로 나눈다.
-        var avail = hm.cardY - 10 - 12 - 30 - 28 - (s.t + 8);
+        var avail = hm.cardY - 10 - 12 - 30 - 28 - hm.topY;
         hm.size = Math.max(120, Math.min(Math.min(v.w, v.h) * 0.75, avail / HERO_SPAN));
         var spare = Math.max(0, avail - hm.size * HERO_SPAN);
-        hm.oy = s.t + 8 + spare * 0.6 + hm.size * HERO_SPAN / 2;   // oy 는 보이는 부분의 세로 중심
+        hm.oy = hm.topY + spare * 0.6 + hm.size * HERO_SPAN / 2;   // oy 는 보이는 부분의 세로 중심
         hm.titleY = hm.oy + hm.size * HERO_SPAN / 2 + 28; hm.subY = hm.titleY + 30;
       } else {
         var fit = (hm.cardY - 10 - 12 - 30 - 28 - (s.t + 12)) / 1.58;
