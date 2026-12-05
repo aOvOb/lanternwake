@@ -2284,19 +2284,47 @@
   ui.codexFrom = 'TITLE';                  // 도감을 연 곳(TITLE은 탭, PAUSED는 일시정지 시트)
   var CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4'], CX_SEC_NAMES = [], CX_EID = [];
   var CX_EVO_IDX = Object.create(null), CX_BOSS_IDX = Object.create(null);
+  var CX_NAME = [], CX_ITEMS = [[], [], [], [], []], CX_PAIR = [];     // 항목 이름, 구획별 목록(음수는 묶음 제목), 패시브의 짝 진화 번호
+  var CX_EVO_Q = [], CX_EVO_FORM = [];                                  // 진화 단계 1의 "무기 Lv8 + ???", 단계 2 이후의 "무기 Lv8 + 패시브"
   var cdx = {
     open: false, sec: 0, sel: '', scroll: [0, 0, 0, 0, 0],
     left: 0, listW: 0, titleY: 0, segX: 0, segY: 0, segW: 0, ruleY: 0, listTop: 0, listBot: 0, dx: 0, dy: 0, dw: 0, dh: 0,
     cnt: -1, countStr: ''
   };
+  // 목록 칸 자리(내용 좌표 기준, 끌기 값을 빼서 화면에 그린다). ei가 음수면 묶음 제목 줄이다.
+  var cl = { n: 0, ei: [], x: [], y: [], w: [], h: [], contentH: 0, maxScroll: 0, rowH: 60, cellW: 76, cellH: 88, worldH: 0, pitch: 76 };
   (function () {
-    var i, nb = 0;
+    var i, e, nb = 0, g, k;
     for (i = 0; i < CXD.SECTIONS.length; i++) CX_SEC_NAMES.push(CXD.SECTIONS[i].name);
-    for (i = 0; i < CXD.ENTRIES.length; i++) {
-      CX_EID.push('cx_e' + i);
-      if (CXD.ENTRIES[i].group === 'boss') CX_BOSS_IDX[CXD.ENTRIES[i].ref] = nb++;
+    for (i = 0; i < 48; i++) { cl.ei.push(0); cl.x.push(0); cl.y.push(0); cl.w.push(0); cl.h.push(0); }
+    for (i = 0; i < LW.EVOLUTIONS.length; i++) {
+      var ev = LW.EVOLUTIONS[i], wn = LW.WEAPON_BY_ID[ev.weapon].name;
+      CX_EVO_IDX[ev.id] = i;
+      CX_EVO_Q.push(wn + ' Lv8 + ???');
+      CX_EVO_FORM.push(wn + ' Lv8 + ' + LW.PASSIVE_BY_ID[ev.passive].name);
     }
-    for (i = 0; i < LW.EVOLUTIONS.length; i++) CX_EVO_IDX[LW.EVOLUTIONS[i].id] = i;
+    for (i = 0; i < CXD.ENTRIES.length; i++) {
+      e = CXD.ENTRIES[i];
+      CX_EID.push('cx_e' + i);
+      if (e.group === 'boss') CX_BOSS_IDX[e.ref] = nb++;
+      switch (e.group) {
+        case 'weapon': CX_NAME.push(LW.WEAPON_BY_ID[e.ref].name); break;
+        case 'passive': CX_NAME.push(LW.PASSIVE_BY_ID[e.ref].name); break;
+        case 'evo': CX_NAME.push(LW.EVOLUTIONS[CX_EVO_IDX[e.ref]].name); break;
+        case 'enemy': case 'boss': CX_NAME.push(LW.ENEMIES[e.ref].name); break;
+        case 'char': CX_NAME.push(LW.CHAR_BY_ID[e.ref].name); break;
+        case 'note': CX_NAME.push(e.title); break;
+        default: CX_NAME.push(e.name);
+      }
+      CX_PAIR.push(-1);
+      if (e.group === 'passive') for (k = 0; k < LW.EVOLUTIONS.length; k++) if (LW.EVOLUTIONS[k].passive === e.ref) CX_PAIR[i] = k;
+    }
+    // 구획별 목록: 조합과 수첩은 줄, 나머지는 묶음 제목 뒤에 칸이 이어진다
+    for (g = 0; g < CXD.GROUPS.length; g++) {
+      var grp = CXD.GROUPS[g];
+      if (grp.sec !== 0 && grp.sec !== 4) CX_ITEMS[grp.sec].push(-(g + 1));
+      for (i = 0; i < CXD.ENTRIES.length; i++) if (CXD.ENTRIES[i].group === grp.id) CX_ITEMS[grp.sec].push(i);
+    }
   })();
   function cxOn() { return !LW.autotest.active || LW.params.codexUi; }
   // 항목의 열린 정도: 진화 0~3, 보스 0~2, 등불지기 0 잠김, 1 열림, 2 새벽을 맞음, 나머지 0 또는 1
@@ -2317,6 +2345,7 @@
     return n;
   }
   function cxDot() { return cxOn() && LW.records.runs >= 1 && LW.codex.freshCount() > 0; }
+  function cxFresh(e) { return cxOn() && LW.codex.isFresh(e.id); }
 
   // 자동 검사용: 구획, 고른 항목, 끌기 위치를 정해 화면을 찍을 수 있게 한다
   ui.codexSnap = function (sec, sel, scroll) {
@@ -2325,14 +2354,32 @@
     cdx.scroll[cdx.sec] = scroll || 0;
   };
 
+  // 자동 검사용: 도감 버튼(구획 선택과 항목 칸)끼리 터치 영역이 겹치는 쌍의 수
+  ui.codexOverlaps = function () {
+    var n = 0, i, j, a, b;
+    for (i = 0; i < nBtn; i++) {
+      a = btns[i];
+      if (a.id.indexOf('cx_') !== 0) continue;
+      for (j = i + 1; j < nBtn; j++) {
+        b = btns[j];
+        if (b.id.indexOf('cx_') !== 0) continue;
+        if (a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01) n++;
+      }
+    }
+    return n;
+  };
+
   function codexAct(id) {
     var i;
-    if (id.charCodeAt(3) === 116) {          // cx_t0~cx_t4
+    if (id.charCodeAt(3) === 116) {          // cx_t0~cx_t4: 구획. 보던 구획의 새 표시는 지운다.
       i = id.charCodeAt(4) - 48;
       if (i >= 0 && i < CXD.SECTIONS.length && i !== cdx.sec) {
         if (cxOn()) LW.codex.clearFresh(cdx.sec);
         cdx.sec = i; cdx.sel = '';
       }
+    } else if (id.charCodeAt(3) === 101) {   // cx_e0~cx_e60: 항목
+      i = parseInt(id.slice(4), 10);
+      if (i >= 0 && i < CXD.ENTRIES.length) cdx.sel = CXD.ENTRIES[i].id;
     }
   }
   function codexKey(code) {
@@ -2347,13 +2394,13 @@
   // 자리 잡기. 세로 화면은 구획 선택, 목록, 설명 칸을 위에서 아래로 쌓고, 가로 화면은 왼쪽 56%에 구획 선택과 목록, 오른쪽에 설명 칸을 둔다.
   // 탭으로 열면 아래 탭 바(가로는 왼쪽 세로 줄), 일시정지에서 열면 탭 바 없이 왼쪽 위 뒤로 버튼이다.
   function layoutCodex(MIN) {
-    var v = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', i, cw, lw, ruleH;
+    var v = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', port = v.portrait, i, cw, lw, ruleH;
     if (paused) {
       mn.x0 = s.l; mn.x1 = v.w - s.r; mn.top = s.t + 48; mn.bottom = v.h - s.b; mn.bar = 0;
       mn.w = mn.x1 - mn.x0; mn.cx = (mn.x0 + mn.x1) / 2;
       addBtn('back', s.l + 36 - h44 / 2, s.t + 24 - h44 / 2, h44, h44, '', 3);
     } else layoutMenu();
-    if (v.portrait) {
+    if (port) {
       cw = Math.min(mn.w - 40, 520);
       cdx.left = mn.cx - cw / 2; cdx.listW = cw;
       cdx.titleY = paused ? s.t + 25 : mn.top + 34;
@@ -2369,7 +2416,7 @@
     ruleH = cdx.sec === 0 ? 28 : 0;
     cdx.ruleY = cdx.segY + 36 + 8 + 14;
     cdx.listTop = cdx.segY + 36 + 8 + ruleH;
-    if (v.portrait) {
+    if (port) {
       cdx.dh = Math.max(150, Math.min(190, (mn.bottom - cdx.listTop) * 0.34));
       cdx.dx = cdx.left; cdx.dw = cdx.listW; cdx.dy = mn.bottom - 8 - cdx.dh;
       cdx.listBot = cdx.dy - 8;
@@ -2378,6 +2425,204 @@
       cdx.dh = mn.bottom - 8 - cdx.dy;
       cdx.listBot = mn.bottom - 8;
     }
+    layoutCodexList(MIN, port);
+  }
+
+  // 목록 칸의 내용 좌표와 끌기 범위, 보이는 칸의 버튼. 터치 높이는 44 CSS px 이상이 되게 칸 높이를 MIN까지 올린다(이웃과 겹치지 않는다).
+  function layoutCodexList(MIN, port) {
+    var sec = cdx.sec, items = CX_ITEMS[sec], n = 0, y = 0, c = 0, k, it, rowH, cols, listH = cdx.listBot - cdx.listTop, lines, sy, y0, y1, b;
+    if (sec === 0 || sec === 4) {
+      rowH = Math.max(sec === 0 ? (port ? 60 : 52) : 52, MIN);
+      cl.rowH = rowH;
+      if (sec === 4) {
+        // 맨 위에 세계관 개요 카드(항목 수에 넣지 않는다)
+        lines = wrap('cxw0', CXD.WORLD[0], 13, cdx.listW - 32).length + wrap('cxw1', CXD.WORLD[1], 13, cdx.listW - 32).length;
+        cl.worldH = 28 + lines * 18 + 10;
+        y = cl.worldH + 10;
+      }
+      for (k = 0; k < items.length; k++) {
+        cl.ei[n] = items[k]; cl.x[n] = cdx.left; cl.y[n] = y; cl.w[n] = cdx.listW; cl.h[n] = rowH; n++;
+        y += rowH;
+      }
+    } else {
+      cl.cellW = port ? 76 : 72;
+      cl.cellH = Math.max(port ? 88 : 80, MIN) + 6;
+      cols = Math.max(1, Math.floor(cdx.listW / cl.cellW));
+      cl.pitch = cdx.listW / cols;
+      for (k = 0; k < items.length; k++) {
+        it = items[k];
+        if (it < 0) {
+          if (c !== 0) { y += cl.cellH; c = 0; }
+          cl.ei[n] = it; cl.x[n] = cdx.left; cl.y[n] = y; cl.w[n] = cdx.listW; cl.h[n] = 28; n++;
+          y += 28;
+        } else {
+          cl.ei[n] = it; cl.x[n] = cdx.left + cl.pitch * c; cl.y[n] = y; cl.w[n] = cl.pitch; cl.h[n] = cl.cellH; n++;
+          if (++c === cols) { c = 0; y += cl.cellH; }
+        }
+      }
+      if (c !== 0) y += cl.cellH;
+    }
+    cl.n = n; cl.contentH = y;
+    cl.maxScroll = Math.max(0, y - listH);
+    if (cdx.scroll[sec] > cl.maxScroll) cdx.scroll[sec] = cl.maxScroll;
+    if (cdx.scroll[sec] < 0) cdx.scroll[sec] = 0;
+    for (k = 0; k < n; k++) {
+      if (cl.ei[k] < 0) continue;
+      sy = cdx.listTop + cl.y[k] - cdx.scroll[sec];
+      y0 = Math.max(sy, cdx.listTop); y1 = Math.min(sy + cl.h[k], cdx.listBot);
+      if (y1 - y0 < 8) continue;
+      b = addBtn(CX_EID[cl.ei[k]], cl.x[k], y0, cl.w[k], y1 - y0, '', 4);
+      if (!b) break;
+    }
+  }
+
+  // ----- 그림 -----
+  // 진화 그림: 단계 0은 ?, 1은 실루엣, 2는 어둡게, 3은 원색
+  function cxQuest(ctx, kind, x, y, size) {
+    UIK.itemIcon(ctx, '_q', kind, x, y, size);
+    text(ctx, '?', x, y, Math.round(size * 0.46), UC.muted, 'center', '600');
+  }
+  function cxEvoIcon(ctx, e, st, x, y, size) {
+    if (st === 0) { cxQuest(ctx, 'evo', x, y, size); return; }
+    if (st === 2) ctx.globalAlpha = 0.55;
+    UIK.entryIcon(ctx, 'evo', e.ref, x, y, size, st === 1);
+    if (st === 2) ctx.globalAlpha = 1;
+  }
+  // 칸 그림 하나(진화는 cxEvoIcon). 등불지기는 정면 올빼미, 잠기면 흐리게 하고 자물쇠를 얹는다.
+  function cxIcon(ctx, e, st, x, y, size) {
+    var g = e.group;
+    if (g === 'evo') cxEvoIcon(ctx, e, st, x, y, size);
+    else if (g === 'weapon' || g === 'passive') UIK.entryIcon(ctx, g, e.ref, x, y, size, st === 0);
+    else if (g === 'enemy' || g === 'boss') UIK.entryIcon(ctx, 'enemy', e.ref, x, y, size, st === 0);
+    else if (g === 'road') UIK.entryIcon(ctx, 'fx', e.ref, x, y, size, st === 0);
+    else if (g === 'char') {
+      if (st === 0) ctx.globalAlpha = UIK.A.locked;
+      LW.drawOwl(ctx, x, y - 3, size / 38, { facing: 0, bob: 0, flame: st === 0 ? 0 : 1, blink: 0, char: e.ref });
+      if (st === 0) { ctx.globalAlpha = 1; UIK.icon(ctx, 'lock', x, y, 22, UC.bone); }
+    }
+  }
+  function cxChip(ctx, x, y) {
+    UIK.drawSurface(ctx, 'tagEvo', x, y, 26, 18, 9, false, false);
+    text(ctx, '새', x + 13, y + 9, 11.5, UC.gold, 'center', '600');
+  }
+
+  // ----- 목록 -----
+  function drawCxEvoRow(ctx, e, ei, st, b, sel) {
+    var idx = CX_EVO_IDX[e.ref], evo = LW.EVOLUTIONS[idx], h = b.h - 6, isz = cl.rowH >= 60 ? 34 : 30, cy = b.y + h / 2, x0 = b.x + 12 + isz / 2;
+    var px = x0 + isz + 18, ex = px + isz + 18, tx = ex + isz / 2 + 12, fresh = cxFresh(e), tw = b.w - (tx - b.x) - (fresh ? 44 : 14);
+    UIK.drawSurface(ctx, sel ? 'cardSel' : 'card', b.x, b.y, b.w, h, UIK.R.md, nPress > 0 && isPressed(CX_EID[ei]), false);
+    UIK.entryIcon(ctx, 'weapon', evo.weapon, x0, cy, isz, st === 0);
+    text(ctx, '+', x0 + isz / 2 + 9, cy, 15, UC.muted, 'center', '600');
+    if (st >= 2) UIK.entryIcon(ctx, 'passive', evo.passive, px, cy, isz, false); else cxQuest(ctx, 'passive', px, cy, isz);
+    text(ctx, '→', px + isz / 2 + 9, cy, 15, UC.muted, 'center', '600');
+    cxEvoIcon(ctx, e, st, ex, cy, isz);
+    if (st >= 2) {
+      text(ctx, CX_NAME[ei], tx, cy - 9, 15, st === 3 ? UC.gold : UC.text, 'left', '600', tw);
+      text(ctx, CX_EVO_FORM[idx], tx, cy + 10, 12, UC.muted, 'left', 'normal', tw);
+    } else if (st === 1) text(ctx, CX_EVO_Q[idx], tx, cy, 14, UC.bone, 'left', '600', tw);
+    else text(ctx, '???', tx, cy, 15, UC.faint, 'left', '600', tw);
+    if (fresh) cxChip(ctx, b.x + b.w - 12 - 26, cy - 9);
+  }
+  function drawCxCell(ctx, e, ei, st, b, sel) {
+    var cw = b.w - 6, ch = b.h - 6, x = b.x + 3, cx = b.x + b.w / 2, locked = st === 0, fresh = cxFresh(e);
+    UIK.drawSurface(ctx, sel ? 'cardSel' : 'card', x, b.y, cw, ch, UIK.R.sm, nPress > 0 && isPressed(CX_EID[ei]), false);
+    cxIcon(ctx, e, st, cx, b.y + ch * 0.42, 48);
+    text(ctx, locked && e.group !== 'char' ? '???' : CX_NAME[ei], cx, b.y + ch - 14, 12, locked ? UC.faint : UC.text, 'center', 'normal', cw - 8);
+    if (fresh) cxChip(ctx, x + cw - 26 - 3, b.y + 3);
+  }
+  function drawCxNoteRow(ctx, e, ei, st, b, sel) {
+    var h = b.h - 6, cy = b.y + h / 2, fresh = cxFresh(e);
+    UIK.drawSurface(ctx, sel ? 'cardSel' : 'card', b.x, b.y, b.w, h, UIK.R.md, nPress > 0 && isPressed(CX_EID[ei]), false);
+    text(ctx, e.ref, b.x + 30, cy, 16, st ? UC.gold : UC.faint, 'center', '800');
+    text(ctx, st ? CX_NAME[ei] : '???', b.x + 56, cy, 15, st ? UC.text : UC.faint, 'left', st ? '600' : 'normal', b.w - 56 - (fresh ? 52 : 16));
+    if (fresh) cxChip(ctx, b.x + b.w - 14 - 26, cy - 9);
+  }
+  var cxBox = { x: 0, y: 0, w: 0, h: 0 };      // 칸 하나의 자리를 그리기 함수에 넘기는 재사용 객체
+  function drawCxList(ctx) {
+    var sec = cdx.sec, sc = cdx.scroll[sec], top = cdx.listTop, h = cdx.listBot - top, k, ei, e, st, sy, bx = cxBox, sel;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cdx.left - 4, top, cdx.listW + 8, h); ctx.clip();
+    if (sec === 4) {
+      sy = top - sc;
+      if (sy + cl.worldH > top) {
+        UIK.drawSurface(ctx, 'surface', cdx.left, sy, cdx.listW, cl.worldH, UIK.R.md, false, false);
+        var l0 = wrap('cxw0', CXD.WORLD[0], 13, cdx.listW - 32), l1 = wrap('cxw1', CXD.WORLD[1], 13, cdx.listW - 32), ty = sy + 24;
+        for (k = 0; k < l0.length; k++, ty += 18) text(ctx, l0[k], cdx.left + 16, ty, 13, UC.bone, 'left', 'normal');
+        ty += 8;
+        for (k = 0; k < l1.length; k++, ty += 18) text(ctx, l1[k], cdx.left + 16, ty, 13, UC.muted, 'left', 'normal');
+      }
+    }
+    for (k = 0; k < cl.n; k++) {
+      sy = top + cl.y[k] - sc;
+      if (sy + cl.h[k] < top || sy > top + h) continue;
+      ei = cl.ei[k];
+      if (ei < 0) { text(ctx, CXD.GROUPS[-ei - 1].name, cl.x[k] + 4, sy + 16, 13, UC.muted, 'left', '600'); continue; }
+      e = CXD.ENTRIES[ei]; st = cxStage(e); sel = cdx.sel === e.id;
+      bx.x = cl.x[k]; bx.y = sy; bx.w = cl.w[k]; bx.h = cl.h[k];
+      if (sec === 0) drawCxEvoRow(ctx, e, ei, st, bx, sel);
+      else if (sec === 4) drawCxNoteRow(ctx, e, ei, st, bx, sel);
+      else drawCxCell(ctx, e, ei, st, bx, sel);
+    }
+    ctx.restore();
+    curFont = '';
+  }
+
+  // ----- 설명 칸 -----
+  // 항목, 단계, 짝 줄 여부마다 문구를 한 번만 만든다(그리는 중에 문자열을 만들지 않는다).
+  var cxMemo = Object.create(null);
+  function cxDesc(ei, st, pair) {
+    var key = ei * 16 + st * 2 + (pair ? 1 : 0), d = cxMemo[key];
+    if (d) return d;
+    var e = CXD.ENTRIES[ei], g = e.group, idx;
+    d = { id: 'cd' + key, title: CX_NAME[ei], sub: '', body: '', body2: '', faint2: false, note: '', gold: '' };
+    if (g === 'evo') {
+      idx = CX_EVO_IDX[e.ref];
+      if (st === 0) { d.title = '???'; d.body = '무기를 얻으면 이 조합의 실마리가 보여요'; }
+      else if (st === 1) { d.title = CX_EVO_Q[idx]; d.body = e.hint; }
+      else if (st === 2) { d.sub = CX_EVO_FORM[idx] + ' + 상자'; d.body = '상자를 열면 진화한다'; }
+      else { d.sub = CX_EVO_FORM[idx] + ' + 상자'; d.body = e.text; d.gold = e.effect; }
+    } else if (st === 0 && g !== 'char') {
+      d.title = '???'; d.note = '해금 조건: ' + e.cond;
+      if (g === 'note') d.sub = '이야기 조각 ' + e.ref;
+    } else if (g === 'char') {
+      if (st === 0) d.note = '해금 조건: ' + LW.CHAR_BY_ID[e.ref].cond;
+      else { d.body = e.text; if (st === 2) d.body2 = e.text2; else { d.body2 = '이 등불지기로 새벽을 맞으면 이야기가 이어진다'; d.faint2 = true; } }
+    } else {
+      d.body = e.text;
+      if (g === 'boss') { if (st === 2) d.body2 = e.text2; else { d.body2 = e.text2Lock; d.faint2 = true; } }
+      if (g === 'note') d.sub = '이야기 조각 ' + e.ref;
+      if (g === 'passive' && pair) d.gold = '짝: ' + LW.WEAPON_BY_ID[LW.EVOLUTIONS[CX_PAIR[ei]].weapon].name + ' → ' + LW.EVOLUTIONS[CX_PAIR[ei]].name;
+    }
+    cxMemo[key] = d;
+    return d;
+  }
+  function drawCxDesc(ctx) {
+    var x = cdx.dx, y = cdx.dy, w = cdx.dw, h = cdx.dh, e = cdx.sel ? CXD.BY_ID[cdx.sel] : null, ei, st, d, tx, ly, k, lines, lim, pair, isz = 56, hasIcon, bottom = y + h - 12;
+    UIK.drawSurface(ctx, 'surface', x, y, w, h, UIK.R.md, false, false);
+    if (!e) { text(ctx, '항목을 눌러 이야기를 읽어요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32); return; }
+    ei = CXD.ENTRIES.indexOf(e); st = cxStage(e);
+    pair = e.group === 'passive' && CX_PAIR[ei] >= 0 && cxOn() && LW.codex.evoStage(CX_PAIR[ei]) >= 2;
+    d = cxDesc(ei, st, pair);
+    hasIcon = e.group !== 'note';
+    if (hasIcon) cxIcon(ctx, e, st, x + 16 + isz / 2, y + 16 + isz / 2, isz);
+    tx = hasIcon ? x + 16 + isz + 12 : x + 16;
+    if (d.sub) {
+      text(ctx, d.title, tx, y + (hasIcon ? 30 : 26), 17, UC.text, 'left', '600', w - (tx - x) - 16);
+      text(ctx, d.sub, tx, y + (hasIcon ? 54 : 48), 12, UC.bone, 'left', 'normal', w - (tx - x) - 16);
+    } else text(ctx, d.title, tx, y + 16 + isz / 2, 17, st === 0 && e.group !== 'char' ? UC.faint : UC.text, 'left', '600', w - (tx - x) - 16);
+    ly = y + 16 + (hasIcon ? isz : (d.sub ? 40 : 24)) + 16;
+    lim = bottom - (d.gold ? 18 : 0) - (d.note ? 18 : 0);
+    if (d.body) {
+      lines = wrap(d.id + 'a', d.body, 13, w - 32);
+      for (k = 0; k < lines.length && ly < lim; k++, ly += 17) text(ctx, lines[k], x + 16, ly, 13, UC.muted, 'left', 'normal');
+    }
+    if (d.body2) {
+      ly += 4;
+      lines = wrap(d.id + 'b', d.body2, 13, w - 32);
+      for (k = 0; k < lines.length && ly < lim; k++, ly += 17) text(ctx, lines[k], x + 16, ly, 13, d.faint2 ? UC.faint : UC.muted, 'left', 'normal');
+    }
+    if (d.note) text(ctx, d.note, x + 16, ly + 2, 12, UC.bone, 'left', '600', w - 32);
+    if (d.gold) text(ctx, d.gold, x + 16, bottom - 2, 12, UC.gold, 'left', 'normal', w - 32);
   }
 
   function drawCodex(ctx, g) {
@@ -2404,6 +2649,9 @@
       }
     }
     curFont = '';
+    if (cdx.sec === 0) text(ctx, CXD.RULE, cdx.left + 4, cdx.ruleY, 13, UC.bone, 'left', 'normal', cdx.listW - 8);
+    drawCxList(ctx);
+    drawCxDesc(ctx);
     if (!paused) drawTabBar(ctx, g);
   }
 
