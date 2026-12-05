@@ -30,6 +30,33 @@ canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height
 #nick .bt{display:flex;gap:10px}
 #nick button{flex:1;height:48px;font-size:17px;font-weight:600;font-family:inherit;border-radius:12px;border:0;background:#201719;color:#f3e9dd;touch-action:manipulation}
 #nick button[type=submit]{background:#e0414a;color:#fff}
+/* 앱 설치 방법 안내(#guide): DOM 오버레이. 스크롤과 버튼이 되도록 touch-action 을 연다 */
+#guide{position:fixed;inset:0;display:none;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;
+  background:#120c0d;color:#f3e9dd;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  padding:calc(env(safe-area-inset-top) + 4px) 16px calc(env(safe-area-inset-bottom) + 32px);box-sizing:border-box;-webkit-user-select:none;user-select:none}
+#guide button{font-family:inherit;border:0;touch-action:manipulation;cursor:pointer}
+.lwg-wrap{max-width:520px;margin:0 auto}
+.lwg-top{height:44px;display:flex;align-items:center}
+.lwg-back{width:40px;height:40px;margin-left:-8px;display:grid;place-items:center;color:#e0414a;background:none}
+.lwg-hero{text-align:center;padding:4px 8px 18px}
+.lwg-hero img{display:block;margin:0 auto;width:76px;height:76px;border-radius:18px;box-shadow:0 14px 30px -10px rgba(224,65,74,.55)}
+.lwg-hero h1{margin:14px 0 6px;font-size:26px}
+.lwg-hero p{margin:0;color:#b9a99a;font-size:14.5px;line-height:1.55;word-break:keep-all}
+.lwg-install{display:block;width:100%;height:48px;margin-bottom:16px;border-radius:12px;font-weight:700;font-size:16px;color:#fff;background:#e0414a}
+.lwg-callout{margin-bottom:16px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.55;word-break:keep-all;background:rgba(224,65,74,.1);border:1px solid rgba(224,65,74,.25)}
+.lwg-callout.ok{background:rgba(80,200,120,.1);border-color:rgba(80,200,120,.3)}
+.lwg-callout b,.lwg-body b{color:#f3e9dd}
+.lwg-copy{display:block;margin-top:10px;height:34px;padding:0 14px;border-radius:17px;font-size:14px;font-weight:600;color:#f3e9dd;background:rgba(255,255,255,.08)}
+.lwg-tabs{display:flex;gap:4px;padding:3px;border-radius:10px;background:#201719;margin-bottom:18px}
+.lwg-tabs button{flex:1;height:34px;border-radius:8px;font-size:14px;font-weight:600;color:#b9a99a;background:none}
+.lwg-tabs button[aria-selected=true]{background:#2c2023;color:#f3e9dd}
+.lwg-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:22px}
+.lwg-steps li{display:flex;gap:12px}
+.lwg-num{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;background:#e0414a}
+.lwg-body{flex:1;min-width:0}
+.lwg-body p{margin:2px 0 10px;font-size:15px;line-height:1.55;word-break:keep-all}
+.lwg-svg{display:block;max-width:340px}
+.lwg-foot{margin-top:24px;font-size:13px;line-height:1.55;color:#b9a99a;word-break:keep-all}
 #safe{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden;pointer-events:none}
 </style>
 </head>
@@ -48,6 +75,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height
 <script src="./js/account.js"></script>
 <script src="./js/quality.js"></script>
 <script src="./js/platform.js"></script>
+<script src="./js/install-guide.js"></script>
 <script src="./js/input.js"></script>
 <script src="./js/audio.js"></script>
 <script src="./js/grid.js"></script>

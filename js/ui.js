@@ -214,7 +214,7 @@
         }
         g.setState('TITLE');
         break;
-      case 'install': LW.pwa.install(); break;
+      case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); break;
       case 'start': if (g.state === 'TITLE') g.start(); break;
       case 'account':
         if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
@@ -1083,7 +1083,7 @@
   try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
   var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
   var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
-    rowY: 0, hasRow: false, iosY: 0, ios: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, chipX: 0 };
+    rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, chipX: 0 };
 
   // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
   // 그림은 검정 바탕에 가장자리가 지워져 있어 screen 으로 얹으면 배경에 녹는다. 보이는 부분은 그림 정사각형의 위 12%에서 아래 87.5%까지다.
@@ -1137,17 +1137,16 @@
     hm.chipX = mn.x1 - 16 - 20 - h44 / 2 - 8 - 96;
     addBtn('growth', hm.chipX, hm.topY + 22 - h44 / 2, 96, h44, '', 11);
 
-    var inst = LW.pwa.canInstall(), ios = !inst && LW.pwa.showIosHint();
+    var canInst = LW.pwa.canInstall(), inst = canInst || LW.pwa.showIosHint();
     var colW = Math.min(portrait ? mn.w - 40 : mn.w * 0.46, 400);
     hm.cx = portrait ? mn.cx : mn.x0 + mn.w * 0.7;
     hm.cardW = colW; hm.cardX = hm.cx - colW / 2;
     hm.pure = !!LW.settings.pure;
-    hm.hasRow = false; hm.ios = ios; hm.size = Math.min(v.w, v.h) * 0.32;
+    hm.hasRow = false; hm.canInst = canInst; hm.inst = inst; hm.size = Math.min(v.w, v.h) * 0.32;
     if (portrait) {
       hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
       yb = hm.hintY - 18;
       if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
-      else if (ios) { hm.iosY = yb - 8; yb -= 30; }
       if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
       // 맨몸 도전이 켜져 있으면 시작 버튼 아래에 한 줄을 둔다
       if (hm.pure) { hm.pureY = yb - 10; yb -= 24; }
@@ -1172,13 +1171,13 @@
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : (ios ? 26 : 0)) + 28 + (hm.pure ? 22 : 0);
+      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.pure ? 22 : 0);
       var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
       hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
       startY = hm.cardY + 68 + 16;
       yb = startY + 56 + 12;
       if (hm.pure) { hm.pureY = startY + 56 + 16; yb += 22; }
-      if (inst) { hm.instY = yb; yb += 36 + 12; } else if (ios) { hm.iosY = yb + 6; yb += 26; }
+      if (inst) { hm.instY = yb; yb += 36 + 12; }
       hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
       hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
       if (hero.ok) {
@@ -1190,7 +1189,7 @@
     }
     addBtn('start', hm.cx - 120, startY, 240, 56, '시작', 11);
     if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
-    if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), '앱 설치', 11);
+    if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), hm.canInst ? '앱 설치' : '앱 설치 방법', 11);
     hm.startY = startY;
   }
 
@@ -1239,9 +1238,8 @@
       text(ctx, c.name + ', ' + (w ? w.name : c.weapon), hm.cardX + 62, rcy, 16, UC.text, 'left', 'normal', hm.cardW - 62 - 44);
       UIK.icon(ctx, 'chevron', hm.cardX + hm.cardW - 24, rcy, 20, UC.muted);
     }
-    // 앱 설치(Android Chrome은 버튼, iOS Safari는 안내 한 줄)
-    if (LW.pwa.canInstall()) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, '앱 설치', 'install', 'install');
-    else if (hm.ios) text(ctx, '공유 버튼, 홈 화면에 추가', hm.cx, hm.iosY, 13, UC.muted, 'center', 'normal');
+    // 앱 설치(Android Chrome은 바로 설치, iOS Safari와 앱 안 브라우저는 설치 방법 안내를 연다)
+    if (hm.inst) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, hm.canInst ? '앱 설치' : '앱 설치 방법', 'install', 'install');
 
     // 위 줄 버튼
     var ty = hm.topY + 2;
