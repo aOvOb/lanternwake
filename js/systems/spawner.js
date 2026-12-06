@@ -41,12 +41,12 @@
   }
 
   // 재배치: 플레이어 이동 방향 쪽 테두리로 옮긴다
-  sp.relocate = function (e) {
+  sp.relocate = function (enemy) {
     var player = LW.player;
     borderPoint();
     var dot = (pt.x - player.x) * player.lastDx + (pt.y - player.y) * player.lastDy;
     if (dot < 0) { pt.x = 2 * player.x - pt.x; pt.y = 2 * player.y - pt.y; }
-    e.x = pt.x; e.y = pt.y; e.kbX = 0; e.kbY = 0;
+    enemy.x = pt.x; enemy.y = pt.y; enemy.kbX = 0; enemy.kbY = 0;
   };
 
   function spawnOne(w, minutes) {
@@ -58,9 +58,9 @@
   // 엘리트 한 마리를 시야 테두리에 만든다
   sp.spawnElite = function (defId) {
     borderPoint();
-    var e = LW.enemies.spawnEnemy(defId, pt.x, pt.y, LW.game.time / 60);
-    if (e) LW.enemies.makeElite(e);
-    return e;
+    var enemy = LW.enemies.spawnEnemy(defId, pt.x, pt.y, LW.game.time / 60);
+    if (enemy) LW.enemies.makeElite(enemy);
+    return enemy;
   };
 
   // 떼 이벤트: 시야 한쪽 가장자리에서 반대쪽으로, 진행 방향에 수직인 줄로 지나간다(까마귀)
@@ -75,9 +75,9 @@
     for (var i = 0; i < n; i++) {
       var off = (i - (n - 1) / 2) * spacing + shift;
       var x = player.x - dx * along + (horiz ? 0 : off), y = player.y - dy * along + (horiz ? off : 0);
-      var e = LW.enemies.spawnEnemy('crow', x, y, minutes);
-      if (!e) break;
-      e.special = true; e.ax = dx; e.ay = dy;
+      var enemy = LW.enemies.spawnEnemy('crow', x, y, minutes);
+      if (!enemy) break;
+      enemy.special = true; enemy.ax = dx; enemy.ay = dy;
     }
   };
 
@@ -87,9 +87,9 @@
     var rx = v.w / 2 + 60, ry = v.h / 2 + 60;
     for (var i = 0; i < n; i++) {
       var a = i * TAU / n;
-      var e = LW.enemies.spawnEnemy('mite', player.x + Math.cos(a) * rx, player.y + Math.sin(a) * ry, minutes);
-      if (!e) break;
-      e.special = true;
+      var enemy = LW.enemies.spawnEnemy('mite', player.x + Math.cos(a) * rx, player.y + Math.sin(a) * ry, minutes);
+      if (!enemy) break;
+      enemy.special = true;
     }
   };
 
@@ -121,10 +121,10 @@
     var v = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, c = 0, nm = 0;
     var hw = v.w / 2 + 64, hh = v.h / 2 + 64;
     for (var i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active) continue;
-      if (!e.special) nm++;
-      var dx = e.x - player.x, dy = e.y - player.y;
+      var enemy = items[i];
+      if (!enemy.active) continue;
+      if (!enemy.special) nm++;
+      var dx = enemy.x - player.x, dy = enemy.y - player.y;
       if (dx < hw && dx > -hw && dy < hh && dy > -hh) c++;
     }
     scan.near = c; scan.normal = nm;
@@ -146,18 +146,18 @@
     for (i = 0; i < n; i++) if (items[i].active && items[i].def.ai === 'thief') alive++;
     if (alive >= T.maxAlive) return null;
     borderPoint();
-    var e = LW.enemies.spawnEnemy('thief', pt.x, pt.y, LW.game.time / 60);
-    if (!e) return null;      // 풀이 차면 건너뛴다(오류가 아니다)
-    e.special = true;
+    var enemy = LW.enemies.spawnEnemy('thief', pt.x, pt.y, LW.game.time / 60);
+    if (!enemy) return null;      // 풀이 차면 건너뛴다(오류가 아니다)
+    enemy.special = true;
     var player = LW.player, bl = LW.braziers.items, bd = T.seekR * T.seekR;
     for (i = 0; i < bl.length; i++) {
       var b = bl[i];
       if (!b.on || !b.lit || b.fire <= 0) continue;
       var dx = b.x - player.x, dy = b.y - player.y, d2 = dx * dx + dy * dy;
-      if (d2 <= bd) { bd = d2; e.tgt = i; }
+      if (d2 <= bd) { bd = d2; enemy.tgt = i; }
     }
     LW.game.lanternStats.thiefSpawned++;
-    return e;
+    return enemy;
   };
   function thiefStep(run, dt) {
     var T = LW.LANTERN.thief;

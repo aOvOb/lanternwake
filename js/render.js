@@ -918,36 +918,36 @@
     var items = LW.enemies.items, n = LW.enemies.n;
     var frameBase = (run.time * 6) | 0;
     for (var i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active || e.x < l || e.x > r || e.y < t || e.y > b) continue;
-      if (top && !e.elite && !e.boss) continue;
-      var d = e.def;
+      var enemy = items[i];
+      if (!enemy.active || enemy.x < l || enemy.x > r || enemy.y < t || enemy.y > b) continue;
+      if (top && !enemy.elite && !enemy.boss) continue;
+      var d = enemy.def;
       if (!d.spr) continue;      // 적 그림은 여러 프레임에 나눠 만든다. 아직 없으면 이번 프레임은 건너뛴다
-      var spr = d.spr[e.flashT > 0 ? 2 : ((frameBase + e.uid) & 1)];
-      var half = d.sprHalf * (e.r / d.r);
-      if (e.elite) {
-        ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.4, e.r * 1.25, e.r * 0.95, 0, 0, TAU);
+      var spr = d.spr[enemy.flashT > 0 ? 2 : ((frameBase + enemy.uid) & 1)];
+      var half = d.sprHalf * (enemy.r / d.r);
+      if (enemy.elite) {
+        ctx.beginPath(); ctx.ellipse(enemy.x, enemy.y + enemy.r * 0.4, enemy.r * 1.25, enemy.r * 0.95, 0, 0, TAU);
         ctx.fillStyle = 'rgba(255,211,77,0.18)'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#ffd34d'; ctx.stroke();
       }
-      if (d.thief && e.vx < 0) {
+      if (d.thief && enemy.vx < 0) {
         // 도둑 그림은 오른쪽을 본다: 왼쪽으로 달리면 좌우 반전
-        ctx.save(); ctx.translate(e.x, e.y); ctx.scale(-1, 1);
+        ctx.save(); ctx.translate(enemy.x, enemy.y); ctx.scale(-1, 1);
         ctx.drawImage(spr, -half, -half, half * 2, half * 2);
         ctx.restore();
-      } else ctx.drawImage(spr, e.x - half, e.y - half, half * 2, half * 2);
-      if (e.carry > 0) {
+      } else ctx.drawImage(spr, enemy.x - half, enemy.y - half, half * 2, half * 2);
+      if (enemy.carry > 0) {
         // 훔친 불을 등롱 틀 위에 든다: 불꽃과 빛 번짐
-        var fy = e.y - e.r - 12, fh = 12 * (1 + 0.12 * Math.sin(R.time * 14 + e.uid));
-        glowAt(ctx, e.x, fy, 52, 0.65);
-        LW.drawFlame(ctx, e.x, fy, fh);
+        var fy = enemy.y - enemy.r - 12, fh = 12 * (1 + 0.12 * Math.sin(R.time * 14 + enemy.uid));
+        glowAt(ctx, enemy.x, fy, 52, 0.65);
+        LW.drawFlame(ctx, enemy.x, fy, fh);
       }
-      if (e.hp < e.maxHp) {
-        var bw = e.r * 2, by = e.y - e.r - 7;
+      if (enemy.hp < enemy.maxHp) {
+        var bw = enemy.r * 2, by = enemy.y - enemy.r - 7;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(e.x - e.r, by, bw, 3);
+        ctx.fillRect(enemy.x - enemy.r, by, bw, 3);
         ctx.fillStyle = '#e04a4a';
-        ctx.fillRect(e.x - e.r, by, bw * (e.hp / e.maxHp), 3);
+        ctx.fillRect(enemy.x - enemy.r, by, bw * (enemy.hp / enemy.maxHp), 3);
       }
     }
   }
@@ -1340,16 +1340,16 @@
   function drawChargeLines(ctx, l, r, t, b) {
     var items = LW.enemies.items, n = LW.enemies.n;
     for (var i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active || e.aiState !== 1 || (e.def.ai !== 'charge' && e.def.ai !== 'last')) continue;
-      if (e.x < l - 300 || e.x > r + 300 || e.y < t - 300 || e.y > b + 300) continue;
-      var len = e.def.ai === 'last' ? 400 * 0.5 : 340 * 0.6;
-      var nx = -e.ay * e.r, ny = e.ax * e.r;
-      var x2 = e.x + e.ax * (len + e.r), y2 = e.y + e.ay * (len + e.r);
+      var enemy = items[i];
+      if (!enemy.active || enemy.aiState !== 1 || (enemy.def.ai !== 'charge' && enemy.def.ai !== 'last')) continue;
+      if (enemy.x < l - 300 || enemy.x > r + 300 || enemy.y < t - 300 || enemy.y > b + 300) continue;
+      var len = enemy.def.ai === 'last' ? 400 * 0.5 : 340 * 0.6;
+      var nx = -enemy.ay * enemy.r, ny = enemy.ax * enemy.r;
+      var x2 = enemy.x + enemy.ax * (len + enemy.r), y2 = enemy.y + enemy.ay * (len + enemy.r);
       ctx.globalAlpha = 0.28 + 0.2 * Math.sin(R.time * 30);
       ctx.beginPath();
-      ctx.moveTo(e.x + nx, e.y + ny); ctx.lineTo(x2 + nx, y2 + ny);
-      ctx.lineTo(x2 - nx, y2 - ny); ctx.lineTo(e.x - nx, e.y - ny);
+      ctx.moveTo(enemy.x + nx, enemy.y + ny); ctx.lineTo(x2 + nx, y2 + ny);
+      ctx.lineTo(x2 - nx, y2 - ny); ctx.lineTo(enemy.x - nx, enemy.y - ny);
       ctx.closePath();
       ctx.fillStyle = '#e63c3c'; ctx.fill();
       ctx.globalAlpha = 0.8;
@@ -1559,11 +1559,11 @@
     // 빙결된 적 위 반짝임(프레임당 6개까지, 눈보라 날갯짓 직후에는 24개까지)
     var lim = skill.fxKind === 2 && skill.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
     for (i = 0; i < m && c < lim; i++) {
-      var e = en[i];
-      if (!e.active || e.freezeT <= 0 || e.x < l || e.x > r || e.y < t || e.y > b) continue;
+      var enemy = en[i];
+      if (!enemy.active || enemy.freezeT <= 0 || enemy.x < l || enemy.x > r || enemy.y < t || enemy.y > b) continue;
       c++;
-      var sz = 11 + 3 * Math.sin(R.time * 9 + e.uid);
-      drawArt(ctx, 'star', 1, e.x, e.y - e.r - 5, sz, sz, R.time * 2 + e.uid, 0.9);
+      var sz = 11 + 3 * Math.sin(R.time * 9 + enemy.uid);
+      drawArt(ctx, 'star', 1, enemy.x, enemy.y - enemy.r - 5, sz, sz, R.time * 2 + enemy.uid, 0.9);
     }
     ctx.globalAlpha = 1;
   }

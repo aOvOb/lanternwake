@@ -107,12 +107,12 @@
     fxe.flash(0, 0.5, 0.45);
     fxe.ring(player.x, player.y, 12, Math.max(v.w, v.h) * 0.62, 0.6, 0);
     for (var i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active || e.elite || e.boss) continue;
-      var dx = e.x - player.x, dy = e.y - player.y;
+      var enemy = items[i];
+      if (!enemy.active || enemy.elite || enemy.boss) continue;
+      var dx = enemy.x - player.x, dy = enemy.y - player.y;
       if (dx < hw && dx > -hw && dy < hh && dy > -hh) {
-        fxe.emit(LW.FX.ID.MOTE2, e.x, e.y, 0, 0);       // 사라지는 적마다 빛 알갱이(한도 안에서)
-        e.hp = 0; LW.killEnemy(e); c++;
+        fxe.emit(LW.FX.ID.MOTE2, enemy.x, enemy.y, 0, 0);       // 사라지는 적마다 빛 알갱이(한도 안에서)
+        enemy.hp = 0; LW.killEnemy(enemy); c++;
       }
     }
     return c;

@@ -61,12 +61,12 @@
     var m = LW.grid.queryRadius(a.x, a.y, a.r, buf);
     var step = 60 * dt;
     for (var k = 0; k < m; k++) {
-      var e = items[buf[k]];
-      if (!e.active || e.boss) continue;
-      var dx = a.x - e.x, dy = a.y - e.y, d = Math.sqrt(dx * dx + dy * dy);
+      var enemy = items[buf[k]];
+      if (!enemy.active || enemy.boss) continue;
+      var dx = a.x - enemy.x, dy = a.y - enemy.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < 0.5) continue;
       var s = step < d ? step : d;
-      e.x += dx / d * s; e.y += dy / d * s;
+      enemy.x += dx / d * s; enemy.y += dy / d * s;
     }
   }
 

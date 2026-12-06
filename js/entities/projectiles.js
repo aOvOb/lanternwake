@@ -32,8 +32,8 @@
   function steer(p, dt) {
     var idx = LW.grid.nearest(p.x, p.y);
     if (idx < 0) return;
-    var e = LW.enemies.items[idx];
-    var tx = e.x - p.x, ty = e.y - p.y, d = Math.sqrt(tx * tx + ty * ty);
+    var enemy = LW.enemies.items[idx];
+    var tx = enemy.x - p.x, ty = enemy.y - p.y, d = Math.sqrt(tx * tx + ty * ty);
     if (d < 0.01) return;
     tx /= d; ty /= d;
     var cross = p.dx * ty - p.dy * tx, dot = p.dx * tx + p.dy * ty;
@@ -64,15 +64,15 @@
 
       var m = grid.queryRadius(p.x, p.y, p.r + maxR, buf);
       for (var k = 0; k < m; k++) {
-        var e = enemies[buf[k]];
-        if (!e.active) continue;
-        var dx = e.x - p.x, dy = e.y - p.y, rr = p.r + e.r;
+        var enemy = enemies[buf[k]];
+        if (!enemy.active) continue;
+        var dx = enemy.x - p.x, dy = enemy.y - p.y, rr = p.r + enemy.r;
         if (dx * dx + dy * dy > rr * rr) continue;
         if (p.kind === 1) {
           // 원반마다 자기 재타격 쿨다운을 가진다(hitIds와 hitT가 짝). 같은 무기의 다른 원반은 막지 않는다.
           var hi = -1, free = -1, oldest = 0, hh;
           for (hh = 0; hh < p.hitN; hh++) {
-            if (p.hitIds[hh] === e.uid) { hi = hh; break; }
+            if (p.hitIds[hh] === enemy.uid) { hi = hh; break; }
             if (free < 0 && p.hitT[hh] <= time) free = hh;
             if (p.hitT[hh] < p.hitT[oldest]) oldest = hh;
           }
@@ -81,16 +81,16 @@
           } else if (free >= 0) hi = free;
           else if (p.hitN < 16) hi = p.hitN++;
           else hi = oldest;               // 16칸이 모두 쿨다운 중이면 가장 먼저 풀릴 칸을 덮어쓴다
-          p.hitIds[hi] = e.uid;
+          p.hitIds[hi] = enemy.uid;
           p.hitT[hi] = time + p.hitGap;
-          LW.dealDamage(e, p.dmg, p.slot, p.dx, p.dy, p.extra);
+          LW.dealDamage(enemy, p.dmg, p.slot, p.dx, p.dy, p.extra);
           continue;
         }
         var seen = false;
-        for (var h = 0; h < p.hitN; h++) if (p.hitIds[h] === e.uid) { seen = true; break; }
+        for (var h = 0; h < p.hitN; h++) if (p.hitIds[h] === enemy.uid) { seen = true; break; }
         if (seen) continue;
-        if (p.hitN < 16) p.hitIds[p.hitN++] = e.uid;
-        LW.dealDamage(e, p.dmg, p.slot, p.dx, p.dy, p.extra);
+        if (p.hitN < 16) p.hitIds[p.hitN++] = enemy.uid;
+        LW.dealDamage(enemy, p.dmg, p.slot, p.dx, p.dy, p.extra);
         if (--p.pierce <= 0) { pool.remove(i); break; }
       }
     }

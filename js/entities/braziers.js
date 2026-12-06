@@ -66,13 +66,13 @@
     fxe.shake(4, 0.3);
     b.burstT = 0.5;
     for (i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active) continue;
-      var dx = e.x - b.x, dy = e.y - b.y;
+      var enemy = items[i];
+      if (!enemy.active) continue;
+      var dx = enemy.x - b.x, dy = enemy.y - b.y;
       if (dx * dx + dy * dy > r2) continue;
-      if (e.boss) { LW.slowEnemy(e, B.bossSlow, B.bossSlowDur); st.burstStuns++; }
-      else if (e.elite) { if (e.freezeT < B.eliteFreeze) e.freezeT = B.eliteFreeze; st.burstStuns++; }
-      else { e.hp = 0; LW.killEnemy(e); kills++; }
+      if (enemy.boss) { LW.slowEnemy(enemy, B.bossSlow, B.bossSlowDur); st.burstStuns++; }
+      else if (enemy.elite) { if (enemy.freezeT < B.eliteFreeze) enemy.freezeT = B.eliteFreeze; st.burstStuns++; }
+      else { enemy.hp = 0; LW.killEnemy(enemy); kills++; }
     }
     var bp = LW.ebullets, bi = bp.items;
     for (i = bp.n - 1; i >= 0; i--) {

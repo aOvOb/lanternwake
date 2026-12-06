@@ -6,10 +6,10 @@
       var m = LW.grid.queryRadius(player.x, player.y, player.r + LW.MAX_ENEMY_R, buf);
       var best = 0, bestE = null;
       for (var k = 0; k < m; k++) {
-        var e = items[buf[k]];
-        if (!e.active) continue;
-        var dx = e.x - player.x, dy = e.y - player.y, rr = player.r + e.r;
-        if (dx * dx + dy * dy <= rr * rr && e.dmg > best) { best = e.dmg; bestE = e; }
+        var enemy = items[buf[k]];
+        if (!enemy.active) continue;
+        var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = player.r + enemy.r;
+        if (dx * dx + dy * dy <= rr * rr && enemy.dmg > best) { best = enemy.dmg; bestE = enemy; }
       }
       if (best > 0 && player.invuln <= 0 && !run.god) {
         var before = player.hp;

@@ -91,13 +91,13 @@
     LW.hitCandles(x, y, r);      // 촛대도 같은 범위에 닿으면 부서진다(qbuf를 쓰지 않는다)
     var m = LW.grid.queryRadius(x, y, r + LW.MAX_ENEMY_R, buf);
     for (var k = 0; k < m; k++) {
-      var e = items[buf[k]];
-      if (!e.active) continue;
-      var dx = e.x - x, dy = e.y - y, rr = r + e.r;
+      var enemy = items[buf[k]];
+      if (!enemy.active) continue;
+      var dx = enemy.x - x, dy = enemy.y - y, rr = r + enemy.r;
       var d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
       var d = Math.sqrt(d2);
-      LW.dealDamage(e, dmg, slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, kb);
+      LW.dealDamage(enemy, dmg, slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, kb);
       hit++;
     }
     return hit;
@@ -108,9 +108,9 @@
     var buf = LW.qbuf, items = LW.enemies.items;
     var m = LW.grid.queryRadius(x, y, r + LW.MAX_ENEMY_R, buf);
     for (var k = 0; k < m; k++) {
-      var e = items[buf[k]];
-      if (!e.active) continue;
-      var dx = e.x - x, dy = e.y - y, rr = r + e.r;
+      var enemy = items[buf[k]];
+      if (!enemy.active) continue;
+      var dx = enemy.x - x, dy = enemy.y - y, rr = r + enemy.r;
       if (dx * dx + dy * dy <= rr * rr) return true;
     }
     return false;
@@ -128,8 +128,8 @@
     var idx = LW.grid.nearest(player.x, player.y);
     out.x = player.lastDx; out.y = player.lastDy;
     if (idx >= 0) {
-      var e = LW.enemies.items[idx];
-      var ex = e.x - player.x, ey = e.y - player.y, d = Math.sqrt(ex * ex + ey * ey);
+      var enemy = LW.enemies.items[idx];
+      var ex = enemy.x - player.x, ey = enemy.y - player.y, d = Math.sqrt(ex * ex + ey * ey);
       if (d > 0.01) { out.x = ex / d; out.y = ey / d; }
     }
   }
@@ -199,14 +199,14 @@
         LW.hitCandles(x, y, rad);
         var m = grid.queryRadius(x, y, rad + LW.MAX_ENEMY_R, buf);
         for (var k = 0; k < m; k++) {
-          var e = items[buf[k]];
-          if (!e.active || e.hitCd[weapon.slot] > time) continue;
-          var dx = e.x - x, dy = e.y - y, rr = rad + e.r;
+          var enemy = items[buf[k]];
+          if (!enemy.active || enemy.hitCd[weapon.slot] > time) continue;
+          var dx = enemy.x - x, dy = enemy.y - y, rr = rad + enemy.r;
           var d2 = dx * dx + dy * dy;
           if (d2 > rr * rr) continue;
-          e.hitCd[weapon.slot] = time + gap;
+          enemy.hitCd[weapon.slot] = time + gap;
           var d = Math.sqrt(d2);
-          LW.dealDamage(e, dmg, weapon.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, base.kb);
+          LW.dealDamage(enemy, dmg, weapon.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, base.kb);
         }
       }
     }
@@ -235,16 +235,16 @@
         var buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = row.dmg * stats.might;
         var m = LW.grid.queryRadius(player.x, player.y, R + LW.MAX_ENEMY_R, buf);
         for (var k = 0; k < m; k++) {
-          var e = items[buf[k]];
-          if (!e.active) continue;
-          var dx = e.x - player.x, dy = e.y - player.y, rr = R + e.r;
+          var enemy = items[buf[k]];
+          if (!enemy.active) continue;
+          var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = R + enemy.r;
           var d2 = dx * dx + dy * dy;
           if (d2 > rr * rr) continue;
           var d = Math.sqrt(d2);
-          LW.dealDamage(e, dmg, weapon.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, weapon.def.base.kb);
+          LW.dealDamage(enemy, dmg, weapon.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, weapon.def.base.kb);
           cnt++;
           // 성스러운 빛 고리: 범위 안 적 감속
-          if (row.slow && e.active) { e.slowT = row.tick + 0.1; e.slowMul = 1 - row.slow; }
+          if (row.slow && enemy.active) { enemy.slowT = row.tick + 0.1; enemy.slowMul = 1 - row.slow; }
         }
         if (row.regen && cnt > 0) weapon.regenT = row.tick + 0.1;
       }
@@ -317,14 +317,14 @@
       var buf = LW.qbuf, items = LW.enemies.items;
       var m = LW.grid.queryRadius(player.x, player.y, range + LW.MAX_ENEMY_R, buf);
       for (var k = 0; k < m; k++) {
-        var e = items[buf[k]];
-        if (!e.active) continue;
-        var dx = e.x - player.x, dy = e.y - player.y, rr = range + e.r;
+        var enemy = items[buf[k]];
+        if (!enemy.active) continue;
+        var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = range + enemy.r;
         var d2 = dx * dx + dy * dy;
         if (d2 > rr * rr) continue;
         var dd = Math.sqrt(d2), ux = dd > 0.01 ? dx / dd : 0, uy = dd > 0.01 ? dy / dd : 0;
         var inside = false;
-        if (dd <= e.r) inside = first;               // 몸에 붙은 적은 휘두름 시작에 한 번만 맞는다
+        if (dd <= enemy.r) inside = first;               // 몸에 붙은 적은 휘두름 시작에 한 번만 맞는다
         else {
           var ea = Math.atan2(dy, dx);
           for (i = 0; i < n && !inside; i++) {
@@ -334,8 +334,8 @@
           }
         }
         if (!inside) continue;
-        LW.dealDamage(e, dmg, weapon.slot, ux, uy, base.kb);
-        if (row.freeze && !e.boss && e.active) e.freezeT = row.freeze * (e.elite ? 0.5 : 1);
+        LW.dealDamage(enemy, dmg, weapon.slot, ux, uy, base.kb);
+        if (row.freeze && !enemy.boss && enemy.active) enemy.freezeT = row.freeze * (enemy.elite ? 0.5 : 1);
       }
       if (last) weapon.swOn = false;
     }
@@ -351,9 +351,9 @@
       var items = LW.enemies.items, n = LW.enemies.n, c = 0, i;
       var hw = v.w / 2, hh = v.h / 2;
       for (i = 0; i < n; i++) {
-        var e = items[i];
-        if (!e.active) continue;
-        var dx = e.x - player.x, dy = e.y - player.y;
+        var enemy = items[i];
+        if (!enemy.active) continue;
+        var dx = enemy.x - player.x, dy = enemy.y - player.y;
         if (dx < hw && dx > -hw && dy < hh && dy > -hh) cand[c++] = i;
       }
       // 앞선 낙뢰가 후보를 죽였다면 그 후보는 건너뛰고 남은 후보에서 계속 뽑는다(낙뢰 수 유지)
@@ -384,9 +384,9 @@
     var m = LW.grid.queryRadius(x, y, row.chainR, buf);
     var b1 = -1, b2 = -1, d1 = 1e12, d2v = 1e12;
     for (var k = 0; k < m; k++) {
-      var e = items[buf[k]];
-      if (!e.active) continue;
-      var dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy, rr = r + e.r;
+      var enemy = items[buf[k]];
+      if (!enemy.active) continue;
+      var dx = enemy.x - x, dy = enemy.y - y, d2 = dx * dx + dy * dy, rr = r + enemy.r;
       if (d2 <= rr * rr) continue;       // 낙뢰에 이미 맞은 적은 제외
       if (d2 < d1) { b2 = b1; d2v = d1; b1 = buf[k]; d1 = d2; }
       else if (d2 < d2v) { b2 = buf[k]; d2v = d2; }
@@ -428,21 +428,21 @@
       var items = LW.enemies.items, en = LW.enemies.n, R2 = base.range * base.range;
       var n = row.n + stats.amount;
       for (var i = 0; i < n; i++) {
-        var cnt = 0, k, e, tx, ty;
+        var cnt = 0, k, enemy, tx, ty;
         for (k = 0; k < en; k++) {
-          e = items[k];
-          if (!e.active) continue;
-          var dx = e.x - player.x, dy = e.y - player.y;
+          enemy = items[k];
+          if (!enemy.active) continue;
+          var dx = enemy.x - player.x, dy = enemy.y - player.y;
           if (dx * dx + dy * dy <= R2) cnt++;
         }
         if (cnt > 0) {
           var pick = (LW.rand() * cnt) | 0;
           for (k = 0; k < en; k++) {
-            e = items[k];
-            if (!e.active) continue;
-            var ex = e.x - player.x, ey = e.y - player.y;
+            enemy = items[k];
+            if (!enemy.active) continue;
+            var ex = enemy.x - player.x, ey = enemy.y - player.y;
             if (ex * ex + ey * ey > R2) continue;
-            if (pick-- === 0) { tx = e.x; ty = e.y; break; }
+            if (pick-- === 0) { tx = enemy.x; ty = enemy.y; break; }
           }
         } else {
           var ang = LW.rand() * TAU, dd = Math.sqrt(LW.rand()) * base.range;
@@ -489,12 +489,12 @@
   };
 
   // 공통 피해 함수
-  LW.dealDamage = function (e, amount, slot, kx, ky, kb) {
+  LW.dealDamage = function (enemy, amount, slot, kx, ky, kb) {
     var run = LW.game;
-    e.hp -= amount;
-    e.flashT = 0.08;
+    enemy.hp -= amount;
+    enemy.flashT = 0.08;
     run.dmgBySlot[slot] += amount;
-    LW.effects.dmgNum(e.x, e.y - e.r, amount);
+    LW.effects.dmgNum(enemy.x, enemy.y - enemy.r, amount);
     // 명중 이펙트: 슬롯별 프리셋을 스텝당 한도(화질 단계) 안에서 낸다. 연출 난수만 쓴다.
     var hp1 = hitFx[slot];
     if (hp1 !== 0) {
@@ -502,50 +502,50 @@
       if (hitSp < LW.quality.sparkCap) {
         hitSp++;
         var sg = hitSgn[slot], hx = kx * sg, hy = ky * sg;
-        fxe.emit(hp1, e.x, e.y, hx, hy);
-        if (hitFx2[slot] !== 0) fxe.emit(hitFx2[slot], e.x, e.y, hx, hy);
+        fxe.emit(hp1, enemy.x, enemy.y, hx, hy);
+        if (hitFx2[slot] !== 0) fxe.emit(hitFx2[slot], enemy.x, enemy.y, hx, hy);
       }
     }
-    if (!e.boss) {
-      var k = kb * (1 - e.kbRes);
-      e.kbX += kx * k; e.kbY += ky * k;
+    if (!enemy.boss) {
+      var k = kb * (1 - enemy.kbRes);
+      enemy.kbX += kx * k; enemy.kbY += ky * k;
     }
     LW.audio.hit();
-    if (e.hp <= 0 && e.active) LW.killEnemy(e);
+    if (enemy.hp <= 0 && enemy.active) LW.killEnemy(enemy);
   };
 
   // 풀에서의 제거는 enemies.compact()가 한 번에 한다(질의 결과의 인덱스를 지키기 위해)
   // 주의: dealDamage와 killEnemy 안에서는 LW.qbuf를 쓰는 질의(queryRadius, nearest)를 부르지 않는다.
   // 호출한 쪽이 qbuf를 순회 중이라 덮어써진다. 포자 폭발은 예고 장판으로 미뤄서 처리한다.
-  LW.killEnemy = function (e) {
+  LW.killEnemy = function (enemy) {
     var run = LW.game;
-    e.active = false;
+    enemy.active = false;
     run.kills++;
     var rn = run.runStat, mi = (run.time / 60) | 0;       // 계정 제출용 분별 처치, 엘리트, 보스 수
     rn.kpm[mi > 14 ? 14 : mi]++;
-    if (e.elite) rn.elites++;
-    if (e.boss) rn.bosses++;
-    LW.codex.markKill(e.def.id, e.boss);       // 도감: 종류별 처치(난수와 판 상태를 건드리지 않는다)
-    LW.spawnGem(e.x, e.y, e.xp);
+    if (enemy.elite) rn.elites++;
+    if (enemy.boss) rn.bosses++;
+    LW.codex.markKill(enemy.def.id, enemy.boss);       // 도감: 종류별 처치(난수와 판 상태를 건드리지 않는다)
+    LW.spawnGem(enemy.x, enemy.y, enemy.xp);
     // 불을 든 도둑이 처치되면 훔쳐 간 만큼의 불꽃이 떨어진다(DESIGN-130-LANTERN.md 3.3)
-    if (e.def.ai === 'thief') {
+    if (enemy.def.ai === 'thief') {
       run.lanternStats.thiefKilled++;
-      if (e.carry > 0) { LW.dropFlame(e.x, e.y, e.carry, e.carryFrom); e.carry = 0; }
+      if (enemy.carry > 0) { LW.dropFlame(enemy.x, enemy.y, enemy.carry, enemy.carryFrom); enemy.carry = 0; }
     }
     // 기름: 일반 적 0.3%, 엘리트는 상자와 함께 50%(재주 "넉넉한 상자"는 65%)
-    if (e.elite) { LW.dropChest(e.x, e.y, false); if (LW.rand() < LW.meta.snap.eliteOil) LW.dropOil(e.x + 16, e.y, true); }
-    else if (!e.boss && LW.rand() < 0.003) LW.dropOil(e.x, e.y, false);
-    if (e.boss) {
-      LW.dropChest(e.x, e.y, true); run.bossKilled = (run.bossKilled || 0) + 1;
-      if (e.def.id === 'last') run.lastBossKilled = true;
+    if (enemy.elite) { LW.dropChest(enemy.x, enemy.y, false); if (LW.rand() < LW.meta.snap.eliteOil) LW.dropOil(enemy.x + 16, enemy.y, true); }
+    else if (!enemy.boss && LW.rand() < 0.003) LW.dropOil(enemy.x, enemy.y, false);
+    if (enemy.boss) {
+      LW.dropChest(enemy.x, enemy.y, true); run.bossKilled = (run.bossKilled || 0) + 1;
+      if (enemy.def.id === 'last') run.lastBossKilled = true;
     }
     // 부푼 포자: 0.6초 예고 뒤 반경 55 폭발(플레이어 피해 14). 질의 없이 장판으로 미룬다
-    if (e.def.id === 'spore') LW.areas.add(LW.AREA.TELE, 0, e.x, e.y, 55, 14, 0.6);
+    if (enemy.def.id === 'spore') LW.areas.add(LW.AREA.TELE, 0, enemy.x, enemy.y, 55, 14, 0.6);
     var n = LW.quality.level === 0 ? 6 : (LW.quality.level === 1 ? 4 : 2);
-    LW.effects.burst(e.x, e.y, n, 2);
+    LW.effects.burst(enemy.x, enemy.y, n, 2);
     // 처치 이펙트(F.4): 보스, 엘리트, 일반 적
-    var ex = e.x, ey = e.y;
-    if (e.boss) {
+    var ex = enemy.x, ey = enemy.y;
+    if (enemy.boss) {
       fxe.flash(0, 0.5, 0.7);
       fxe.ring(ex, ey, 14, 150, 0.5, 0);
       LW.ringLater(0.12, ex, ey, 14, 220, 0.55, 0);
@@ -554,14 +554,14 @@
       fxe.emit(FXI.STAR_BOSS20, ex, ey, 0, 0);
       fxe.emit(FXI.ELITE_FLARE, ex, ey, 0, 0);
       fxe.shake(6, 0.5);
-    } else if (e.elite) {
+    } else if (enemy.elite) {
       fxe.ring(ex, ey, 10, 80, 0.38, 0);
       fxe.emit(FXI.ELITE_SHARD, ex, ey, 0, 0);
       fxe.emit(FXI.ELITE_FLARE, ex, ey, 0, 0);
       fxe.emit(FXI.STAR_GOLD, ex, ey, 0, 0);
       fxe.shake(2.5, 0.25);
     } else {
-      fxe.emit(killPreset(e.def), ex, ey, 0, 0);
+      fxe.emit(killPreset(enemy.def), ex, ey, 0, 0);
       if (LW.quality.fxLevel === 0) fxe.emit(FXI.KILL_PUFF, ex, ey, 0, 0);
     }
   };

@@ -16,189 +16,189 @@
   var TAU = Math.PI * 2;
 
   // 추적: 플레이어 쪽으로 속도 sp
-  function chase(e, dx, dy, d, sp) {
-    if (d > 0.01) { e.vx = dx / d * sp; e.vy = dy / d * sp; }
+  function chase(enemy, dx, dy, d, sp) {
+    if (d > 0.01) { enemy.vx = dx / d * sp; enemy.vy = dy / d * sp; }
   }
 
   // 돌진 상태 기계(멧돼지, 마지막 그림자). 0 대기와 추적, 1 예고선, 2 돌진.
   // 대기 시간이 끝났고 거리 조건이 맞으면 예고를 시작한다. 방향은 예고 시작 때 고정한다.
-  function charge(e, dt, dx, dy, d, sp, cycle, range, warn, dashT, dashSp) {
-    if (e.aiState === 0) {
-      chase(e, dx, dy, d, sp);
-      e.aiT -= dt;
-      if (e.aiT <= 0 && d <= range && d > 0.01) {
-        e.aiState = 1; e.aiT = warn; e.ax = dx / d; e.ay = dy / d;
+  function charge(enemy, dt, dx, dy, d, sp, cycle, range, warn, dashT, dashSp) {
+    if (enemy.aiState === 0) {
+      chase(enemy, dx, dy, d, sp);
+      enemy.aiT -= dt;
+      if (enemy.aiT <= 0 && d <= range && d > 0.01) {
+        enemy.aiState = 1; enemy.aiT = warn; enemy.ax = dx / d; enemy.ay = dy / d;
       }
-    } else if (e.aiState === 1) {
-      e.vx = 0; e.vy = 0;
-      e.aiT -= dt;
-      if (e.aiT <= 0) { e.aiState = 2; e.aiT = dashT; }
+    } else if (enemy.aiState === 1) {
+      enemy.vx = 0; enemy.vy = 0;
+      enemy.aiT -= dt;
+      if (enemy.aiT <= 0) { enemy.aiState = 2; enemy.aiT = dashT; }
     } else {
-      e.vx = e.ax * dashSp; e.vy = e.ay * dashSp;
-      e.aiT -= dt;
-      if (e.aiT <= 0) { e.aiState = 0; e.aiT = cycle; }
+      enemy.vx = enemy.ax * dashSp; enemy.vy = enemy.ay * dashSp;
+      enemy.aiT -= dt;
+      if (enemy.aiT <= 0) { enemy.aiState = 0; enemy.aiT = cycle; }
     }
   }
 
   // 심지 도둑. 0 노림: 목표(켜진 봉화 또는 플레이어)를 쫓는다. 플레이어에게 닿아 피해를 입히는 것은 collision.js가 처리한다.
   // 봉화에 닿으면 봉화의 불을 가져가 1 달아남으로 넘어간다. 1 달아남: 플레이어 반대쪽으로 fleeMul배 속도로 fleeTime초.
   // 시간이 다하거나 화면에서 멀어지면 처치 처리 없이 사라지고 든 불은 잃는다. 달아나는 동안은 접촉 피해가 없다(dmg 0).
-  function thief(e, dt, dx, dy, d, sp, ux, uy) {
+  function thief(enemy, dt, dx, dy, d, sp, ux, uy) {
     var T = LW.LANTERN.thief;
-    if (e.aiState === 1) {
-      e.vx = -ux * sp * T.fleeMul; e.vy = -uy * sp * T.fleeMul;
-      e.aiT -= dt;
+    if (enemy.aiState === 1) {
+      enemy.vx = -ux * sp * T.fleeMul; enemy.vy = -uy * sp * T.fleeMul;
+      enemy.aiT -= dt;
       var v = LW.view, far = Math.max(v.w, v.h) / 2 + 400;
-      if (e.aiT <= 0 || d > far) { e.active = false; LW.game.lanternStats.thiefEscaped++; }
+      if (enemy.aiT <= 0 || d > far) { enemy.active = false; LW.game.lanternStats.thiefEscaped++; }
       return;
     }
-    var tb = e.tgt >= 0 ? LW.braziers.items[e.tgt] : null;
-    if (tb && (!tb.on || !tb.lit || tb.fire <= 0)) { tb = null; e.tgt = -1; }      // 봉화가 꺼졌다: 플레이어로 바꾼다
+    var tb = enemy.tgt >= 0 ? LW.braziers.items[enemy.tgt] : null;
+    if (tb && (!tb.on || !tb.lit || tb.fire <= 0)) { tb = null; enemy.tgt = -1; }      // 봉화가 꺼졌다: 플레이어로 바꾼다
     if (tb) {
-      var bx = tb.x - e.x, by = tb.y - e.y, bd = Math.sqrt(bx * bx + by * by);
-      chase(e, bx, by, bd, sp);
+      var bx = tb.x - enemy.x, by = tb.y - enemy.y, bd = Math.sqrt(bx * bx + by * by);
+      chase(enemy, bx, by, bd, sp);
       tb.hunted = 0.3;
-      if (bd <= e.r + LW.LANTERN.brazier.r) {
-        e.carry = LW.braziers.steal(tb, T.brazierSteal); e.carryFrom = 1;
-        e.aiState = 1; e.aiT = T.fleeTime; e.dmg = 0;
-        if (LW.relics.snap.thiefHold > 0) e.freezeT = LW.relics.snap.thiefHold;     // 유물 도둑 방울
+      if (bd <= enemy.r + LW.LANTERN.brazier.r) {
+        enemy.carry = LW.braziers.steal(tb, T.brazierSteal); enemy.carryFrom = 1;
+        enemy.aiState = 1; enemy.aiT = T.fleeTime; enemy.dmg = 0;
+        if (LW.relics.snap.thiefHold > 0) enemy.freezeT = LW.relics.snap.thiefHold;     // 유물 도둑 방울
       }
     } else {
-      chase(e, dx, dy, d, sp);
+      chase(enemy, dx, dy, d, sp);
       // 플레이어를 못 따라잡아 멀어지면 다른 적처럼 앞쪽 테두리로 옮긴다(noReloc은 달아나는 도둑이 사라지게 하려는 표시다)
       var v2 = LW.view, far2 = Math.max(v2.w, v2.h) / 2 + 400;
-      if (d > far2) LW.spawner.relocate(e);
+      if (d > far2) LW.spawner.relocate(enemy);
     }
   }
 
   // 적 종류별 행동. e.vx, e.vy를 정한다.
-  function ai(e, dt, dx, dy, d) {
-    var sp = e.speed * e.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0, k;
-    switch (e.def.ai) {
+  function ai(enemy, dt, dx, dy, d) {
+    var sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0, k;
+    switch (enemy.def.ai) {
       case 'flutter':
         // 진행 방향의 수직으로 3Hz로 흔들며 추적(가로 속도 진폭 120)
-        var sw = Math.sin(LW.game.time * TAU * 3 + e.uid) * 120;
-        e.vx = ux * sp - uy * sw; e.vy = uy * sp + ux * sw;
+        var sw = Math.sin(LW.game.time * TAU * 3 + enemy.uid) * 120;
+        enemy.vx = ux * sp - uy * sw; enemy.vy = uy * sp + ux * sw;
         break;
       case 'shoot':
         // 160~220 거리를 유지하고, 2.8초마다 탄 발사
-        if (d > 220) { e.vx = ux * sp; e.vy = uy * sp; }
-        else if (d < 160) { e.vx = -ux * sp; e.vy = -uy * sp; }
-        else { e.vx = 0; e.vy = 0; }
-        e.aiT -= dt;
-        if (e.aiT <= 0) {
-          if (d < 320) { LW.ebullets.fire(e.x, e.y, ux, uy, 170, 5, 9, 4); e.aiT += 2.8; }
-          else e.aiT = 0.2;
+        if (d > 220) { enemy.vx = ux * sp; enemy.vy = uy * sp; }
+        else if (d < 160) { enemy.vx = -ux * sp; enemy.vy = -uy * sp; }
+        else { enemy.vx = 0; enemy.vy = 0; }
+        enemy.aiT -= dt;
+        if (enemy.aiT <= 0) {
+          if (d < 320) { LW.ebullets.fire(enemy.x, enemy.y, ux, uy, 170, 5, 9, 4); enemy.aiT += 2.8; }
+          else enemy.aiT = 0.2;
         }
         break;
       case 'charge':
         // 4초마다, 거리 350 이하면 0.5초 예고선 뒤 340/s로 0.6초 돌진
-        charge(e, dt, dx, dy, d, sp, 4, 350, 0.5, 0.6, 340);
+        charge(enemy, dt, dx, dy, d, sp, 4, 350, 0.5, 0.6, 340);
         break;
       case 'fly':
         // 직선 비행(방향은 ax, ay). 수명이 다하면 처치 처리 없이 사라진다
-        e.vx = e.ax * e.speed; e.vy = e.ay * e.speed;
-        e.aiT -= dt;
-        if (e.aiT <= 0) e.active = false;
+        enemy.vx = enemy.ax * enemy.speed; enemy.vy = enemy.ay * enemy.speed;
+        enemy.aiT -= dt;
+        if (enemy.aiT <= 0) enemy.active = false;
         break;
       case 'colossus':
-        chase(e, dx, dy, d, sp);
-        e.aiT -= dt;
-        if (e.aiT <= 0) {
-          e.aiT += 4;
+        chase(enemy, dx, dy, d, sp);
+        enemy.aiT -= dt;
+        if (enemy.aiT <= 0) {
+          enemy.aiT += 4;
           LW.areas.add(LW.AREA.TELE, 0, LW.player.x, LW.player.y, 110, 25, 0.8);
         }
         break;
       case 'queen':
-        chase(e, dx, dy, d, sp);
-        e.aiT -= dt;
-        if (e.aiT <= 0) {
-          e.aiT += 5;
-          LW.ebullets.ring(e.x, e.y, 12, LW.rand() * TAU, 140, 6, 12, 6);
+        chase(enemy, dx, dy, d, sp);
+        enemy.aiT -= dt;
+        if (enemy.aiT <= 0) {
+          enemy.aiT += 5;
+          LW.ebullets.ring(enemy.x, enemy.y, 12, LW.rand() * TAU, 140, 6, 12, 6);
         }
-        e.aiT2 -= dt;
-        if (e.aiT2 <= 0) {
-          e.aiT2 += 8;
+        enemy.aiT2 -= dt;
+        if (enemy.aiT2 <= 0) {
+          enemy.aiT2 += 8;
           // 살아 있는 소환 나방이 상한(24)이면 더 부르지 않는다
           var alive = 0, list = LW.enemies.items, cnt = LW.enemies.n;
           for (k = 0; k < cnt; k++) if (list[k].active && list[k].summoned) alive++;
           for (k = 0; k < 8 && alive < LW.SUMMON_CAP; k++, alive++) {
-            var a = k * TAU / 8, m = LW.enemies.spawnEnemy('moth', e.x + Math.cos(a) * 50, e.y + Math.sin(a) * 50, LW.game.time / 60);
+            var a = k * TAU / 8, m = LW.enemies.spawnEnemy('moth', enemy.x + Math.cos(a) * 50, enemy.y + Math.sin(a) * 50, LW.game.time / 60);
             if (m) { m.special = true; m.summoned = true; }
           }
         }
         break;
       case 'last':
         // 5초마다 0.6초 예고선 뒤 400/s로 0.5초 돌진, 4초마다 16방향 탄
-        charge(e, dt, dx, dy, d, sp, 5, 99999, 0.6, 0.5, 400);
-        e.aiT2 -= dt;
-        if (e.aiT2 <= 0) {
-          e.aiT2 += 4;
-          LW.ebullets.ring(e.x, e.y, 16, LW.rand() * TAU, 150, 6, 14, 6);
+        charge(enemy, dt, dx, dy, d, sp, 5, 99999, 0.6, 0.5, 400);
+        enemy.aiT2 -= dt;
+        if (enemy.aiT2 <= 0) {
+          enemy.aiT2 += 4;
+          LW.ebullets.ring(enemy.x, enemy.y, 16, LW.rand() * TAU, 150, 6, 14, 6);
         }
         break;
       case 'thief':
-        thief(e, dt, dx, dy, d, sp, ux, uy);
+        thief(enemy, dt, dx, dy, d, sp, ux, uy);
         break;
       default:
-        chase(e, dx, dy, d, sp);
+        chase(enemy, dx, dy, d, sp);
     }
   }
 
   // minutes: 경과 분. 시간 보정은 스폰할 때 한 번만 적용한다
   // 보스가 아닌 적은 풀 끝 BOSS_RESERVE칸을 쓰지 않는다. 보스 칸이 찰 일이 없게 하기 위해서다.
   pool.spawnEnemy = function (defId, x, y, minutes, isBoss) {
-    var e = pool.spawn(isBoss ? undefined : pool.size - LW.BOSS_RESERVE);
-    if (!e) return null;
-    e.summoned = false;
+    var enemy = pool.spawn(isBoss ? undefined : pool.size - LW.BOSS_RESERVE);
+    if (!enemy) return null;
+    enemy.summoned = false;
     var d = LW.ENEMIES[defId];
-    e.def = d; e.uid = ++uidSeq;
-    e.x = x; e.y = y; e.vx = 0; e.vy = 0; e.r = d.r;
-    e.maxHp = d.hp * (1 + LW.PACE.hpPerMin * minutes);
-    if (LW.game.hpMul !== 1) e.maxHp *= LW.game.hpMul;     // 난이도 배율(중간은 건너뛴다)
-    e.hp = e.maxHp;
-    e.speed = d.speed;
-    if (LW.game.spdMul !== 1) e.speed *= LW.game.spdMul;
-    e.dmg = d.dmg * (1 + LW.PACE.dmgPerMin * minutes);
-    e.xp = d.xp;
-    e.elite = false; e.boss = false; e.special = false;
-    e.kbRes = d.kbRes; e.kbX = 0; e.kbY = 0;
-    e.slowT = 0; e.slowMul = 1; e.freezeT = 0; e.flashT = 0; e.skillCd = 0;
-    e.aiState = 0; e.aiT = 0; e.aiT2 = 0; e.ax = 0; e.ay = 0;
-    e.carry = 0; e.carryFrom = 0; e.tgt = -1;
+    enemy.def = d; enemy.uid = ++uidSeq;
+    enemy.x = x; enemy.y = y; enemy.vx = 0; enemy.vy = 0; enemy.r = d.r;
+    enemy.maxHp = d.hp * (1 + LW.PACE.hpPerMin * minutes);
+    if (LW.game.hpMul !== 1) enemy.maxHp *= LW.game.hpMul;     // 난이도 배율(중간은 건너뛴다)
+    enemy.hp = enemy.maxHp;
+    enemy.speed = d.speed;
+    if (LW.game.spdMul !== 1) enemy.speed *= LW.game.spdMul;
+    enemy.dmg = d.dmg * (1 + LW.PACE.dmgPerMin * minutes);
+    enemy.xp = d.xp;
+    enemy.elite = false; enemy.boss = false; enemy.special = false;
+    enemy.kbRes = d.kbRes; enemy.kbX = 0; enemy.kbY = 0;
+    enemy.slowT = 0; enemy.slowMul = 1; enemy.freezeT = 0; enemy.flashT = 0; enemy.skillCd = 0;
+    enemy.aiState = 0; enemy.aiT = 0; enemy.aiT2 = 0; enemy.ax = 0; enemy.ay = 0;
+    enemy.carry = 0; enemy.carryFrom = 0; enemy.tgt = -1;
     // 첫 행동 시점을 흩어 놓는다
-    if (d.ai === 'shoot') e.aiT = LW.rand() * 2.8;
-    else if (d.ai === 'charge') e.aiT = 1 + LW.rand() * 3;
-    else if (d.ai === 'colossus') e.aiT = 2;
-    else if (d.ai === 'queen') { e.aiT = 3; e.aiT2 = 6; }
-    else if (d.ai === 'last') { e.aiT = 4; e.aiT2 = 3; }
-    else if (d.ai === 'fly') e.aiT = 6;
+    if (d.ai === 'shoot') enemy.aiT = LW.rand() * 2.8;
+    else if (d.ai === 'charge') enemy.aiT = 1 + LW.rand() * 3;
+    else if (d.ai === 'colossus') enemy.aiT = 2;
+    else if (d.ai === 'queen') { enemy.aiT = 3; enemy.aiT2 = 6; }
+    else if (d.ai === 'last') { enemy.aiT = 4; enemy.aiT2 = 3; }
+    else if (d.ai === 'fly') enemy.aiT = 6;
     var sc = LW.spawner.spawned;
     sc[defId] = (sc[defId] || 0) + 1;
-    e.hitCd.fill(0);
-    return e;
+    enemy.hitCd.fill(0);
+    return enemy;
   };
 
   // 엘리트 보정: HP x12, 반경 x1.5, 접촉 피해 x1.5, 속도 x0.9, XP 20, 넉백 저항 0.8. 상한과 무관한 특수 적이다.
-  pool.makeElite = function (e) {
-    e.elite = true; e.special = true;
-    e.maxHp *= 12;
-    if (LW.game.mod.eliteHp !== 1) e.maxHp *= LW.game.mod.eliteHp;     // 오늘의 도전: 사나운 우두머리
-    e.hp = e.maxHp;
-    e.r *= 1.5; e.dmg *= 1.5; e.speed *= 0.9;
-    e.xp = 20; e.kbRes = 0.8;
-    return e;
+  pool.makeElite = function (enemy) {
+    enemy.elite = true; enemy.special = true;
+    enemy.maxHp *= 12;
+    if (LW.game.mod.eliteHp !== 1) enemy.maxHp *= LW.game.mod.eliteHp;     // 오늘의 도전: 사나운 우두머리
+    enemy.hp = enemy.maxHp;
+    enemy.r *= 1.5; enemy.dmg *= 1.5; enemy.speed *= 0.9;
+    enemy.xp = 20; enemy.kbRes = 0.8;
+    return enemy;
   };
 
   // 풀이 가득 찼을 때 보스 자리를 만든다. 일반 적을 먼저, 없으면 보스가 아닌 아무 적을 고른다.
   function freeFarthest() {
     var player = LW.player, items = pool.items, n = pool.n, best = -1, bd = -1, bs = false, i;
     for (i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active || e.boss) continue;
-      var dx = e.x - player.x, dy = e.y - player.y, d2 = dx * dx + dy * dy;
+      var enemy = items[i];
+      if (!enemy.active || enemy.boss) continue;
+      var dx = enemy.x - player.x, dy = enemy.y - player.y, d2 = dx * dx + dy * dy;
       // 일반 적(special 아님)이 항상 먼저다
-      if (best < 0 || (bs && !e.special) || (bs === e.special && d2 > bd)) { best = i; bd = d2; bs = e.special; }
+      if (best < 0 || (bs && !enemy.special) || (bs === enemy.special && d2 > bd)) { best = i; bd = d2; bs = enemy.special; }
     }
     if (best < 0) return false;
     items[best].active = false;
@@ -208,24 +208,24 @@
 
   // 보스: 시간 보정 없이 표의 값 그대로. 넉백, 빙결, 끌어당김이 통하지 않고 상한과 무관하다.
   pool.spawnBoss = function (defId, x, y) {
-    var e = pool.spawnEnemy(defId, x, y, 0, true);
-    if (!e) {
+    var enemy = pool.spawnEnemy(defId, x, y, 0, true);
+    if (!enemy) {
       // 예약 칸까지 찼다면 플레이어에서 가장 먼 적 하나를 처치 처리 없이 지우고 그 칸을 쓴다
       if (!freeFarthest()) return null;
-      e = pool.spawnEnemy(defId, x, y, 0, true);
-      if (!e) return null;
+      enemy = pool.spawnEnemy(defId, x, y, 0, true);
+      if (!enemy) return null;
     }
-    e.boss = true; e.special = true; e.xp = 100; e.kbRes = 1;
-    pool.boss = e;
+    enemy.boss = true; enemy.special = true; enemy.xp = 100; enemy.kbRes = 1;
+    pool.boss = enemy;
     LW.game.bossesSeen.push(defId);
     // 등장 순간 연출: 흔들림 4, 충격파, 그림자 조각 20개(보스 밑 빛 번짐은 render가 그린다)
     LW.effects.shake(4, 0.4);
-    LW.effects.ring(e.x, e.y, 10, 170, 0.55, 3);
-    LW.effects.emit(LW.FX.ID.SHARD_SHADOW20, e.x, e.y, 0, 0);
-    LW.effects.emit(LW.FX.ID.GLOW_BOSS, e.x, e.y, 0, 0);
-    LW.effects.emit(LW.FX.ID.PILLAR_MIRE, e.x, e.y + e.r - 64 * 1.6, 0, 0);
-    LW.ringLater(0.15, e.x, e.y, 10, 250, 0.6, 3);
-    return e;
+    LW.effects.ring(enemy.x, enemy.y, 10, 170, 0.55, 3);
+    LW.effects.emit(LW.FX.ID.SHARD_SHADOW20, enemy.x, enemy.y, 0, 0);
+    LW.effects.emit(LW.FX.ID.GLOW_BOSS, enemy.x, enemy.y, 0, 0);
+    LW.effects.emit(LW.FX.ID.PILLAR_MIRE, enemy.x, enemy.y + enemy.r - 64 * 1.6, 0, 0);
+    LW.ringLater(0.15, enemy.x, enemy.y, 10, 250, 0.6, 3);
+    return enemy;
   };
 
   pool.update = function (dt) {
@@ -238,23 +238,23 @@
     // 1) 이동, 넉백, 타이머. 심지 도둑이 들고 있는 불의 합은 P.stolen(그리기용)에 둔다.
     var stolen = 0;
     for (i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active) continue;
-      if (e.flashT > 0) e.flashT -= dt;
-      if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowMul = 1; }
-      var dx = player.x - e.x, dy = player.y - e.y;
+      var enemy = items[i];
+      if (!enemy.active) continue;
+      if (enemy.flashT > 0) enemy.flashT -= dt;
+      if (enemy.slowT > 0) { enemy.slowT -= dt; if (enemy.slowT <= 0) enemy.slowMul = 1; }
+      var dx = player.x - enemy.x, dy = player.y - enemy.y;
       var d = Math.sqrt(dx * dx + dy * dy);
-      if (e.freezeT > 0) {
-        e.freezeT -= dt;
-        e.vx = 0; e.vy = 0;
+      if (enemy.freezeT > 0) {
+        enemy.freezeT -= dt;
+        enemy.vx = 0; enemy.vy = 0;
       } else {
-        ai(e, dt, dx, dy, d);
-        if (!e.active) continue;      // 까마귀가 수명이 다해 사라졌다
+        ai(enemy, dt, dx, dy, d);
+        if (!enemy.active) continue;      // 까마귀가 수명이 다해 사라졌다
       }
-      if (e.carry > 0) stolen += e.carry;
-      e.x += (e.vx + e.kbX * KB) * dt;
-      e.y += (e.vy + e.kbY * KB) * dt;
-      e.kbX *= kbDecay; e.kbY *= kbDecay;
+      if (enemy.carry > 0) stolen += enemy.carry;
+      enemy.x += (enemy.vx + enemy.kbX * KB) * dt;
+      enemy.y += (enemy.vy + enemy.kbY * KB) * dt;
+      enemy.kbX *= kbDecay; enemy.kbY *= kbDecay;
     }
 
     player.stolen = stolen;

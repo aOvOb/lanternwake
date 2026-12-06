@@ -26,9 +26,9 @@
       grid.src = pool;
       for (c = 0; c <= cells; c++) start[c] = 0;
       for (i = 0; i < n; i++) {
-        var e = items[i];
-        var fx = (e.x - ox) * INV, fy = (e.y - oy) * INV;
-        if (!e.active || fx < 0 || fy < 0 || fx >= cols || fy >= rows) { cellOf[i] = -1; continue; }
+        var enemy = items[i];
+        var fx = (enemy.x - ox) * INV, fy = (enemy.y - oy) * INV;
+        if (!enemy.active || fx < 0 || fy < 0 || fx >= cols || fy >= rows) { cellOf[i] = -1; continue; }
         c = ((fy | 0) * cols) + (fx | 0);
         cellOf[i] = c;
         start[c + 1]++;
@@ -52,9 +52,9 @@
         for (var cx = cx0; cx <= cx1; cx++) {
           var c = cy * cols + cx;
           for (var k = start[c], end = start[c + 1]; k < end; k++) {
-            var i = order[k], e = items[i];
-            if (!e.active) continue;
-            var dx = e.x - x, dy = e.y - y;
+            var i = order[k], enemy = items[i];
+            if (!enemy.active) continue;
+            var dx = enemy.x - x, dy = enemy.y - y;
             if (dx * dx + dy * dy <= r2 && m < cap) out[m++] = i;
           }
         }
@@ -69,8 +69,8 @@
         if (m > 0) {
           var best = -1, bd = 1e12;
           for (var k = 0; k < m; k++) {
-            var e = items[buf[k]];
-            var dx = e.x - x, dy = e.y - y, d = dx * dx + dy * dy;
+            var enemy = items[buf[k]];
+            var dx = enemy.x - x, dy = enemy.y - y, d = dx * dx + dy * dy;
             if (d < bd) { bd = d; best = buf[k]; }
           }
           return best;

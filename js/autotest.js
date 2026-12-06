@@ -144,22 +144,22 @@
     if (botT > 0) return;
     botT = 1 / 30;
     var player = LW.player, sp = player.speed * player.moveMul;
-    var items, n, i, k, j, dx, dy, d, dot, e;
+    var items, n, i, k, j, dx, dy, d, dot, enemy;
     for (k = 0; k < NDIR; k++) score[k] = 0;
 
     // 1) 주변 적 밀도 그리드(접촉 피해가 클수록, 엘리트와 보스일수록 가중치가 큼)를 3x3으로 흐려 방향별 광선 위를 읽는다
     dens.fill(0);
     items = LW.enemies.items; n = LW.enemies.n; nearN = 0;
     for (i = 0; i < n; i++) {
-      e = items[i];
-      if (!e.active) continue;
-      dx = e.x - player.x; dy = e.y - player.y;
+      enemy = items[i];
+      if (!enemy.active) continue;
+      dx = enemy.x - player.x; dy = enemy.y - player.y;
       if (dx <= -GH || dx >= GH || dy <= -GH || dy >= GH) continue;
-      var w = 1 + e.dmg * 0.08;
-      if (e.elite) w *= 2;
-      if (e.boss) w *= 3;
+      var w = 1 + enemy.dmg * 0.08;
+      if (enemy.elite) w *= 2;
+      if (enemy.boss) w *= 3;
       dens[(((dy + GH) / GC) | 0) * GN + (((dx + GH) / GC) | 0)] += w;
-      if (dx * dx + dy * dy < 100 * 100) nearBuf[nearN++] = e;
+      if (dx * dx + dy * dy < 100 * 100) nearBuf[nearN++] = enemy;
     }
     for (var gy = 0; gy < GN; gy++) {
       for (var gx = 0; gx < GN; gx++) {
@@ -181,12 +181,12 @@
     }
     // 바로 옆의 적 쪽으로는 가지 않는다
     for (i = 0; i < nearN; i++) {
-      e = nearBuf[i];
-      dx = e.x - player.x; dy = e.y - player.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
-      if (d > e.r + player.r + 40) continue;
+      enemy = nearBuf[i];
+      dx = enemy.x - player.x; dy = enemy.y - player.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d > enemy.r + player.r + 40) continue;
       for (k = 0; k < NDIR; k++) {
         dot = (dx * COS[k] + dy * SIN[k]) / d;
-        if (dot > 0) score[k] -= 5 * dot * (1 + e.dmg * 0.05);
+        if (dot > 0) score[k] -= 5 * dot * (1 + enemy.dmg * 0.05);
       }
     }
 
@@ -242,9 +242,9 @@
       }
       items = LW.enemies.items; n = LW.enemies.n;
       for (i = 0; i < n; i++) {
-        e = items[i];
-        if (!e.active || e.carry <= 0) continue;
-        dx = e.x - player.x; dy = e.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
+        enemy = items[i];
+        if (!enemy.active || enemy.carry <= 0) continue;
+        dx = enemy.x - player.x; dy = enemy.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d > 200 || d < 1) continue;
         for (k = 0; k < NDIR; k++) {
           dot = (dx * COS[k] + dy * SIN[k]) / d;
@@ -285,16 +285,16 @@
     // 5) 예고선과 돌진: 멧돼지(340/s, 0.6초)와 마지막 그림자(400/s, 0.5초)의 돌진 경로와 겹치는 방향은 감점
     items = LW.enemies.items; n = LW.enemies.n;
     for (i = 0; i < n; i++) {
-      e = items[i];
-      if (!e.active || e.aiState === 0 || (e.def.ai !== 'charge' && e.def.ai !== 'last')) continue;
-      var dsp = e.def.ai === 'charge' ? 340 : 400, dT = e.def.ai === 'charge' ? 0.6 : 0.5;
-      var warn = e.aiState === 1 ? e.aiT : 0, dashLeft = e.aiState === 1 ? dT : e.aiT;
-      var hr = e.r + player.r + 8;
+      enemy = items[i];
+      if (!enemy.active || enemy.aiState === 0 || (enemy.def.ai !== 'charge' && enemy.def.ai !== 'last')) continue;
+      var dsp = enemy.def.ai === 'charge' ? 340 : 400, dT = enemy.def.ai === 'charge' ? 0.6 : 0.5;
+      var warn = enemy.aiState === 1 ? enemy.aiT : 0, dashLeft = enemy.aiState === 1 ? dT : enemy.aiT;
+      var hr = enemy.r + player.r + 8;
       for (k = 0; k < NDIR; k++) {
         for (var t2 = 0.05; t2 <= 1.3; t2 += 0.1) {
           var run = t2 - warn;
           if (run < 0) run = 0; else if (run > dashLeft) run = dashLeft;
-          var hx = e.x + e.ax * dsp * run - (player.x + COS[k] * sp * t2), hy = e.y + e.ay * dsp * run - (player.y + SIN[k] * sp * t2);
+          var hx = enemy.x + enemy.ax * dsp * run - (player.x + COS[k] * sp * t2), hy = enemy.y + enemy.ay * dsp * run - (player.y + SIN[k] * sp * t2);
           if (hx * hx + hy * hy < hr * hr) { score[k] -= 40 * (1.5 - t2 * 0.5); break; }
         }
       }

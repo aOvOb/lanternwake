@@ -74,9 +74,9 @@
 
   // 판 요약({timeMs, kills, elites, bosses, won, fullDawn})으로 불씨를 계산한다. mul은 1 또는 1.1(알뜰한 손). 정수만 쓴다.
   M.coinsOf = function (s, mul) {
-    var e = M.earn, sec = Math.floor((s.timeMs || 0) / 1000);
-    var base = Math.floor(sec / e.timeDiv) + Math.min(e.killCap, Math.floor((s.kills || 0) / e.killDiv)) +
-      e.elite * (s.elites || 0) + e.boss * (s.bosses || 0) + (s.won ? e.win : 0) + (s.fullDawn ? e.dawn : 0);
+    var enemy = M.earn, sec = Math.floor((s.timeMs || 0) / 1000);
+    var base = Math.floor(sec / enemy.timeDiv) + Math.min(enemy.killCap, Math.floor((s.kills || 0) / enemy.killDiv)) +
+      enemy.elite * (s.elites || 0) + enemy.boss * (s.bosses || 0) + (s.won ? enemy.win : 0) + (s.fullDawn ? enemy.dawn : 0);
     // 배율은 100분율 정수로 곱해 서버(파이썬)와 부동소수 오차 없이 같은 값이 나오게 한다
     return Math.floor(base * Math.round((mul || 1) * 100) / 100);
   };

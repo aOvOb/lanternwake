@@ -69,9 +69,9 @@
   }
 
   // 감속: 더 센 감속(slowMul이 작은 쪽)이 남아 있으면 시간만 늘리고, 아니면 덮어쓴다. mul은 속도 배율이다.
-  function slowE(e, mul, t) {
-    if (e.slowT > 0 && e.slowMul <= mul) { if (e.slowT < t) e.slowT = t; return; }
-    e.slowMul = mul; e.slowT = t;
+  function slowE(enemy, mul, t) {
+    if (enemy.slowT > 0 && enemy.slowMul <= mul) { if (enemy.slowT < t) enemy.slowT = t; return; }
+    enemy.slowMul = mul; enemy.slowT = t;
   }
 
   LW.slowEnemy = slowE;      // 봉화 빛 터짐(js/entities/braziers.js)도 같은 감속을 쓴다
@@ -116,16 +116,16 @@
     fxe.ring(player.x, player.y, 20, Math.max(hw, hh) * 0.9, 0.55, 1);
     fxe.emit(FXI.SNOW_BURST40, player.x, player.y, 0, 0);
     for (i = 0; i < n; i++) {
-      var e = items[i];
-      if (!e.active) continue;
-      var dx = e.x - player.x, dy = e.y - player.y;
+      var enemy = items[i];
+      if (!enemy.active) continue;
+      var dx = enemy.x - player.x, dy = enemy.y - player.y;
       if (dx >= hw || dx <= -hw || dy >= hh || dy <= -hh) continue;
-      if (e.boss) slowE(e, d.bossSlow, d.bossSlowDur);
+      if (enemy.boss) slowE(enemy, d.bossSlow, d.bossSlowDur);
       else {
-        var ft = e.elite ? d.freezeElite : d.freeze;
-        if (e.freezeT < ft) e.freezeT = ft;
+        var ft = enemy.elite ? d.freezeElite : d.freeze;
+        if (enemy.freezeT < ft) enemy.freezeT = ft;
       }
-      LW.dealDamage(e, dmg, LW.SKILL_SLOT, 0, 0, 0);
+      LW.dealDamage(enemy, dmg, LW.SKILL_SLOT, 0, 0, 0);
     }
     skill.fxKind = 2; skill.fxT = skill.fxMax = 1.2; skill.fxX = player.x; skill.fxY = player.y;
     for (i = 0; i < SN; i++) {
@@ -153,14 +153,14 @@
     var player = LW.player, run = LW.game, buf = LW.qbuf, items = LW.enemies.items;
     var m = LW.grid.queryRadius(player.x, player.y, player.r + 6 + LW.MAX_ENEMY_R, buf), dmg = dmgOf(d);
     for (var k = 0; k < m; k++) {
-      var e = items[buf[k]];
-      if (!e.active || e.skillCd > run.time) continue;
-      var dx = e.x - player.x, dy = e.y - player.y, rr = player.r + 6 + e.r, d2 = dx * dx + dy * dy;
+      var enemy = items[buf[k]];
+      if (!enemy.active || enemy.skillCd > run.time) continue;
+      var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = player.r + 6 + enemy.r, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
-      e.skillCd = skill.dashUntil;
-      fxe.emit(FXI.SLASH_DASH, e.x, e.y, player.dashDx, player.dashDy);       // 스친 적마다 베기 자국
+      enemy.skillCd = skill.dashUntil;
+      fxe.emit(FXI.SLASH_DASH, enemy.x, enemy.y, player.dashDx, player.dashDy);       // 스친 적마다 베기 자국
       var dd = Math.sqrt(d2);
-      LW.dealDamage(e, dmg, LW.SKILL_SLOT, dd > 0.01 ? dx / dd : player.dashDx, dd > 0.01 ? dy / dd : player.dashDy, d.kb);
+      LW.dealDamage(enemy, dmg, LW.SKILL_SLOT, dd > 0.01 ? dx / dd : player.dashDx, dd > 0.01 ? dy / dd : player.dashDy, d.kb);
     }
   }
 
@@ -181,13 +181,13 @@
     LW.hitCandles(a.x, a.y, a.r);
     var m = LW.grid.queryRadius(a.x, a.y, a.r + LW.MAX_ENEMY_R, buf);
     for (var k = 0; k < m; k++) {
-      var e = items[buf[k]];
-      if (!e.active) continue;
-      var dx = e.x - a.x, dy = e.y - a.y, rr = a.r + e.r, d2 = dx * dx + dy * dy;
+      var enemy = items[buf[k]];
+      if (!enemy.active) continue;
+      var dx = enemy.x - a.x, dy = enemy.y - a.y, rr = a.r + enemy.r, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
-      if (!e.boss) slowE(e, mul, a.tick + 0.1);
+      if (!enemy.boss) slowE(enemy, mul, a.tick + 0.1);
       var d = Math.sqrt(d2);
-      LW.dealDamage(e, a.dmg, a.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, 0);
+      LW.dealDamage(enemy, a.dmg, a.slot, d > 0.01 ? dx / d : 0, d > 0.01 ? dy / d : 0, 0);
     }
   };
 
