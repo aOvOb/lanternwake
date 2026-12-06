@@ -1442,17 +1442,17 @@
 
   // 투사체와 무기 밑 빛(투사체 밑 빛 번짐, 속도 방향 줄기, 등롱 빛과 잔상, 궤도 고리, 성역 고리). 화질 단계가 겹 수를 정한다.
   function drawBlooms(ctx, run, l, r, t, b) {
-    var q = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = run.weapons, player = LW.player, i, j, k;
+    var quality = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = run.weapons, player = LW.player, i, j, k;
     var capB = fxBudget * CAP_BLOOM, capO = fxBudget * CAP_ORBIT;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
-    if (q.bloom > 0) {
+    if (quality.bloom > 0) {
       for (i = 0; i < n; i++) {
         if (fxArea > capB) { LW.effects.stats.areaSkip += n - i; break; }       // 예산을 넘으면 남은 빛 번짐을 건너뛴다
         var p = items[i];
         if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
         var wp = list[p.slot], ev = wp && wp.evolved;
-        if (q.bloom < 2 && !ev) continue;
+        if (quality.bloom < 2 && !ev) continue;
         if (p.kind === 1) {
           if (!ev) continue;
           // 칼날 폭풍: 연두 빛 번짐과 회전 접선 방향 줄기 세 개
@@ -1475,7 +1475,7 @@
       var weapon = list[i], bh = weapon.def.behavior;
       if (fxArea > capO) { if (bh === 'orbit' || bh === 'halo') LW.effects.stats.areaSkip++; continue; }
       if (bh === 'orbit' && weapon.on) {
-        var cnt = weapon.pn, rr = weapon.curR, tn = q.trail > 0 ? (weapon.evolved ? q.trail + 1 : q.trail) : 0;
+        var cnt = weapon.pn, rr = weapon.curR, tn = quality.trail > 0 ? (weapon.evolved ? quality.trail + 1 : quality.trail) : 0;
         for (k = 0; k < cnt; k++) {
           ctx.globalAlpha = 0.5;
           fxArea += 52 * 52;
@@ -1496,7 +1496,7 @@
           if (fxArea + bs * bs <= capO) drawArt(ctx, 'ring_soft', 0, player.x, player.y, bs, bs, 0, 0.25);
           else LW.effects.stats.areaSkip++;
         }
-      } else if (bh === 'halo' && weapon.evolved && q.fxLevel <= 1) {
+      } else if (bh === 'halo' && weapon.evolved && quality.fxLevel <= 1) {
         // 성스러운 빛 고리: 반경 가장자리에 옅은 금빛 띠(HIGH, MID만)
         var hs = weapon.curR * 2 * 64 / 60;
         if (fxArea + hs * hs <= capO) drawArt(ctx, 'ring_soft', 0, player.x, player.y, hs, hs, 0, 0.38 + 0.1 * Math.sin(renderState.time * 4));

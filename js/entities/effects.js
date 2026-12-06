@@ -28,11 +28,11 @@
   // ===== 파티클 분출 =====
   // 한 개를 만든다. ang0은 중심 각, omni면 사방(ang0 무시). 한도에 걸리면 false.
   function spawnOne(P, x, y, ang0, omni) {
-    var q = LW.quality;
-    var pool = P.add ? glowParts : particles, cap = P.add ? q.glowCap : q.partCap;
+    var quality = LW.quality;
+    var pool = P.add ? glowParts : particles, cap = P.add ? quality.glowCap : quality.partCap;
     // 풀 사용이 한도의 60%를 넘으면 우선순위 0을, 85%를 넘으면 1도 버린다
     if (P.pri < 2 && pool.n > cap * (P.pri === 0 ? 0.6 : 0.85)) { fx.stats.dropped++; return false; }
-    if (frameNew >= q.spawnCap) { fx.stats.dropped++; return false; }
+    if (frameNew >= quality.spawnCap) { fx.stats.dropped++; return false; }
     var p = pool.spawn(cap);
     if (!p) { fx.stats.dropped++; return false; }
     frameNew++;
@@ -60,8 +60,8 @@
 
   // 충격파 고리. 반경 r0에서 r1로 life초 동안 번지며 사라진다. v는 ring 그림의 변형.
   fx.ring = function (x, y, r0, r1, life, v) {
-    var q = LW.quality;
-    var p = rings.spawn(q.ringCap);
+    var quality = LW.quality;
+    var p = rings.spawn(quality.ringCap);
     if (!p) { fx.stats.dropped++; return; }
     p.x = x; p.y = y; p.r0 = r0; p.r1 = r1; p.maxLife = p.life = life > 0.01 ? life : 0.01; p.v = v | 0;
   };
