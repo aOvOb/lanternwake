@@ -19,7 +19,7 @@
           var lost = before - P.hp;
           if (lost > 0) {
             bestE.carry = lost; bestE.carryFrom = 0; bestE.aiState = 1; bestE.aiT = LW.LANTERN.thief.fleeTime; bestE.dmg = 0;
-            if (LW.relics.snap.thiefHold > 0) bestE.freezeT = LW.relics.snap.thiefHold;     // 유물 도둑 방울: 잠깐 멈춘 뒤 달아난다
+            if (LW.relics.snap.thiefHold > 0 && bestE.freezeT < LW.relics.snap.thiefHold) bestE.freezeT = LW.relics.snap.thiefHold;     // 유물 도둑 방울: 잠깐 멈춘 뒤 달아난다(이미 더 길게 얼었으면 줄이지 않는다)
             if (g.lanternStats.fireStolen === 0) g.toast('불을 빼앗겼다!  쫓아가 되찾으세요');
             g.lanternStats.fireStolen += lost;
           }
