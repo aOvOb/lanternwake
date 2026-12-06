@@ -58,6 +58,8 @@ window.LW = window.LW || {};
     // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 자동 검사에서 서버 없이 오늘의 도전 정보를 심는다(홈 카드, 도전 화면, 오늘 순위 스냅샷용).
     // in은 로그인한 것처럼, me는 오늘 내 기록이 있는 것처럼 보이게 한다. acct=1이 함께 있어야 계정 기능이 켜진다. cheat로 세지 않는다(화면 확인 전용).
     dailyFake: q.get('dailyfake') || '',
+    // dailyrun=1: 자동 검사의 판을 서버가 정한 오늘의 도전으로 연다(표 요청 포함, devlogin과 함께, cheat 아님. 종단 검사용)
+    dailyRun: q.get('dailyrun') === '1',
     // char=id: 시작 캐릭터를 강제한다(자동 검사에서만 듣고 해금을 건너뛴다)
     char: q.get('char') || '',
     // meta=mid|max|max-up|max-tree: 자동 검사에서 성장 프리셋을 주입한다(저장소를 읽거나 쓰지 않는다). 없으면 성장 0

@@ -228,6 +228,7 @@
       case 'daily': if (g.state === 'TITLE' && LW.daily.available()) g.setState('DAILY'); break;
       case 'dstart': if (g.state === 'DAILY') dailyStart(); break;
       case 'drank': if (g.state === 'DAILY' && LW.daily.available()) openRanking('today'); break;
+      case 'dayrank': if (g.state === 'RESULT' && LW.daily.available()) openRanking('today'); break;
       case 'account':
         if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
         break;
@@ -334,7 +335,7 @@
   // vals와 best는 기록 카드의 세 칸(생존, 레벨, 처치) 순서다. best가 참인 칸은 금색과 "최고" 칩으로 보인다.
   var RES_NAMES = ['생존', '레벨', '처치'];
   var res = ui.res = { head: '', sub: '', vals: ['', '', ''], best: [false, false, false], unlock: '', codex: '', rows: [], total: 0,
-    hasGain: false, coinStr: '', luxStr: '', lvStr: '', coinW: 0, gainW: 0 };
+    hasGain: false, coinStr: '', luxStr: '', lvStr: '', coinW: 0, gainW: 0, daily: false };
   ui.buildResult = function (g) {
     var won = g.won;
     res.head = won ? (g.full ? '완전한 새벽' : '새벽이 밝았다') : '등불이 꺼졌다';
@@ -347,6 +348,7 @@
     for (var ci = 0; ci < LW.CHARACTERS.length; ci++) if (nm & (1 << ci)) names += (names ? ', ' : '') + LW.CHARACTERS[ci].name;
     res.unlock = names ? '새 등불지기: ' + names : '';
     res.codex = cxResultLine();
+    res.daily = !!g.daily;       // 도전 판이면 결과 줄 아래에 "오늘 순위 보기" 줄을 보인다
     // 판 끝에 받은 불씨와 빛, 밝기가 올랐으면 깃털(지급하지 않은 판은 줄을 보이지 않는다)
     var mg = g.metaGain;
     res.hasGain = mg.coins > 0 || mg.lux > 0;
@@ -635,7 +637,8 @@
     drawSpr(ctx, sprTime, v.w / 2, s.t + 11, 1);
     // 맨몸 도전 판: 시간 오른쪽에 작은 글자(문자 캐시 한 장, 바뀌지 않으므로 처음 한 번만 그린다)
     if (g.pureRun) {
-      if (spChg(sprPure, 'pure')) setSpr(sprPure, 'pure', '맨몸', 12, UC.bone, '600');
+      // 도전 판은 "맨몸" 꼬리표 자리에 "오늘의 도전"(문자열 고정)
+      if (spChg(sprPure, g.daily ? 'daily' : 'pure')) setSpr(sprPure, g.daily ? 'daily' : 'pure', g.daily ? '오늘의 도전' : '맨몸', 12, UC.bone, '600');
       drawSpr(ctx, sprPure, v.w / 2 + sprTime.w / 2 + 2, s.t + 18, 0);
     }
     // 중간이 아닌 난이도 판: 시간 왼쪽에 작은 글자(맨몸 꼬리표와 겹치지 않게 반대쪽)
@@ -1464,11 +1467,12 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34 };
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, dayY: 0, dayH: 44 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
   function layoutResult(MIN) {
     var v = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
     var line = LW.account.resultLine, L = 0, R = 0, leftW = 0, si, over;
+    rz.dayH = Math.max(MIN, 44);
     if (v.portrait) {
       rz.cx = v.w / 2;
       rz.cardW = Math.min(v.w - 40, 400);
@@ -1501,6 +1505,7 @@
       if (res.hasGain) { rz.gainY = y + 10; rz.lvY = y + 32; y += res.lvStr ? 50 : 28; }
       if (LW.game.diff !== 'normal') { rz.diffY = y + 8; y += 24; }
       if (line) { rz.lineY = y + 8; y += 24; }
+      if (res.daily) { rz.dayY = y + 2; y += rz.dayH + 10; }
       if (v.portrait) {
         rz.listX = rz.cardX; rz.listW = rz.cardW;
         rz.hdrY = y + 22;
@@ -1513,6 +1518,7 @@
       if (over <= 0) break;
     }
     rz.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - rz.listY) / n)) : 34;
+    if (res.daily && LW.daily.available()) addBtn('dayrank', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '', 11);
   }
 
   // 승리 플래시: 따뜻한 빛이 1초 동안 천천히 사라진다(한 번). 플래시 제한기를 거치고, 강한 효과 줄이기에서는 옅다.
@@ -1562,8 +1568,10 @@
       ctx.fillStyle = UF.track; ctx.fillRect(rz.listX, by, rz.listW, 3);
       ctx.fillStyle = r.color; ctx.fillRect(rz.listX, by, rz.listW * r.ratio, 3);
     }
-    mbtn(ctx, 'primary', btns[0].x, btns[0].y, btns[0].w, btns[0].h, '다시 하기', 'retry', 'restart');
+    mbtn(ctx, 'primary', btns[0].x, btns[0].y, btns[0].w, btns[0].h, LW.daily.starting() ? '준비 중' : '다시 하기', 'retry', 'restart');
     mbtn(ctx, 'glass', btns[1].x, btns[1].y, btns[1].w, btns[1].h, '홈으로', 'title', null);
+    if (res.daily && LW.daily.available()) mbtn(ctx, 'glass', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '오늘 순위 보기', 'dayrank', 'rank');
+    drawDailyMsg(ctx, btns[0].y - UIK.H.toast - 10);
     var wf = 1 - (performance.now() - winAt) / 1000;
     if (won && wf > 0 && winAl > 0) {
       ctx.globalAlpha = winAl * wf;

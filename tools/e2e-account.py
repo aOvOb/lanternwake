@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """계정 종단 검사: 개발 서버(tools/devserver.py)와 실시간 헤드리스 Chrome으로
 가짜 로그인 -> 판 제출 -> 닉네임 -> 순위표 -> 로그아웃 화면까지 돌리고 스냅샷을 저장한다.
+시나리오는 맨몸 판, 성장 판(&meta=mid), 오늘의 도전 한 판(&dailyrun=1)이다.
 
 사용법: python tools/e2e-account.py [스냅샷 폴더] [--port 8090] [--seconds 40]
 - 서버의 경과 시간 검사(elapsed) 때문에 가상 시간이 아니라 실제 시간으로 돈다(약 1분).
@@ -81,21 +82,37 @@ def parse():
     ap.add_argument("--seed", type=int, default=0, help="먼저 가짜 플레이어 N명의 판을 서버에 올려 순위표를 채운다(약 35초 더 걸림)")
     ap.add_argument("--offline", action="store_true", help="계정 서버 없이 띄운다(오프라인 표시와 게임 정상 동작 검사)")
     ap.add_argument("--query", default="", help="주소 매개변수를 더한다(예: &debug=1)")
-    ap.add_argument("--only", choices=["both", "bare", "grown"], default="both",
-                    help="맨몸 판(순위 반영), 성장 판(&meta=mid, 순위 제외) 시나리오 중 무엇을 돌릴지. 기본은 둘 다(차례로, Chrome 1개씩)")
+    ap.add_argument("--only", choices=["both", "bare", "grown", "daily"], default="both",
+                    help="맨몸 판(순위 반영), 성장 판(&meta=mid, 순위 제외), 오늘의 도전 판(&dailyrun=1) 시나리오 중 무엇을 돌릴지. 기본은 모두(차례로, Chrome 1개씩)")
     return ap.parse_args()
 
 
-def scenario(a, grown):
-    """판 하나를 끝까지 돌리고 검사한다. grown이 참이면 성장 프리셋(&meta=mid)으로 돌려 grown 판이 순위에서 빠지는지 본다."""
-    query = a.query + ("&meta=mid" if grown else "")
-    out = os.path.join(a.out, "grown") if grown else a.out
+def daily_bounds(work):
+    """도전 판 시나리오용 bounds: 이 저장소의 게임 버전이 daily.minVersion(릴리스 전이라 더 높다) 미만이어도 순위에 오르게 낮춘다. 커밋된 bounds는 건드리지 않는다."""
+    with open(os.path.join(ROOT, "server", "bounds.json"), encoding="utf-8") as f:
+        b = json.load(f)
+    ver = re.search(r"LW\.VERSION = '([0-9.]+)'", open(os.path.join(ROOT, "js", "config.js"), encoding="utf-8").read()).group(1)
+    b["daily"]["minVersion"] = ver
+    path = os.path.join(work, "bounds-daily.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(b, f)
+    return path
+
+
+def scenario(a, mode):
+    """판 하나를 끝까지 돌리고 검사한다. mode: bare(맨몸 판), grown(성장 프리셋 &meta=mid로 grown 판이 순위에서 빠지는지), daily(서버가 정한 오늘의 도전 한 판)."""
+    grown = mode == "grown"
+    daily = mode == "daily"
+    query = a.query + ("&meta=mid" if grown else "") + ("&dailyrun=1" if daily else "")
+    out = os.path.join(a.out, mode) if mode != "bare" else a.out
+    seconds = max(a.seconds, 70) if daily else a.seconds         # 보상(불씨 +60)은 60초 이상 판에만 붙는다
     os.makedirs(out, exist_ok=True)
     work = tempfile.mkdtemp(prefix="lw-e2e-")
     data, sink, profile = (os.path.join(work, n) for n in ("data", "sink", "profile"))
+    env = dict(os.environ, BOUNDS=daily_bounds(work)) if daily else None
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "devserver.py"), "--port", str(a.port),
                             "--api-port", str(a.port + 1), "--data", data, "--sink", sink] + (["--no-api"] if a.offline else []),
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)
     chrome = None
     ok = False
     try:
@@ -110,16 +127,16 @@ def scenario(a, grown):
         if a.seed:
             seed(a.port, a.seed)
         url = ("http://localhost:%d/index.html?autotest=%d&rt=1&acct=1&sink=1&devlogin=e2e&god=1&dieat=%d&flow=acct&guestrec=1&nosw=1%s"
-               % (a.port, a.seconds + 30, a.seconds, query))
+               % (a.port, seconds + 30, seconds, query))
         if a.offline:
             url = ("http://localhost:%d/index.html?autotest=%d&rt=1&acct=1&sink=1&devlogin=e2e&god=1&dieat=%d&flow=acct&nosw=1%s"
-                   % (a.port, a.seconds + 30, a.seconds, query))
+                   % (a.port, seconds + 30, seconds, query))
         chrome = subprocess.Popen([CHROME, "--headless=new", "--disable-gpu", "--user-data-dir=" + profile, "--window-size=" + a.window,
                                    "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
                                    "--disable-backgrounding-occluded-windows", "--no-first-run", "--" + MARK, url],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         res = os.path.join(sink, "result.json")
-        end = time.time() + a.seconds * 2 + 120
+        end = time.time() + seconds * 2 + 120
         while time.time() < end and not os.path.exists(res):
             time.sleep(1)
         if not os.path.exists(res):
@@ -140,7 +157,7 @@ def scenario(a, grown):
             print("계정:", json.dumps(acc, ensure_ascii=False))
             checks = [
                 ("자동 검사 오류 없음(서버가 없어도 게임은 정상)", d.get("ok")),
-                ("판이 끝까지 진행됨", (d.get("gameTime") or 0) >= a.seconds - 1),
+                ("판이 끝까지 진행됨", (d.get("gameTime") or 0) >= seconds - 1),
                 ("계정 상태가 offline", acc.get("status") == "offline" and acc.get("netUp") is False),
                 ("로그인되지 않은 게스트", acc.get("loggedIn") is False),
                 ("결과 줄은 로그인 안내", any("로그인하면 순위에" in x for x in acc.get("flow", [])) or "로그인하면" in str(acc.get("resultLine"))),
@@ -162,6 +179,10 @@ def scenario(a, grown):
         st = con.execute("SELECT s.json FROM settings s JOIN users u ON u.id = s.user_id WHERE u.nickname = 'AutoOwl'").fetchone()
         best = con.execute("SELECT b.board, b.v1 FROM best b JOIN users u ON u.id = b.user_id WHERE u.nickname = 'AutoOwl' ORDER BY b.board").fetchall()
         mrow = con.execute("SELECT m.coins, m.coins_total, m.xp FROM meta m JOIN users u ON u.id = m.user_id WHERE u.nickname = 'AutoOwl'").fetchone()
+        dly = con.execute("SELECT day, seed, mod FROM daily_days").fetchall()
+        druns = con.execute("SELECT r.status, r.reason, r.time_ms, r.daily, r.coins FROM runs r JOIN users u ON u.id = r.user_id"
+                            " WHERE u.nickname = 'AutoOwl' ORDER BY r.id").fetchall() if daily else []
+        tks = con.execute("SELECT t.daily, t.used_at IS NOT NULL FROM tickets t JOIN users u ON u.id = t.user_id WHERE u.nickname = 'AutoOwl'").fetchall() if daily else []
         con.close()
         # 결과 화면 시점(서버가 판을 받은 뒤)의 화면 불씨: 자동 검사의 flow 기록 "coins=N"
         screen = None
@@ -179,6 +200,38 @@ def scenario(a, grown):
                 board_chars.append(sorted({e.get("char") for e in ents if e.get("nickname") == "AutoOwl"}))
             except Exception as e:
                 board_chars.append(["오류: %r" % (e,)])
+        if daily:
+            print("오류:", d.get("errors"))
+            print("계정:", json.dumps(acc, ensure_ascii=False))
+            print("서버 daily_days:", dly, "runs(day, status, reason, time_ms, daily, coins):", druns)
+            print("서버 best:", best, "meta:", mrow, "표(daily, 사용):", tks, "화면 불씨:", screen)
+            day = dly[0][0] if dly else ""
+            day_entries = []
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:%d/api/leaderboard?day=%s" % (a.port, day), timeout=10) as resp:
+                    day_entries = [e.get("nickname") for e in json.load(resp).get("entries", [])]
+            except Exception as e:
+                day_entries = ["오류: %r" % (e,)]
+            print("하루 순위 항목:", day_entries)
+            line = next((x for x in acc.get("flow", []) if "오늘의 도전" in x), "")
+            checks = [
+                ("자동 검사 오류 없음", d.get("ok")),
+                ("서버가 확인됨", acc.get("status") == "online" and acc.get("netUp") is True),
+                ("서버가 오늘의 도전 날짜 하나를 정해 둠", len(dly) == 1),
+                ("도전 판이 ranked이고 runs.daily가 그 날짜", len(druns) == 1 and druns[0][0] == "ranked" and druns[0][3] == day and druns[0][2] >= 60000),
+                ("best에는 하루 보드 행만 있음(난이도 보드 없음)", len(best) == 1 and best[0][0] == "time.d" + day.replace("-", "")),
+                ("하루 순위 응답에 내 닉네임", "AutoOwl" in day_entries),
+                ("중간 난이도 보드(생존, 처치)에는 안 오름", board_chars == [[], []]),
+                ("결과 줄이 오늘의 도전 순위와 불씨 +60", ("불씨 +60" in line) and ("오늘의 도전 1위" in line)),
+                ("DB의 meta.coins가 화면 불씨와 같고 보상 60 이상", mrow is not None and screen is not None and mrow[0] == screen and druns and druns[0][4] >= 60),
+                ("도전 표 한 장만 쓰였고 일반 표는 안 씀", sum(1 for t in tks if t[1]) == 1 and all(t[0] == day for t in tks if t[1])),
+                ("제출 뒤 대기열이 비었음", any("queue=0" in x for x in acc.get("flow", []))),
+            ]
+            ok = True
+            for name, passed in checks:
+                print(("통과  " if passed else "실패  ") + name)
+                ok = ok and bool(passed)
+            return 0 if ok else 1
         print("순위표 char(AutoOwl):", board_chars)
         print("오류:", d.get("errors"))
         print("판: died=%s gameTime=%s kills=%s level=%s" % (d.get("died"), d.get("gameTime"), d.get("kills"), d.get("level")))
@@ -231,11 +284,12 @@ def main():
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     if a.offline:
-        return scenario(a, False)
+        return scenario(a, "bare")
     code = 0
-    for grown in ([False, True] if a.only == "both" else [a.only == "grown"]):
-        print("== 시나리오: %s" % ("성장 판(&meta=mid)" if grown else "맨몸 판"), flush=True)
-        code |= scenario(a, grown)
+    names = {"bare": "맨몸 판", "grown": "성장 판(&meta=mid)", "daily": "오늘의 도전 한 판(&dailyrun=1)"}
+    for mode in (["bare", "grown", "daily"] if a.only == "both" else [a.only]):
+        print("== 시나리오: %s" % names[mode], flush=True)
+        code |= scenario(a, mode)
     return code
 
 
