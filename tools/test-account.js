@@ -14,7 +14,8 @@ const ROOT = path.join(__dirname, '..');
 function makeEnv(seed) {
   const store = Object.assign({}, seed || {});     // seed 는 미리 저장해 둘 localStorage 값
   const timers = [];
-  const srv = { up: true, session: true, log: [], ticketSeq: 0, runs: {}, rev: 0 };
+  const srv = { up: true, session: true, log: [], ticketSeq: 0, runs: {}, rev: 0,
+    dailyDay: '2026-12-01', dailyMod: 'oneblade', dailyEnds: 4102444800, dailyNow: Math.floor(Date.now() / 1000) };
   // 가짜 서버의 성장 상태. metaOn 이 거짓이면 meta 를 모르는 옛 서버처럼 응답한다.
   srv.metaOn = true;
   srv.m = { coins: 0, coinsTotal: 0, xp: 0, up: {}, tree: [], treeRev: 0, guestRuns: 0 };
@@ -46,6 +47,11 @@ function makeEnv(seed) {
     });
     if (!srv.up) return Promise.reject(new TypeError('network'));
     if (p === 'health') return reply(200, { ok: true, version: 'x' });
+    if (p === 'daily') {
+      if (srv.dailyOff) return reply(404, { error: 'not_found' });
+      return reply(200, { day: srv.dailyDay, mod: srv.dailyMod, char: '', endsAt: srv.dailyEnds, now: srv.dailyNow, bonus: 60, total: 3,
+        me: srv.session ? srv.dailyMe : undefined });
+    }
     if (!srv.session) return reply(401, { error: 'no_session' });
     if (p === 'me') {
       return reply(200, { user: { id: srv.uid || 7, nickname: '테스터', nicknameSet: true, createdAt: 1 },
@@ -54,6 +60,13 @@ function makeEnv(seed) {
         meta: srv.metaOn ? metaJson() : undefined });
     }
     if (p === 'me/import') return reply(200, { records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: body.records.runs, fullDawns: 0 } });
+    if (p === 'runs/tickets' && body.daily) {
+      if (body.daily !== srv.dailyDay) return reply(409, { error: 'daily_changed' });
+      if (srv.dailyFail) return reply(srv.dailyFail, { error: 'x' });
+      const did = 'D' + (++srv.ticketSeq);
+      (srv.dailyTickets = srv.dailyTickets || []).push(did);
+      return reply(200, { tickets: [{ id: did, issuedAt: 1, expiresAt: 4102444800 }], daily: { day: srv.dailyDay, seed: 89130176, mod: srv.dailyMod, char: '' } });
+    }
     if (p === 'runs/tickets') {
       const out = [];
       for (let i = 0; i < body.count; i++) {
@@ -74,6 +87,10 @@ function makeEnv(seed) {
           if (srv.m.guestRuns >= 50) return { clientRunId: r.clientRunId, status: 'unranked', reason: 'guest_limit' };
           srv.m.guestRuns++;
           res = { clientRunId: r.clientRunId, status: 'unranked', reason: 'guest' };
+        } else if (r.daily) {
+          res = r.ticket && srv.dailyTickets && srv.dailyTickets.indexOf(r.ticket) >= 0
+            ? { clientRunId: r.clientRunId, status: 'ranked', rank: { time: 3 }, daily: r.daily.day, bonus: 60 }
+            : { clientRunId: r.clientRunId, status: 'unranked', reason: 'no_ticket' };
         } else if (r.grow > 0) res = { clientRunId: r.clientRunId, status: 'unranked', reason: 'grown' };
         else res = { clientRunId: r.clientRunId, status: r.ticket ? 'ranked' : 'unranked', reason: r.ticket ? undefined : 'no_ticket', rank: { time: 3, kills: 2 } };
         if (srv.metaOn) {
@@ -109,14 +126,15 @@ function makeEnv(seed) {
     return reply(404, { error: 'not_found' });
   };
   vm.createContext(sandbox);
-  for (const f of ['js/config.js', 'js/util.js', 'js/storage.js', 'js/data/meta.js', 'js/meta.js']) {
+  for (const f of ['js/config.js', 'js/util.js', 'js/storage.js', 'js/data/meta.js', 'js/meta.js', 'js/data/daily.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
   }
-  sandbox.LW.game = { state: 'TITLE' };
+  sandbox.LW.game = { state: 'TITLE', daily: null, diff: 'normal' };
+  sandbox.LW.game.start = function (d) { this.daily = d || null; sandbox.LW.account.onRunStart(); this.state = 'PLAYING'; };
   sandbox.LW.curChar = () => ({ id: 'oren' });   // 판 요약의 char 필드용(characters.js 는 싣지 않는다)
   sandbox.LW.audio = { applySettings() {} };
   sandbox.LW.quality = { apply() {}, level: 0 };
-  for (const f of ['js/net.js', 'js/account.js']) {
+  for (const f of ['js/net.js', 'js/account.js', 'js/daily.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
   }
   return { LW: sandbox.LW, srv, store, timers };
@@ -833,6 +851,190 @@ async function test(name, fn) {
     assert.strictEqual(JSON.parse(store['lanternwake.v1.account']).metaWant.treeRev, srv.m.treeRev + 1);
     LW.account.onGrowthExit(); await settle();
     assert.deepStrictEqual(Array.from(srv.m.tree), ['a1'], '서버가 재주를 받았다');
+  });
+
+  // ===== 오늘의 도전(B6) =====
+  const dailyEnv = async () => {
+    const env = await loggedIn();
+    await env.LW.daily.fetch(true); await settle();
+    return env;
+  };
+
+  await test('오늘의 도전: GET /api/daily 응답을 받아 두고 서버 시계로 남은 시간을 센다', async () => {
+    const { LW, srv } = makeEnv();
+    srv.dailyNow = Math.floor(Date.now() / 1000) - 3600;       // 서버 시계가 이 기기보다 1시간 느리다
+    srv.dailyEnds = srv.dailyNow + 2 * 3600 + 5 * 60 + 30;
+    await LW.account.init(); await LW.net.health(); await settle();
+    await LW.daily.fetch(true);
+    assert.strictEqual(LW.daily.state.day, '2026-12-01');
+    assert.strictEqual(LW.daily.state.mod, 'oneblade');
+    assert.strictEqual(LW.daily.available(), true);
+    const left = LW.daily.leftSec();
+    assert.ok(left >= 7528 && left <= 7530, '기기 시계가 아니라 서버 시각으로 센다: ' + left);
+    assert.strictEqual(LW.daily.leftStr(), '2시간 5분');
+    assert.strictEqual(LW.daily.leftStr(), '2시간 5분', '같은 초에는 같은 문자열');
+    assert.strictEqual(LW.daily.bonusOpen(), true);
+  });
+
+  await test('오늘의 도전: 서버가 404를 주면(기능 꺼짐) 카드를 보이지 않는다', async () => {
+    const { LW, srv } = makeEnv();
+    srv.dailyOff = true;
+    await LW.account.init(); await LW.net.health(); await settle();
+    await LW.daily.fetch(true);
+    assert.strictEqual(LW.daily.state, null);
+    assert.strictEqual(LW.daily.available(), false);
+  });
+
+  await test('오늘의 도전: 계정 기능이 꺼진 환경(noacct)과 오프라인에서는 카드가 없고 서버도 부르지 않는다', async () => {
+    const off = makeEnv();
+    off.LW.account.enabled = false; off.LW.account.status = 'off';
+    await off.LW.daily.fetch(true);
+    assert.strictEqual(off.srv.log.filter((l) => l.path === 'daily').length, 0);
+    assert.strictEqual(off.LW.daily.available(), false);
+    const env = await dailyEnv();
+    assert.strictEqual(env.LW.daily.available(), true);
+    env.LW.net.up = false; env.LW.account.status = 'offline';
+    assert.strictEqual(env.LW.daily.available(), false, '오프라인이면 홈 카드를 숨긴다');
+    env.srv.log.length = 0;
+    const r = await env.LW.daily.start();
+    assert.deepStrictEqual({ ok: r.ok, why: r.why }, { ok: false, why: 'offline' });
+    assert.strictEqual(env.srv.log.length, 0, '오프라인 시작은 요청을 보내지 않는다');
+  });
+
+  await test('오늘의 도전: 게스트는 시작할 수 없고(로그인 필요) 표도 요청하지 않는다', async () => {
+    const env = makeEnv();
+    env.srv.session = false;
+    await env.LW.account.init(); await env.LW.net.health(); await settle();
+    await env.LW.daily.fetch(true);
+    assert.strictEqual(env.LW.daily.available(), true, '게스트도 카드와 화면은 본다');
+    env.srv.log.length = 0;
+    const r = await env.LW.daily.start();
+    assert.strictEqual(r.why, 'guest');
+    assert.strictEqual(env.srv.log.filter((l) => l.path === 'runs/tickets').length, 0);
+  });
+
+  await test('오늘의 도전: 시작하면 도전 표 1장을 받고 서버가 준 시드, 변형자로 판을 연다. 일반 표는 건드리지 않는다', async () => {
+    const { LW, srv } = await dailyEnv();
+    const A = LW.account;
+    assert.strictEqual(A.ticketCount(), 5);
+    srv.log.length = 0;
+    const r = await LW.daily.start(); await settle();
+    assert.strictEqual(r.ok, true);
+    const tk = srv.log.filter((l) => l.path === 'runs/tickets');
+    assert.strictEqual(tk.length, 1, '도전 표 한 번만 요청한다(일반 표는 요청하지 않는다)');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(tk[0].body)), { count: 1, daily: '2026-12-01' });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(LW.game.daily)), { day: '2026-12-01', seed: 89130176, mod: 'oneblade', char: '' });
+    assert.strictEqual(A.ticketCount(), 5, '미리 받은 일반 표는 그대로');
+    // 판이 끝나면 요약에 daily 와 도전 표가 붙고 diff 는 normal 이다
+    A.onRunEnd(fakeGame({ time: 100, kills: 5, level: 2, daily: LW.game.daily })); await settle();
+    const post = srv.log.filter((l) => l.path === 'runs').pop().body.runs[0];
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(post.daily)), { day: '2026-12-01', seed: 89130176, mod: 'oneblade' });
+    assert.strictEqual(post.diff, 'normal');
+    assert.ok(post.ticket && post.ticket.charAt(0) === 'D', '도전 표를 쓴다: ' + post.ticket);
+    assert.strictEqual(A.ticketCount(), 5, '판이 끝나도 일반 표 수는 그대로');
+    assert.strictEqual(A.resultLine, '오늘의 도전 3위, 불씨 +60');
+  });
+
+  await test('오늘의 도전: 판을 버리거나 30초 미만이면 도전 표를 일반 표 풀에 넣지 않는다', async () => {
+    const { LW } = await dailyEnv();
+    const A = LW.account;
+    await LW.daily.start(); await settle();
+    A.onRunAbort();                                 // 일시정지에서 홈으로
+    assert.strictEqual(A.ticketCount(), 5, '버린 도전 표가 풀에 섞이지 않는다');
+    await LW.daily.start(); await settle();
+    A.onRunEnd(fakeGame({ time: 20, kills: 1, level: 1, daily: LW.game.daily })); await settle();
+    assert.strictEqual(A.ticketCount(), 5, '30초 미만 도전 판도 풀에 섞이지 않는다');
+  });
+
+  await test('오늘의 도전: 서버가 409(날짜가 바뀜)를 주면 시작하지 않고 오늘 정보를 다시 받는다', async () => {
+    const { LW, srv } = await dailyEnv();
+    srv.dailyDay = '2026-12-02'; srv.dailyMod = 'swift';      // 자정이 지났다
+    srv.log.length = 0;
+    const r = await LW.daily.start(); await settle();
+    assert.deepStrictEqual({ ok: r.ok, why: r.why }, { ok: false, why: 'changed' });
+    assert.strictEqual(LW.game.daily, null, '판이 열리지 않는다');
+    assert.ok(srv.log.some((l) => l.path === 'daily'), '오늘 정보를 다시 받는다');
+    assert.strictEqual(LW.daily.state.day, '2026-12-02');
+    assert.strictEqual(LW.daily.state.mod, 'swift');
+  });
+
+  await test('오늘의 도전: 모르는 변형자(옛 클라이언트)는 시작을 막고 표도 요청하지 않는다', async () => {
+    const { LW, srv } = makeEnv();
+    srv.dailyMod = 'future_mod';
+    await LW.account.init(); await LW.net.health(); await LW.account.onOnline(); await settle();
+    await LW.daily.fetch(true);
+    srv.log.length = 0;
+    const r = await LW.daily.start();
+    assert.strictEqual(r.why, 'update');
+    assert.strictEqual(srv.log.filter((l) => l.path === 'runs/tickets').length, 0);
+  });
+
+  await test('오늘의 도전: 표 요청이 실패하면 판을 열지 않는다(5xx와 네트워크 오류)', async () => {
+    const { LW, srv } = await dailyEnv();
+    srv.dailyFail = 500;
+    let r = await LW.daily.start();
+    assert.deepStrictEqual({ ok: r.ok, why: r.why }, { ok: false, why: 'fail' });
+    assert.strictEqual(LW.game.daily, null);
+    srv.dailyFail = 0; srv.up = false;
+    r = await LW.daily.start();
+    assert.deepStrictEqual({ ok: r.ok, why: r.why }, { ok: false, why: 'offline' });
+    assert.strictEqual(LW.game.daily, null);
+  });
+
+  await test('오늘의 도전: 마감 시각이 지나면 오늘 정보를 다시 받고, 5초 안에는 다시 받지 않는다', async () => {
+    const { LW, srv } = await dailyEnv();
+    srv.dailyNow = Math.floor(Date.now() / 1000);
+    srv.dailyEnds = srv.dailyNow + 1000;
+    await LW.daily.fetch(true);
+    srv.log.length = 0;
+    LW.daily.checkExpired();
+    assert.strictEqual(srv.log.length, 0, '아직 남았으면 받지 않는다');
+    LW.daily.state.endsAt = Math.floor(Date.now() / 1000) - 1;      // 마감이 지났다
+    srv.dailyDay = '2026-12-02'; srv.dailyEnds = srv.dailyNow + 86400;
+    LW.daily.checkExpired(); LW.daily.checkExpired(); await settle();
+    assert.strictEqual(srv.log.filter((l) => l.path === 'daily').length, 0, '방금 받았으면 5초 안에는 건너뛴다');
+    assert.strictEqual(LW.daily.leftSec(), 0);
+    await LW.daily.fetch(true); await settle();
+    assert.strictEqual(LW.daily.state.day, '2026-12-02', '날짜가 바뀐 새 정보');
+    assert.ok(LW.daily.leftSec() > 80000);
+  });
+
+  await test('오늘의 도전: 오늘 순위는 day 주소로 받고 키는 time.dYYYYMMDD이며 난이도 보드와 섞이지 않는다', async () => {
+    const { LW, srv, store } = await dailyEnv();
+    const A = LW.account;
+    assert.strictEqual(A.dayKey('2026-12-01'), 'time.d20261201');
+    srv.log.length = 0;
+    const b = await A.fetchDayBoard('2026-12-01');
+    const get = srv.log.find((l) => l.path.indexOf('leaderboard') === 0);
+    assert.strictEqual(get.path, 'leaderboard?day=2026-12-01&limit=50');
+    assert.strictEqual(b.rows.length, 2);
+    assert.strictEqual(A.boards['time.d20261201'].rows.length, 2);
+    assert.strictEqual(A.boards.time.rows.length, 0, '중간 난이도 보드는 그대로');
+    assert.ok(JSON.parse(store['lanternwake.v1.board'])['time.d20261201'], '저장본에 둔다');
+    // 다음 날 보드를 받으면 저장본에는 새 날짜만 남는다
+    await A.fetchDayBoard('2026-12-02');
+    const sv = JSON.parse(store['lanternwake.v1.board']);
+    assert.ok(sv['time.d20261202'] && !sv['time.d20261201'], '오늘 것만 둔다');
+  });
+
+  await test('오늘의 도전: 결과 줄 문구(순위, 불씨 보상, 순위 밖)', async () => {
+    const { LW } = makeEnv();
+    const L = LW.account.lineOf;
+    assert.strictEqual(L({ status: 'ranked', rank: { time: 1 }, daily: '2026-12-01', coins: 95, lux: 100, bonus: 60 }), '오늘의 도전 1위, 불씨 +60');
+    assert.strictEqual(L({ status: 'ranked', rank: { time: 4 }, daily: '2026-12-01' }), '오늘의 도전 4위');
+    assert.strictEqual(L({ status: 'duplicate', first: 'ranked', rank: { time: 2 }, daily: '2026-12-01' }), '오늘의 도전 2위');
+    assert.strictEqual(L({ status: 'unranked', reason: 'no_ticket', daily: '2026-12-01' }), '순위 제외: 시작 표가 없었어요');
+    assert.strictEqual(L({ status: 'ranked', rank: { time: 3, kills: 2 } }), '순위 반영: 생존 3위, 처치 2위', '일반 판 문구는 그대로');
+  });
+
+  await test('오늘의 도전: 시험 도전 판(&daily=, day test)은 요약에 daily 를 넣지 않고 표도 쓰지 않는다', async () => {
+    const { LW, srv } = await dailyEnv();
+    srv.log.length = 0;
+    LW.game.start({ day: 'test', seed: 7, mod: 'swift', char: 'oren' });
+    await settle();
+    assert.strictEqual(srv.log.filter((l) => l.path === 'runs/tickets').length, 0, '시험 판은 표를 요청하지 않는다');
+    const s = LW.account.buildSummary(fakeGame({ time: 100, kills: 1, level: 1, daily: LW.game.daily }));
+    assert.strictEqual('daily' in s, false);
   });
 
   console.log(passed + '개 통과');
