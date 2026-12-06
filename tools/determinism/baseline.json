@@ -230,7 +230,8 @@
       ],
       "char": "oren",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "59405b80",
@@ -474,7 +475,8 @@
       ],
       "char": "oren",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "915e1df2",
@@ -689,7 +691,8 @@
       ],
       "char": "hanui",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "3049111a",
@@ -982,7 +985,8 @@
       ],
       "char": "sol",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "30fc0d87",
@@ -1271,7 +1275,8 @@
       ],
       "char": "miru",
       "grow": 70,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "8d8f2152",
@@ -1557,7 +1562,8 @@
       ],
       "char": "oren",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "b3078a96",
@@ -1800,7 +1806,8 @@
       ],
       "char": "oren",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "bc14d624",
@@ -2326,7 +2333,8 @@
       ],
       "char": "oren",
       "grow": 0,
-      "diff": "normal"
+      "diff": "normal",
+      "relics": []
      }
     },
     "stateHash": "5a57406e",
