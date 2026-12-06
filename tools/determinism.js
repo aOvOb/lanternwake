@@ -24,7 +24,10 @@ const PROFILES = [
   { name: 'lantern', query: 'autotest=120&bot=1&seed=6&brazier=1&thief=1&start=100' },
   { name: 'nolantern', query: 'autotest=90&bot=1&seed=1&start=200&nolantern=1' },
   { name: 'rounds', query: 'autotest=60&rounds=2&dieat=20&seed=7' },
-  { name: 'full', query: 'autotest=600&bot=1&seed=1' }
+  { name: 'full', query: 'autotest=600&bot=1&seed=1' },
+  // 그믐 숲(DESIGN-170-MAPS.md 9장). gloom은 맵 규칙과 웨이브 표, gloom-rounds는 판마다 맵 규칙 집계가 0에서 다시 시작하는지 본다
+  { name: 'gloom', query: 'autotest=120&bot=1&seed=8&map=gloom&start=60' },
+  { name: 'gloom-rounds', query: 'autotest=60&rounds=2&dieat=20&seed=9&map=gloom' }
 ];
 
 // 5.3: 완전히 같아야 하는 필드(bot은 clientRunId, endedAt만 빼고 전체)
@@ -32,7 +35,7 @@ const STRICT = ['ok', 'reached', 'died', 'errors', 'gameTime', 'level', 'kills',
   'maxEnemies', 'maxNormal', 'maxAreas', 'state', 'weapons', 'passives', 'skill', 'skillUses',
   'dmgBySlot', 'bossesSeen', 'eventsFired', 'spawned', 'chestsOpened', 'mapItems', 'lantern', 'carryLog',
   'bossActive', 'full', 'lastBossKilled', 'rounds', 'roundsDone', 'roundStarts', 'roundEnds', 'records',
-  'bot', 'stateHash', 'rngProbe'];
+  'bot', 'stateHash', 'rngProbe', 'map', 'mapRule'];
 // 5.3: 두 번 실행이 같을 때만 비교하는 필드. 비워 둔다.
 // fx(areaSkip 등)와 audioPlayed는 실제 시간과 화질에 기대 같은 코드를 돌려도 실행마다 달랐다. 두 번이 우연히 같아 기준선에 들어간
 // 값이 check에서 실패했다(quick의 fx.areaSkip 188 / 196). 그래서 무시 필드로 다룬다.

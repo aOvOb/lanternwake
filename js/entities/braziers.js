@@ -108,6 +108,20 @@
     spawnT = BRAZIER.first;
   };
 
+  // 그믐 숲의 규칙(DESIGN-170-MAPS.md 4장): 켜진 봉화 safeR 안에 없으면 불을 초당 rate만큼 갉아먹는다. 방어력, 무적, 피격 깜빡임과 관계없이 hp를 직접 줄이고,
+  // 최대 불의 floor 비율 아래로는 줄이지 않으므로 이 규칙만으로는 죽지 않는다. 감소량에는 난이도 배율을 곱하지 않는다. inSafe는 이번 스텝에 안전 반경 안인가.
+  function gloomDrain(rule, player, dt, inSafe) {
+    const run = LW.game, mr = run.mapRule;
+    if (run.time < rule.from || run.god) return;
+    if (inSafe) { mr.safeT += dt; return; }
+    const f = run.time / LW.WIN_TIME, floorHp = rule.floor * player.maxHp;
+    if (player.hp <= floorHp) return;
+    let amt = (rule.rate0 + (rule.rate1 - rule.rate0) * (f > 1 ? 1 : f)) * dt;
+    if (amt > player.hp - floorHp) amt = player.hp - floorHp;
+    if (mr.drained === 0 && run.state === STATE.PLAYING) run.toast('어둠이 불을 갉아먹는다  켜진 봉화 곁으로');
+    player.hp -= amt; mr.drained += amt;
+  }
+
   // 갱신 한 스텝. 처치가 있었으면 true를 돌려준다(game.js가 LW.enemies.compact()를 한 번 더 부른다).
   br.update = function (dt) {
     if (!LANTERN.on) return false;
@@ -116,6 +130,8 @@
     spawnT -= dt;
     if (spawnT <= 0) { spawnT += BRAZIER.every; br.spawn(false); }
     const rs = LW.relics.snap, lr2 = BRAZIER.lightR * BRAZIER.lightR, dr2 = BRAZIER.drawR * BRAZIER.drawR, far2 = BRAZIER.far * BRAZIER.far;
+    const rule = LW.maps.cur.gloom || null, safe2 = rule ? rule.safeR * rule.safeR : 0;     // 맵 규칙이 없으면(기본 맵) null이라 아래 분기는 모두 건너뛴다
+    let inSafe = false;
     for (k = 0; k < N; k++) {
       const b = items[k];
       if (!b.on) continue;
@@ -138,6 +154,7 @@
       }
       // 켜진 봉화: 곁에 서면 불을 받는다
       b.life -= dt;
+      if (rule && d2 <= safe2) inSafe = true;
       if (d2 <= dr2 && player.hp < player.maxHp && b.fire > 0) {
         let amt = BRAZIER.drawRate * dt;
         if (amt > b.fire) amt = b.fire;
@@ -147,6 +164,7 @@
       }
       if (b.life <= 0 || b.fire <= 0.0001) expire(b);
     }
+    if (rule) gloomDrain(rule, player, dt, inSafe);
     return killed;
   };
 })();

@@ -2355,6 +2355,518 @@
     ]
    },
    "conditional": {}
+  },
+  "gloom": {
+   "query": "autotest=120&bot=1&seed=8&map=gloom&start=60",
+   "strict": {
+    "ok": true,
+    "reached": true,
+    "died": false,
+    "errors": [],
+    "gameTime": 180,
+    "level": 15,
+    "kills": 305,
+    "enemiesActive": 56,
+    "maxEnemies": 56,
+    "maxNormal": 22,
+    "maxAreas": 8,
+    "state": "PLAYING",
+    "weapons": [
+     {
+      "id": "ember",
+      "level": 5,
+      "evolved": false
+     },
+     {
+      "id": "disc",
+      "level": 2,
+      "evolved": false
+     },
+     {
+      "id": "flask",
+      "level": 4,
+      "evolved": false
+     },
+     {
+      "id": "halo",
+      "level": 1,
+      "evolved": false
+     },
+     {
+      "id": "seed",
+      "level": 3,
+      "evolved": false
+     }
+    ],
+    "passives": [
+     {
+      "id": "P5",
+      "level": 1
+     },
+     {
+      "id": "P2",
+      "level": 1
+     }
+    ],
+    "skill": "dawnflash",
+    "skillUses": 0,
+    "dmgBySlot": [
+     6661,
+     584,
+     1292,
+     305,
+     970,
+     0,
+     0
+    ],
+    "bossesSeen": [],
+    "eventsFired": {
+     "elite": 3,
+     "swarm": 1,
+     "ring": 1
+    },
+    "spawned": {
+     "moth": 136,
+     "mite": 73,
+     "mudling": 1,
+     "spore": 127,
+     "crow": 16,
+     "thief": 5,
+     "rusthelm": 16
+    },
+    "chestsOpened": 2,
+    "mapItems": {
+     "candleSpawned": 2,
+     "candleBroken": 0,
+     "candleMax": 1,
+     "oil": 1,
+     "bell": 0,
+     "light": 0,
+     "purified": 0
+    },
+    "lantern": {
+     "brazierSpawned": 4,
+     "brazierLit": 4,
+     "brazierExpired": 3,
+     "lightBroken": 0,
+     "burstKills": 23,
+     "burstKillsMax": 7,
+     "burstStuns": 1,
+     "fireDrawn": 99.86666666666628,
+     "brazierFireStolen": 10,
+     "thiefSpawned": 5,
+     "thiefKilled": 4,
+     "thiefEscaped": 1,
+     "fireStolen": 0,
+     "fireRecovered": 0
+    },
+    "carryLog": [],
+    "bossActive": false,
+    "full": false,
+    "lastBossKilled": false,
+    "rounds": 0,
+    "roundsDone": 0,
+    "roundStarts": [
+     {
+      "enemies": 0,
+      "projectiles": 0,
+      "areas": 0,
+      "ebullets": 0,
+      "gems": 0,
+      "pickups": 0,
+      "particles": 0,
+      "glowParts": 0,
+      "rings": 0,
+      "dmgNums": 0,
+      "hp": 100,
+      "maxHp": 100,
+      "time": 60,
+      "level": 1,
+      "kills": 0,
+      "pending": 0,
+      "skillCd": 0,
+      "skillUses": 0,
+      "weapons": 1,
+      "passives": 0,
+      "evolved": false,
+      "candles": 0,
+      "boss": false,
+      "won": false,
+      "toast": 0,
+      "mapItems": 0,
+      "grow": 0,
+      "surviveUsed": false,
+      "rerollsLeft": 0,
+      "rerollsUsed": 0,
+      "skillCdMax": 40,
+      "map": "gloom",
+      "mapRule": {
+       "drained": 0,
+       "safeT": 0
+      },
+      "brazierFirst": 20
+     }
+    ],
+    "roundEnds": [],
+    "records": {
+     "bestTime": 0,
+     "bestKills": 0,
+     "bestLevel": 0,
+     "wins": 0,
+     "runs": 0,
+     "fullDawns": 0,
+     "era": 2,
+     "byDiff": {
+      "easy": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      },
+      "normal": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      },
+      "hard": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      },
+      "hell": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      }
+     }
+    },
+    "bot": {
+     "mode": "1",
+     "seed": 8,
+     "char": "oren",
+     "won": false,
+     "deathTime": null,
+     "endTime": 180,
+     "level": 15,
+     "kills": 305,
+     "skillUses": 0,
+     "evolutions": 0,
+     "evoAt": [],
+     "dmgPerMin": [
+      0,
+      22,
+      52,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "dmgTotal": 74,
+     "meta": "0",
+     "grow": 0,
+     "kpmPeak": 155,
+     "coins": 41,
+     "lux": 60,
+     "rerollsUsed": 0,
+     "surviveUsed": false,
+     "summary": {
+      "ticket": null,
+      "timeMs": 180000,
+      "kills": 305,
+      "level": 15,
+      "won": false,
+      "fullDawn": false,
+      "elites": 2,
+      "bosses": 0,
+      "kpm": [
+       0,
+       150,
+       155
+      ],
+      "lvm": [
+       1,
+       10,
+       15
+      ],
+      "char": "oren",
+      "grow": 0,
+      "diff": "normal",
+      "relics": []
+     }
+    },
+    "stateHash": "221fa31d",
+    "rngProbe": [
+     0.32831942779012024,
+     0.815397793892771,
+     0.9620636398904026
+    ],
+    "map": "gloom",
+    "mapRule": {
+     "drained": 44.807,
+     "safeT": 42.433
+    }
+   },
+   "conditional": {}
+  },
+  "gloom-rounds": {
+   "query": "autotest=60&rounds=2&dieat=20&seed=9&map=gloom",
+   "strict": {
+    "ok": true,
+    "reached": true,
+    "died": true,
+    "errors": [],
+    "gameTime": 20,
+    "level": 3,
+    "kills": 43,
+    "enemiesActive": 13,
+    "maxEnemies": 21,
+    "maxNormal": 21,
+    "maxAreas": 3,
+    "state": "RESULT",
+    "weapons": [
+     {
+      "id": "ember",
+      "level": 1,
+      "evolved": false
+     },
+     {
+      "id": "scythe",
+      "level": 1,
+      "evolved": false
+     },
+     {
+      "id": "bell",
+      "level": 1,
+      "evolved": false
+     }
+    ],
+    "passives": [],
+    "skill": "dawnflash",
+    "skillUses": 0,
+    "dmgBySlot": [
+     340,
+     0,
+     162,
+     0,
+     0,
+     0,
+     0
+    ],
+    "bossesSeen": [],
+    "eventsFired": {},
+    "spawned": {
+     "moth": 28,
+     "mite": 28
+    },
+    "chestsOpened": 0,
+    "mapItems": {
+     "candleSpawned": 0,
+     "candleBroken": 0,
+     "candleMax": 0,
+     "oil": 0,
+     "bell": 0,
+     "light": 0,
+     "purified": 0
+    },
+    "lantern": {
+     "brazierSpawned": 1,
+     "brazierLit": 0,
+     "brazierExpired": 0,
+     "lightBroken": 0,
+     "burstKills": 0,
+     "burstKillsMax": 0,
+     "burstStuns": 0,
+     "fireDrawn": 0,
+     "brazierFireStolen": 0,
+     "thiefSpawned": 0,
+     "thiefKilled": 0,
+     "thiefEscaped": 0,
+     "fireStolen": 0,
+     "fireRecovered": 0
+    },
+    "carryLog": [],
+    "bossActive": false,
+    "full": false,
+    "lastBossKilled": false,
+    "rounds": 2,
+    "roundsDone": 2,
+    "roundStarts": [
+     {
+      "enemies": 0,
+      "projectiles": 0,
+      "areas": 0,
+      "ebullets": 0,
+      "gems": 0,
+      "pickups": 0,
+      "particles": 0,
+      "glowParts": 0,
+      "rings": 0,
+      "dmgNums": 0,
+      "hp": 100,
+      "maxHp": 100,
+      "time": 0,
+      "level": 1,
+      "kills": 0,
+      "pending": 0,
+      "skillCd": 0,
+      "skillUses": 0,
+      "weapons": 1,
+      "passives": 0,
+      "evolved": false,
+      "candles": 0,
+      "boss": false,
+      "won": false,
+      "toast": 0,
+      "mapItems": 0,
+      "grow": 0,
+      "surviveUsed": false,
+      "rerollsLeft": 0,
+      "rerollsUsed": 0,
+      "skillCdMax": 40,
+      "map": "gloom",
+      "mapRule": {
+       "drained": 0,
+       "safeT": 0
+      },
+      "brazierFirst": 20
+     },
+     {
+      "enemies": 0,
+      "projectiles": 0,
+      "areas": 0,
+      "ebullets": 0,
+      "gems": 0,
+      "pickups": 0,
+      "particles": 0,
+      "glowParts": 0,
+      "rings": 0,
+      "dmgNums": 0,
+      "hp": 100,
+      "maxHp": 100,
+      "time": 0,
+      "level": 1,
+      "kills": 0,
+      "pending": 0,
+      "skillCd": 0,
+      "skillUses": 0,
+      "weapons": 1,
+      "passives": 0,
+      "evolved": false,
+      "candles": 0,
+      "boss": false,
+      "won": false,
+      "toast": 0,
+      "mapItems": 0,
+      "grow": 0,
+      "surviveUsed": false,
+      "rerollsLeft": 0,
+      "rerollsUsed": 0,
+      "skillCdMax": 40,
+      "map": "gloom",
+      "mapRule": {
+       "drained": 0,
+       "safeT": 0
+      },
+      "brazierFirst": 20
+     }
+    ],
+    "roundEnds": [
+     {
+      "time": 20,
+      "kills": 42,
+      "died": true,
+      "level": 2,
+      "enemies": 12,
+      "projectiles": 0,
+      "areas": 0,
+      "gems": 37,
+      "pickups": 0,
+      "particles": 7,
+      "glowParts": 7,
+      "rings": 0,
+      "skillUses": 0,
+      "skillCd": 0,
+      "surviveUsed": false,
+      "rerollsUsed": 0,
+      "mapRule": {
+       "drained": 0,
+       "safeT": 0
+      }
+     },
+     {
+      "time": 20,
+      "kills": 43,
+      "died": true,
+      "level": 3,
+      "enemies": 13,
+      "projectiles": 1,
+      "areas": 0,
+      "gems": 33,
+      "pickups": 0,
+      "particles": 5,
+      "glowParts": 6,
+      "rings": 0,
+      "skillUses": 0,
+      "skillCd": 0,
+      "surviveUsed": false,
+      "rerollsUsed": 0,
+      "mapRule": {
+       "drained": 0,
+       "safeT": 0
+      }
+     }
+    ],
+    "records": {
+     "bestTime": 20,
+     "bestKills": 43,
+     "bestLevel": 3,
+     "wins": 0,
+     "runs": 2,
+     "fullDawns": 0,
+     "era": 2,
+     "byDiff": {
+      "easy": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      },
+      "normal": {
+       "bestTime": 20,
+       "bestKills": 43,
+       "bestLevel": 3
+      },
+      "hard": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      },
+      "hell": {
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
+      }
+     }
+    },
+    "stateHash": "8c89580e",
+    "rngProbe": [
+     0.48629344068467617,
+     0.2893556801136583,
+     0.04082122188992798
+    ],
+    "map": "gloom",
+    "mapRule": {
+     "drained": 0,
+     "safeT": 0
+    }
+   },
+   "conditional": {}
   }
  }
 }

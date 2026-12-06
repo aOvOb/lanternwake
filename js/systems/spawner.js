@@ -9,9 +9,10 @@
 
   // 구간마다 종류와 가중치를 배열로 미리 만든다. 이벤트는 시각순으로 정렬하고 보스 경고를 끼워 넣는다.
   function prepare() {
+    var waves = LW.maps.waves();      // 맵이 웨이브 표를 따로 가지면 그 표, 아니면 LW.WAVES(DESIGN-170-MAPS.md 10장 3단계)
     prepared = [];
-    for (var i = 0; i < LW.WAVES.length; i++) {
-      var w = LW.WAVES[i], ids = [], ws = [], total = 0;
+    for (var i = 0; i < waves.length; i++) {
+      var w = waves[i], ids = [], ws = [], total = 0;
       for (var k in w.weights) { ids.push(k); ws.push(w.weights[k]); total += w.weights[k]; }
       prepared.push({ from: w.from, to: w.to, ids: ids, ws: ws, total: total, rate: w.rate, minAlive: w.minAlive });
     }

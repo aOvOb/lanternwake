@@ -27,6 +27,8 @@
     daily: null,
     // 이번 판의 맵 id(판 시작 때 LW.maps.begin이 정한다, DESIGN-170-MAPS.md 2장)
     map: 'marsh',
+    // 맵 규칙 집계(그믐 숲: drained 갉아먹힌 불의 합, safeT 켜진 봉화 곁에 있던 초). 자동 검사 결과 JSON에는 기본 맵이 아닐 때만 싣는다.
+    mapRule: { drained: 0, safeT: 0 },
     mod: { hp: 1, spd: 1, dmg: 1, maxHp: 1, magnet: 1, eliteHp: 1, xpNeed: 1, slots: LW.WEAPON_SLOTS, noMagnetBell: false, noOil: false, fixedChar: false }
   };
   const perf = LW.perf = {
@@ -154,6 +156,7 @@
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
     const ls = run.lanternStats;
     for (const lk in ls) ls[lk] = 0;
+    run.mapRule.drained = 0; run.mapRule.safeT = 0;
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
     LW.gems.reset(); LW.pickups.reset(); LW.braziers.reset(); LW.effects.reset();
     rqOn.fill(0);

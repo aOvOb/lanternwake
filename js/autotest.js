@@ -11,6 +11,7 @@
 //           &codextab=0~5(CODEX 스냅샷의 구획. 2가 유물, &snaprelics=1을 더하면 가진 유물 7개), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
 //           &codexpause=1(snapstate=PAUSED와 snap=T1,T2: 시트를 찍고 도감을 열어 찍고 닫은 뒤 판 시간과 처치 수가 같은지 확인),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
+//           &map=gloom(그 맵으로 판을 엶, 해금 건너뜀, 기본 맵이 아닐 때만 결과 JSON에 map, mapRule이 생김),
 //           &nolantern=1(등불 규칙 끄기, 1.2.7과 같은 결과), &brazier=1(8초마다 가까이 꺼진 봉화), &thief=1(5초마다 심지 도둑 1마리), &firepct=0.3(불을 그 비율로 고정, god=1과 함께),
 //           &god=1(무적), &elite=1(15초마다 엘리트), &candle=1(6초마다 가까운 촛대), &snap=T1,T2(게임 초에 캔버스를 PNG base64로 <pre id="snap-T">에 기록),
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
@@ -438,9 +439,11 @@
   autotest.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
   function endNote(run) {
-    return { time: r2(run.time), kills: run.kills, died: !run.won, level: run.level, enemies: LW.enemies.count, projectiles: LW.projectiles.count,
+    const note = { time: r2(run.time), kills: run.kills, died: !run.won, level: run.level, enemies: LW.enemies.count, projectiles: LW.projectiles.count,
       areas: LW.areas.count, gems: LW.gems.count, pickups: LW.pickups.count, particles: LW.particles.count, glowParts: LW.glowParts.count, rings: LW.rings.count,
       skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdLeft), surviveUsed: LW.player.surviveUsed, rerollsUsed: LW.levelup.rerollsUsed };
+    if (run.map !== LW.MAPS.def) note.mapRule = { drained: round(run.mapRule.drained, 3), safeT: round(run.mapRule.safeT, 3) };     // 기본 맵이 아닐 때만(기본 맵의 결과 JSON은 그대로)
+    return note;
   }
   function noteRoundStart(run) {
     autotest.roundStarts.push({
@@ -451,6 +454,11 @@
       candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: run.won, toast: run.toastT, mapItems: run.mapStats.candleSpawned,
       grow: LW.meta.snap.grow, surviveUsed: LW.player.surviveUsed, rerollsLeft: LW.levelup.rerollsLeft, rerollsUsed: LW.levelup.rerollsUsed, skillCdMax: LW.skill.def ? LW.skill.def.cd : 0
     });
+    // 기본 맵이 아닐 때만: 맵 id, 맵 규칙 집계(앞 판의 값이 남지 않고 0에서 시작하는지), 덮어쓴 봉화 첫 등장 시각(맵 값이 들어갔는지)
+    if (run.map !== LW.MAPS.def) {
+      const rs0 = autotest.roundStarts[autotest.roundStarts.length - 1];
+      rs0.map = run.map; rs0.mapRule = { drained: run.mapRule.drained, safeT: run.mapRule.safeT }; rs0.brazierFirst = LW.LANTERN.brazier.first;
+    }
     roundT = 0;
   }
 
@@ -1092,6 +1100,7 @@
       };
     }
     if (LW.params.relics) res.relics = { ids: [LW.relics.snap.id0, LW.relics.snap.id1].filter(Boolean), on: LW.relics.snap.on, heartUsed: LW.relics.snap.heartUsed };      // &relics=가 있을 때만(일반 판의 결과 JSON은 그대로)
+    if (run.map && run.map !== LW.MAPS.def) { res.map = run.map; res.mapRule = { drained: round(run.mapRule.drained, 3), safeT: round(run.mapRule.safeT, 3) }; }      // 기본 맵이 아닐 때만(기본 맵의 결과 JSON은 그대로)
     if (run.daily) res.daily = { day: run.daily.day, seed: run.daily.seed, mod: run.daily.mod, char: LW.curChar().id };      // 도전 판일 때만(일반 판의 결과 JSON은 그대로)
     if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew(), toasts: LW.ui.codexToastLog, resultLine: LW.ui.res.codex };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
     // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.
