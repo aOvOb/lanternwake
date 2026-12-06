@@ -1,5 +1,5 @@
 // 도감 논리 검사(브라우저 없이 vm에서 실행): node tools/test-codex.js
-// C1: js/data/codex.js(항목 61개, 비트 표, 문구 규칙)를 게임 데이터와 대조한다.
+// C1: js/data/codex.js(항목 79개, 비트 표, 문구 규칙)를 게임 데이터와 대조한다.
 // C2: js/codex.js(상태 모듈)의 단계, 판 끝 보장, 소급 해제, 저장 왕복, 합치기를 확인한다.
 // C3: js/systems/codex-watch.js(관찰)를 가짜 판 상태로 확인한다.
 // C4, C5: 도감 화면에 쓰는 데이터와 상태 목록을 정적으로 확인한다(화면 자체는 스냅샷으로 본다).
@@ -29,7 +29,7 @@ function makeEnv(files) {
 }
 const DATA_FILES = [
   'js/config.js', 'js/data/enemies.js', 'js/data/weapons.js', 'js/data/passives.js', 'js/data/evolutions.js',
-  'js/data/waves.js', 'js/data/characters.js', 'js/data/codex.js'
+  'js/data/waves.js', 'js/data/characters.js', 'js/data/relics.js', 'js/data/codex.js'
 ];
 const { LW } = makeEnv(DATA_FILES);
 const CX = LW.CODEX;
@@ -41,17 +41,18 @@ const refs = (g) => byGroup(g).map((e) => e.ref);
 
 // ===== C1: 데이터 =====
 
-test('항목 61개, 구획 5개, 묶음별 수', () => {
-  assert.strictEqual(CX.ENTRIES.length, 61);
-  assert.strictEqual(CX.SECTIONS.length, 5);
-  const want = { evo: 8, weapon: 8, passive: 10, enemy: 9, boss: 3, char: 4, road: 9, note: 10 };
+test('항목 79개, 구획 6개, 묶음별 수', () => {
+  assert.strictEqual(CX.ENTRIES.length, 79);
+  assert.strictEqual(CX.SECTIONS.length, 6);
+  assert.deepStrictEqual(plain(CX.SECTIONS.map((x) => x.name)), ['조합', '장비', '유물', '그림자', '등불', '수첩']);
+  const want = { evo: 8, weapon: 8, passive: 10, relic: 18, enemy: 9, boss: 3, char: 4, road: 9, note: 10 };
   for (const g of Object.keys(want)) assert.strictEqual(byGroup(g).length, want[g], g);
   assert.deepStrictEqual(plain(CX.GROUPS.map((g) => g.id)), Object.keys(want));
 });
-test('구획별 수: 조합 8, 장비 18, 그림자 12, 등불 13, 수첩 10', () => {
-  const n = [0, 0, 0, 0, 0];
+test('구획별 수: 조합 8, 장비 18, 유물 18, 그림자 12, 등불 13, 수첩 10', () => {
+  const n = [0, 0, 0, 0, 0, 0];
   for (const e of CX.ENTRIES) n[e.sec]++;
-  assert.deepStrictEqual(n, [8, 18, 12, 13, 10]);
+  assert.deepStrictEqual(n, [8, 18, 18, 12, 13, 10]);
   for (const g of CX.GROUPS) for (const e of byGroup(g.id)) assert.strictEqual(e.sec, g.sec, e.id);
 });
 test('항목 id가 겹치지 않고 BY_ID가 모두 가리킨다', () => {
@@ -87,7 +88,8 @@ test('비트가 6.2 표와 같다', () => {
   put(49, 'road', ['lantern', 'gem', 'chest', 'candle', 'oil', 'bell', 'light', 'brazier', 'flamepick'], 'bit');
   put(58, 'char', ['oren', 'hanui', 'sol', 'miru'], 'bit');
   put(62, 'note', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], 'bit');
-  assert.strictEqual(table.length, 8 + 10 + 8 + 8 + 9 + 3 + 3 + 9 + 4 + 10);
+  put(72, 'relic', LW.RELICS.LIST.map((r) => r.id), 'bit');
+  assert.strictEqual(table.length, 8 + 10 + 8 + 8 + 9 + 3 + 3 + 9 + 4 + 10 + 18);
   for (const [bit, id, field] of table) {
     assert.ok(CX.BY_ID[id], '항목 없음 ' + id);
     assert.strictEqual(CX.BY_ID[id][field], bit, id + '.' + field);
@@ -98,6 +100,20 @@ test('비트가 6.2 표와 같다', () => {
   assert.strictEqual(CX.BY_ID.enemy_thief.bit, 42);
   assert.strictEqual(CX.BY_ID.road_flamepick.bit, 57);
   assert.strictEqual(CX.BY_ID.note_10.bit, 71);
+  assert.strictEqual(CX.BY_ID.relic_ashwick.bit, 72);
+  assert.strictEqual(CX.BY_ID.relic_emberheart.bit, 89);
+});
+test('유물 18개가 LW.RELICS와 같고 이름, 효과 줄, 이야기, 잠긴 조건을 데이터에서 읽는다', () => {
+  assert.strictEqual(LW.RELICS.LIST.length, 18);
+  assert.deepStrictEqual(plain(refs('relic')), plain(LW.RELICS.LIST.map((r) => r.id)));
+  for (const r of LW.RELICS.LIST) {
+    const e = CX.BY_ID['relic_' + r.id];
+    assert.strictEqual(e.sec, 2, r.id);
+    assert.strictEqual(e.name, r.name, r.id);
+    assert.strictEqual(e.effect, r.desc, r.id);
+    assert.strictEqual(e.text, r.lore, r.id);
+    assert.strictEqual(e.cond, LW.RELICS.LOCKED_HINT, r.id);
+  }
 });
 test('게임 데이터의 무기 8, 패시브 10, 진화 8, 적 12, 캐릭터 4가 모두 항목에 있다', () => {
   assert.strictEqual(LW.WEAPONS.length, 8);
@@ -390,7 +406,7 @@ test('저장 왕복: 다시 읽어도 열린 비트와 새 표시가 같다', ()
   assert.ok(!u.cx.isFresh('weapon_ember') && u.cx.isFresh('road_lantern'));
   const w = mk({}, { initial: u.mem.v });                              // 지운 뒤 저장되어 있다
   assert.ok(!w.cx.isFresh('weapon_ember') && w.cx.has(BIT('weapon', 'ember')));
-  assert.strictEqual(w.cx.freshCount(3), 2);
+  assert.strictEqual(w.cx.freshCount(4), 2);
 });
 test('저장 왕복: 실제 storage.js를 거쳐 lanternwake.v1.codex에 { v, bits, seen, retro }로 쓴다', () => {
   const cx = LW2.createCodex({
@@ -515,8 +531,9 @@ test('새 표시: 구획별로 세고 지운다', () => {
   t.cx.mark(BIT('boss', 'last'));
   assert.strictEqual(t.cx.freshCount(0), 1);
   assert.strictEqual(t.cx.freshCount(1), 1);
-  assert.strictEqual(t.cx.freshCount(2), 1);
-  assert.strictEqual(t.cx.freshCount(3), 2);
+  assert.strictEqual(t.cx.freshCount(2), 0);                             // 유물 구획
+  assert.strictEqual(t.cx.freshCount(3), 1);
+  assert.strictEqual(t.cx.freshCount(4), 2);
   assert.strictEqual(t.cx.freshCount(), 5);
   t.cx.clearFresh(0);
   assert.strictEqual(t.cx.freshCount(0), 0);
@@ -524,6 +541,24 @@ test('새 표시: 구획별로 세고 지운다', () => {
   t.cx.clearFresh();
   assert.strictEqual(t.cx.freshCount(), 0);
   assert.strictEqual(t.cx.clearFresh(), false);
+});
+test('unlock: 판 밖에서 유물 비트를 새 표시로 열고, 판 기록에는 세지 않는다', () => {
+  const t = mk();
+  t.cx.init();
+  const b = BIT('relic', 'flint');
+  assert.strictEqual(t.cx.has(b), false);
+  assert.strictEqual(t.cx.unlock(b), true);
+  assert.strictEqual(t.cx.unlock(b), false);                             // 두 번째는 아무것도 하지 않는다
+  assert.strictEqual(t.cx.unlock(-1), false);
+  assert.strictEqual(t.cx.unlock(999), false);
+  assert.ok(t.cx.has(b) && t.cx.isFresh('relic_flint'));
+  assert.strictEqual(t.cx.freshCount(2), 1);
+  assert.strictEqual(t.cx.runNew(), 0);
+  assert.strictEqual(t.cx.flush(), true);
+  const u = mk({}, { initial: t.mem.v });
+  assert.ok(u.cx.has(b) && u.cx.isFresh('relic_flint'));
+  u.cx.clearFresh(2);
+  assert.strictEqual(u.cx.freshCount(2), 0);
 });
 test('flush는 바뀐 것이 있을 때만 쓴다', () => {
   const t = mk();
@@ -737,7 +772,7 @@ test('관찰 모듈은 난수와 시계를 쓰지 않고 금지 기호가 없다
 });
 test('훅이 index.html과 게임 코드에 연결되어 있다', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const order = ['js/data/lantern.js', 'js/data/codex.js', 'js/meta.js', 'js/codex.js', 'js/systems/skill.js', 'js/systems/codex-watch.js'];
+  const order = ['js/data/relics.js', 'js/data/lantern.js', 'js/data/codex.js', 'js/meta.js', 'js/codex.js', 'js/systems/skill.js', 'js/systems/codex-watch.js'];
   let at = -1;
   for (const f of order) { const i = html.indexOf('./' + f); assert.ok(i > at, f + ' 순서'); at = i; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/weapons/behaviors.js'), 'utf8').includes('LW.codex.markKill('));

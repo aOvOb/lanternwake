@@ -172,6 +172,13 @@
       if (b !== undefined) mark(b);
     }
     function has(bit) { ensure(); return have[bit] === 1; }
+    // 판 밖에서 비트를 연다(유물: 서버 장부의 가진 목록이 들어올 때 부른다). 새 항목으로 두고 결과 화면의 새 도감 줄에는 세지 않는다.
+    // 저장은 flush가 한다. 새로 열렸으면 true.
+    function unlock(bit) {
+      ensure();
+      if (!(bit >= 0 && bit < BITS)) return false;
+      return setBit(bit, true, false);
+    }
 
     // ----- 단계 -----
     // 진화: 0 잠김, 1 실마리(기반 무기를 얻음), 2 조합 공개, 3 완전 공개(달성). i는 LW.EVOLUTIONS의 번호.
@@ -361,7 +368,7 @@
     }
 
     return {
-      init: init, flush: flush, has: has, mark: mark, markKill: markKill, bitOf: bitOf,
+      init: init, flush: flush, has: has, unlock: unlock, mark: mark, markKill: markKill, bitOf: bitOf,
       evoStage: evoStage, bossStage: bossStage, beginRun: beginRun, endRun: endRun,
       evalNotes: evalNotes, retro: retro, retroAgain: retroAgain, merge: merge, bitsHex: bitsHex,
       isFresh: isFresh, freshCount: freshCount, clearFresh: clearFresh, toastNext: toastNext,

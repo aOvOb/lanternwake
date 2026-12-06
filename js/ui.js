@@ -2574,6 +2574,7 @@
     if (rl.have === have && rl.haveN === have.length && rl.eqSrc === LW.settings.relicEq && rl.seenSrc === seen) return;
     rl.have = have; rl.haveN = have.length; rl.eqSrc = LW.settings.relicEq; rl.seenSrc = seen;
     rl.eq = LW.relics.equipped();
+    if (cxOn()) { for (i = 0; i < have.length; i++) LW.codex.unlock(CXD.BY_ID['relic_' + have[i]].bit); LW.codex.flush(); }
     rl.cntStr = '유물 ' + have.length + ' / ' + RL_N;
     rl.eqStr = '장착 ' + rl.eq.length + ' / ' + RLD.equipMax;
     for (i = 0; i < have.length && !nw; i++) if (!hasId(seen, have[i])) nw = true;
@@ -2713,16 +2714,16 @@
   }
 
   // ===== 도감 =====
-  // 구획 5개(조합, 장비, 그림자, 등불, 수첩)의 목록과 설명 칸(DESIGN-140-CODEX.md 5장). 해제 상태는 LW.codex(js/codex.js)가 들고 있고 여기서는 읽기만 한다.
+  // 구획 6개(조합, 장비, 유물, 그림자, 등불, 수첩)의 목록과 설명 칸(DESIGN-140-CODEX.md 5장). 해제 상태는 LW.codex(js/codex.js)가 들고 있고 여기서는 읽기만 한다.
   // 자동 검사에서는 &codex=1 등(LW.params.codexUi)일 때만 도감을 읽는다. 그 밖의 자동 검사는 도감 저장소를 건드리지 않는다.
   var CXD = LW.CODEX;
   ui.codexFrom = 'TITLE';                  // 도감을 연 곳(TITLE은 탭, PAUSED는 일시정지 시트)
-  var CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4'], CX_SEC_NAMES = [], CX_EID = [];
+  var CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4', 'cx_t5'], CX_SEC_NAMES = [], CX_EID = [], CX_NOTE = CXD.SECTIONS.length - 1;     // CX_NOTE: 수첩 구획 번호(마지막)
   var CX_EVO_IDX = Object.create(null), CX_BOSS_IDX = Object.create(null);
-  var CX_NAME = [], CX_ITEMS = [[], [], [], [], []], CX_PAIR = [];     // 항목 이름, 구획별 목록(음수는 묶음 제목), 패시브의 짝 진화 번호
+  var CX_NAME = [], CX_ITEMS = [[], [], [], [], [], []], CX_PAIR = [];     // 항목 이름, 구획별 목록(음수는 묶음 제목), 패시브의 짝 진화 번호
   var CX_EVO_Q = [], CX_EVO_FORM = [];                                  // 진화 단계 1의 "무기 Lv6 + ???", 단계 2 이후의 "무기 Lv6 + 패시브"
   var cdx = {
-    open: false, sec: 0, sel: '', scroll: [0, 0, 0, 0, 0],
+    open: false, sec: 0, sel: '', scroll: [0, 0, 0, 0, 0, 0],
     left: 0, listW: 0, titleY: 0, segX: 0, segY: 0, segW: 0, ruleY: 0, listTop: 0, listBot: 0, dx: 0, dy: 0, dw: 0, dh: 0,
     cnt: -1, countStr: ''
   };
@@ -2757,7 +2758,7 @@
     // 구획별 목록: 조합과 수첩은 줄, 나머지는 묶음 제목 뒤에 칸이 이어진다
     for (g = 0; g < CXD.GROUPS.length; g++) {
       var grp = CXD.GROUPS[g];
-      if (grp.sec !== 0 && grp.sec !== 4) CX_ITEMS[grp.sec].push(-(g + 1));
+      if (grp.sec !== 0 && grp.sec !== CX_NOTE) CX_ITEMS[grp.sec].push(-(g + 1));
       for (i = 0; i < CXD.ENTRIES.length; i++) if (CXD.ENTRIES[i].group === grp.id) CX_ITEMS[grp.sec].push(i);
     }
   })();
@@ -2770,6 +2771,7 @@
       case 'evo': return cx.evoStage(CX_EVO_IDX[e.ref]);
       case 'boss': return cx.bossStage(CX_BOSS_IDX[e.ref]);
       case 'char': return LW.charUnlocked(e.ref) ? (cx.has(e.bit) ? 2 : 1) : 0;
+      case 'relic': return LW.relics.have().indexOf(e.ref) >= 0 ? 1 : 0;       // 열림은 서버 장부 사본이 정한다(비트는 새 표시용)
       default: return cx.has(e.bit) ? 1 : 0;
     }
   }
@@ -2876,7 +2878,7 @@
 
   function codexAct(id) {
     var i;
-    if (id.charCodeAt(3) === 116) {          // cx_t0~cx_t4: 구획. 보던 구획의 새 표시는 지운다.
+    if (id.charCodeAt(3) === 116) {          // cx_t0~cx_t5: 구획. 보던 구획의 새 표시는 지운다.
       i = id.charCodeAt(4) - 48;
       if (i >= 0 && i < CXD.SECTIONS.length && i !== cdx.sec) {
         if (cxOn()) LW.codex.clearFresh(cdx.sec);
@@ -2936,10 +2938,10 @@
   // 목록 칸의 내용 좌표와 끌기 범위, 보이는 칸의 버튼. 터치 높이는 44 CSS px 이상이 되게 칸 높이를 MIN까지 올린다(이웃과 겹치지 않는다).
   function layoutCodexList(MIN, port) {
     var sec = cdx.sec, items = CX_ITEMS[sec], n = 0, y = 0, c = 0, k, it, rowH, cols, listH = cdx.listBot - cdx.listTop, lines, sy, y0, y1, b;
-    if (sec === 0 || sec === 4) {
+    if (sec === 0 || sec === CX_NOTE) {
       rowH = Math.max(sec === 0 ? (port ? 60 : 52) : 52, MIN);
       cl.rowH = rowH;
-      if (sec === 4) {
+      if (sec === CX_NOTE) {
         // 맨 위에 세계관 개요 카드(항목 수에 넣지 않는다)
         lines = wrap('cxw0', CXD.WORLD[0], 13, cdx.listW - 32).length + wrap('cxw1', CXD.WORLD[1], 13, cdx.listW - 32).length;
         cl.worldH = 28 + lines * 18 + 10;
@@ -3000,6 +3002,7 @@
     else if (g === 'weapon' || g === 'passive') UIK.entryIcon(ctx, g, e.ref, x, y, size, st === 0);
     else if (g === 'enemy' || g === 'boss') UIK.entryIcon(ctx, 'enemy', e.ref, x, y, size, st === 0);
     else if (g === 'road') UIK.entryIcon(ctx, 'fx', e.ref, x, y, size, st === 0);
+    else if (g === 'relic') UIK.itemIcon(ctx, e.ref, 'relic', x, y, size, st === 0);
     else if (g === 'char') {
       if (st === 0) ctx.globalAlpha = UIK.A.locked;
       LW.drawOwl(ctx, x, y - 3, size / 38, { facing: 0, bob: 0, flame: st === 0 ? 0 : 1, blink: 0, char: e.ref });
@@ -3051,7 +3054,7 @@
     var sec = cdx.sec, sc = cdx.scroll[sec], top = cdx.listTop, h = cdx.listBot - top, k, ei, e, st, sy, bx = cxBox, sel;
     ctx.save();
     ctx.beginPath(); ctx.rect(cdx.left - 4, top, cdx.listW + 8, h); ctx.clip();
-    if (sec === 4) {
+    if (sec === CX_NOTE) {
       sy = top - sc;
       if (sy + cl.worldH > top) {
         UIK.drawSurface(ctx, 'surface', cdx.left, sy, cdx.listW, cl.worldH, UIK.R.md, false, false);
@@ -3069,7 +3072,7 @@
       e = CXD.ENTRIES[ei]; st = cxStage(e); sel = cdx.sel === e.id;
       bx.x = cl.x[k]; bx.y = sy; bx.w = cl.w[k]; bx.h = cl.h[k];
       if (sec === 0) drawCxEvoRow(ctx, e, ei, st, bx, sel);
-      else if (sec === 4) drawCxNoteRow(ctx, e, ei, st, bx, sel);
+      else if (sec === CX_NOTE) drawCxNoteRow(ctx, e, ei, st, bx, sel);
       else drawCxCell(ctx, e, ei, st, bx, sel);
     }
     ctx.restore();
@@ -3090,6 +3093,9 @@
       else if (st === 1) { d.title = CX_EVO_Q[idx]; d.body = e.hint; }
       else if (st === 2) { d.sub = CX_EVO_FORM[idx] + ' + 상자'; d.body = '상자를 열면 진화한다'; }
       else { d.sub = CX_EVO_FORM[idx] + ' + 상자'; d.body = e.text; d.gold = e.effect; }
+    } else if (st === 0 && g === 'relic') {
+      d.title = '???'; d.body = e.cond;
+      if (pair) { d.body2 = '로그인하면 모을 수 있어요'; d.faint2 = true; }
     } else if (st === 0 && g !== 'char') {
       d.title = '???'; d.note = '해금 조건: ' + e.cond;
       if (g === 'note') d.sub = '이야기 조각 ' + e.ref;
@@ -3100,6 +3106,7 @@
       d.body = e.text;
       if (g === 'boss') { if (st === 2) d.body2 = e.text2; else { d.body2 = e.text2Lock; d.faint2 = true; } }
       if (g === 'note') d.sub = '이야기 조각 ' + e.ref;
+      if (g === 'relic') d.gold = e.effect;
       if (g === 'passive' && pair) d.gold = '짝: ' + LW.WEAPON_BY_ID[LW.EVOLUTIONS[CX_PAIR[ei]].weapon].name + ' → ' + LW.EVOLUTIONS[CX_PAIR[ei]].name;
     }
     cxMemo[key] = d;
@@ -3111,6 +3118,7 @@
     if (!e) { text(ctx, '항목을 눌러 이야기를 읽어요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32); return; }
     ei = CXD.ENTRIES.indexOf(e); st = cxStage(e);
     pair = e.group === 'passive' && CX_PAIR[ei] >= 0 && cxOn() && LW.codex.evoStage(CX_PAIR[ei]) >= 2;
+    if (e.group === 'relic') pair = !LW.account.relicsActive();       // 유물은 이 칸을 로그아웃 상태 표시로 쓴다
     d = cxDesc(ei, st, pair);
     hasIcon = e.group !== 'note';
     if (hasIcon) cxIcon(ctx, e, st, x + 16 + isz / 2, y + 16 + isz / 2, isz);
