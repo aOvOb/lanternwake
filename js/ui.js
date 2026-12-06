@@ -1479,7 +1479,7 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, dayY: 0, dayH: 44 };
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, nShow: 0, dayY: 0, dayH: 44 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
   // 0.5배로도 넘치는 가로 화면(유물 줄이 더해진 지옥 완전한 새벽 승리 등)을 위한 마지막 단계들: 올빼미를 더 줄이고 줄 간격을 좁히고(tight),
   // 덜 중요한 줄을 뺀다(도감 줄, 그다음 난이도 줄). 915x412 에서 위 줄이 모두 있어도 마지막 단계에서 버튼 위에 끝난다.
@@ -1543,6 +1543,8 @@
     rz.noCodex = noCodex; rz.noDiff = noDiff;
     rz.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - rz.listY) / n)) : 34;
     if (res.daily && LW.daily.available()) addBtn('dayrank', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '', 11);
+    // 세로 화면에서 올빼미를 가장 줄여도 피해 목록이 버튼 위 공간에 다 안 들어가면 들어가는 줄만 그린다(넘는 줄은 생략)
+    rz.nShow = v.portrait ? Math.max(0, Math.min(n, Math.floor((bottom - rz.listY) / rz.rowH))) : n;
   }
 
   // 승리 플래시: 따뜻한 빛이 1초 동안 천천히 사라진다(한 번). 플래시 제한기를 거치고, 강한 효과 줄이기에서는 옅다.
@@ -1597,7 +1599,7 @@
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
     text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < rz.nShow; i++) {
       r = res.rows[i]; ry = rz.listY + i * rowH; by = ry + rowH - 8;
       UIK.itemIcon(ctx, r.id, r.kind, rz.listX + 12, ry + 10, 24);
       text(ctx, r.name, rz.listX + 32, ry + 10, 13, UC.text, 'left', 'normal', rz.listW - 32 - 80);
