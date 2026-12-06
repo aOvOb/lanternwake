@@ -6,12 +6,12 @@
 //  - 평균 간격이 26ms를 넘을 만큼 아주 느리면 3초도 두 번도 기다리지 않는다. 프레임이 10장 이상 모인 1초 창에서 바로 한 단계 내린다.
 //  - 같은 창의 render 평균이 5ms를 넘으면 이펙트 단계를 한 단계 내린다(캐시를 다시 만들지 않아 끊김이 없다).
 (function () {
-  var WINDOW = 3;          // 판정 창(초). 단계를 바꾸면 창을 비우므로 직후 3초도 판정하지 않는다
-  var LIMIT = 0.020;       // 평균 프레임 간격 한계(초)
-  var SEVERE = 0.026;      // 이보다 느리면 짧은 창(FAST)으로 판정한다
-  var FAST = 1;            // 짧은 판정 창(초)
-  var RLIMIT = 5;          // 평균 render 시간 한계(ms)
-  var winT = 0, winN = 0, winR = 0, over = 0;
+  const WINDOW = 3;          // 판정 창(초). 단계를 바꾸면 창을 비우므로 직후 3초도 판정하지 않는다
+  const LIMIT = 0.020;       // 평균 프레임 간격 한계(초)
+  const SEVERE = 0.026;      // 이보다 느리면 짧은 창(FAST)으로 판정한다
+  const FAST = 1;            // 짧은 판정 창(초)
+  const RLIMIT = 5;          // 평균 render 시간 한계(ms)
+  let winT = 0, winN = 0, winR = 0, over = 0;
   var quality = LW.quality = {
     level: 0,
     dprCap: 2,
@@ -30,7 +30,7 @@
     lastRenderMs: 0,       // 마지막 판정의 평균 render 시간(ms)
     log: [],               // 검사용: 판정 창마다 [평균 프레임 간격 ms, 평균 render ms, 판정 전 해상도 단계, 이펙트 단계] (16개까지)
     apply: function (lv) {
-      var t = LW.QUALITY[lv];
+      const t = LW.QUALITY[lv];
       quality.level = lv;
       quality.name = t.name;
       quality.dprCap = t.dpr;
@@ -38,7 +38,7 @@
     },
     // 이펙트 단계를 정한다. 강한 효과 줄이기 설정이 바뀌어도 이 함수를 다시 부른다.
     fxApply: function (lv) {
-      var t = LW.FXQ[lv], rd = LW.settings.reduceFx;
+      const t = LW.FXQ[lv], rd = LW.settings.reduceFx;
       quality.fxLevel = lv;
       quality.fxName = t.name;
       quality.partCap = t.parts; quality.glowCap = t.glow; quality.spawnCap = t.spawn; quality.ringCap = t.rings;
@@ -47,8 +47,8 @@
       quality.countMul = rd ? t.count / 2 : t.count;
     },
     reset: function () {
-      var s = LW.settings.quality;
-      var lv = 0, fl = 0;
+      const s = LW.settings.quality;
+      let lv = 0, fl = 0;
       quality.auto = s === 'auto';
       if (s === 'low') { lv = 2; fl = 2; }
       else if (s === 'high') { lv = 0; fl = 0; }
@@ -70,12 +70,12 @@
       if (LW.render.building) return;      // 그림 캐시를 만든 프레임은 한 번뿐인 비용이라 판정에서 뺀다(시작과 해상도 변경 직후)
       winT += frameDt; winN++; winR += renderMs;
       if (winT < WINDOW && !(winT >= FAST && winN >= 10 && winT / winN > SEVERE)) return;
-      var avg = winT / winN, rAvg = winR / winN;
+      const avg = winT / winN, rAvg = winR / winN;
       winT = 0; winN = 0; winR = 0;
       quality.lastAvgMs = avg * 1000;
       quality.lastRenderMs = rAvg;
       if (quality.log.length < 16) quality.log.push([Math.round(quality.lastAvgMs * 10) / 10, Math.round(rAvg * 100) / 100, quality.level, quality.fxLevel]);     // 판정 전 단계
-      var maxFx = LW.FXQ.length - 1;
+      const maxFx = LW.FXQ.length - 1;
       if (avg > LIMIT) {
         // 느린 창이 한 번뿐이면 지켜본다(레벨업, 보스 같은 순간 연출이 2초쯤 끊기게 만든다). 아주 느리면 바로 내린다.
         if (avg <= SEVERE && ++over < 2) return;

@@ -1,9 +1,9 @@
 // 키보드, 플로팅 조이스틱, UI 탭용 포인터 이벤트 큐
 (function () {
-  var canvas = LW.canvas;
-  var J = LW.JOY;
+  const canvas = LW.canvas;
+  const J = LW.JOY;
 
-  var input = LW.input = {
+  const input = LW.input = {
     mx: 0, my: 0,
     auto: null,          // 자동 검사용 이동 입력
     lockUntil: 0,        // 이 시각(ms)까지 입력 잠금
@@ -13,22 +13,22 @@
     evX: new Float32Array(32), evY: new Float32Array(32), evN: 0,
     keyQ: ['', '', '', '', '', '', '', ''], keyN: 0
   };
-  var joy = input.joy;
-  var keys = {};
+  const joy = input.joy;
+  let keys = {};
 
-  var held = new Int32Array(8), nHeld = 0;   // 현재 눌려 있는 포인터
-  var ign = new Int32Array(8), nIgn = 0;     // 무시 목록
+  let held = new Int32Array(8), nHeld = 0;   // 현재 눌려 있는 포인터
+  let ign = new Int32Array(8), nIgn = 0;     // 무시 목록
 
-  function has(arr, n, id) { for (var i = 0; i < n; i++) if (arr[i] === id) return i; return -1; }
+  function has(arr, n, id) { for (let i = 0; i < n; i++) if (arr[i] === id) return i; return -1; }
   function addId(arr, n, id) { if (n < arr.length && has(arr, n, id) < 0) arr[n++] = id; return n; }
   function delId(arr, n, id) {
-    var i = has(arr, n, id);
+    const i = has(arr, n, id);
     if (i >= 0) { arr[i] = arr[n - 1]; n--; }
     return n;
   }
 
   function pushEv(type, id, x, y) {
-    var n = input.evN;
+    const n = input.evN;
     if (n >= 32) return;
     input.evType[n] = type; input.evId[n] = id; input.evX[n] = x; input.evY[n] = y;
     input.evN = n + 1;
@@ -39,8 +39,8 @@
   function toLy(cy) { return (cy - LW.view.offY) / LW.view.scale; }
 
   function updateJoy(cx, cy) {
-    var dx = cx - joy.cx, dy = cy - joy.cy;
-    var d = Math.sqrt(dx * dx + dy * dy);
+    let dx = cx - joy.cx, dy = cy - joy.cy;
+    let d = Math.sqrt(dx * dx + dy * dy);
     if (d > J.R) {
       // 중심이 손가락 쪽으로 끌려와 거리를 R로 유지한다
       joy.cx = cx - dx / d * J.R;
@@ -49,7 +49,7 @@
       d = J.R;
     }
     joy.x = cx; joy.y = cy;
-    var s = (d - J.dead) / (J.R - J.dead);
+    let s = (d - J.dead) / (J.R - J.dead);
     s = s < 0 ? 0 : (s > 1 ? 1 : s);
     if (s > 0 && d > 0) { joy.sx = dx / d * s; joy.sy = dy / d * s; }
     else { joy.sx = 0; joy.sy = 0; }
@@ -70,7 +70,7 @@
   // 오버레이가 열릴 때: 눌려 있던 포인터를 무시 목록에 넣고 0.4초 잠근다
   input.onOverlayOpen = function () {
     nIgn = 0;
-    for (var i = 0; i < nHeld; i++) ign[nIgn++] = held[i];
+    for (let i = 0; i < nHeld; i++) ign[nIgn++] = held[i];
     input.releaseJoy();
     input.evN = 0;
     input.keyN = 0;
@@ -83,7 +83,7 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
     nHeld = addId(held, nHeld, e.pointerId);
     if (performance.now() < input.lockUntil) { nIgn = addId(ign, nIgn, e.pointerId); return; }
-    var x = toLx(e.clientX), y = toLy(e.clientY);
+    const x = toLx(e.clientX), y = toLy(e.clientY);
     if (LW.game.state === 'RANKING' || LW.game.state === 'CODEX') { drag.id = e.pointerId; drag.y = e.clientY; drag.total = 0; }
     if (LW.game.state === 'PLAYING' && !joy.active && !LW.ui.hit(x, y)) {
       joy.active = true; joy.id = e.pointerId;
@@ -118,7 +118,7 @@
   });
 
   // 키보드
-  var PREVENT = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, Enter: 1, Escape: 1 };
+  const PREVENT = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, Enter: 1, Escape: 1 };
   window.addEventListener('keydown', function (e) {
     // 닉네임 폼(입력란, 취소, 확인 버튼)의 키는 게임 키로 처리하지 않는다
     if (e.target && e.target.closest && e.target.closest('#nick')) return;
@@ -139,7 +139,7 @@
   // 이동 벡터: 자동 검사, 키보드, 조이스틱 순
   input.getMove = function () {
     if (input.auto) { input.mx = input.auto.x; input.my = input.auto.y; return; }
-    var x = 0, y = 0;
+    let x = 0, y = 0;
     if (keys.KeyA || keys.ArrowLeft) x -= 1;
     if (keys.KeyD || keys.ArrowRight) x += 1;
     if (keys.KeyW || keys.ArrowUp) y -= 1;

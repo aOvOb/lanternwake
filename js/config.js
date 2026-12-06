@@ -1,7 +1,7 @@
 // LW 네임스페이스 생성. 이 파일에서만 window.LW를 만든다.
 window.LW = window.LW || {};
 (function () {
-  var q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(location.search);
 
   LW.VERSION = '1.6.2';
   LW.DT = 1 / 60;
@@ -97,7 +97,7 @@ window.LW = window.LW || {};
 
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
   // 개발용 로그인(devlogin)을 쓰는 자동 검사는 예외로 제출한다.
-  var params = LW.params;
+  const params = LW.params;
   params.cheat = !!(params.god || params.stress || params.debug || params.start > 0 || params.build || params.elite || params.candle || params.crowd || params.killLast || params.bench > 0 || params.burn > 0 || params.skillForce || params.noLantern || params.daily || params.brazier || params.thief || params.firePct > 0);
 
   // 난이도 배율(판 시작 때 run.diff로 고정). normal은 모든 배율이 1이라 계산을 건너뛴다(결과가 예전과 같다).

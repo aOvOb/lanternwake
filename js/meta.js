@@ -2,20 +2,20 @@
 // G0 단계: 상태 읽기와 쓰기, 판 시작 때 쓰는 값(snap), 능력치 적용(applyStats)만 둔다.
 // 판 진행 코드는 아직 이 모듈을 부르지 않는다. snap.on이 거짓이면 applyStats는 아무것도 바꾸지 않는다.
 (function () {
-  var RULES = LW.META;
-  var guest = null;   // 게스트 성장 사본(저장소에서 한 번 읽는다)
+  const RULES = LW.META;
+  let guest = null;   // 게스트 성장 사본(저장소에서 한 번 읽는다)
 
   // 성장 0일 때의 판 값. 기본값은 지금 게임의 값과 같다(등잔 기름 30, 무적 LW.INVULN, 촛대 40초, 엘리트 기름 50%).
   // 유물(js/relics.js)이 판 시작 때 oilHeal, invuln, candleEvery, eliteOil, rerolls에 값을 더할 수 있다(meta.begin 바로 뒤).
   // 값은 판 시작 때만 채우므로 갱신 루프에서 할당하지 않는다.
-  var snap = {
+  const snap = {
     on: false, grow: 0, up: {}, tree: {},
     has: function (id) { return this.tree[id] === true; },
     oilHeal: 30, invuln: 0.4, candleEvery: 40, eliteOil: 0.5, rerolls: 0
   };
 
   function clear() {
-    var k;
+    let k;
     for (k in snap.up) delete snap.up[k];
     for (k in snap.tree) delete snap.tree[k];
     snap.on = false; snap.grow = 0;
@@ -27,7 +27,7 @@
 
     // 계정 성장(서버 사본 + 예상 불씨 - 못 올린 구매)을 쓰는 상태인가. 로그아웃했거나 meta 가 없는 옛 서버면 거짓이다.
     accountActive: function () {
-      var account = LW.account;
+      const account = LW.account;
       return !!(account && account.metaActive && account.metaActive());
     },
     // 게스트 성장(이 기기 저장소). 로그인 상태에서도 아직 옮기지 못한 게스트 성장을 읽을 때 쓴다.
@@ -60,8 +60,8 @@
     // pure가 참(맨몸 도전)이거나 성장이 0이면 on은 거짓이고 값은 성장 0과 같다. st를 안 주면 cur()를 쓴다.
     begin: function (st, pure) {
       clear();
-      var c = RULES.clean(st || LW.meta.cur()), k, t, fx, i;
-      var grow = RULES.growOf(c);
+      let c = RULES.clean(st || LW.meta.cur()), k, t, fx, i;
+      const grow = RULES.growOf(c);
       if (pure || grow === 0) return snap;
       snap.on = true; snap.grow = grow;
       for (k in c.up) snap.up[k] = c.up[k];
@@ -84,7 +84,7 @@
     // recomputeStats가 캐릭터 기본값을 넣은 직후, 패시브 앞에서 부른다. 피해, 쿨다운, 범위는 패시브처럼 더한다(곱하지 않는다).
     applyStats: function (player) {
       if (!snap.on) return;
-      var s = player.stats, up = snap.up, id, t, fx;
+      let s = player.stats, up = snap.up, id, t, fx;
       player.maxHp += 4 * (up.hp || 0);
       s.might += 0.02 * (up.might || 0);
       s.cooldown -= 0.01 * (up.cool || 0);

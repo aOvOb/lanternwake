@@ -1,27 +1,27 @@
 // localStorage 읽기와 쓰기. 모든 접근을 try/catch로 감싼다.
 (function () {
-  var KEY_REC = 'lanternwake.v1.records';
-  var KEY_SET = 'lanternwake.v1.settings';
-  var KEY_REC_ERA1 = 'lanternwake.v1.records.era1';
+  const KEY_REC = 'lanternwake.v1.records';
+  const KEY_SET = 'lanternwake.v1.settings';
+  const KEY_REC_ERA1 = 'lanternwake.v1.records.era1';
   // era: 기록 시대. 2는 10분 판 기준이다(DESIGN-110-TIME-FX.md T.4). 없으면 0으로 읽어 한 번 변환한다.
-  var DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0, era: 0 };
+  const DEF_REC = { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0, era: 0 };
   // rev는 동기화 대상(소리, 진동, 데미지 숫자)을 마지막으로 바꾼 시각(ms)이다. char, skillAuto, skillSide, shake, reduceFx, fxInit는 이 기기에만 저장한다(syncSig에 넣지 않는다).
   // shake는 화면 흔들림, reduceFx는 강한 효과 줄이기, fxInit는 첫 실행 때 시스템의 "동작 줄이기" 설정을 한 번 반영했는지다.
   // pure는 맨몸 도전(성장을 끄고 하는 판, 순위에 오른다)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다.
   // difficulty는 난이도('easy', 'normal', 'hard', 'hell')이다. 이 기기에만 저장하고(서버 설정 동기화 제외) 모르는 값은 normal로 읽는다.
   // relicEq는 장착한 유물 id(쉼표로 이음, 최대 2개)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다(DESIGN-160-RELICS.md 3.5).
   // relicSeen은 성장 화면에서 이미 본 유물 id(쉼표로 이음)이다. 새 유물 점을 끄는 데 쓰고 이 기기에만 저장한다.
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '', relicSeen: '' };
-  var KEY_META = 'lanternwake.v1.meta';
-  var KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
-  var KEY_ACC = 'lanternwake.v1.account';
-  var KEY_QUEUE = 'lanternwake.v1.queue';
-  var KEY_TICKETS = 'lanternwake.v1.tickets';
-  var KEY_BOARD = 'lanternwake.v1.board';
+  const DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '', relicSeen: '' };
+  const KEY_META = 'lanternwake.v1.meta';
+  const KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
+  const KEY_ACC = 'lanternwake.v1.account';
+  const KEY_QUEUE = 'lanternwake.v1.queue';
+  const KEY_TICKETS = 'lanternwake.v1.tickets';
+  const KEY_BOARD = 'lanternwake.v1.board';
   // 도감 해제 상태(DESIGN-140-CODEX.md 6.1). 이 기기에만 저장한다.
-  var KEY_CODEX = 'lanternwake.v1.codex';
+  const KEY_CODEX = 'lanternwake.v1.codex';
   // 계정 정보: uid 0이면 게스트. records는 서버 기록(ms 단위)의 사본이다.
-  var DEF_ACC = {
+  const DEF_ACC = {
     uid: 0, nickname: '', nicknameSet: false, imported: false, importDone: false,
     records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
     // meta는 서버 성장 상태의 사본(coins, coinsTotal, xp, up, tree, treeRev, guestLeft), metaWant는 아직 못 올린 구매 상태(up, tree, treeRev, guest. 없으면 null).
@@ -31,12 +31,12 @@
   };
 
   function load(key, def) {
-    var out = {}, k;
+    let out = {}, k;
     for (k in def) out[k] = def[k];
     try {
-      var raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(key);
       if (raw) {
-        var o = JSON.parse(raw);
+        const o = JSON.parse(raw);
         for (k in def) if (typeof o[k] === typeof def[k]) out[k] = o[k];
       }
     } catch (e) { /* 저장소를 못 쓰면 기본값으로 진행 */ }
@@ -52,10 +52,10 @@
   }
   function migrateRecords(r) {
     if (r.era >= 2) return r;
-    var orig = null;
+    let orig = null;
     try {
-      var raw = localStorage.getItem(KEY_REC);
-      var old = localStorage.getItem(KEY_REC_ERA1);
+      const raw = localStorage.getItem(KEY_REC);
+      const old = localStorage.getItem(KEY_REC_ERA1);
       if (raw && old === null) localStorage.setItem(KEY_REC_ERA1, raw);
       else if (old !== null) orig = JSON.parse(old);
     } catch (e) { /* 무시 */ }
@@ -68,9 +68,9 @@
   // 배열이나 객체를 그대로 읽는다(형식이 다르면 기본값)
   function loadRaw(key, def) {
     try {
-      var raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(key);
       if (raw) {
-        var o = JSON.parse(raw);
+        const o = JSON.parse(raw);
         if (o && typeof o === 'object' && Array.isArray(o) === Array.isArray(def)) return o;
       }
     } catch (e) { /* 무시 */ }
@@ -83,10 +83,10 @@
   // 난이도별 개인 최고(이 기기에만 저장한다). 모양은 { easy: {bestTime, bestKills, bestLevel}, normal: {...}, hard: {...}, hell: {...} }.
   // 최상위 bestTime 등은 모든 난이도를 합친 최고로 남는다(캐릭터 해금, 계정 가져오기가 쓴다).
   // 저장본에 byDiff 가 없거나 객체가 아니면(1.3.2 이전 기록) 최상위 값을 normal 로 옮긴다. 있으면 숫자 칸만 걸러 담고 나머지는 0이다.
-  var DIFFS = ['easy', 'normal', 'hard', 'hell'];
+  const DIFFS = ['easy', 'normal', 'hard', 'hell'];
   function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
   function cleanByDiff(raw, top) {
-    var out = {}, i, d, e, src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    let out = {}, i, d, e, src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
     for (i = 0; i < DIFFS.length; i++) {
       d = DIFFS[i];
       e = src && src[d] && typeof src[d] === 'object' ? src[d] : null;
@@ -96,8 +96,8 @@
     return out;
   }
   function loadRecords() {
-    var r = migrateRecords(load(KEY_REC, DEF_REC)), raw = null;
-    try { var t = localStorage.getItem(KEY_REC); if (t) raw = JSON.parse(t).byDiff; } catch (e) { /* 무시 */ }
+    let r = migrateRecords(load(KEY_REC, DEF_REC)), raw = null;
+    try { const t = localStorage.getItem(KEY_REC); if (t) raw = JSON.parse(t).byDiff; } catch (e) { /* 무시 */ }
     r.byDiff = cleanByDiff(raw, r);
     return r;
   }
@@ -106,13 +106,13 @@
     loadRecords: loadRecords,
     saveRecords: function (r) { save(KEY_REC, r); },
     loadSettings: function () {
-      var s = load(KEY_SET, DEF_SET);
+      const s = load(KEY_SET, DEF_SET);
       if (s.difficulty !== 'easy' && s.difficulty !== 'hard' && s.difficulty !== 'hell') s.difficulty = 'normal';
       return s;
     },
     saveSettings: function (s) { save(KEY_SET, s); },
     loadAccount: function () {
-      var a = load(KEY_ACC, DEF_ACC);
+      const a = load(KEY_ACC, DEF_ACC);
       a.records = load2(a.records, DEF_ACC.records);
       return a;
     },
@@ -122,7 +122,7 @@
     loadTickets: function () { return loadRaw(KEY_TICKETS, []); },
     saveTickets: function (t) { save(KEY_TICKETS, t); },
     // 게스트 성장(DESIGN-META.md 7.2). 읽을 때 LW.META.clean으로 모르는 id와 범위 밖 값을 걸러 낸다.
-    loadMeta: function () { var m = loadRaw(KEY_META, {}); return LW.META ? LW.META.clean(m) : m; },
+    loadMeta: function () { const m = loadRaw(KEY_META, {}); return LW.META ? LW.META.clean(m) : m; },
     saveMeta: function (m) { save(KEY_META, m); },
     // 게스트로 한 최근 판의 요약 배열(G3에서 로그인 때 제출한다)
     loadGuestRuns: function () { return loadRaw(KEY_GUESTRUNS, []); },
@@ -135,7 +135,7 @@
   };
   // 저장된 객체의 숫자 필드만 기본값 위에 얹는다
   function load2(o, def) {
-    var out = {}, k;
+    let out = {}, k;
     for (k in def) out[k] = o && typeof o[k] === typeof def[k] ? o[k] : def[k];
     return out;
   }
@@ -156,16 +156,16 @@
 
   // 설정을 바꾼 뒤 저장한다. 동기화 대상 값이 바뀌었으면 rev를 지금 시각으로 올리고 계정 모듈에 알린다(화질은 기기마다 달라 제외).
   function syncSig(s) { return (s.sound ? 1 : 0) + '' + (s.vibrate ? 1 : 0) + (s.dmgNumbers ? 1 : 0); }
-  var lastSig = syncSig(LW.settings);
+  let lastSig = syncSig(LW.settings);
   LW.saveSettings = function () {
-    var sig = syncSig(LW.settings), changed = sig !== lastSig;
+    const sig = syncSig(LW.settings), changed = sig !== lastSig;
     if (changed) { lastSig = sig; LW.settings.rev = Date.now(); }
     LW.storage.saveSettings(LW.settings);
     if (changed && LW.account) LW.account.onSettingsChanged();
   };
   // 서버 설정을 받아 적용한다(저장은 하고 rev는 서버 값으로 맞춘다)
   LW.applySyncedSettings = function (st, rev) {
-    var s = LW.settings;
+    const s = LW.settings;
     s.sound = !!st.sound; s.vibrate = !!st.vibrate; s.dmgNumbers = !!st.dmgNumbers; s.rev = rev;
     lastSig = syncSig(s);
     LW.storage.saveSettings(s);
@@ -174,7 +174,7 @@
   // 진행 중인 판의 최고 기록(시간, 처치, 레벨)만 갱신해 저장한다. 백그라운드 전환 때 부른다(강제 종료 대비).
   // 판 수, 승리 수는 올리지 않는다. 바뀐 것이 있으면 true.
   LW.commitProgress = function (run) {
-    var r = LW.records, t = Math.floor(run.time), ch = false, bd = r.byDiff && !run.daily && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
+    let r = LW.records, t = Math.floor(run.time), ch = false, bd = r.byDiff && !run.daily && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
     if (t > r.bestTime) { r.bestTime = t; ch = true; }
     if (run.kills > r.bestKills) { r.bestKills = run.kills; ch = true; }
     if (run.level > r.bestLevel) { r.bestLevel = run.level; ch = true; }
@@ -189,7 +189,7 @@
 
   // 판이 끝났을 때: 최고 기록과 판 수, 승리 수, 완전한 새벽 수를 저장한다
   LW.finishRun = function (run, won, full) {
-    var r = LW.records;
+    const r = LW.records;
     LW.commitProgress(run);
     r.runs++;
     if (won) r.wins++;

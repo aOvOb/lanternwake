@@ -2,8 +2,8 @@
 // 서버가 없거나 /api/health 가 실패하면 status 가 'offline' 이 되고, 게임은 그대로 돈다.
 // 구글 클라이언트 ID 는 이 코드에 없다(서버가 /api/auth/start 에서 처리한다).
 (function () {
-  var net = LW.net;
-  var account = LW.account = {
+  const net = LW.net;
+  const account = LW.account = {
     enabled: LW.ACCOUNT,
     status: LW.ACCOUNT ? 'checking' : 'off',   // off(계정 기능 없음), checking, offline, online
     loggedIn: false,       // 저장된 계정 정보나 서버 확인으로 로그인 상태인가
@@ -18,15 +18,15 @@
     relicNew: ''           // 방금 끝난 판으로 새로 얻은 유물 id(결과 화면의 "새 유물" 줄, 새 판을 시작하면 비운다)
   };
 
-  var acc = LW.storage.loadAccount();
-  var queue = LW.storage.loadQueue();
-  var tickets = LW.storage.loadTickets();
-  var saved = LW.storage.loadBoard();
-  var guestRuns = LW.storage.loadGuestRuns();
+  const acc = LW.storage.loadAccount();
+  let queue = LW.storage.loadQueue();
+  let tickets = LW.storage.loadTickets();
+  const saved = LW.storage.loadBoard();
+  let guestRuns = LW.storage.loadGuestRuns();
   acc.relics = acc.relics ? relicsOf(acc.relics) : null;     // 저장본이 깨졌어도 모양을 맞춘다(없는 옛 저장본은 null)
-  var flushing = false, refilling = false, runSeq = 0, settingsTimer = 0;
-  var reserved = null, fresh = null, dailyTicket = null;     // dailyTicket: account.requestDailyTicket가 받아 둔 도전 표(다음 onRunStart가 가져간다)
-  var metaTimer = 0, metaFlushing = false, metaSkipped = false, guestFlushing = false, view = null, viewDirty = true;
+  let flushing = false, refilling = false, runSeq = 0, settingsTimer = 0;
+  let reserved = null, fresh = null, dailyTicket = null;     // dailyTicket: account.requestDailyTicket가 받아 둔 도전 표(다음 onRunStart가 가져간다)
+  let metaTimer = 0, metaFlushing = false, metaSkipped = false, guestFlushing = false, view = null, viewDirty = true;
 
   function nowSec() { return Math.floor(Date.now() / 1000); }
   function say(m) { account.msg = m; account.msgAt = performance.now(); }
@@ -37,16 +37,16 @@
   // ===== 표시용 =====
   account.records = function () { return acc.records; };
   account.queueCount = function () {
-    var n = 0;
-    for (var i = 0; i < queue.length; i++) if (queue[i].uid === account.uid) n++;
+    let n = 0;
+    for (let i = 0; i < queue.length; i++) if (queue[i].uid === account.uid) n++;
     return n;
   };
   account.ticketCount = function () { return validTickets().length; };
 
   // ===== 로그인 상태 =====
   function applyMe(d) {
-    var u = d.user;
-    var switched = acc.uid !== u.id;
+    const u = d.user;
+    const switched = acc.uid !== u.id;
     if (switched) acc.importDone = false;               // 다른 계정이면 이 기기의 가져오기 기록은 새로 시작
     account.loggedIn = true; account.verified = true;
     account.uid = acc.uid = u.id;
@@ -65,14 +65,14 @@
   }
   // 서버의 유물 장부 사본 { have, dailyLeft }. 문자열 id 가운데 LW.RELICS 에 있는 것만, 겹침 없이 받는다(서버 순서 그대로).
   function relicsOf(r) {
-    var have = [], src = r && Array.isArray(r.have) ? r.have : [], i, id;
+    let have = [], src = r && Array.isArray(r.have) ? r.have : [], i, id;
     for (i = 0; i < src.length; i++) {
       id = src[i];
       if (typeof id === 'string' && LW.RELICS.BY_ID[id] && have.indexOf(id) < 0) have.push(id);
     }
     return { have: have, dailyLeft: r && r.dailyLeft > 0 ? Math.min(LW.RELICS.dailyEvery, Math.floor(r.dailyLeft)) : 0 };
   }
-  var NO_RELICS = [];
+  const NO_RELICS = [];
   // 가진 유물 id 목록. 로그인 상태이고 이 계정의 사본일 때만 있고, 아니면 빈 목록이다. 바뀌지 않으면 같은 배열이다.
   account.relicsHave = function () {
     return account.loggedIn && account.uid > 0 && acc.uid === account.uid && acc.relics ? acc.relics.have : NO_RELICS;
@@ -86,7 +86,7 @@
   // 게스트로 돌아간다. 대기열은 uid 별로 남겨 두고(다시 로그인하면 올린다), 계정 정보와 그 계정의 표는 지운다.
   // keepWant 가 참이면(세션 만료) 못 올린 구매를 uid 를 붙여 남긴다. 로그아웃과 탈퇴는 버린다.
   function toGuest(keepWant) {
-    var uid = account.uid, want = keepWant && acc.metaWant && uid > 0 ? acc.metaWant : null;
+    const uid = account.uid, want = keepWant && acc.metaWant && uid > 0 ? acc.metaWant : null;
     if (want) want.uid = uid;
     account.loggedIn = false; account.verified = false; account.uid = 0; account.nickname = ''; account.nicknameSet = false;
     acc.uid = 0; acc.nickname = ''; acc.nicknameSet = false; acc.imported = false; acc.importDone = false;
@@ -125,11 +125,11 @@
   account.init = function () {
     // 구글에서 돌아온 주소(/?login=ok 또는 ?login=fail&r=사유)를 읽고 주소창에서 지운다
     try {
-      var qs = new URLSearchParams(location.search), lr = qs.get('login');
+      const qs = new URLSearchParams(location.search), lr = qs.get('login');
       if (lr === 'ok' || lr === 'fail') {
         account.loginResult = lr;
         qs.delete('login'); qs.delete('r');
-        var rest = qs.toString();
+        const rest = qs.toString();
         history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
         if (lr === 'fail') say('로그인하지 못했어요. 다시 시도해 주세요.');
       }
@@ -139,7 +139,7 @@
       account.status = up ? 'online' : 'offline';
       if (!up) { net.schedule('health', recheck); return; }
       if (LW.daily) LW.daily.fetch(true);        // 오늘의 도전 정보(로그인과 상관없이 받는다)
-      var p = LW.params.devLogin && !account.verified ? account.devLogin(LW.params.devLogin) : refreshMe();
+      const p = LW.params.devLogin && !account.verified ? account.devLogin(LW.params.devLogin) : refreshMe();
       return p;
     });
   };
@@ -185,7 +185,7 @@
     return net.del('me', { confirm: 'DELETE' }, 8000).then(function (r) {
       if (r.netError) { say('오프라인이라 삭제할 수 없어요'); return false; }
       if (!r.ok && r.status !== 401) { say('삭제하지 못했어요. 다시 시도해 주세요.'); return false; }
-      var uid = account.uid;
+      const uid = account.uid;
       queue = queue.filter(function (q) { return q.uid !== uid; });
       LW.storage.saveQueue(queue);
       toGuest();
@@ -193,7 +193,7 @@
     });
   };
 
-  var NICK_RULE = '2~12자, 한글, 영문, 숫자, _만 쓸 수 있어요';
+  const NICK_RULE = '2~12자, 한글, 영문, 숫자, _만 쓸 수 있어요';
   account.NICK_RULE = NICK_RULE;
   // 결과: { ok: true } 또는 { ok: false, error: '화면에 보일 문구' }
   account.setNickname = function (name) {
@@ -207,7 +207,7 @@
         rebuildBoards(false);                             // 강조 줄만 새 닉네임으로 다시 계산한다
         return { ok: true };
       }
-      var e = r.data && r.data.error;
+      const e = r.data && r.data.error;
       if (e === 'nickname_taken') return { ok: false, error: '이미 쓰는 이름이에요' };
       if (e === 'too_soon') return { ok: false, error: '닉네임은 하루에 한 번 바꿀 수 있어요' };
       if (e === 'invalid_nickname') return { ok: false, error: '쓸 수 없는 이름이에요. ' + NICK_RULE };
@@ -218,12 +218,12 @@
 
   // ===== 설정 동기화(소리, 진동, 데미지 숫자. 화질은 제외) =====
   function syncBody() {
-    var s = LW.settings;
+    const s = LW.settings;
     return { settings: { sound: !!s.sound, vibrate: !!s.vibrate, dmgNumbers: !!s.dmgNumbers }, rev: s.rev };
   }
   function syncSettings(st, rev) {
     if (!st) return;
-    var local = LW.settings.rev | 0;
+    const local = LW.settings.rev | 0;
     if (rev > local) {
       LW.applySyncedSettings(st, rev);
       if (LW.audio) LW.audio.applySettings();
@@ -242,9 +242,9 @@
 
   // ===== 게스트 기록 한 번 합치기 =====
   function importOnce(me) {
-    var r = LW.records;
+    const r = LW.records;
     if (me.imported || acc.importDone || !(r.runs > 0)) return Promise.resolve();
-    var body = { ver: LW.VERSION, records: { bestTime: r.bestTime, bestKills: r.bestKills, bestLevel: r.bestLevel, wins: r.wins, runs: r.runs, fullDawns: r.fullDawns } };
+    const body = { ver: LW.VERSION, records: { bestTime: r.bestTime, bestKills: r.bestKills, bestLevel: r.bestLevel, wins: r.wins, runs: r.runs, fullDawns: r.fullDawns } };
     return net.post('me/import', body, 8000).then(function (res) {
       if (res.ok && res.data && res.data.records) {
         acc.records = recordsOf(res.data.records); acc.importDone = true; acc.imported = true;
@@ -258,15 +258,15 @@
 
   // ===== 시작 표(ticket) =====
   function validTickets() {
-    var t = nowSec() + 60, out = [];
-    for (var i = 0; i < tickets.length; i++) if (tickets[i].uid === account.uid && tickets[i].expiresAt > t) out.push(tickets[i]);
+    const t = nowSec() + 60, out = [];
+    for (let i = 0; i < tickets.length; i++) if (tickets[i].uid === account.uid && tickets[i].expiresAt > t) out.push(tickets[i]);
     return out;
   }
   // 도전 표(daily 칸이 있는 표)는 그 도전 판에만 쓰이므로 풀에 넣지 않고 버린다. 일반 판이 쓰면 서버가 no_ticket으로 본다.
   function pool(t) { if (t && !t.daily) { tickets.push(t); LW.storage.saveTickets(tickets); } }
   // 이 판이 들고 있던 표(예약, 새로 받은 것)를 풀로 돌려놓는다. 끝나지 않은 판을 버릴 때 쓴다.
   function releaseRun() {
-    var a = reserved, b = fresh;
+    const a = reserved, b = fresh;
     reserved = null; fresh = null;
     pool(a); pool(b);
   }
@@ -275,16 +275,16 @@
   // 미리 받은 표를 LW.TICKET_POOL 장까지 채운다(로그인, 온라인, TITLE 일 때). 만료된 표는 버린다.
   function refillTickets() {
     if (refilling || !account.loggedIn || !net.up || LW.game.state !== 'TITLE') return Promise.resolve();
-    var n = nowSec();
+    const n = nowSec();
     tickets = tickets.filter(function (t) { return t.expiresAt > n; });
-    var need = LW.TICKET_POOL - validTickets().length;
+    const need = LW.TICKET_POOL - validTickets().length;
     if (need <= 0) { LW.storage.saveTickets(tickets); return Promise.resolve(); }
     refilling = true;
-    var uid = account.uid;
+    const uid = account.uid;
     return net.post('runs/tickets', { count: Math.min(5, need) }, 5000).then(function (r) {
       refilling = false;
       if (r.ok && r.data && r.data.tickets && account.uid === uid) {
-        for (var i = 0; i < r.data.tickets.length; i++) tickets.push(toTicket(uid, r.data.tickets[i]));
+        for (let i = 0; i < r.data.tickets.length; i++) tickets.push(toTicket(uid, r.data.tickets[i]));
       }
       LW.storage.saveTickets(tickets);
     });
@@ -292,16 +292,16 @@
   account.refillTickets = refillTickets;
 
   // 판 시작: 미리 받은 표 하나를 예약하고, 새 표를 요청한다(3초 제한, 기다리지 않는다)
-  var runChar = '';                // 판 시작 때 고른 캐릭터. 판 중간에 로그아웃하거나 바뀌어도 요약에는 이 값을 쓴다
-  var runUid = 0;                  // 판 시작 때의 uid. 판 도중 세션이 끝나도 유물 판은 이 계정의 대기열로 간다
+  let runChar = '';                // 판 시작 때 고른 캐릭터. 판 중간에 로그아웃하거나 바뀌어도 요약에는 이 값을 쓴다
+  let runUid = 0;                  // 판 시작 때의 uid. 판 도중 세션이 끝나도 유물 판은 이 계정의 대기열로 간다
   account.onRunStart = function () {
-    var seq = ++runSeq, uid = account.uid;
+    const seq = ++runSeq, uid = account.uid;
     runChar = LW.curChar().id; runUid = uid;
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     account.resultLine = ''; account.lastRunId = ''; account.lastStatus = ''; account.relicNew = '';
     // 도전 판은 LW.daily.start가 받아 둔 도전 표를 쓰고, 일반 표는 예약하지도 요청하지도 않는다.
     // 자동 검사의 시험 도전 판(day가 test)은 서버를 쓰지 않는다.
-    var dg = LW.game.daily;
+    const dg = LW.game.daily;
     if (dg) {
       if (dg.day !== 'test' && dailyTicket && dailyTicket.daily === dg.day && dailyTicket.uid === uid) reserved = dailyTicket;
       dailyTicket = null;
@@ -310,10 +310,10 @@
     dailyTicket = null;
     // 성장 판과 유물 판은 서버가 순위에 올리지 않고 표도 쓰지 않으므로 표를 예약하거나 요청하지 않는다(미리 받은 표는 풀에 그대로 남는다)
     if (!account.enabled || !account.loggedIn || growNow() > 0 || relicNow() > 0) return;
-    var list = validTickets();
+    const list = validTickets();
     // 끝나지 않은 판의 표가 돌아와 풀이 넘치면 가장 최근 표를 쓰고 새 표는 요청하지 않는다.
     // 서버는 미사용 표가 6장을 넘으면 가장 오래된 표를 지우므로, 풀을 넘겨 요청하면 들고 있는 표가 지워진다.
-    var over = list.length > LW.TICKET_POOL;
+    const over = list.length > LW.TICKET_POOL;
     if (list.length) {
       reserved = over ? list[list.length - 1] : list[0];
       tickets.splice(tickets.indexOf(reserved), 1);
@@ -322,7 +322,7 @@
     if (!net.up || over) return;
     net.post('runs/tickets', { count: 1 }, 3000).then(function (r) {
       if (!(r.ok && r.data && r.data.tickets && r.data.tickets[0])) return;
-      var t = toTicket(uid, r.data.tickets[0]);
+      const t = toTicket(uid, r.data.tickets[0]);
       if (seq === runSeq && account.uid === uid) fresh = t;     // 판이 아직 진행 중이면 이 판이 쓴다
       else if (account.uid === uid) pool(t);                    // 늦게 도착했으면 다음 판을 위해 넣어 둔다
     });
@@ -331,9 +331,9 @@
   // 오늘의 도전 표 한 장을 요청한다(LW.daily.start가 부른다). 결과: { ok: true, daily } 또는 { ok: false, why }.
   // why: changed(날짜가 바뀜), guest(세션이 끝남), offline, fail. 받은 표는 다음 onRunStart가 가져간다.
   account.requestDailyTicket = function (day) {
-    var uid = account.uid;
+    const uid = account.uid;
     return net.post('runs/tickets', { count: 1, daily: day }, 5000).then(function (r) {
-      var t = r.ok && r.data && r.data.tickets && r.data.tickets[0], d = r.data && r.data.daily;
+      const t = r.ok && r.data && r.data.tickets && r.data.tickets[0], d = r.data && r.data.daily;
       if (t && d && typeof d.day === 'string' && typeof d.seed === 'number' && typeof d.mod === 'string' && account.uid === uid) {
         dailyTicket = toTicket(uid, t);
         dailyTicket.daily = d.day;
@@ -354,10 +354,10 @@
 
   // ===== 판 요약과 제출 =====
   function uuid() {
-    var b = new Uint8Array(16), i;
+    let b = new Uint8Array(16), i;
     try { crypto.getRandomValues(b); } catch (e) { for (i = 0; i < 16; i++) b[i] = Math.random() * 256; }
     b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
-    var h = '';
+    let h = '';
     for (i = 0; i < 16; i++) { h += (b[i] + 256).toString(16).slice(1); if (i === 3 || i === 5 || i === 7 || i === 9) h += '-'; }
     return h;
   }
@@ -367,21 +367,21 @@
   // 이번 판에 낀 유물 수(맨몸 판과 맨몸 도전 판은 0)
   // 이번 판에 낀 유물 id 배열(판이 끝난 뒤에 한 번만 만든다)
   function relicIds() {
-    var rs = LW.relics && LW.relics.snap, out = [];
+    const rs = LW.relics && LW.relics.snap, out = [];
     if (rs && rs.n > 0) { out.push(rs.id0); if (rs.n > 1) out.push(rs.id1); }
     return out;
   }
   function relicNow() { return LW.relics && LW.relics.snap ? LW.relics.snap.n | 0 : 0; }
   function buildSummary(g) {
-    var run = g.runStat, won = !!g.won;
+    const run = g.runStat, won = !!g.won;
     // 승리 판의 timeMs 는 정확히 승리 시각(LW.WIN_TIME * 1000)이어야 한다(승리 프레임의 run.time 은 승리 시각을 조금 넘을 수 있다, 리뷰 B6)
-    var timeMs = won ? LW.WIN_TIME * 1000 : Math.max(1, Math.min(LW.WIN_TIME * 1000 - 1, Math.round(g.time * 1000)));
-    var len = Math.max(1, Math.min(15, Math.ceil(timeMs / 60000)));
-    var kpm = [], lvm = [], i;
+    const timeMs = won ? LW.WIN_TIME * 1000 : Math.max(1, Math.min(LW.WIN_TIME * 1000 - 1, Math.round(g.time * 1000)));
+    const len = Math.max(1, Math.min(15, Math.ceil(timeMs / 60000)));
+    let kpm = [], lvm = [], i;
     for (i = 0; i < len; i++) { kpm.push(run.kpm[i]); lvm.push(i < run.minute ? run.lvm[i] : g.level); }
     for (i = len; i < 15; i++) kpm[len - 1] += run.kpm[i];      // 분 경계에 딱 걸린 처치는 마지막 칸에 합친다
     lvm[len - 1] = g.level;
-    var out = {
+    const out = {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
       endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow(), diff: g.diff || 'normal', relics: relicIds()
@@ -397,7 +397,7 @@
     runSeq++;                       // 이 판의 늦은 표 응답은 pool 로 간다
     if (!account.enabled) return;
     if (LW.params.cheat && !LW.params.devLogin) { account.resultLine = '시험 모드: 순위 제외'; releaseRun(); return; }
-    var s = buildSummary(run);
+    const s = buildSummary(run);
     if (!account.loggedIn) {
       reserved = null; fresh = null;
       // 판 도중 세션이 끝난 유물 판은 guest 로 올리면 서버가 버린다. 시작 때의 계정 대기열에 넣어 같은 계정이 다시 로그인하면 올린다.
@@ -419,7 +419,7 @@
       }
       return;
     }
-    var t = fresh || reserved;
+    let t = fresh || reserved;
     if (fresh && reserved) pool(reserved);       // 새 표가 도착했으면 그것을 쓰고 미리 받은 표는 돌려놓는다
     // 30초 미만 판은 서버가 표를 쓰지 않고, 성장 판과 유물 판은 순위에 오르지 않으므로 표를 붙이지 않고 돌려놓는다
     if (s.timeMs < 30000 || s.grow > 0 || s.relics.length > 0) { pool(t); t = null; }
@@ -435,7 +435,7 @@
     flushAll();
   };
 
-  var REASON = {
+  const REASON = {
     old_version: '순위 제외: 이전 버전',
     no_ticket: '순위 제외: 시작 표가 없었어요',
     ticket_expired: '순위 제외: 시작 표가 만료됐어요',
@@ -444,14 +444,14 @@
     relic: '유물 판: 순위 제외'
   };
   function lineOf(res) {
-    var st = res.status === 'duplicate' ? res.first : res.status;
+    const st = res.status === 'duplicate' ? res.first : res.status;
     if (st === 'ranked' && res.daily) {
-      var dr = res.rank;
+      const dr = res.rank;
       return '오늘의 도전' + (dr && typeof dr === 'object' && dr.time ? ' ' + dr.time + '위' : ' 순위 반영') + (res.bonus > 0 ? ', 불씨 +' + res.bonus : '');
     }
     if (st === 'ranked') {
-      var rk = res.rank;
-      var dn = res.diff && res.diff !== 'normal' && LW.DIFFICULTY.names[res.diff] ? '(' + LW.DIFFICULTY.names[res.diff] + ')' : '';
+      const rk = res.rank;
+      const dn = res.diff && res.diff !== 'normal' && LW.DIFFICULTY.names[res.diff] ? '(' + LW.DIFFICULTY.names[res.diff] + ')' : '';
       return rk && typeof rk === 'object' ? '순위 반영' + dn + ': 생존 ' + rk.time + '위, 처치 ' + rk.kills + '위' : '순위 반영' + dn;
     }
     if (st === 'unranked') return REASON[res.reason] || '순위 제외';
@@ -460,17 +460,17 @@
   account.lineOf = lineOf;
 
   // 서버가 받는 판 번호 형식(server/game_api.py CLIENT_RUN_ID_RE). 밖이면 서버가 무시하므로 보내지 않고 지운다.
-  var RUN_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+  const RUN_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
   function okRunId(s) { return typeof s === 'string' && RUN_ID_RE.test(s); }
   function dropBadRuns() {
-    var q = queue.filter(function (x) { return x && x.run && okRunId(x.run.clientRunId); });
+    const q = queue.filter(function (x) { return x && x.run && okRunId(x.run.clientRunId); });
     if (q.length !== queue.length) { queue = q; LW.storage.saveQueue(queue); viewDirty = true; }
-    var g = guestRuns.filter(function (x) { return x && okRunId(x.clientRunId); });
+    const g = guestRuns.filter(function (x) { return x && okRunId(x.clientRunId); });
     if (g.length !== guestRuns.length) { guestRuns = g; LW.storage.saveGuestRuns(guestRuns); }
   }
   // 서버 결과의 불씨와 빛이 오면 결과 화면의 값을 그 값으로 바꾸고 화면 문자열을 다시 만든다(DESIGN-META.md 8.4).
   function applyGain(res) {
-    var run = LW.game, mg = run && run.metaGain, RULES = LW.META;
+    const run = LW.game, mg = run && run.metaGain, RULES = LW.META;
     if (!mg || !RULES || typeof res.coins !== 'number' || typeof res.lux !== 'number') return;
     if (mg.coins === res.coins && mg.lux === res.lux) return;
     mg.coins = res.coins; mg.lux = res.lux;
@@ -482,7 +482,7 @@
   // 화면을 다시 만든다. 그 밖에는 안내 글로 알린다(여러 판이 한꺼번에 오르면 개수로). 이미 가진 유물은 다시 알리지 않는다.
   // 최상위 relics(가진 목록)가 먼저 들어와 있어도 되도록, 알릴지는 호출한 쪽이 넘긴 이전 목록(before)으로 정한다.
   function takeRelicResults(results, before) {
-    var run = LW.game, late = [], k, res;
+    let run = LW.game, late = [], k, res;
     for (k = 0; k < results.length; k++) {
       res = results[k];
       if (typeof res.relic !== 'string' || !LW.RELICS.BY_ID[res.relic]) continue;
@@ -505,17 +505,17 @@
   function flushQueue() {
     if (flushing || !account.enabled || !account.loggedIn || !net.up) return Promise.resolve();
     dropBadRuns();
-    var items = [], uid = account.uid, dailyRan = false;
-    for (var i = 0; i < queue.length && items.length < 20; i++) if (queue[i].uid === uid) items.push(queue[i]);
+    let items = [], uid = account.uid, dailyRan = false;
+    for (let i = 0; i < queue.length && items.length < 20; i++) if (queue[i].uid === uid) items.push(queue[i]);
     if (!items.length) return Promise.resolve();
     flushing = true;
     return net.post('runs', { runs: items.map(function (q) { return q.run; }) }, 10000).then(function (r) {
       flushing = false;
       if (r.ok && r.data && r.data.results) {
         var done = {}, k, before;
-        var relicsBefore = account.relicsHave();
+        const relicsBefore = account.relicsHave();
         for (k = 0; k < r.data.results.length; k++) {
-          var res = r.data.results[k];
+          const res = r.data.results[k];
           done[res.clientRunId] = true;
           if (res.clientRunId === account.lastRunId) { account.lastStatus = res.status; account.resultLine = lineOf(res); applyGain(res); }
           if (res.daily && LW.daily) dailyRan = true;
@@ -547,7 +547,7 @@
       }
       if (r.status === 403) return;                       // 차단된 계정: 남겨 두고 멈춘다
       // 그 밖의 4xx 는 다시 보내도 같다: 이 묶음을 버린다
-      var drop = {};
+      const drop = {};
       for (k = 0; k < items.length; k++) drop[items[k].run.clientRunId] = true;
       queue = queue.filter(function (q) { return !(q.uid === uid && drop[q.run.clientRunId]); });
       LW.storage.saveQueue(queue);
@@ -562,7 +562,7 @@
   // 아직 못 올린 구매(acc.metaWant)의 비용을 뺀 것이다. 올리는 순서는 항상 판 대기열, 게스트 판, 구매 순서다.
   function int0(v) { v = Math.floor(Number(v)); return v > 0 && isFinite(v) ? v : 0; }
   function metaOf(m) {
-    var c = LW.META.clean(m);
+    const c = LW.META.clean(m);
     c.coinsTotal = int0(m.coinsTotal); c.guestLeft = int0(m.guestLeft);
     return c;
   }
@@ -577,7 +577,7 @@
 
   // 대기열에 남은 내 판의 예상 불씨와 빛(서버와 같은 식). 맨몸 판(grow 0)은 배율 1, 성장 판은 서버 재주에 알뜰한 손(c2)이 있을 때만 배율이 붙는다.
   function pendingGain() {
-    var RULES = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0, i, s;
+    let RULES = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0, i, s;
     for (i = 0; i < queue.length; i++) {
       if (queue[i].uid !== account.uid) continue;
       s = queue[i].run;
@@ -588,7 +588,7 @@
   }
   // 서버 단계보다 올린 단계의 비용 합
   function wantCost(wantUp, srvUp) {
-    var RULES = LW.META, sum = 0, k, lv;
+    let RULES = LW.META, sum = 0, k, lv;
     for (k = 0; k < RULES.UP.length; k++)
       for (lv = srvUp[RULES.UP[k].id] || 0; lv < (wantUp[RULES.UP[k].id] || 0); lv++) sum += RULES.upCost(RULES.UP[k].id, lv);
     return sum;
@@ -596,7 +596,7 @@
   // 화면과 판 시작이 쓰는 성장 상태. 바뀐 것이 없으면 같은 객체를 돌려준다(화면이 객체가 바뀐 때만 문구를 다시 만든다).
   account.metaView = function () {
     if (view && !viewDirty) return view;
-    var RULES = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {}, k;
+    let RULES = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {}, k;
     for (k in m.up) up[k] = m.up[k];
     if (w) for (k in w.up) if (w.up[k] > (up[k] || 0)) up[k] = w.up[k];
     view = RULES.clean({
@@ -609,9 +609,9 @@
   // 구매와 배우기를 적는다(st 는 화면이 만든 새 상태, 재화 값은 무시한다). 오프라인에서도 된다.
   // 마지막 변경 1.5초 뒤, 또는 성장 화면을 나갈 때 서버에 올린다.
   account.setMetaWant = function (st) {
-    var c = LW.META.clean(st), old = acc.metaWant;
+    const c = LW.META.clean(st), old = acc.metaWant;
     // 재주를 바꿨으면 treeRev 는 서버 값보다 반드시 커야 서버가 받는다(기기 시계가 느려도 된다)
-    var rev = c.treeRev, was = old ? old.treeRev : acc.meta ? acc.meta.treeRev : 0;
+    let rev = c.treeRev, was = old ? old.treeRev : acc.meta ? acc.meta.treeRev : 0;
     if (rev !== was && acc.meta) rev = Math.max(rev, acc.meta.treeRev + 1);
     acc.metaWant = { up: c.up, tree: c.tree, treeRev: rev, guest: !!(old && old.guest), uid: account.uid };
     viewDirty = true;
@@ -627,7 +627,7 @@
 
   // 서버가 일부만 받아들였는가: 요청한 단계보다 낮거나, 요청한 재주 칸이 빠졌다
   function shortfall(w, m) {
-    var RULES = LW.META, k, i;
+    let RULES = LW.META, k, i;
     for (k = 0; k < RULES.UP.length; k++) if ((w.up[RULES.UP[k].id] || 0) > (m.up[RULES.UP[k].id] || 0)) return true;
     for (i = 0; i < w.tree.length; i++) if (m.tree.indexOf(w.tree[i]) < 0) return true;
     return false;
@@ -635,15 +635,15 @@
 
   // 못 올린 구매를 올린다. 판 대기열과 게스트 판이 다 올라간 뒤에만 올리고(불씨가 먼저 들어와야 산다), 응답은 서버의 최종 상태다.
   function flushMeta() {
-    var w = acc.metaWant;
+    const w = acc.metaWant;
     if (!w || !account.metaActive() || !net.up || metaFlushing || flushing || guestFlushing || account.queueCount() > 0 || guestRuns.length > 0) return Promise.resolve();
     metaFlushing = true;
-    var uid = account.uid;
+    const uid = account.uid;
     return net.put('me/meta', { up: w.up, tree: w.tree, treeRev: w.treeRev }, 8000).then(function (r) {
       metaFlushing = false;
       if (account.uid !== uid) return;
       if (r.ok && r.data && r.data.meta) {
-        var m = metaOf(r.data.meta), partial = shortfall(w, m);
+        const m = metaOf(r.data.meta), partial = shortfall(w, m);
         acc.meta = m;
         if (acc.metaWant === w) acc.metaWant = null;      // 그 사이 더 바꿨으면 새 요청이 남는다
         viewDirty = true;
@@ -680,13 +680,13 @@
     dropBadRuns();
     if (!guestRuns.length) return Promise.resolve();
     guestFlushing = true;
-    var uid = account.uid, items = guestRuns.slice(0, 20);
+    const uid = account.uid, items = guestRuns.slice(0, 20);
     return net.post('runs', { runs: items }, 10000).then(function (r) {
       guestFlushing = false;
       if (account.uid !== uid) return;
-      var k, drop = {};
+      let k, drop = {};
       if (r.ok && r.data && r.data.results) {
-        var relicsBefore = account.relicsHave();
+        const relicsBefore = account.relicsHave();
         for (k = 0; k < r.data.results.length; k++) drop[r.data.results[k].clientRunId] = true;
         for (k = 0; k < items.length; k++) drop[items[k].clientRunId] = true;     // 결과에 없는 판(형식 오류로 무시됨)도 지운다
         takeRelics(r.data, uid);
@@ -700,7 +700,7 @@
         return;
       } else if (r.status === 403) return;
       else for (k = 0; k < items.length; k++) drop[items[k].clientRunId] = true;     // 그 밖의 4xx 는 다시 보내도 같다
-      var before = guestRuns.length;
+      const before = guestRuns.length;
       guestRuns = guestRuns.filter(function (q) { return !drop[q.clientRunId]; });
       LW.storage.saveGuestRuns(guestRuns);
       return guestRuns.length < before ? flushGuestRuns() : undefined;     // 이번에 지운 판이 없으면 다시 부르지 않는다
@@ -711,7 +711,7 @@
   // 합칠 것이 없으면 게스트 성장만 비운다. 구매 요청이 서버에 받아들여지면 게스트 성장을 비운다(flushMeta).
   function prepareTransfer() {
     if (!account.metaActive() || guestRuns.length || guestFlushing || metaFlushing || (acc.metaWant && acc.metaWant.guest)) return;
-    var RULES = LW.META, g = LW.meta.guestState(), v, up = {}, k, useG;
+    let RULES = LW.META, g = LW.meta.guestState(), v, up = {}, k, useG;
     if (!(g.coins > 0 || g.xp > 0 || RULES.growOf(g) > 0)) return;
     if (RULES.growOf(g) === 0) { LW.meta.clearGuest(); say('게스트 성장을 계정에 합쳤어요'); return; }
     v = account.metaView();
@@ -739,10 +739,10 @@
   // 순위표 줄에 쓰는 캐릭터 정면 그림(축소). 캐릭터마다 한 번만 캔버스에 그려 두고 이후 drawImage 로 쓴다.
   // 없는 id 나 빈 문자열이면 null.
   // 논리 크기 28. 선명하게 보이도록 2배 크기로 한 번 그려 두고 화면에는 줄여 그린다(ui.js가 charIconSize로 줄인다).
-  var CHAR_ICON = 28, CHAR_RES = 2, charIcons = {};
+  const CHAR_ICON = 28, CHAR_RES = 2, charIcons = {};
   account.charIcon = function (id) {
     if (!id) return null;
-    var c = charIcons[id];
+    let c = charIcons[id];
     if (c) return c;
     if (!LW.ART || !LW.ART.chars || !LW.ART.chars[id]) return null;   // 그림이 아직 없으면 캐시하지 않는다
     c = document.createElement('canvas');
@@ -755,8 +755,8 @@
 
   // 화면에 그릴 문자열을 받을 때 한 번 만든다(그리는 중에는 문자열을 만들지 않는다)
   function prepare(board, data, fetchedAt) {
-    var rows = [], i, e;
-    var entries = data.entries || [];
+    let rows = [], i, e;
+    const entries = data.entries || [];
     for (i = 0; i < entries.length; i++) {
       e = entries[i];
       rows.push({
@@ -765,7 +765,7 @@
         char: typeof e.char === 'string' ? e.char : '', dawn: !!e.fullDawn, mine: account.loggedIn && e.nickname === account.nickname
       });
     }
-    var me = data.me, meStr = '';
+    let me = data.me, meStr = '';
     if (me) meStr = '내 순위 ' + me.rank + '위   ' + (board === 'time' ? '생존 ' + LW.fmtTime(me.timeMs / 1000) : '처치 ' + me.kills);
     return { rows: rows, meStr: meStr, hasMe: !!me, updatedAt: data.updatedAt | 0, fetchedAt: fetchedAt, stale: false, loading: false, error: false, raw: data };
   }
@@ -773,25 +773,25 @@
   account.boardKey = function (board, diff) {
     return diff && diff !== 'normal' && LW.DIFFICULTY.names[diff] ? board + '.' + diff : board;
   };
-  var BOARD_KEYS = [];
+  const BOARD_KEYS = [];
   LW.DIFFICULTY.order.forEach(function (d) { BOARD_KEYS.push(account.boardKey('time', d), account.boardKey('kills', d)); });
   account.boardKeys = BOARD_KEYS;
   function baseOf(key) { return key.slice(0, key.indexOf('.') < 0 ? key.length : key.indexOf('.')); }
   function emptyBoard() { return { rows: [], meStr: '', hasMe: false, updatedAt: 0, fetchedAt: 0, stale: true, loading: false, error: false, raw: null }; }
   BOARD_KEYS.forEach(function (k) {
-    var s = saved[k];
+    const s = saved[k];
     if (s && s.entries) { account.boards[k] = prepare(baseOf(k), s, s.fetchedAt | 0); account.boards[k].stale = true; }
     else account.boards[k] = emptyBoard();
   });
   // 오늘의 도전 순위: 키는 time.dYYYYMMDD(서버 daily_board와 같다). 저장본에는 가장 최근에 받은 날짜 하나만 둔다.
-  var DAY_KEY = /^time\.d\d{8}$/;
+  const DAY_KEY = /^time\.d\d{8}$/;
   account.dayKey = function (day) { return 'time.d' + String(day).replace(/-/g, ''); };
   Object.keys(saved).forEach(function (k) {
     if (DAY_KEY.test(k) && saved[k] && saved[k].entries) { account.boards[k] = prepare('time', saved[k], saved[k].fetchedAt | 0); account.boards[k].stale = true; }
   });
   // 그 날짜의 보드 상자를 만들어 돌려준다(화면이 고를 때 한 번 부른다)
   account.dayBoard = function (day) {
-    var k = account.dayKey(day);
+    const k = account.dayKey(day);
     return account.boards[k] || (account.boards[k] = emptyBoard());
   };
   function invalidateBoards() { account.boardDirty = true; }
@@ -800,10 +800,10 @@
   // clearMe 이면 저장본의 내 순위(me)도 지운다(로그아웃, 계정 전환).
   function rebuildBoards(clearMe) {
     Object.keys(account.boards).forEach(function (b) {
-      var s = saved[b], old = account.boards[b];
+      const s = saved[b], old = account.boards[b];
       if (!s || !s.entries) return;
       if (clearMe) s.me = null;
-      var nb = prepare(baseOf(b), s, s.fetchedAt | 0);
+      const nb = prepare(baseOf(b), s, s.fetchedAt | 0);
       nb.stale = old ? old.stale : true; nb.loading = old ? old.loading : false; nb.error = old ? old.error : false;
       account.boards[b] = nb;
     });
@@ -816,12 +816,12 @@
 
   // 오늘의 도전 순위(생존 시간 하나). day 는 YYYY-MM-DD. 성공하면 그 날짜 것만 저장본에 남긴다.
   account.fetchDayBoard = function (day) {
-    var key = account.dayKey(day), b = account.dayBoard(day);
+    const key = account.dayKey(day), b = account.dayBoard(day);
     if (b.loading) return Promise.resolve(b);
     b.loading = true;
     return net.get('leaderboard?day=' + day + '&limit=50', 8000).then(function (r) {
       if (r.ok && r.data && r.data.entries) {
-        var nb = prepare('time', r.data, Date.now());
+        const nb = prepare('time', r.data, Date.now());
         account.boards[key] = nb;
         Object.keys(saved).forEach(function (k) { if (DAY_KEY.test(k) && k !== key) delete saved[k]; });
         Object.keys(account.boards).forEach(function (k) { if (DAY_KEY.test(k) && k !== key) delete account.boards[k]; });
@@ -838,12 +838,12 @@
   // 성공하면 저장하고, 실패하면 저장본을 그대로 둔 채 stale(저장본) 표시를 켠다
   // diff 가 없거나 normal 이면 옛 클라이언트와 같은 주소(diff 매개변수 없음)로 중간 보드를 받는다.
   account.fetchBoard = function (board, diff) {
-    var key = account.boardKey(board, diff), b = account.boards[key];
+    const key = account.boardKey(board, diff), b = account.boards[key];
     if (b.loading) return Promise.resolve(b);
     b.loading = true;
     return net.get('leaderboard?board=' + board + (key === board ? '' : '&diff=' + diff) + '&limit=50', 8000).then(function (r) {
       if (r.ok && r.data && r.data.entries) {
-        var nb = prepare(board, r.data, Date.now());
+        const nb = prepare(board, r.data, Date.now());
         account.boards[key] = nb;
         saved[key] = { entries: r.data.entries, me: r.data.me || null, updatedAt: r.data.updatedAt, fetchedAt: nb.fetchedAt };
         LW.storage.saveBoard(saved);

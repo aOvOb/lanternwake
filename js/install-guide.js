@@ -1,13 +1,13 @@
 // 앱 설치 방법 안내: DOM 오버레이. 처음 열 때 만든다.
 // 주소 뒤에 #install 이 붙으면 열리고, 뒤로 가기로 닫힌다. 게임 루프와 LW.rand는 건드리지 않는다.
 (function () {
-  var HASH = '#install';
-  var HOST = 'game.aovob7.duckdns.org';
-  var ICON = './icons/icon-192.png';
-  var W = 300;
-  var RED = '#e0414a';
-  var el = null, bodyEl = null, tab = 'ios', copied = false;
-  var guide = LW.installGuide = {};
+  const HASH = '#install';
+  const HOST = 'game.aovob7.duckdns.org';
+  const ICON = './icons/icon-192.png';
+  const W = 300;
+  const RED = '#e0414a';
+  let el = null, bodyEl = null, tab = 'ios', copied = false;
+  const guide = LW.installGuide = {};
 
   // ---------- 그림(브라우저 화면을 단순하게 그린 것, 누를 곳은 빨간 동그라미) ----------
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
@@ -42,15 +42,15 @@
     return t(x, y, ko, { w: bold ? 600 : 400 }) + t(right, y, en, { s: 10.5, c: '#8e8e93', a: 'end' });
   }
   function homeScreen() {
-    var s = '';
-    for (var i = 0; i < 7; i++) s += '<rect x="' + (30 + (i % 4) * 64) + '" y="' + (22 + Math.floor(i / 4) * 66) + '" width="44" height="44" rx="11" fill="#2c2c2e"/>';
+    let s = '';
+    for (let i = 0; i < 7; i++) s += '<rect x="' + (30 + (i % 4) * 64) + '" y="' + (22 + Math.floor(i / 4) * 66) + '" width="44" height="44" rx="11" fill="#2c2c2e"/>';
     return phone(162, s +
       '<image href="' + ICON + '" x="' + (30 + 3 * 64) + '" y="88" width="44" height="44" style="clip-path:inset(0 round 11px)"/>' +
       t(30 + 3 * 64 + 22, 152, '등불지기', { s: 11, a: 'middle' }) +
       ring(30 + 3 * 64 - 6, 82, 56, 56, 14));
   }
 
-  var IOS = [
+  const IOS = [
     { text: 'Safari 맨 아래 주소창 왼쪽 끝의 <b>≡</b>(줄 세 개) 버튼을 누르세요. 화면 배치에 따라 <b>⋯</b>(점 세 개) 버튼일 수도 있어요.',
       art: function () {
         return phone(140, pageLines(24) +
@@ -99,7 +99,7 @@
     { text: '홈 화면에 생긴 <b>등불지기</b> 아이콘으로 여세요.', art: homeScreen }
   ];
 
-  var ANDROID = [
+  const ANDROID = [
     { text: '크롬 오른쪽 위의 <b>⋮</b>(점 세 개) 메뉴를 누르세요.',
       art: function () {
         return phone(140, '<rect x="14" y="16" width="' + (W - 64) + '" height="34" rx="17" fill="#2c2c2e"/>' +
@@ -125,7 +125,7 @@
     { text: '홈 화면(또는 앱 목록)에 생긴 <b>등불지기</b> 아이콘으로 여세요.', art: homeScreen }
   ];
 
-  var FOOT = {
+  const FOOT = {
     ios: 'iOS 18 이하에서는 Safari 아래쪽 도구 막대에 공유 버튼(네모에 위쪽 화살표)이 바로 있어요. 그 버튼을 누르고 3번부터 따라 하세요. 공유 화면에 홈 화면에 추가가 없으면 맨 아래 작업 편집(Edit Actions)에서 켜세요. 휴대폰이 영어로 설정돼 있으면 괄호 안의 영어 이름을 찾으면 돼요.',
     android: '삼성 인터넷은 아래쪽 메뉴(≡)에서 현재 페이지 추가, 홈 화면 순서로 누르세요.'
   };
@@ -135,9 +135,9 @@
   guide.isOpen = isOpen;
 
   function render() {
-    var pwa = LW.pwa;
-    var steps = tab === 'ios' ? IOS : ANDROID;
-    var h = '<div class="lwg-top"><button type="button" class="lwg-back" data-a="close" aria-label="뒤로">' +
+    const pwa = LW.pwa;
+    const steps = tab === 'ios' ? IOS : ANDROID;
+    let h = '<div class="lwg-top"><button type="button" class="lwg-back" data-a="close" aria-label="뒤로">' +
       '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>' +
       '<div class="lwg-hero"><img src="' + ICON + '" alt=""><h1>등불지기 설치하기</h1>' +
       '<p>홈 화면에 추가하면 앱처럼 화면을 꽉 채워 열리고, 기록이 이 기기에 남아요.</p></div>';
@@ -151,22 +151,22 @@
     h += '<div class="lwg-tabs" role="tablist">' +
       '<button type="button" role="tab" aria-selected="' + (tab === 'ios') + '" data-a="tab-ios">아이폰</button>' +
       '<button type="button" role="tab" aria-selected="' + (tab === 'android') + '" data-a="tab-android">안드로이드</button></div><ol class="lwg-steps">';
-    for (var i = 0; i < steps.length; i++) {
+    for (let i = 0; i < steps.length; i++) {
       h += '<li><div class="lwg-num">' + (i + 1) + '</div><div class="lwg-body"><p>' + steps[i].text + '</p><div>' + steps[i].art() + '</div></div></li>';
     }
     h += '</ol><p class="lwg-foot">' + FOOT[tab] + '</p>';
     bodyEl.innerHTML = h;
   }
 
-  function rerender() { var y = el.scrollTop; render(); el.scrollTop = y; }
+  function rerender() { const y = el.scrollTop; render(); el.scrollTop = y; }
 
   function copyText(s, done) {
     function fallback() {
       try {
-        var ta = document.createElement('textarea');
+        const ta = document.createElement('textarea');
         ta.value = s; ta.style.cssText = 'position:fixed;left:-999px;top:0';
         document.body.appendChild(ta); ta.select();
-        var ok = document.execCommand('copy');
+        const ok = document.execCommand('copy');
         document.body.removeChild(ta);
         done(ok);
       } catch (e) { done(false); }
@@ -177,9 +177,9 @@
   }
 
   function onClick(e) {
-    var b = e.target && e.target.closest ? e.target.closest('[data-a]') : null;
+    const b = e.target && e.target.closest ? e.target.closest('[data-a]') : null;
     if (!b) return;
-    var a = b.getAttribute('data-a');
+    const a = b.getAttribute('data-a');
     if (a === 'close') guide.close();
     else if (a === 'tab-ios' || a === 'tab-android') { tab = a === 'tab-ios' ? 'ios' : 'android'; rerender(); }
     else if (a === 'install') { LW.pwa.install(); guide.close(); }
@@ -217,7 +217,7 @@
   // 버튼으로 열면 주소에 #install 을 더하고 기록을 하나 쌓는다. 뒤로 가기가 그 기록을 지우면서 닫는다.
   guide.open = function () {
     if (location.hash !== HASH) {
-      var st = {};
+      let st = {};
       try { st = Object.assign({}, history.state, { lwInstall: true }); } catch (e) { /* 무시 */ }
       history.pushState(st, '', location.pathname + location.search + HASH);
     }

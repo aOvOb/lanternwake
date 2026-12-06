@@ -1,6 +1,6 @@
 // 통신 계층: 같은 출처의 /api/ 만 부른다. 실패해도 예외를 던지지 않고 { ok, status, data } 로 돌려준다.
 (function () {
-  var net = LW.net = {
+  const net = LW.net = {
     online: navigator.onLine !== false,   // 브라우저가 알려 주는 연결 상태
     up: false,                            // /api/health 가 성공했는가(서버가 살아 있는가)
     checked: false                        // health 를 한 번이라도 끝냈는가
@@ -8,9 +8,9 @@
 
   // 요청 한 번. timeoutMs 안에 응답이 없으면 끊는다. 반환 Promise 는 항상 이행된다.
   net.request = function (method, path, body, timeoutMs, opts) {
-    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 8000) : 0;
-    var init = { method: method, credentials: 'same-origin', cache: 'no-store' };
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(function () { ctl.abort(); }, timeoutMs || 8000) : 0;
+    const init = { method: method, credentials: 'same-origin', cache: 'no-store' };
     if (ctl) init.signal = ctl.signal;
     if (opts && opts.manualRedirect) init.redirect = 'manual';
     if (method !== 'GET') {
@@ -22,7 +22,7 @@
       clearTimeout(timer);
       if (r.type === 'opaqueredirect') return { ok: true, status: 303, data: null, redirect: true };
       return r.text().then(function (t) {
-        var data = null;
+        let data = null;
         try { data = t ? JSON.parse(t) : null; } catch (e) { /* JSON 이 아니면 null */ }
         return { ok: r.ok, status: r.status, data: data };
       });
@@ -46,10 +46,10 @@
   };
 
   // 실패한 작업의 재시도 예약: 30초, 60초, 120초, 최대 10분 간격. key 마다 하나만 예약한다.
-  var STEPS = [30, 60, 120, 600], tries = {}, timers = {};
+  const STEPS = [30, 60, 120, 600], tries = {}, timers = {};
   net.schedule = function (key, fn) {
     if (timers[key]) return;
-    var n = tries[key] || 0;
+    const n = tries[key] || 0;
     tries[key] = n + 1;
     timers[key] = setTimeout(function () { timers[key] = 0; fn(); }, STEPS[Math.min(n, STEPS.length - 1)] * 1000);
   };

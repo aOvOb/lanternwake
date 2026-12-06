@@ -2,12 +2,12 @@
 // 유물은 서버 장부가 원본이다(가진 목록은 LW.account.relicsHave()). 장착(최대 2개)은 이 기기에만 저장한다(LW.settings.relicEq).
 // 판 진행 코드는 snap의 숫자 칸만 읽는다. 이 모듈은 LW.rand, LW.fxRand를 부르지 않고, 로딩 때 부수 효과가 없다.
 (function () {
-  var R = LW.RELICS;
+  const R = LW.RELICS;
 
   // 판 값. 모든 칸을 처음부터 가진 객체 하나이고 begin이 값만 다시 채운다(판 중에 칸을 더하거나 지우지 않는다).
   // 유물이 없는 판의 값은 0이고 lightTime은 지금 봉화 값과 같다(x + 0, dt / 2.0은 지금과 비트 단위로 같다).
   // oil, invuln, candleEvery, eliteOil, rerolls는 칸을 두지 않고 begin이 받은 metaSnap에 더한다.
-  var snap = {
+  const snap = {
     on: false, n: 0, id0: '', id1: '',
     hp: 0, regen: 0, speed: 0, magnet: 0,
     brazierFire: 0, brazierLife: 0, lightTime: 2, thiefHold: 0,
@@ -16,7 +16,7 @@
   };
 
   function lightTimeBase() {
-    var LANTERN = LW.LANTERN;
+    const LANTERN = LW.LANTERN;
     return LANTERN && LANTERN.brazier && LANTERN.brazier.lightTime > 0 ? LANTERN.brazier.lightTime : 2;
   }
 
@@ -30,7 +30,7 @@
 
   // 쉼표로 이은 id 문자열에서 아는 id만, 겹침 없이, 최대 max개 남긴다. 문자열이 아니면 빈 목록이다.
   function parseIds(s, max) {
-    var out = [], parts, i, id;
+    let out = [], parts, i, id;
     if (typeof s !== 'string' || !s) return out;
     parts = s.split(',');
     for (i = 0; i < parts.length && out.length < max; i++) {
@@ -41,7 +41,7 @@
   }
 
   function owned(id) {
-    var have = LW.relics.have();
+    const have = LW.relics.have();
     return have.indexOf(id) >= 0;
   }
 
@@ -50,20 +50,20 @@
 
     // 서버가 준 가진 목록(LW.account.relicsHave()). 로그아웃했거나 서버가 유물을 모르면 빈 목록이다.
     have: function () {
-      var account = LW.account;
+      const account = LW.account;
       return account && account.relicsHave ? account.relicsHave() : [];
     },
 
     // 저장된 장착 목록에서 지금 가진 것만 남긴 새 배열(최대 equipMax개). 화면과 판 시작 때만 부른다.
     equipped: function () {
-      var saved = parseIds(LW.settings && LW.settings.relicEq, R.LIST.length), have = LW.relics.have(), out = [], i;
+      let saved = parseIds(LW.settings && LW.settings.relicEq, R.LIST.length), have = LW.relics.have(), out = [], i;
       for (i = 0; i < saved.length && out.length < R.equipMax; i++) if (have.indexOf(saved[i]) >= 0) out.push(saved[i]);
       return out;
     },
 
     // 끼거나 뺀다. 가진 유물만 끼고, equipMax개가 찼으면 끼지 않는다. 바뀌었으면 true.
     toggle: function (id) {
-      var cur = LW.relics.equipped(), at = cur.indexOf(id);
+      const cur = LW.relics.equipped(), at = cur.indexOf(id);
       if (at >= 0) cur.splice(at, 1);
       else if (!R.BY_ID[id] || !owned(id) || cur.length >= R.equipMax) return false;
       else cur.push(id);
@@ -77,7 +77,7 @@
     begin: function (pure, metaSnap, forced) {
       clear();
       if (pure) return snap;
-      var ids = typeof forced === 'string' ? parseIds(forced, R.equipMax) : LW.relics.equipped(), i, fx;
+      let ids = typeof forced === 'string' ? parseIds(forced, R.equipMax) : LW.relics.equipped(), i, fx;
       if (!ids.length) return snap;
       snap.on = true; snap.n = ids.length; snap.id0 = ids[0]; snap.id1 = ids.length > 1 ? ids[1] : '';
       for (i = 0; i < ids.length; i++) {

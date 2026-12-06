@@ -2,15 +2,15 @@
 // 컨텍스트는 첫 포인터 뗌, 터치 끝, 키 입력에서 만들고 resume한다(iOS는 사용자 동작 안에서만 소리가 열린다).
 // 마스터 볼륨은 0.3이고, 설정의 소리가 꺼져 있으면 0이다.
 (function () {
-  var ctx = null, master = null, unlocked = false;
-  var lastHit = 0, lastGem = 0, gemStep = 0;
-  var audio = LW.audio = { played: 0, ready: false };
+  let ctx = null, master = null, unlocked = false;
+  let lastHit = 0, lastGem = 0, gemStep = 0;
+  const audio = LW.audio = { played: 0, ready: false };
 
   function ensure() {
     // iOS는 오래 백그라운드에 있으면 컨텍스트를 닫는다(closed). 닫힌 것은 되살릴 수 없으니 새로 만든다
     if (ctx && ctx.state === 'closed') { ctx = null; master = null; unlocked = false; }
     if (ctx) return true;
-    var C = window.AudioContext || window.webkitAudioContext;
+    const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return false;
     try {
       ctx = new C();
@@ -29,7 +29,7 @@
       if (ctx.state !== 'running') ctx.resume().catch(function () { /* 다음 터치에서 다시 */ });
       if (!unlocked) {
         unlocked = true;
-        var b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
+        const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
         s.buffer = b; s.connect(ctx.destination); s.start(0);
       }
       audio.ready = true;
@@ -47,8 +47,8 @@
 
   // 한 음: 주파수 f에서 시작해 end로 미끄러지고(선택), 짧게 올라갔다 사라진다
   function tone(f, type, dur, vol, delay, end) {
-    var t = ctx.currentTime + (delay || 0);
-    var o = ctx.createOscillator(), g = ctx.createGain();
+    const t = ctx.currentTime + (delay || 0);
+    const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f, t);
     if (end) o.frequency.exponentialRampToValueAtTime(end, t + dur);
@@ -76,7 +76,7 @@
   // 적 피격: 60ms에 1회만
   audio.hit = function () {
     if (!ok()) return;
-    var t = nowMs();
+    const t = nowMs();
     if (t - lastHit < 60) return;
     lastHit = t;
     tone(190, 'square', 0.05, 0.1, 0, 120);
@@ -84,7 +84,7 @@
   // 보석: 사인파. 연달아 먹으면 음이 올라간다(0.35초 안에 이어질 때)
   audio.gem = function () {
     if (!ok()) return;
-    var t = nowMs();
+    const t = nowMs();
     if (t - lastGem < 35) return;
     gemStep = t - lastGem < 350 ? Math.min(gemStep + 1, 12) : 0;
     lastGem = t;
@@ -111,15 +111,15 @@
   };
   audio.bossWarn = function () {
     if (!ok()) return;
-    for (var i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i++) {
       tone(440, 'square', 0.16, 0.18, i * 0.3);
       tone(311, 'square', 0.16, 0.18, i * 0.3 + 0.15);
     }
   };
   audio.win = function () {
     if (!ok()) return;
-    var n = [523, 659, 784, 1047, 1319];
-    for (var i = 0; i < n.length; i++) tone(n[i], 'triangle', 0.3, 0.22, i * 0.13);
+    const n = [523, 659, 784, 1047, 1319];
+    for (let i = 0; i < n.length; i++) tone(n[i], 'triangle', 0.3, 0.22, i * 0.13);
   };
   audio.lose = function () {
     if (!ok()) return;

@@ -2,12 +2,12 @@
 // 서버가 날짜, 시드, 변형자를 정한다. 이 모듈은 통신과 시계만 맡고 화면은 ui.js가 그린다.
 // 계정 기능이 꺼졌거나 오프라인이면 available()이 거짓이라 홈 카드가 보이지 않는다.
 (function () {
-  var net = LW.net, account = LW.account;
-  var skew = 0;                        // 서버 시계 - 이 기기 시계(초). 기기 시계를 믿지 않고 서버 시각으로 남은 시간을 센다
-  var fetching = false, fetchedAt = 0, starting = false;
-  var leftSecNow = -1, leftStrNow = '';
+  const net = LW.net, account = LW.account;
+  let skew = 0;                        // 서버 시계 - 이 기기 시계(초). 기기 시계를 믿지 않고 서버 시각으로 남은 시간을 센다
+  let fetching = false, fetchedAt = 0, starting = false;
+  let leftSecNow = -1, leftStrNow = '';
 
-  var D = LW.daily = {
+  const D = LW.daily = {
     state: null,                       // { day, mod, char, endsAt, bonus, total, me } 서버 응답. 없으면 null
     msg: '', msgAt: 0                  // DAILY 화면과 결과 화면에 잠깐 보이는 안내 글
   };
@@ -41,7 +41,7 @@
     return net.get('daily', 6000).then(function (r) {
       fetching = false;
       if (r.ok && r.data && typeof r.data.day === 'string' && typeof r.data.endsAt === 'number') {
-        var d = r.data;
+        const d = r.data;
         if (typeof d.now === 'number') skew = d.now - Date.now() / 1000;
         D.state = { day: d.day, mod: String(d.mod || ''), char: String(d.char || ''), endsAt: d.endsAt, bonus: d.bonus | 0,
           total: d.total | 0, me: d.me || null };
@@ -53,7 +53,7 @@
 
   // 로그아웃이나 세션 만료로 게스트가 되면 오늘 내 기록을 지운다(화면 문구는 상태 객체가 바뀔 때 다시 만들므로 새 객체로 바꾼다)
   D.clearMe = function () {
-    var s = D.state;
+    const s = D.state;
     if (s && s.me) D.state = { day: s.day, mod: s.mod, char: s.char, endsAt: s.endsAt, bonus: s.bonus, total: s.total, me: null };
   };
 
@@ -63,7 +63,7 @@
   };
   // 남은 시간 문자열. 초가 바뀔 때만 다시 만든다(그리는 중에 문자열을 만들지 않는다)
   D.leftStr = function () {
-    var s = D.leftSec();
+    const s = D.leftSec();
     if (s === leftSecNow) return leftStrNow;
     leftSecNow = s;
     if (s < 0) leftStrNow = '';
@@ -77,7 +77,7 @@
   };
   // 오늘 보상을 아직 못 받았는가(홈 카드의 "불씨 +60" 칩)
   D.bonusOpen = function () {
-    var s = D.state;
+    const s = D.state;
     return !!(s && s.bonus > 0 && !(s.me && s.me.bonusPaid));
   };
 
@@ -85,7 +85,7 @@
   // why: busy, guest(로그인 필요), offline, update(모르는 변형자), changed(날짜가 바뀜), fail
   D.start = function () {
     if (starting) return Promise.resolve({ ok: false, why: 'busy' });
-    var s = D.state;
+    const s = D.state;
     if (!account.enabled || !s) return Promise.resolve({ ok: false, why: 'offline' });
     if (!account.loggedIn) return Promise.resolve({ ok: false, why: 'guest' });
     if (!net.up) return Promise.resolve({ ok: false, why: 'offline' });
