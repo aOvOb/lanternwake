@@ -1184,6 +1184,8 @@ class Bounds:
             self.meta = MetaRules(d["meta"]) if "meta" in d else None
             # daily 영역이 없으면 오늘의 도전이 꺼진 것으로 읽는다(meta와 같은 방식)
             self.daily = DailyRules(d["daily"]) if "daily" in d else None
+            # relics 영역이 없으면 유물 기능이 꺼진 것으로 읽는다(meta, daily와 같은 방식)
+            self.relics = RelicRules(d["relics"]) if "relics" in d else None
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
         if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES                 or any(len(a) != MAX_MINUTES for a in self.kpm_by_diff.values()):
@@ -1220,6 +1222,27 @@ class DailyRules:
         if self.min_version is None or self.bonus < 0 or self.bonus_min_ms < 0 or self.grace_sec < 0 \
                 or self.keep_days < 1 or any(v <= 0 for v in self.kpm_mul.values()):
             raise ValueError("daily 값 오류")
+
+
+class RelicRules:
+    """bounds.json의 relics 영역(DESIGN-160-RELICS.md 3.3). 전부 gen-bounds.js가 만든다. 서버는 효과 수치를 모르고 id, 확률, 상한만 안다."""
+
+    def __init__(self, d):
+        ids = d["ids"]
+        if not isinstance(ids, list) or not ids or any(not isinstance(x, str) or not MOD_RE.fullmatch(x) for x in ids)                 or len(set(ids)) != len(ids):
+            raise ValueError("relics.ids 오류")
+        self.ids = list(ids)                                  # 이 순서가 목록 순서이고 드롭 굴림의 순서다
+        self.min_version = parse_version(d["minVersion"])
+        self.equip_max = d["equipMax"]
+        permille = d["dropPermille"]
+        if not isinstance(permille, dict) or any(k not in DIFFS or not is_int(v) or not 0 <= v <= 1000
+                                                  for k, v in permille.items()):
+            raise ValueError("relics.dropPermille 오류")
+        self.drop_permille = dict(permille)                   # 난이도 -> 상자 하나당 확률(1000분율). 없는 난이도는 0
+        self.daily_drop_cap = d["dailyDropCap"]
+        self.daily_every = d["dailyEvery"]
+        if self.min_version is None or not is_int(self.equip_max) or self.equip_max < 1                 or not is_int(self.daily_drop_cap) or self.daily_drop_cap < 0                 or not is_int(self.daily_every) or self.daily_every < 1:
+            raise ValueError("relics 값 오류")
 
 
 class MetaRules:

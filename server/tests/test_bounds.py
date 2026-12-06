@@ -18,6 +18,7 @@ WAVES_REAL = os.path.join(ROOT, "js", "data", "waves.js")
 CONFIG_DESIGN = os.path.join(FIXTURES, "config-design.js")
 CONFIG_REAL = os.path.join(ROOT, "js", "config.js")
 DAILY_DESIGN = os.path.join(FIXTURES, "daily-design.js")
+RELICS_DESIGN = os.path.join(FIXTURES, "relics-design.js")
 NODE = shutil.which("node")
 
 # DESIGN.md 5.4 표에서 직접 옮긴 값. gen-bounds와 별개의 정답이다.
@@ -191,6 +192,62 @@ class GenBoundsTest(unittest.TestCase):
         self.assertIn("gen-bounds", r.stderr)
         self.assertFalse(os.path.exists(self.out))
 
+    def gen_relics(self, relics=RELICS_DESIGN):
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--relics", relics, "--out", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            return json.load(f), r.stdout
+
+    def test_relics_area_comes_from_relics_data(self):
+        b, _ = self.gen_relics()
+        self.assertEqual(b["relics"], {"minVersion": "1.6.0", "ids": ["ashwick", "flint", "bonedice"], "equipMax": 2,
+                                       "dropPermille": {"hard": 30, "hell": 50}, "dailyDropCap": 2, "dailyEvery": 3})
+
+    def test_relics_area_is_fully_automatic(self):
+        """손으로 고친 relics 값은 다시 만들 때 게임 데이터 값으로 돌아간다."""
+        b, _ = self.gen_relics()
+        b["relics"].update(equipMax=9, ids=["x"], dailyEvery=1)
+        with open(self.out, "w", encoding="utf-8") as f:
+            json.dump(b, f)
+        b2, _ = self.gen_relics()
+        self.assertEqual(b2["relics"]["equipMax"], 2)
+        self.assertEqual(b2["relics"]["ids"], ["ashwick", "flint", "bonedice"])
+        self.assertEqual(b2["relics"]["dailyEvery"], 3)
+
+    def test_no_relics_area_without_data(self):
+        r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN,
+                     "--relics", os.path.join(self.tmp.name, "none.js"), "--out", self.out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.out, encoding="utf-8") as f:
+            self.assertNotIn("relics", json.load(f))
+
+    def test_relics_second_run_is_unchanged_and_loadable(self):
+        self.gen_relics()
+        _, out = self.gen_relics()
+        self.assertIn("unchanged", out)
+        b = game_api.load_bounds(self.out)
+        self.assertEqual((b.relics.ids, b.relics.equip_max, b.relics.drop_permille, b.relics.min_version),
+                         (["ashwick", "flint", "bonedice"], 2, {"hard": 30, "hell": 50}, (1, 6, 0)))
+
+    def test_broken_relics_data_fails(self):
+        base = "minVersion:'1.6.0',equipMax:2,dropPermille:{hard:30},dailyDropCap:2,dailyEvery:3,LIST:[{id:'a'},{id:'b'}]"
+        for name, text in (
+                ("dup", base.replace("{id:'b'}", "{id:'a'}")),
+                ("id", base.replace("{id:'b'}", "{id:'B!'}")),
+                ("empty", base.replace("LIST:[{id:'a'},{id:'b'}]", "LIST:[]")),
+                ("range", base.replace("hard:30", "hard:1001")),
+                ("key", base.replace("hard:30", "nightmare:30")),
+                ("equip", base.replace("equipMax:2", "equipMax:0")),
+                ("every", base.replace("dailyEvery:3", "dailyEvery:0")),
+                ("version", base.replace("'1.6.0'", "'1.6'"))):
+            bad = os.path.join(self.tmp.name, "bad-%s.js" % name)
+            with open(bad, "w", encoding="utf-8") as f:
+                f.write("LW.RELICS={" + text + "};")
+            r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--relics", bad, "--out", self.out)
+            self.assertEqual(r.returncode, 1, name)
+            self.assertIn("gen-bounds", r.stderr, name)
+            self.assertFalse(os.path.exists(self.out), name)
+
     def test_second_run_is_unchanged(self):
         self.gen()
         r = run_node(GEN, "--config", CONFIG_DESIGN, "--waves", WAVES_DESIGN, "--out", self.out)
@@ -266,6 +323,10 @@ class BoundsClassTest(unittest.TestCase):
         self.assertEqual((b.daily.bonus, b.daily.bonus_min_ms, b.daily.grace_sec, b.daily.keep_days), (60, 60000, 21600, 7))
         self.assertEqual(b.daily.min_version, (1, 5, 0))
         self.assertEqual(len(b.daily.mods), 10)
+        self.assertEqual(len(b.relics.ids), 18)
+        self.assertEqual((b.relics.equip_max, b.relics.drop_permille, b.relics.daily_drop_cap, b.relics.daily_every),
+                         (2, {"hard": 30, "hell": 50}, 2, 3))
+        self.assertEqual(b.relics.min_version, (1, 6, 0))
 
     def test_daily_area_missing_means_off(self):
         self.assertIsNone(self.b.daily)
@@ -283,6 +344,32 @@ class BoundsClassTest(unittest.TestCase):
                 game_api.Bounds(bad)
         bad = dict(good)
         bad["daily"] = {k: v for k, v in good["daily"].items() if k != "bonus"}
+        with self.assertRaises(ValueError):
+            game_api.Bounds(bad)
+
+    def test_relics_area_missing_means_off(self):
+        self.assertIsNone(self.b.relics)
+
+    def test_relics_fixture_loads(self):
+        with open(os.path.join(FIXTURES, "bounds-relics-design.json"), encoding="utf-8") as f:
+            good = json.load(f)
+        r = game_api.Bounds(good).relics
+        self.assertEqual((len(r.ids), r.ids[0], r.equip_max, r.daily_drop_cap, r.daily_every), (18, "ashwick", 2, 2, 3))
+
+    def test_bad_relics_areas_are_rejected(self):
+        with open(os.path.join(FIXTURES, "bounds-relics-design.json"), encoding="utf-8") as f:
+            good = json.load(f)
+        for key, value in (("ids", []), ("ids", ["a", "a"]), ("ids", ["A"]), ("ids", "ashwick"), ("ids", [1]),
+                           ("minVersion", "1.6"), ("equipMax", 0), ("equipMax", "2"), ("equipMax", True),
+                           ("dropPermille", {"hard": 1001}), ("dropPermille", {"hard": -1}),
+                           ("dropPermille", {"nightmare": 10}), ("dropPermille", {"hard": 1.5}), ("dropPermille", [30]),
+                           ("dailyDropCap", -1), ("dailyEvery", 0)):
+            bad = dict(good)
+            bad["relics"] = dict(good["relics"], **{key: value})
+            with self.assertRaises(ValueError, msg=(key, value)):
+                game_api.Bounds(bad)
+        bad = dict(good)
+        bad["relics"] = {k: v for k, v in good["relics"].items() if k != "dailyEvery"}
         with self.assertRaises(ValueError):
             game_api.Bounds(bad)
 
