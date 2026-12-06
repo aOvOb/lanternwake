@@ -1,6 +1,6 @@
 // 스폰: 시간대별 표(LW.WAVES), 이벤트(LW.EVENTS), 재배치
 (function () {
-  var sp = LW.spawner = { acc: 0, evIdx: 0, fired: {}, spawned: {} };
+  var spawner = LW.spawner = { acc: 0, evIdx: 0, fired: {}, spawned: {} };
   var pt = { x: 0, y: 0 };
   var prepared = null, events = null;
   var TAU = Math.PI * 2;
@@ -41,7 +41,7 @@
   }
 
   // 재배치: 플레이어 이동 방향 쪽 테두리로 옮긴다
-  sp.relocate = function (enemy) {
+  spawner.relocate = function (enemy) {
     var player = LW.player;
     borderPoint();
     var dot = (pt.x - player.x) * player.lastDx + (pt.y - player.y) * player.lastDy;
@@ -56,7 +56,7 @@
   }
 
   // 엘리트 한 마리를 시야 테두리에 만든다
-  sp.spawnElite = function (defId) {
+  spawner.spawnElite = function (defId) {
     borderPoint();
     var enemy = LW.enemies.spawnEnemy(defId, pt.x, pt.y, LW.game.time / 60);
     if (enemy) LW.enemies.makeElite(enemy);
@@ -64,7 +64,7 @@
   };
 
   // 떼 이벤트: 시야 한쪽 가장자리에서 반대쪽으로, 진행 방향에 수직인 줄로 지나간다(까마귀)
-  sp.spawnSwarm = function (n) {
+  spawner.spawnSwarm = function (n) {
     var view = LW.view, player = LW.player, d = (LW.rand() * 4) | 0;
     var dx = d === 0 ? 1 : (d === 1 ? -1 : 0), dy = d === 2 ? 1 : (d === 3 ? -1 : 0);
     var horiz = dx !== 0;
@@ -82,7 +82,7 @@
   };
 
   // 포위 이벤트: 플레이어 중심의 타원 위에 진드기를 같은 간격으로 놓는다
-  sp.spawnRing = function (n) {
+  spawner.spawnRing = function (n) {
     var view = LW.view, player = LW.player, minutes = LW.game.time / 60;
     var rx = view.w / 2 + 60, ry = view.h / 2 + 60;
     for (var i = 0; i < n; i++) {
@@ -93,25 +93,25 @@
     }
   };
 
-  sp.spawnBossAt = function (id) {
+  spawner.spawnBossAt = function (id) {
     borderPoint();
     return LW.enemies.spawnBoss(id, pt.x, pt.y);
   };
 
   function fire(ev) {
     var run = LW.game, k;
-    sp.fired[ev.type] = (sp.fired[ev.type] || 0) + 1;
+    spawner.fired[ev.type] = (spawner.fired[ev.type] || 0) + 1;
     switch (ev.type) {
-      case 'elite': for (k = 0; k < ev.n; k++) sp.spawnElite(ev.enemy); break;
-      case 'swarm': sp.spawnSwarm(ev.n); break;
-      case 'ring': sp.spawnRing(ev.n); break;
+      case 'elite': for (k = 0; k < ev.n; k++) spawner.spawnElite(ev.enemy); break;
+      case 'swarm': spawner.spawnSwarm(ev.n); break;
+      case 'ring': spawner.spawnRing(ev.n); break;
       case 'warn':
         run.bannerText = '경고  ' + LW.ENEMIES[ev.id].name + '이(가) 다가온다';
         run.bannerT = BOSS_WARN;
         LW.audio.bossWarn();
         LW.audio.vibrate(200);
         break;
-      case 'boss': sp.spawnBossAt(ev.id); break;
+      case 'boss': spawner.spawnBossAt(ev.id); break;
     }
   }
 
@@ -131,15 +131,15 @@
   }
 
   // 시간 건너뛰기(자동 검사의 start, 디버그 T키): t보다 STALE초 넘게 지난 이벤트는 건너뛴다
-  sp.skipTo = function (t) {
-    while (sp.evIdx < events.length && events[sp.evIdx].t < t - STALE) sp.evIdx++;
+  spawner.skipTo = function (t) {
+    while (spawner.evIdx < events.length && events[spawner.evIdx].t < t - STALE) spawner.evIdx++;
   };
 
   // 심지 도둑(DESIGN-130-LANTERN.md 3.4): 웨이브 표와 따로 도는 타이머. 0:50부터 16초 간격이 판 끝에 9초가 되도록 줄이고, 한 번에 1에서 3마리.
   // 살아 있는 도둑이 maxAlive면 내지 않는다. 노리는 곳은 플레이어에게서 seekR 안의 불이 남은 켜진 봉화(가장 가까운 것), 없으면 플레이어.
   // &nolantern=1이면 만들지 않고 난수도 쓰지 않는다.
   var thiefT = LW.LANTERN.thief.first;
-  sp.spawnThief = function () {
+  spawner.spawnThief = function () {
     var LANTERN = LW.LANTERN;
     if (!LANTERN.on) return null;
     var T = LANTERN.thief, items = LW.enemies.items, n = LW.enemies.n, alive = 0, i;
@@ -167,23 +167,23 @@
     thiefT += T.every0 + (T.every1 - T.every0) * (f < 0 ? 0 : (f > 1 ? 1 : f));
     var cnt = T.n[0];
     for (var k = 1; k < T.n.length; k++) if (run.time >= T.nAt[k] * LW.WIN_TIME / 600) cnt = T.n[k];
-    for (var j = 0; j < cnt; j++) sp.spawnThief();
+    for (var j = 0; j < cnt; j++) spawner.spawnThief();
   }
 
-  sp.reset = function () {
-    sp.acc = 0; sp.evIdx = 0; sp.fired = {}; sp.spawned = {};
+  spawner.reset = function () {
+    spawner.acc = 0; spawner.evIdx = 0; spawner.fired = {}; spawner.spawned = {};
     thiefT = LW.LANTERN.thief.first;
     prepare();
   };
 
-  sp.update = function (dt) {
+  spawner.update = function (dt) {
     var run = LW.game, enemies = LW.enemies, cap = LW.ENEMY_CAP, perf = LW.perf;
     var minutes = run.time / 60;
     var w = pickWave(run.time), k;
 
     // 이벤트
-    sp.skipTo(run.time);
-    while (sp.evIdx < events.length && events[sp.evIdx].t <= run.time) fire(events[sp.evIdx++]);
+    spawner.skipTo(run.time);
+    while (spawner.evIdx < events.length && events[spawner.evIdx].t <= run.time) fire(events[spawner.evIdx++]);
 
     if (LW.LANTERN.on) thiefStep(run, dt);
 
@@ -202,9 +202,9 @@
         var add = Math.ceil((w.minAlive - scan.near) / 2);
         for (k = 0; k < add && normal < cap; k++) if (spawnOne(w, minutes)) normal++;
       }
-      sp.acc += w.rate * dt;
-      while (sp.acc >= 1) {
-        sp.acc -= 1;
+      spawner.acc += w.rate * dt;
+      while (spawner.acc >= 1) {
+        spawner.acc -= 1;
         if (normal < cap && spawnOne(w, minutes)) normal++;
       }
     }
