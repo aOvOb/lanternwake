@@ -99,15 +99,15 @@
   };
 
   function fire(ev) {
-    var g = LW.game, k;
+    var run = LW.game, k;
     sp.fired[ev.type] = (sp.fired[ev.type] || 0) + 1;
     switch (ev.type) {
       case 'elite': for (k = 0; k < ev.n; k++) sp.spawnElite(ev.enemy); break;
       case 'swarm': sp.spawnSwarm(ev.n); break;
       case 'ring': sp.spawnRing(ev.n); break;
       case 'warn':
-        g.bannerText = '경고  ' + LW.ENEMIES[ev.id].name + '이(가) 다가온다';
-        g.bannerT = BOSS_WARN;
+        run.bannerText = '경고  ' + LW.ENEMIES[ev.id].name + '이(가) 다가온다';
+        run.bannerT = BOSS_WARN;
         LW.audio.bossWarn();
         LW.audio.vibrate(200);
         break;
@@ -159,14 +159,14 @@
     LW.game.lanternStats.thiefSpawned++;
     return e;
   };
-  function thiefStep(g, dt) {
+  function thiefStep(run, dt) {
     var T = LW.LANTERN.thief;
     thiefT -= dt;
     if (thiefT > 0) return;
-    var f = g.time / LW.WIN_TIME;
+    var f = run.time / LW.WIN_TIME;
     thiefT += T.every0 + (T.every1 - T.every0) * (f < 0 ? 0 : (f > 1 ? 1 : f));
     var cnt = T.n[0];
-    for (var k = 1; k < T.n.length; k++) if (g.time >= T.nAt[k] * LW.WIN_TIME / 600) cnt = T.n[k];
+    for (var k = 1; k < T.n.length; k++) if (run.time >= T.nAt[k] * LW.WIN_TIME / 600) cnt = T.n[k];
     for (var j = 0; j < cnt; j++) sp.spawnThief();
   }
 
@@ -177,15 +177,15 @@
   };
 
   sp.update = function (dt) {
-    var g = LW.game, enemies = LW.enemies, cap = LW.ENEMY_CAP, perf = LW.perf;
-    var minutes = g.time / 60;
-    var w = pickWave(g.time), k;
+    var run = LW.game, enemies = LW.enemies, cap = LW.ENEMY_CAP, perf = LW.perf;
+    var minutes = run.time / 60;
+    var w = pickWave(run.time), k;
 
     // 이벤트
-    sp.skipTo(g.time);
-    while (sp.evIdx < events.length && events[sp.evIdx].t <= g.time) fire(events[sp.evIdx++]);
+    sp.skipTo(run.time);
+    while (sp.evIdx < events.length && events[sp.evIdx].t <= run.time) fire(events[sp.evIdx++]);
 
-    if (LW.LANTERN.on) thiefStep(g, dt);
+    if (LW.LANTERN.on) thiefStep(run, dt);
 
     count();
     var normal = scan.normal;

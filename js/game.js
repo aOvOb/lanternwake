@@ -2,7 +2,7 @@
 // 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING, DAILY, SELECT, GROWTH, CODEX(탭 화면과 계정은 TITLE 에서 들어가고 "뒤로"나 탭으로 TITLE 에 돌아온다)
 (function () {
   var DT = LW.DT;
-  var g = LW.game = {
+  var run = LW.game = {
     state: 'TITLE',
     time: 0, kills: 0, level: 1, xp: 0, xpNeed: LW.xpReq(1), pending: 0,
     weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
@@ -61,14 +61,14 @@
   perf.benchFrames = function () { return benchDt ? benchDt.subarray(0, benchN) : null; };
   perf.benchRender = function () { return benchRn ? benchRn.subarray(0, benchN) : null; };
 
-  g.setState = function (s) {
-    var prev = g.state;
+  run.setState = function (s) {
+    var prev = run.state;
     if (prev === s) return;
-    g.state = s;
+    run.state = s;
     if (prev === 'GROWTH') LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
     if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); LW.codex.flush(); }
     // 도전 판이 끝나고 홈, 순위 같은 화면으로 나가면 도전 상태를 지운다(정해진 등불지기 날의 고정 캐릭터가 홈에 남지 않게)
-    if (g.daily && (s === 'TITLE' || (prev === 'RESULT' && s !== 'PLAYING'))) g.clearDaily();
+    if (run.daily && (s === 'TITLE' || (prev === 'RESULT' && s !== 'PLAYING'))) run.clearDaily();
     // 새 버전이 대기 중이었다면 판 밖의 메뉴 탭(홈, 등불지기, 순위, 도감)으로 옮길 때 새로고침한다.
     // 홈에만 걸면 다른 탭만 오가는 동안 옛 버전이 계속 떠 있었다(1.6.1 아이폰). 성장 화면을 막 나갈 때는 구매를 올리는 중이라 건너뛴다.
     if (prev !== 'GROWTH' && (s === 'TITLE' || s === 'SELECT' || s === 'RANKING' || (s === 'CODEX' && LW.ui.codexFrom === 'TITLE')) && LW.pwa.reloadIfPending()) return;
@@ -83,7 +83,7 @@
   // 새 판 시작: 모든 풀과 상태를 처음으로 돌린다
   // 오늘의 도전 변형자 값을 g.mod의 고정 칸에 채운다. 정의에 없는 칸은 기본값(배율 1, 무기 칸 최대, 꺼짐)이다. 새 객체를 만들지 않는다.
   function fillMod(id) {
-    var m = g.mod, d = (LW.DAILY.mods[id]) || {};
+    var m = run.mod, d = (LW.DAILY.mods[id]) || {};
     m.hp = d.hp || 1; m.spd = d.spd || 1; m.dmg = d.dmg || 1; m.maxHp = d.maxHp || 1; m.magnet = d.magnet || 1;
     m.eliteHp = d.eliteHp || 1; m.xpNeed = d.xpNeed || 1; m.slots = d.slots || LW.WEAPON_SLOTS;
     m.noMagnetBell = !!d.noMagnetBell; m.noOil = !!d.noOil; m.fixedChar = !!d.fixedChar;
@@ -92,14 +92,14 @@
   // 레벨 n의 경험치 요구량(변형자 배율을 곱한다. 배율이 1이면 건너뛴다)
   function xpReqOf(n) {
     var v = LW.xpReq(n);
-    return g.mod.xpNeed !== 1 ? Math.round(v * g.mod.xpNeed) : v;
+    return run.mod.xpNeed !== 1 ? Math.round(v * run.mod.xpNeed) : v;
   }
 
   // 도전 상태만 지운다. 난수 흐름은 다음 일반 판이 시작할 때 원래대로 돌린다(seeded). 일반 판의 난수 호출 순서는 그대로다.
   var seeded = false;
-  g.clearDaily = function () { g.daily = null; fillMod(''); };
+  run.clearDaily = function () { run.daily = null; fillMod(''); };
 
-  g.newRun = function (daily) {
+  run.newRun = function (daily) {
     // 자동 검사에서 &daily=변형자 id가 있으면 서버 없이 그 변형자와 seed로 도전 판을 연다. 캐릭터는 char 매개변수나 오렌이다.
     if (!daily && LW.autotest.active && LW.params.daily && LW.DAILY.mods[LW.params.daily]) {
       daily = { day: 'test', seed: LW.params.seed, mod: LW.params.daily, char: LW.params.char || 'oren' };
@@ -108,44 +108,44 @@
     if (daily) {
       LW.seedRun(daily.seed >>> 0 || 1);
       seeded = true;
-      g.daily = daily; fillMod(daily.mod);
+      run.daily = daily; fillMod(daily.mod);
     } else if (seeded) {
       LW.seedRun(null);
       seeded = false;
-      g.daily = null; fillMod('');
+      run.daily = null; fillMod('');
     }
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
     // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다. 도전 판은 맨몸이다.
     if (daily) LW.meta.begin(null, true);
     else if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
     else LW.meta.begin(null, !!LW.settings.pure);
-    g.pureRun = daily ? true : !!LW.settings.pure;
+    run.pureRun = daily ? true : !!LW.settings.pure;
     // 유물 값도 판 시작에 한 번 정한다. meta.begin이 metaSnap을 처음으로 돌린 뒤에 더하므로 두 줄을 붙여 둔다. 자동 검사는 &relics=만 듣는다.
-    LW.relics.begin(g.pureRun, LW.meta.snap, LW.autotest.active ? LW.params.relics : null);
+    LW.relics.begin(run.pureRun, LW.meta.snap, LW.autotest.active ? LW.params.relics : null);
     var rsn = LW.relics.snap;
-    g.relicLine = rsn.n > 0 ? '유물: ' + LW.RELICS.BY_ID[rsn.id0].name + (rsn.n > 1 ? ', ' + LW.RELICS.BY_ID[rsn.id1].name : '') : '';
+    run.relicLine = rsn.n > 0 ? '유물: ' + LW.RELICS.BY_ID[rsn.id0].name + (rsn.n > 1 ? ', ' + LW.RELICS.BY_ID[rsn.id1].name : '') : '';
     var dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
-    g.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
-    g.hpMul = dm.hp; g.dmgMul = dm.dmg; g.spdMul = dm.spd;
-    if (daily) { g.hpMul *= g.mod.hp; g.dmgMul *= g.mod.dmg; g.spdMul *= g.mod.spd; }
-    g.time = 0; g.kills = 0; g.level = 1; g.xp = 0; g.xpNeed = xpReqOf(1); g.pending = 0;
-    g.won = false;
-    g.god = LW.params.stress || LW.params.god;
-    g.dmgBySlot.fill(0);
-    g.unlockMask = LW.charUnlockMask();
-    g.passives = [];
-    g.chestN = 0; g.chestB = 0; g.chestsOpened = 0;
-    g.bossesSeen = []; g.bannerT = 0; g.bossKilled = 0;
-    var rn = g.runStat;
+    run.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
+    run.hpMul = dm.hp; run.dmgMul = dm.dmg; run.spdMul = dm.spd;
+    if (daily) { run.hpMul *= run.mod.hp; run.dmgMul *= run.mod.dmg; run.spdMul *= run.mod.spd; }
+    run.time = 0; run.kills = 0; run.level = 1; run.xp = 0; run.xpNeed = xpReqOf(1); run.pending = 0;
+    run.won = false;
+    run.god = LW.params.stress || LW.params.god;
+    run.dmgBySlot.fill(0);
+    run.unlockMask = LW.charUnlockMask();
+    run.passives = [];
+    run.chestN = 0; run.chestB = 0; run.chestsOpened = 0;
+    run.bossesSeen = []; run.bannerT = 0; run.bossKilled = 0;
+    var rn = run.runStat;
     rn.kpm.fill(0); rn.lvm.fill(0); rn.minute = 0; rn.elites = 0; rn.bosses = 0;
-    g.toastT = 0; g.full = false; g.lastBossKilled = false;
+    run.toastT = 0; run.full = false; run.lastBossKilled = false;
     // 신기록 비교는 이번 판 난이도의 최고와 한다. 그 난이도에서 처음 하는 판이면 runs 를 0으로 두어 갱신 표시를 하지 않는다.
-    var rc = LW.records, pb = g.prevBest, bd = rc.byDiff[g.diff];
+    var rc = LW.records, pb = run.prevBest, bd = rc.byDiff[run.diff];
     pb.time = bd.bestTime; pb.kills = bd.bestKills; pb.level = bd.bestLevel;
     pb.runs = !daily && (bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0) ? rc.runs : 0;     // 도전 판은 난이도 기록과 비교하지 않는다(최고 표시 없음)
-    var ms = g.mapStats;
+    var ms = run.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
-    var ls = g.lanternStats;
+    var ls = run.lanternStats;
     for (var lk in ls) ls[lk] = 0;
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
     LW.gems.reset(); LW.pickups.reset(); LW.braziers.reset(); LW.effects.reset();
@@ -157,8 +157,8 @@
     LW.platform.resize();
     LW.spawner.reset();
     if (LW.relics.snap.startCandle) LW.spawnCandle(true);     // 유물 길잡이 초: 시작하면 가까이에 촛대 하나
-    g.weapons = [LW.makeWeapon(LW.curChar().weapon, 0)];
-    if (LW.meta.snap.has('a6')) g.weapons[0].lv = LW.META.TREE_BY_ID.a6.fx.startLv;     // 재주 "첫 불길": 시작 무기를 Lv2로
+    run.weapons = [LW.makeWeapon(LW.curChar().weapon, 0)];
+    if (LW.meta.snap.has('a6')) run.weapons[0].lv = LW.META.TREE_BY_ID.a6.fx.startLv;     // 재주 "첫 불길": 시작 무기를 Lv2로
     LW.levelup.rerollsLeft = LW.meta.snap.rerolls; LW.levelup.rerollsUsed = 0;
     perf.maxEnemies = 0; perf.maxNormal = 0; perf.maxAreas = 0;
     LW.account.onRunStart();
@@ -166,27 +166,27 @@
     last = performance.now(); acc = 0;
   };
 
-  g.start = function (daily) {
-    g.newRun(daily);
-    g.setState('PLAYING');
+  run.start = function (daily) {
+    run.newRun(daily);
+    run.setState('PLAYING');
     LW.audio.start();
   };
 
-  g.addXp = function (v) {
-    g.xp += v;
-    while (g.xp >= g.xpNeed) {
-      g.xp -= g.xpNeed;
-      g.level++;
-      g.xpNeed = xpReqOf(g.level);
-      g.pending++;
+  run.addXp = function (v) {
+    run.xp += v;
+    while (run.xp >= run.xpNeed) {
+      run.xp -= run.xpNeed;
+      run.level++;
+      run.xpNeed = xpReqOf(run.level);
+      run.pending++;
     }
   };
 
   // 화면 위쪽에 잠깐 보이는 안내 글(맵 아이템을 받았을 때)
-  g.toast = function (t) { g.toastText = t; g.toastT = 2; };
+  run.toast = function (t) { run.toastText = t; run.toastT = 2; };
 
   // 상자를 받는다. 실제로 여는 것은 갱신 11단계다.
-  g.giveChest = function (boss) { if (boss) g.chestB++; else g.chestN++; };
+  run.giveChest = function (boss) { if (boss) run.chestB++; else run.chestN++; };
 
   // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
@@ -203,11 +203,11 @@
   // 판 끝 지급(로컬, DESIGN-META.md 1.2, 3장). 시험 매개변수 판과 자동 검사 판은 주지 않는다.
   // 판이 끝날 때 한 번만 부르므로 객체를 만들어도 된다. 로그인 계정은 서버가 지급한다(js/account.js).
   function payout(won) {
-    var mg = g.metaGain, M = LW.META;
+    var mg = run.metaGain, M = LW.META;
     mg.coins = 0; mg.lux = 0; mg.xpBefore = 0; mg.lvBefore = mg.lvAfter = 1;
     if (LW.params.cheat || LW.autotest.active) return;
     var st = LW.meta.cur();
-    var s = LW.account.buildSummary(g);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
+    var s = LW.account.buildSummary(run);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
     mg.coins = M.coinsOf(s, LW.meta.coinMul()); mg.lux = M.luxOf(s);
     mg.xpBefore = st.xp; mg.lvBefore = M.levelOf(st.xp);
     // 계정 성장을 쓰는 상태는 서버가 지급한다(판 대기열에 올라가고, 화면의 예상 불씨는 대기열에서 계산한다). 게스트 저장소에는 더하지 않는다.
@@ -215,35 +215,35 @@
     mg.lvAfter = M.levelOf(st.xp + mg.lux);
   }
 
-  g.end = function (won) {
-    g.won = !!won;
-    g.full = g.won && g.lastBossKilled;
-    var pb = g.prevBest, nb = g.newBest, t = Math.floor(g.time);
+  run.end = function (won) {
+    run.won = !!won;
+    run.full = run.won && run.lastBossKilled;
+    var pb = run.prevBest, nb = run.newBest, t = Math.floor(run.time);
     // 첫 판은 비교할 이전 기록이 없어 갱신 표시를 하지 않는다
     nb.time = pb.runs > 0 && t > pb.time;
-    nb.kills = pb.runs > 0 && g.kills > pb.kills;
-    nb.level = pb.runs > 0 && g.level > pb.level;
-    LW.finishRun(g, g.won, g.full);
-    LW.codexWatch.finish(g);
-    payout(g.won);
-    LW.account.onRunEnd(g);
+    nb.kills = pb.runs > 0 && run.kills > pb.kills;
+    nb.level = pb.runs > 0 && run.level > pb.level;
+    LW.finishRun(run, run.won, run.full);
+    LW.codexWatch.finish(run);
+    payout(run.won);
+    LW.account.onRunEnd(run);
     LW.ui.refreshBest();
-    if (g.won) vanishAll();
-    LW.ui.buildResult(g);
-    if (g.won) LW.ui.winFlash();
+    if (run.won) vanishAll();
+    LW.ui.buildResult(run);
+    if (run.won) LW.ui.winFlash();
     LW.audio[won ? 'win' : 'lose']();
-    g.setState('RESULT');
+    run.setState('RESULT');
   };
 
-  g.onHidden = function () {
-    if (g.state === 'PLAYING') g.setState('PAUSED');
+  run.onHidden = function () {
+    if (run.state === 'PLAYING') run.setState('PAUSED');
     LW.audio.suspend();
-    LW.commitProgress(g);
+    LW.commitProgress(run);
     LW.codex.flush();
     LW.platform.wakeLock(false);
     LW.input.resetPointers();
   };
-  g.onVisible = function () {
+  run.onVisible = function () {
     if (LW.account.enabled) LW.account.onOnline();      // 앱으로 돌아오면 서버 상태와 못 올린 기록을 다시 확인한다
     last = performance.now();
     acc = 0;
@@ -253,13 +253,13 @@
     var P = LW.player;
     if (LW.autotest.active) { LW.autotest.tick(dt); LW.autotest.step(dt); }
     // 1. 시간
-    g.time += dt;
+    run.time += dt;
     // 분 경계를 넘을 때마다 그 분이 끝났을 때의 레벨을 기록한다(시간을 건너뛰면 한꺼번에 채운다)
-    var mi = (g.time / 60) | 0, rn = g.runStat;
-    while (rn.minute < mi && rn.minute < 15) rn.lvm[rn.minute++] = g.level;
-    if (g.bannerT > 0) g.bannerT -= dt;
-    if (g.toastT > 0) g.toastT -= dt;
-    if (g.time >= LW.WIN_TIME) { g.end(true); return; }
+    var mi = (run.time / 60) | 0, rn = run.runStat;
+    while (rn.minute < mi && rn.minute < 15) rn.lvm[rn.minute++] = run.level;
+    if (run.bannerT > 0) run.bannerT -= dt;
+    if (run.toastT > 0) run.toastT -= dt;
+    if (run.time >= LW.WIN_TIME) { run.end(true); return; }
     LW.spawner.update(dt);                 // 2
     P.update(dt);                          // 3
     LW.render.cam.x = P.x; LW.render.cam.y = P.y;
@@ -277,10 +277,10 @@
     stepRingQ(dt);
     if (LW.enemies.n > perf.maxEnemies) perf.maxEnemies = LW.enemies.n;
     if (LW.areas.n > perf.maxAreas) perf.maxAreas = LW.areas.n;
-    if (P.hp <= 0) { g.end(false); return; }
-    if (g.pending > 0) LW.levelup.open();  // 11
-    else if (g.chestB > 0) { g.chestB--; LW.chest.open(true); }
-    else if (g.chestN > 0) { g.chestN--; LW.chest.open(false); }
+    if (P.hp <= 0) { run.end(false); return; }
+    if (run.pending > 0) LW.levelup.open();  // 11
+    else if (run.chestB > 0) { run.chestB--; LW.chest.open(true); }
+    else if (run.chestN > 0) { run.chestN--; LW.chest.open(false); }
   }
 
   // 헤드리스의 가상 시간에서는 rAF가 거의 돌지 않으므로, 자동 검사 때만 타이머로 돌린다
@@ -306,27 +306,27 @@
     var t0 = performance.now();
     LW.effects.beginFrame();
     while (acc >= DT && steps < maxSteps) {
-      if (g.state === 'PLAYING') update(DT);
+      if (run.state === 'PLAYING') update(DT);
       acc -= DT; steps++;
     }
     if (steps === maxSteps) acc = 0;
-    if (g.state === 'PLAYING' && ++pollN >= 30) { pollN = 0; LW.codexWatch.poll(g); }
+    if (run.state === 'PLAYING' && ++pollN >= 30) { pollN = 0; LW.codexWatch.poll(run); }
     var t1 = performance.now();
     LW.quality.sample(frameDt, perf.rndLast);
-    LW.render.frame(g);
+    LW.render.frame(run);
     var t2 = performance.now();
     LW.input.endFrame();
 
     if (BURN > 0) { var tb = performance.now(); while (performance.now() - tb < BURN) { /* 측정용 부하 */ } }
-    if (g.state === 'PLAYING') {
-      if (benchDt && benchN < benchDt.length && g.time > LW.params.start + 2) { benchRn[benchN] = t2 - t1; benchDt[benchN++] = frameDt * 1000; }   // 시작 직후 2초는 예열이라 뺀다
+    if (run.state === 'PLAYING') {
+      if (benchDt && benchN < benchDt.length && run.time > LW.params.start + 2) { benchRn[benchN] = t2 - t1; benchDt[benchN++] = frameDt * 1000; }   // 시작 직후 2초는 예열이라 뺀다
       perf.updLast = t1 - t0; perf.rndLast = t2 - t1;
       perf.updSum += perf.updLast; perf.updN++;
       perf.rndSum += perf.rndLast; perf.rndN++;
     }
   }
 
-  g.run = function () {
+  run.run = function () {
     last = performance.now();
     schedule();
   };

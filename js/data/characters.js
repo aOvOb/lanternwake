@@ -65,8 +65,8 @@
 
   // 자동 검사(autotest)에서만 char=id 매개변수를 듣는다. 그 캐릭터는 해금을 건너뛴다.
   function forcedId() {
-    var P = LW.params, g = LW.game;
-    if (g && g.daily && g.mod.fixedChar && byId[g.daily.char]) return g.daily.char;      // 오늘의 도전 정해진 등불지기(해금을 건너뛴다)
+    var P = LW.params, run = LW.game;
+    if (run && run.daily && run.mod.fixedChar && byId[run.daily.char]) return run.daily.char;      // 오늘의 도전 정해진 등불지기(해금을 건너뛴다)
     return P && P.autotest > 0 && P.char && byId[P.char] ? P.char : '';
   }
 

@@ -37,9 +37,9 @@
     }
 
     // 무기, 패시브, 진화, 보스 만남, 등불과 길을 한 번 훑는다. 할당 없음(무기 6개 이하, 패시브 6개 이하의 이중 반복).
-    function poll(g) {
+    function poll(run) {
       if (!cx.recording()) return;
-      const ws = g.weapons, ps = g.passives;
+      const ws = run.weapons, ps = run.passives;
       let a, b;
       for (a = 0; a < ws.length; a++) {
         const w = ws[a], id = w.def.id;
@@ -62,13 +62,13 @@
         const pb = passiveBit[ps[b].def.id];
         if (pb !== undefined) cx.mark(pb);
       }
-      const bs = g.bossesSeen;
+      const bs = run.bossesSeen;
       for (; seenN < bs.length; seenN++) {
         const mb = meetBit[bs[seenN]];
         if (mb !== undefined) cx.mark(mb);
       }
-      if (g.chestsOpened > 0) cx.mark(roadChest);
-      const ms = g.mapStats, ls = g.lanternStats;
+      if (run.chestsOpened > 0) cx.mark(roadChest);
+      const ms = run.mapStats, ls = run.lanternStats;
       if (ms.candleBroken > 0) cx.mark(roadCandle);
       if (ms.oil > 0) cx.mark(roadOil);
       if (ms.bell > 0) cx.mark(roadBell);
@@ -78,10 +78,10 @@
     }
 
     // 판 끝(g.end). 마지막으로 한 번 훑고, 판 끝 보장과 수첩 평가와 저장을 한다.
-    function finish(g) {
+    function finish(run) {
       if (!cx.recording()) return;
-      poll(g);
-      cx.endRun(deps.charId(), !!g.won);
+      poll(run);
+      cx.endRun(deps.charId(), !!run.won);
     }
 
     return { begin: begin, poll: poll, finish: finish };

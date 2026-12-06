@@ -136,10 +136,10 @@
 
   // ===== 깃털 질주(솔) =====
   function dash(d) {
-    var P = LW.player, g = LW.game;
+    var P = LW.player, run = LW.game;
     P.dashT = d.dashDur; P.dashDx = P.lastDx; P.dashDy = P.lastDy; P.dashSp = d.dashSpeed;
     giveInv(d.dashDur + d.invulnAfter);
-    S.dashUntil = g.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
+    S.dashUntil = run.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
     S.featherT = 0;
     S.dashOn = true; S.oT = 0; S.trT = 0;
     // 출발점에서도 서리색 충격파와 깃털(끝에서 한 번 더 난다)
@@ -150,11 +150,11 @@
 
   // 질주로 움직인 스텝마다: 스친 적에게 피해(적별 skillCd 가 지금 시각보다 크면 이미 맞은 적)
   function dashHit(d) {
-    var P = LW.player, g = LW.game, buf = LW.qbuf, items = LW.enemies.items;
+    var P = LW.player, run = LW.game, buf = LW.qbuf, items = LW.enemies.items;
     var m = LW.grid.queryRadius(P.x, P.y, P.r + 6 + LW.MAX_ENEMY_R, buf), dmg = dmgOf(d);
     for (var k = 0; k < m; k++) {
       var e = items[buf[k]];
-      if (!e.active || e.skillCd > g.time) continue;
+      if (!e.active || e.skillCd > run.time) continue;
       var dx = e.x - P.x, dy = e.y - P.y, rr = P.r + 6 + e.r, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
       e.skillCd = S.dashUntil;

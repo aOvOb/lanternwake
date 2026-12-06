@@ -173,24 +173,24 @@
 
   // 진행 중인 판의 최고 기록(시간, 처치, 레벨)만 갱신해 저장한다. 백그라운드 전환 때 부른다(강제 종료 대비).
   // 판 수, 승리 수는 올리지 않는다. 바뀐 것이 있으면 true.
-  LW.commitProgress = function (g) {
-    var r = LW.records, t = Math.floor(g.time), ch = false, bd = r.byDiff && !g.daily && r.byDiff[g.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
+  LW.commitProgress = function (run) {
+    var r = LW.records, t = Math.floor(run.time), ch = false, bd = r.byDiff && !run.daily && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
     if (t > r.bestTime) { r.bestTime = t; ch = true; }
-    if (g.kills > r.bestKills) { r.bestKills = g.kills; ch = true; }
-    if (g.level > r.bestLevel) { r.bestLevel = g.level; ch = true; }
+    if (run.kills > r.bestKills) { r.bestKills = run.kills; ch = true; }
+    if (run.level > r.bestLevel) { r.bestLevel = run.level; ch = true; }
     if (bd) {     // 이번 판 난이도의 최고
       if (t > bd.bestTime) { bd.bestTime = t; ch = true; }
-      if (g.kills > bd.bestKills) { bd.bestKills = g.kills; ch = true; }
-      if (g.level > bd.bestLevel) { bd.bestLevel = g.level; ch = true; }
+      if (run.kills > bd.bestKills) { bd.bestKills = run.kills; ch = true; }
+      if (run.level > bd.bestLevel) { bd.bestLevel = run.level; ch = true; }
     }
     if (ch) LW.storage.saveRecords(r);
     return ch;
   };
 
   // 판이 끝났을 때: 최고 기록과 판 수, 승리 수, 완전한 새벽 수를 저장한다
-  LW.finishRun = function (g, won, full) {
+  LW.finishRun = function (run, won, full) {
     var r = LW.records;
-    LW.commitProgress(g);
+    LW.commitProgress(run);
     r.runs++;
     if (won) r.wins++;
     if (full) r.fullDawns++;

@@ -777,7 +777,7 @@ test('훅이 index.html과 게임 코드에 연결되어 있다', () => {
   for (const f of order) { const i = html.indexOf('./' + f); assert.ok(i > at, f + ' 순서'); at = i; }
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/weapons/behaviors.js'), 'utf8').includes('LW.codex.markKill('));
   const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
-  for (const w of ['LW.codexWatch.begin()', 'LW.codexWatch.poll(g)', 'LW.codexWatch.finish(g)', 'LW.codex.flush()']) assert.ok(game.includes(w), w);
+  for (const w of ['LW.codexWatch.begin()', 'LW.codexWatch.poll(run)', 'LW.codexWatch.finish(run)', 'LW.codex.flush()']) assert.ok(game.includes(w), w);
 });
 
 // ===== C4, C5: 화면(js/ui.js)의 정적 확인 =====
@@ -805,7 +805,7 @@ test('book 아이콘이 있고 도감 탭이 순위 탭 앞에 있다', () => {
 test('CODEX 상태가 상태 목록(오버레이 열림, 메뉴 배경, 세로 끌기)에 들어 있다', () => {
   const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
   assert.ok(/s === 'GROWTH' \|\| s === 'CODEX'\) LW\.input\.onOverlayOpen/.test(game));
-  assert.ok(fs.readFileSync(path.join(ROOT, 'js/render.js'), 'utf8').includes("g.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED'"));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/render.js'), 'utf8').includes("run.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED'"));
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/input.js'), 'utf8').includes("LW.game.state === 'CODEX'"));
 });
 test('도감 화면 코드는 난수를 쓰지 않는다', () => {

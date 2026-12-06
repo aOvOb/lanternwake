@@ -393,11 +393,11 @@
   A.buildSummary = buildSummary;
 
   // 판 종료: 로그인 상태면 대기열에 넣고 올린다. 네트워크를 기다리지 않는다.
-  A.onRunEnd = function (g) {
+  A.onRunEnd = function (run) {
     runSeq++;                       // 이 판의 늦은 표 응답은 pool 로 간다
     if (!A.enabled) return;
     if (LW.params.cheat && !LW.params.devLogin) { A.resultLine = '시험 모드: 순위 제외'; releaseRun(); return; }
-    var s = buildSummary(g);
+    var s = buildSummary(run);
     if (!A.loggedIn) {
       reserved = null; fresh = null;
       // 판 도중 세션이 끝난 유물 판은 guest 로 올리면 서버가 버린다. 시작 때의 계정 대기열에 넣어 같은 계정이 다시 로그인하면 올린다.
@@ -470,25 +470,25 @@
   }
   // 서버 결과의 불씨와 빛이 오면 결과 화면의 값을 그 값으로 바꾸고 화면 문자열을 다시 만든다(DESIGN-META.md 8.4).
   function applyGain(res) {
-    var g = LW.game, mg = g && g.metaGain, M = LW.META;
+    var run = LW.game, mg = run && run.metaGain, M = LW.META;
     if (!mg || !M || typeof res.coins !== 'number' || typeof res.lux !== 'number') return;
     if (mg.coins === res.coins && mg.lux === res.lux) return;
     mg.coins = res.coins; mg.lux = res.lux;
     mg.lvAfter = M.levelOf((mg.xpBefore | 0) + res.lux);
-    if (g.state === 'RESULT' && LW.ui && LW.ui.buildResult) LW.ui.buildResult(g);
+    if (run.state === 'RESULT' && LW.ui && LW.ui.buildResult) LW.ui.buildResult(run);
   }
 
   // 서버 결과의 relic(그 판으로 얻은 유물)을 처리한다(DESIGN-160-RELICS.md 5.4). 방금 끝난 판이고 결과 화면이 열려 있으면 relicNew 를 세우고
   // 화면을 다시 만든다. 그 밖에는 안내 글로 알린다(여러 판이 한꺼번에 오르면 개수로). 이미 가진 유물은 다시 알리지 않는다.
   // 최상위 relics(가진 목록)가 먼저 들어와 있어도 되도록, 알릴지는 호출한 쪽이 넘긴 이전 목록(before)으로 정한다.
   function takeRelicResults(results, before) {
-    var g = LW.game, late = [], k, res;
+    var run = LW.game, late = [], k, res;
     for (k = 0; k < results.length; k++) {
       res = results[k];
       if (typeof res.relic !== 'string' || !LW.RELICS.BY_ID[res.relic]) continue;
-      if (res.clientRunId === A.lastRunId && g && g.state === 'RESULT') {
+      if (res.clientRunId === A.lastRunId && run && run.state === 'RESULT') {
         A.relicNew = res.relic;
-        if (LW.ui && LW.ui.buildResult) LW.ui.buildResult(g);
+        if (LW.ui && LW.ui.buildResult) LW.ui.buildResult(run);
       } else if (before.indexOf(res.relic) < 0 && late.indexOf(res.relic) < 0) late.push(res.relic);
     }
     if (late.length === 1) say('새 유물: ' + LW.RELICS.BY_ID[late[0]].name);

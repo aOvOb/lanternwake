@@ -131,10 +131,10 @@
     return LW.meta.snap.rerolls > 0 && lu.rerollsLeft > 0 && lu.cands[0].type !== 'heal';
   }
   ui.layout = function () {
-    var g = LW.game, v = LW.view, s = LW.safe;
+    var run = LW.game, v = LW.view, s = LW.safe;
     var MIN = 44 / v.scale;
     nBtn = 0;
-    var st = g.state;
+    var st = run.state;
     if (st === 'PLAYING') {
       // 일시정지 버튼: 그림 40(중심은 safe.t + 24), 터치 영역은 max(44 CSS px, 44 단위)로 그림 중심에 맞춘다
       var bs = Math.max(MIN, 44);
@@ -208,44 +208,44 @@
 
   // ===== 입력 처리 =====
   ui.act = function (id) {
-    var g = LW.game, cfg = LW.settings;
+    var run = LW.game, cfg = LW.settings;
     switch (id) {
-      case 'pause': g.setState('PAUSED'); break;
-      case 'resume': g.setState('PLAYING'); break;
+      case 'pause': run.setState('PAUSED'); break;
+      case 'resume': run.setState('PLAYING'); break;
       case 'retry': retryRun(); break;
       case 'title':
-        if (g.state === 'PAUSED') {
+        if (run.state === 'PAUSED') {
           // 한 번 더 눌러야 나간다. 나가기 전에 진행 중인 기록을 저장한다.
           if (!confirmTitle) { confirmTitle = true; break; }
-          LW.commitProgress(g);
+          LW.commitProgress(run);
           LW.account.onRunAbort();
           ui.refreshBest();
         }
-        g.setState('TITLE');
+        run.setState('TITLE');
         break;
       case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); break;
-      case 'start': if (g.state === 'TITLE') g.start(); break;
-      case 'daily': if (g.state === 'TITLE' && LW.daily.available()) g.setState('DAILY'); break;
-      case 'dstart': if (g.state === 'DAILY') dailyStart(); break;
-      case 'drank': if (g.state === 'DAILY' && LW.daily.available()) openRanking('today'); break;
-      case 'dayrank': if (g.state === 'RESULT' && LW.daily.available()) openRanking('today'); break;
+      case 'start': if (run.state === 'TITLE') run.start(); break;
+      case 'daily': if (run.state === 'TITLE' && LW.daily.available()) run.setState('DAILY'); break;
+      case 'dstart': if (run.state === 'DAILY') dailyStart(); break;
+      case 'drank': if (run.state === 'DAILY' && LW.daily.available()) openRanking('today'); break;
+      case 'dayrank': if (run.state === 'RESULT' && LW.daily.available()) openRanking('today'); break;
       case 'account':
-        if (g.state === 'TITLE' || g.state === 'RANKING') { ui.acctFrom = g.state; g.setState('ACCOUNT'); }
+        if (run.state === 'TITLE' || run.state === 'RANKING') { ui.acctFrom = run.state; run.setState('ACCOUNT'); }
         break;
       // 아래 탭 바. 탭 화면(홈, 등불지기, 성장, 순위)끼리 오간다.
-      case 'tab_home': if (g.state === 'SELECT' || g.state === 'RANKING' || g.state === 'GROWTH' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('TITLE'); break;
-      case 'select': case 'pick': if (g.state === 'TITLE' || g.state === 'RANKING' || g.state === 'GROWTH' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('SELECT'); break;
-      case 'growth': if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'RANKING' || (g.state === 'CODEX' && ui.codexFrom === 'TITLE')) g.setState('GROWTH'); break;
+      case 'tab_home': if (run.state === 'SELECT' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('TITLE'); break;
+      case 'select': case 'pick': if (run.state === 'TITLE' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('SELECT'); break;
+      case 'growth': if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'RANKING' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('GROWTH'); break;
       case 'codex':
-        if (g.state === 'PAUSED') { ui.codexFrom = 'PAUSED'; g.setState('CODEX'); }
-        else if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'GROWTH' || g.state === 'RANKING') { ui.codexFrom = 'TITLE'; g.setState('CODEX'); }
+        if (run.state === 'PAUSED') { ui.codexFrom = 'PAUSED'; run.setState('CODEX'); }
+        else if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'RANKING') { ui.codexFrom = 'TITLE'; run.setState('CODEX'); }
         break;
       case 'g_up': case 'g_tree': case 'g_relic': growAct(id); break;
-      case 'pure': if (g.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
+      case 'pure': if (run.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
       case 'tree_learn': case 'tree_reset': growAct(id); break;
       case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
       case 'ranking':
-        if (g.state !== 'TITLE' && g.state !== 'SELECT' && g.state !== 'GROWTH' && !(g.state === 'CODEX' && ui.codexFrom === 'TITLE')) break;
+        if (run.state !== 'TITLE' && run.state !== 'SELECT' && run.state !== 'GROWTH' && !(run.state === 'CODEX' && ui.codexFrom === 'TITLE')) break;
         openRanking('');
         break;
       case 'tab_time': case 'tab_kills':
@@ -255,7 +255,7 @@
         rank.scroll = 0;
         break;
       case 'rk_today': case 'rk_easy': case 'rk_normal': case 'rk_hard': case 'rk_hell':
-        if (g.state !== 'RANKING') break;
+        if (run.state !== 'RANKING') break;
         if (id === 'rk_today' && !LW.daily.available()) break;
         rank.diff = id.slice(3);
         setRankKey();
@@ -275,11 +275,11 @@
         confirmDelete = false;
         LW.account.deleteAccount().then(function (ok) { if (ok) say('계정을 삭제했어요'); });
         break;
-      case 'settings': ui.settingsFrom = g.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; g.setState('SETTINGS'); break;
+      case 'settings': ui.settingsFrom = run.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; run.setState('SETTINGS'); break;
       case 'back':
-        if (g.state === 'ACCOUNT') g.setState(ui.acctFrom);
-        else if (g.state === 'CODEX') g.setState(ui.codexFrom);
-        else g.setState(g.state === 'RANKING' || g.state === 'SELECT' || g.state === 'GROWTH' || g.state === 'DAILY' ? 'TITLE' : ui.settingsFrom);
+        if (run.state === 'ACCOUNT') run.setState(ui.acctFrom);
+        else if (run.state === 'CODEX') run.setState(ui.codexFrom);
+        else run.setState(run.state === 'RANKING' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'DAILY' ? 'TITLE' : ui.settingsFrom);
         break;
       case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
       case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
@@ -312,12 +312,12 @@
       case 'c1': LW.levelup.choose(1); break;
       case 'c2': LW.levelup.choose(2); break;
       case 'chest_ok': LW.chest.close(); break;
-      case 'd_time': g.time += 60; break;
-      case 'd_lvl': g.addXp(g.xpNeed - g.xp); break;
+      case 'd_time': run.time += 60; break;
+      case 'd_lvl': run.addXp(run.xpNeed - run.xp); break;
       case 'd_ovl': ui.dbgOverlay = !ui.dbgOverlay; break;
       default:      // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc), 도감의 구획(cx_t)과 항목(cx_e)
-        if (g.state === 'GROWTH') growAct(id);
-        else if (g.state === 'CODEX') codexAct(id);
+        if (run.state === 'GROWTH') growAct(id);
+        else if (run.state === 'CODEX') codexAct(id);
         break;
     }
   };
@@ -336,15 +336,15 @@
   var RES_NAMES = ['생존', '레벨', '처치'];
   var res = ui.res = { head: '', sub: '', vals: ['', '', ''], best: [false, false, false], unlock: '', codex: '', rows: [], total: 0,
     hasGain: false, coinStr: '', luxStr: '', lvStr: '', coinW: 0, gainW: 0, daily: false, relic: '', relicId: '', relicW: 0, relicAt: 0 };
-  ui.buildResult = function (g) {
-    var won = g.won;
-    res.head = won ? (g.full ? '완전한 새벽' : '새벽이 밝았다') : '등불이 꺼졌다';
-    res.sub = won && g.full ? '마지막 그림자를 쓰러뜨렸다' : '';
-    res.vals[0] = LW.fmtTime(g.time); res.vals[1] = 'Lv ' + g.level; res.vals[2] = fmtNum(g.kills);
-    var nb = g.newBest;
+  ui.buildResult = function (run) {
+    var won = run.won;
+    res.head = won ? (run.full ? '완전한 새벽' : '새벽이 밝았다') : '등불이 꺼졌다';
+    res.sub = won && run.full ? '마지막 그림자를 쓰러뜨렸다' : '';
+    res.vals[0] = LW.fmtTime(run.time); res.vals[1] = 'Lv ' + run.level; res.vals[2] = fmtNum(run.kills);
+    var nb = run.newBest;
     res.best[0] = !!nb.time; res.best[1] = !!nb.level; res.best[2] = !!nb.kills;
     // 이번 판으로 새로 열린 캐릭터
-    var nm = LW.charUnlockMask() & ~g.unlockMask, names = '';
+    var nm = LW.charUnlockMask() & ~run.unlockMask, names = '';
     for (var ci = 0; ci < LW.CHARACTERS.length; ci++) if (nm & (1 << ci)) names += (names ? ', ' : '') + LW.CHARACTERS[ci].name;
     res.unlock = names ? '새 등불지기: ' + names : '';
     res.codex = cxResultLine();
@@ -352,13 +352,13 @@
     var rn = LW.account.relicNew, rd = rn ? RLD.BY_ID[rn] : null;
     if (rd) {
       // 도전 판은 중간 난이도라 상자 드롭이 없으므로 g.daily 로 출처를 가른다(설계 5.4)
-      res.relic = (g.daily ? '오늘의 도전 보상: ' : '상자 속에서 유물을 찾았다: ') + rd.name;
+      res.relic = (run.daily ? '오늘의 도전 보상: ' : '상자 속에서 유물을 찾았다: ') + rd.name;
       res.relicW = meas(res.relic, '600', 15);
       if (res.relicId !== rn) { res.relicId = rn; res.relicAt = performance.now(); LW.audio.chest(); }
     } else { res.relic = ''; res.relicId = ''; }
-    res.daily = !!g.daily;       // 도전 판이면 결과 줄 아래에 "오늘 순위 보기" 줄을 보인다
+    res.daily = !!run.daily;       // 도전 판이면 결과 줄 아래에 "오늘 순위 보기" 줄을 보인다
     // 판 끝에 받은 불씨와 빛, 밝기가 올랐으면 깃털(지급하지 않은 판은 줄을 보이지 않는다)
-    var mg = g.metaGain;
+    var mg = run.metaGain;
     res.hasGain = mg.coins > 0 || mg.lux > 0;
     res.coinStr = '불씨 +' + fmtNum(mg.coins); res.luxStr = '빛 +' + fmtNum(mg.lux);
     res.coinW = meas(res.coinStr, '600', 15);
@@ -367,12 +367,12 @@
     res.rows.length = 0;
     var max = 1, i;
     res.total = 0;
-    var sk = LW.skill, sd = g.dmgBySlot[LW.SKILL_SLOT], showSk = !!sk.def && sk.uses > 0;
-    for (i = 0; i < g.weapons.length; i++) { if (g.dmgBySlot[i] > max) max = g.dmgBySlot[i]; res.total += g.dmgBySlot[i]; }
+    var sk = LW.skill, sd = run.dmgBySlot[LW.SKILL_SLOT], showSk = !!sk.def && sk.uses > 0;
+    for (i = 0; i < run.weapons.length; i++) { if (run.dmgBySlot[i] > max) max = run.dmgBySlot[i]; res.total += run.dmgBySlot[i]; }
     if (showSk) { if (sd > max) max = sd; res.total += sd; }
-    for (i = 0; i < g.weapons.length; i++) {
-      var w = g.weapons[i], d = Math.round(g.dmgBySlot[i]);
-      res.rows.push({ name: LW.weaponName(w) + ' Lv' + w.lv, color: LW.weaponColor(w), str: fmtNum(d), ratio: g.dmgBySlot[i] / max,
+    for (i = 0; i < run.weapons.length; i++) {
+      var w = run.weapons[i], d = Math.round(run.dmgBySlot[i]);
+      res.rows.push({ name: LW.weaponName(w) + ' Lv' + w.lv, color: LW.weaponColor(w), str: fmtNum(d), ratio: run.dmgBySlot[i] / max,
         id: (w.evo || w.def).id, kind: w.evolved ? 'evo' : 'weapon' });
     }
     // 스킬 줄: 이름과 사용 횟수, 누적 피해
@@ -382,11 +382,11 @@
   // 디버그 W키: 무기 8종의 Lv1과 Lv8을 하나씩 차례로 단독 장착한다
   var dbgW = -1;
   function dbgCycleWeapon() {
-    var g = LW.game;
+    var run = LW.game;
     dbgW = (dbgW + 1) % (LW.WEAPONS.length * 2);
     var w = LW.makeWeapon(LW.WEAPONS[dbgW >> 1].id, 0);
     w.lv = (dbgW & 1) ? w.def.maxLv : 1;
-    g.weapons = [w];
+    run.weapons = [w];
     LW.player.recomputeStats();
   }
 
@@ -408,7 +408,7 @@
   }
 
   function handleKey(code) {
-    var g = LW.game, st = g.state, lu = LW.levelup;
+    var run = LW.game, st = run.state, lu = LW.levelup;
     kbMode = true;
     if (LW.params.debug && code === 'F2') { ui.dbgOverlay = !ui.dbgOverlay; return; }
     if (code === 'KeyM' && st !== 'LEVELUP' && st !== 'CHEST') {
@@ -416,7 +416,7 @@
       return;
     }
     if (st === 'TITLE') {
-      if (code === 'Enter' || code === 'Space') g.start();
+      if (code === 'Enter' || code === 'Space') run.start();
     } else if (st === 'SELECT') {
       var nc = LW.CHARACTERS.length, step = LW.view.portrait ? 2 : 1;
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
@@ -444,20 +444,20 @@
         if (dk === -1) ui.act('rk_today'); else if (dk >= 0 && dk < LW.DIFFICULTY.order.length) ui.act('rk_' + LW.DIFFICULTY.order[dk]);
       }
     } else if (st === 'PLAYING') {
-      if (code === 'Escape' || code === 'KeyP') g.setState('PAUSED');
+      if (code === 'Escape' || code === 'KeyP') run.setState('PAUSED');
       else if (code === 'Space') LW.skill.request = true;
       else if (LW.params.debug) {
-        if (code === 'KeyL') g.addXp(g.xpNeed - g.xp);
-        else if (code === 'KeyT') g.time += 60;
-        else if (code === 'KeyI') g.god = !g.god;
+        if (code === 'KeyL') run.addXp(run.xpNeed - run.xp);
+        else if (code === 'KeyT') run.time += 60;
+        else if (code === 'KeyI') run.god = !run.god;
         else if (code === 'KeyW') dbgCycleWeapon();
         else if (code === 'KeyE') dbgElite();
         else if (code === 'KeyB') dbgBoss();
-        else if (code === 'KeyC') g.giveChest(false);
+        else if (code === 'KeyC') run.giveChest(false);
         else if (code === 'KeyK') LW.spawnCandle(true);
       }
     } else if (st === 'PAUSED') {
-      if (code === 'Escape' || code === 'KeyP' || code === 'Enter') g.setState('PLAYING');
+      if (code === 'Escape' || code === 'KeyP' || code === 'Enter') run.setState('PLAYING');
     } else if (st === 'LEVELUP') {
       var n = lu.n;
       if (code === 'Digit1') lu.choose(0);
@@ -475,15 +475,15 @@
   }
 
   ui.handleInput = function () {
-    var inp = LW.input, g = LW.game, i, k;
-    if (g.state === 'RANKING') { rank.scroll -= inp.dragDy / LW.view.scale; }
-    else if (g.state === 'CODEX') { cdx.scroll[cdx.sec] -= inp.dragDy / LW.view.scale; }
+    var inp = LW.input, run = LW.game, i, k;
+    if (run.state === 'RANKING') { rank.scroll -= inp.dragDy / LW.view.scale; }
+    else if (run.state === 'CODEX') { cdx.scroll[cdx.sec] -= inp.dragDy / LW.view.scale; }
     inp.dragDy = 0;
     // 로그인 직후 닉네임을 아직 안 정했으면 한 번 입력을 연다(자동 검사 중에는 열지 않는다)
-    if (LW.account.promptNick && g.state === 'TITLE' && !nickOpen && !LW.autotest.active) {
+    if (LW.account.promptNick && run.state === 'TITLE' && !nickOpen && !LW.autotest.active) {
       LW.account.promptNick = false;
       ui.acctFrom = 'TITLE';
-      g.setState('ACCOUNT');
+      run.setState('ACCOUNT');
       ui.openNick();
     }
     if (nickOpen) { inp.evN = 0; inp.keyN = 0; nPress = 0; return; }
@@ -495,7 +495,7 @@
         if (nPress < 8) {
           var bi0 = btnAt(x, y), bid0 = bi0 >= 0 ? btns[bi0].id : '';
           // 스킬 버튼은 누르는 순간 발동 요청을 세운다. 뗄 때는 아무 버튼도 아닌 표시('-')로 남겨 다시 발동하지 않게 한다.
-          if (bid0 === 'skill' && g.state === 'PLAYING') { LW.skill.request = true; bid0 = '-'; }
+          if (bid0 === 'skill' && run.state === 'PLAYING') { LW.skill.request = true; bid0 = '-'; }
           pressId[nPress] = id; pressBid[nPress] = bid0; nPress++;
         }
       } else {
@@ -572,10 +572,10 @@
   // 무기와 패시브 12칸을 한 장으로 그린다. 무기, 패시브, 레벨, 진화가 바뀌거나 화면 방향이 바뀔 때만 다시 만든다.
   var slotC = { cv: document.createElement('canvas'), k: 0, portrait: null,
     wd: [null, null, null, null, null, null], wl: [0, 0, 0, 0, 0, 0], pd: [null, null, null, null, null, null], pl: [0, 0, 0, 0, 0, 0] };
-  function slotsDirty(g, portrait, k) {
+  function slotsDirty(run, portrait, k) {
     var d = slotC.k !== k || slotC.portrait !== portrait, i, w, p, wd, pd, wl, pl;
     for (i = 0; i < 6; i++) {
-      w = g.weapons[i]; p = g.passives[i];
+      w = run.weapons[i]; p = run.passives[i];
       wd = w ? (w.evo || w.def) : null; pd = p ? p.def : null;
       wl = w ? w.lv : 0; pl = p ? p.lv : 0;
       if (slotC.wd[i] !== wd || slotC.wl[i] !== wl || slotC.pd[i] !== pd || slotC.pl[i] !== pl) {
@@ -593,7 +593,7 @@
     x.strokeText(t, px + SLOT_SZ - 3, py + SLOT_SZ - 3);
     x.fillText(t, px + SLOT_SZ - 3, py + SLOT_SZ - 3);
   }
-  function buildSlots(g, portrait, k) {
+  function buildSlots(run, portrait, k) {
     var c = slotC.cv, x, i, step = SLOT_SZ + SLOT_GAP;
     UIK.markBuild();
     c.width = Math.ceil((portrait ? SLOT_LONG : SLOT_SHORT) * k); c.height = Math.ceil((portrait ? SLOT_SHORT : SLOT_LONG) * k);
@@ -602,15 +602,15 @@
     x.font = UIK.font(UIK.WT.m, 10); x.textAlign = 'right'; x.textBaseline = 'alphabetic';
     x.lineJoin = 'round'; x.lineWidth = 2.4; x.strokeStyle = K_OUTLINE; x.fillStyle = UC.text;
     for (i = 0; i < 6; i++) {
-      var wp = g.weapons[i], pp = g.passives[i];
+      var wp = run.weapons[i], pp = run.passives[i];
       slotCell(x, portrait ? i * step : 0, portrait ? 0 : i * step, wp ? (wp.evo || wp.def) : null, wp ? wp.lv : 0, !!(wp && wp.evolved));
       slotCell(x, portrait ? i * step : step, portrait ? step : i * step, pp ? pp.def : null, pp ? pp.lv : 0, false);
     }
     slotC.k = k; slotC.portrait = portrait;
   }
-  function drawSlots(ctx, g, x, y) {
+  function drawSlots(ctx, run, x, y) {
     var v = LW.view, k = LW.render.ppu;
-    if (slotsDirty(g, v.portrait, k)) buildSlots(g, v.portrait, k);
+    if (slotsDirty(run, v.portrait, k)) buildSlots(run, v.portrait, k);
     ctx.drawImage(slotC.cv, x, y, v.portrait ? SLOT_LONG : SLOT_SHORT, v.portrait ? SLOT_SHORT : SLOT_LONG);
   }
 
@@ -625,7 +625,7 @@
     bossBg.w = bw; bossBg.k = k;
   }
 
-  function drawHud(ctx, g) {
+  function drawHud(ctx, run) {
     var v = LW.view, s = LW.safe, k = LW.render.ppu;
     // 위쪽 띠와 노치 영역
     if (strip.k !== k) buildStrip(k);
@@ -635,18 +635,18 @@
     ctx.fillStyle = UF.track;
     ctx.fillRect(0, s.t, v.w, XP_H);
     ctx.fillStyle = UC.gold;
-    ctx.fillRect(0, s.t, g.xpNeed > 0 ? v.w * Math.min(1, g.xp / g.xpNeed) : 0, XP_H);
+    ctx.fillRect(0, s.t, run.xpNeed > 0 ? v.w * Math.min(1, run.xp / run.xpNeed) : 0, XP_H);
 
     // 레벨, 시간, 처치 수(글자 가운데가 safe.t + 24에 오게 놓는다)
-    if (lvChip.val !== g.level || lvChip.k !== k) buildLvChip(g.level, k);
+    if (lvChip.val !== run.level || lvChip.k !== k) buildLvChip(run.level, k);
     ctx.drawImage(lvChip.cv, s.l + 8, s.t + 12, lvChip.w, 24);
-    var sec = Math.floor(g.time);
+    var sec = Math.floor(run.time);
     if (spChg(sprTime, sec)) setSpr(sprTime, sec, LW.fmtTime(sec), 20, UC.white, '600');
     drawSpr(ctx, sprTime, v.w / 2, s.t + 11, 1);
     // 맨몸 도전 판: 시간 오른쪽에 작은 글자(문자 캐시 한 장, 바뀌지 않으므로 처음 한 번만 그린다)
-    if (g.pureRun) {
+    if (run.pureRun) {
       // 도전 판은 "맨몸" 꼬리표 자리에 "오늘의 도전"(문자열 고정)
-      if (spChg(sprPure, g.daily ? 'daily' : 'pure')) setSpr(sprPure, g.daily ? 'daily' : 'pure', g.daily ? '오늘의 도전' : '맨몸', 12, UC.bone, '600');
+      if (spChg(sprPure, run.daily ? 'daily' : 'pure')) setSpr(sprPure, run.daily ? 'daily' : 'pure', run.daily ? '오늘의 도전' : '맨몸', 12, UC.bone, '600');
       drawSpr(ctx, sprPure, v.w / 2 + sprTime.w / 2 + 2, s.t + 18, 0);
     } else if (LW.relics.snap.n > 0) {
       // 유물 판: 같은 자리에 "유물 2"(맨몸 판에는 유물이 없으므로 겹치지 않는다)
@@ -654,19 +654,19 @@
       drawSpr(ctx, sprRelic, v.w / 2 + sprTime.w / 2 + 2, s.t + 18, 0);
     }
     // 중간이 아닌 난이도 판: 시간 왼쪽에 작은 글자(맨몸 꼬리표와 겹치지 않게 반대쪽)
-    if (g.diff !== 'normal') {
-      if (spChg(sprDiff, g.diff)) setSpr(sprDiff, g.diff, LW.DIFFICULTY.names[g.diff], 12, UC.bone, '600');
+    if (run.diff !== 'normal') {
+      if (spChg(sprDiff, run.diff)) setSpr(sprDiff, run.diff, LW.DIFFICULTY.names[run.diff], 12, UC.bone, '600');
       drawSpr(ctx, sprDiff, v.w / 2 - sprTime.w / 2 - 2, s.t + 18, 2);
     }
-    if (spChg(sprKills, g.kills)) setSpr(sprKills, g.kills, '처치 ' + g.kills, 13, UC.text, '600');
+    if (spChg(sprKills, run.kills)) setSpr(sprKills, run.kills, '처치 ' + run.kills, 13, UC.text, '600');
     drawSpr(ctx, sprKills, v.w - s.r - 60, s.t + 15, 2);
 
     // 무기와 패시브 칸(표시 전용). 일시정지 중에는 시트 위에서 따로 그린다.
-    if (g.state !== 'PAUSED') drawSlots(ctx, g, s.l + 8, v.portrait ? v.h - s.b - 8 - SLOT_SHORT : s.t + 48);
+    if (run.state !== 'PAUSED') drawSlots(ctx, run, s.l + 8, v.portrait ? v.h - s.b - 8 - SLOT_SHORT : s.t + 48);
   }
 
   // 보스 HP 바(경험치 바 아래)와 경고 배너
-  function drawBoss(ctx, g) {
+  function drawBoss(ctx, run) {
     var v = LW.view, s = LW.safe, b = LW.enemies.boss, k = LW.render.ppu;
     if (b && b.active && b.boss) {
       var bw = Math.min(v.w - 150, 300), bx = (v.w - bw) / 2, by = s.t + 48;
@@ -677,21 +677,21 @@
       setSpr(sprBoss, b.def.name, b.def.name, 12, UC.bone, '600');
       drawSpr(ctx, sprBoss, v.w / 2, by + 9, 1);
     }
-    if (g.bannerT > 0) {
+    if (run.bannerT > 0) {
       var by2 = v.h * 0.22, h = 54;
       // 깜빡임은 강한 효과 줄이기에서 끈다
-      var a = Math.min(1, g.bannerT / 0.4) * (LW.settings.reduceFx ? 1 : 0.75 + 0.25 * Math.sin(performance.now() / 90));
+      var a = Math.min(1, run.bannerT / 0.4) * (LW.settings.reduceFx ? 1 : 0.75 + 0.25 * Math.sin(performance.now() / 90));
       ctx.globalAlpha = a;
       ctx.fillStyle = K_BANNER; ctx.fillRect(0, by2, v.w, h);
       ctx.fillStyle = UC.bone; ctx.fillRect(0, by2, v.w, 1); ctx.fillRect(0, by2 + h - 1, v.w, 1);
-      if (spChg(sprBanner, g.bannerText)) setSpr(sprBanner, g.bannerText, josa(g.bannerText), 20, UC.white, '800', true);
+      if (spChg(sprBanner, run.bannerText)) setSpr(sprBanner, run.bannerText, josa(run.bannerText), 20, UC.white, '800', true);
       drawSpr(ctx, sprBanner, v.w / 2, by2 + h / 2 - sprBanner.h / 2 + 1, 1);
       ctx.globalAlpha = 1;
     }
   }
 
   // 맵 아이템 안내 글과 정화의 빛 섬광
-  function drawToast(ctx, g) {
+  function drawToast(ctx, run) {
     var v = LW.view;
     // 전체 화면 플래시: LW.effects.flash가 제한기를 거쳐 받아들인 한 건만 그린다
     var fa = LW.effects.flashCur;
@@ -702,25 +702,25 @@
       ctx.globalAlpha = 1;
     }
     // 알림은 게임이 진행될 때만 보인다(레벨업, 상자 창 위에 겹치지 않게). 남은 시간은 진행이 다시 시작되면 이어진다
-    if (g.toastT > 0 && g.state === 'PLAYING') {
-      UIK.drawToast(ctx, g.toastText, v.w / 2, LW.safe.t + 92, v.w - 48, g.toastT > 0.5 ? 1 : g.toastT / 0.5, true);
+    if (run.toastT > 0 && run.state === 'PLAYING') {
+      UIK.drawToast(ctx, run.toastText, v.w / 2, LW.safe.t + 92, v.w - 48, run.toastT > 0.5 ? 1 : run.toastT / 0.5, true);
     }
-    if (g.state === 'PLAYING') drawCodexToast(ctx, g);
+    if (run.state === 'PLAYING') drawCodexToast(ctx, run);
   }
 
   // 도감 알림(DESIGN-140-CODEX.md 4.1): 판 상태를 건드리지 않으려고 g.toast를 쓰지 않고 도감 모듈의 대기열에서 꺼낸다.
   // 게임 안내(g.toastT)가 떠 있는 동안에는 꺼내지도 그리지도 않는다. 시간은 performance.now()로 재서 1.6초 보인다.
   var cxToast = { str: '', until: 0 };
   ui.codexToastLog = [];                       // 자동 검사(&codex=1)에서 보인 도감 알림의 [게임 초, 문구]
-  function drawCodexToast(ctx, g) {
-    if (g.toastT > 0) return;
+  function drawCodexToast(ctx, run) {
+    if (run.toastT > 0) return;
     var now = performance.now(), left;
     if (cxToast.str !== '' && now >= cxToast.until) cxToast.str = '';
     if (cxToast.str === '') {
       cxToast.str = LW.codex.toastNext();
       if (cxToast.str === '') return;
       cxToast.until = now + 1600;
-      if (LW.params.codex) ui.codexToastLog.push([Math.round(g.time * 10) / 10, cxToast.str]);
+      if (LW.params.codex) ui.codexToastLog.push([Math.round(run.time * 10) / 10, cxToast.str]);
     }
     left = cxToast.until - now;
     UIK.drawToast(ctx, cxToast.str, LW.view.w / 2, LW.safe.t + 92, LW.view.w - 48, left > 400 ? 1 : left / 400, false);
@@ -843,21 +843,21 @@
       '화질 ' + LW.quality.name + '  이펙트 ' + LW.quality.fxName + '  DPR ' + v.dprUsed.toFixed(2) + '/' + v.dpr.toFixed(2) + '  시야 ' + v.w.toFixed(0) + 'x' + v.h.toFixed(0),
       '캐시 재생성 ' + LW.render.regenMs.toFixed(2) + 'ms  그림 생성 한 프레임 ' + LW.render.fxMs.toFixed(2) + 'ms (최대 ' + LW.render.fxMaxMs.toFixed(2) + ')'
     ];
-    var g = LW.game, i;
-    for (i = 0; i < g.weapons.length; i++) {
-      var w = g.weapons[i];
+    var run = LW.game, i;
+    for (i = 0; i < run.weapons.length; i++) {
+      var w = run.weapons[i];
       var L = LW.weaponLevel(w), txt = '';
       for (var key in L) txt += ' ' + key + ' ' + (Math.round(L[key] * 100) / 100);
-      lines.push('슬롯' + i + ' ' + LW.weaponName(w) + ' Lv' + w.lv + ' 누적 ' + Math.round(g.dmgBySlot[i]));
+      lines.push('슬롯' + i + ' ' + LW.weaponName(w) + ' Lv' + w.lv + ' 누적 ' + Math.round(run.dmgBySlot[i]));
       lines.push('  ' + txt);
     }
-    var S = g.passives, ps = '';
+    var S = run.passives, ps = '';
     for (i = 0; i < S.length; i++) ps += ' ' + S[i].def.code + ':' + S[i].lv;
     lines.push('패시브' + (ps || ' 없음'));
     var st = LW.player.stats;
     lines.push('피해x' + st.might.toFixed(2) + ' 쿨x' + st.cooldown.toFixed(2) + ' 범위x' + st.area.toFixed(2) + ' 지속x' + st.duration.toFixed(2) + ' 속도x' + st.projSpeed.toFixed(2) + ' +' + st.amount);
     var sk = LW.skill;
-    lines.push('스킬 ' + (sk.def ? sk.def.id + ' 쿨다운 ' + sk.cdT.toFixed(1) + '/' + sk.def.cd + '초  사용 ' + sk.uses + '  누적 ' + Math.round(g.dmgBySlot[LW.SKILL_SLOT]) + (LW.settings.skillAuto || LW.params.bot ? '  자동' : '') : '없음(noskill)'));
+    lines.push('스킬 ' + (sk.def ? sk.def.id + ' 쿨다운 ' + sk.cdT.toFixed(1) + '/' + sk.def.cd + '초  사용 ' + sk.uses + '  누적 ' + Math.round(run.dmgBySlot[LW.SKILL_SLOT]) + (LW.settings.skillAuto || LW.params.bot ? '  자동' : '') : '없음(noskill)'));
     lines.push('이동x' + LW.player.moveMul.toFixed(2) + ' 불 ' + LW.player.maxHp + ' 재생 ' + LW.player.regen.toFixed(1) + ' 자석 ' + LW.player.magnet + ' 방어 ' + LW.player.armor);
     ctx.font = '10px monospace';
     curFont = '';
@@ -893,13 +893,13 @@
     addBtn('title', pz.x, pz.y + head + hi * 2, pz.w, hi, confirmTitle ? L_TITLE2 : L_TITLE, 3);
     addBtn('resume', pz.x, pz.y + head + hi * 3 + 8, pz.w, hi, '계속', 3);
   }
-  function drawPaused(ctx, g) {
-    var v = LW.view, off = 0, sec = Math.floor(g.time);
+  function drawPaused(ctx, run) {
+    var v = LW.view, off = 0, sec = Math.floor(run.time);
     fillDim(ctx, UF.dim);
     if (v.portrait) off = UIK.sheetSlide((performance.now() - ui.pausedAt) / 1000) * (v.h - pz.y);
-    if (pauseSub.sec !== sec || pauseSub.lv !== g.level || pauseSub.kills !== g.kills) {
-      pauseSub.sec = sec; pauseSub.lv = g.level; pauseSub.kills = g.kills;
-      pauseSub.str = LW.fmtTime(sec) + '   Lv ' + g.level + '   처치 ' + g.kills;
+    if (pauseSub.sec !== sec || pauseSub.lv !== run.level || pauseSub.kills !== run.kills) {
+      pauseSub.sec = sec; pauseSub.lv = run.level; pauseSub.kills = run.kills;
+      pauseSub.str = LW.fmtTime(sec) + '   Lv ' + run.level + '   처치 ' + run.kills;
     }
     pauseSpec.sub = pauseSub.str;
     pauseSpec.items[2].label = confirmTitle ? L_TITLE2 : L_TITLE;
@@ -908,12 +908,12 @@
     pauseSpec.items[2].pressed = nPress > 0 && isPressed('title');
     pauseSpec.close.pressed = nPress > 0 && isPressed('resume');
     // 시트가 아래를 덮는 세로 화면에서는 무기 칸을 시트 머리 바로 위로 옮겨 그린다
-    drawSlots(ctx, g, LW.safe.l + 8, v.portrait ? pz.y + off - 8 - SLOT_SHORT : LW.safe.t + 48);
+    drawSlots(ctx, run, LW.safe.l + 8, v.portrait ? pz.y + off - 8 - SLOT_SHORT : LW.safe.t + 48);
     UIK.drawSheet(ctx, pz.x, pz.y + off, pz.w, pauseSpec);
     // 낀 유물 한 줄: 세로 화면은 무기 칸 위(아래는 시트가 덮는다), 가로 화면은 무기 칸 아래, 시트 왼쪽 빈 곳에 그린다
-    if (g.relicLine) {
-      if (v.portrait) text(ctx, g.relicLine, LW.safe.l + 8, pz.y + off - 8 - SLOT_SHORT - 12, 13, UC.muted, 'left', 'normal', v.w - LW.safe.l - LW.safe.r - 16);
-      else text(ctx, g.relicLine, LW.safe.l + 8, LW.safe.t + 48 + SLOT_LONG + 14, 13, UC.muted, 'left', 'normal', Math.max(120, pz.x - LW.safe.l - 24));
+    if (run.relicLine) {
+      if (v.portrait) text(ctx, run.relicLine, LW.safe.l + 8, pz.y + off - 8 - SLOT_SHORT - 12, 13, UC.muted, 'left', 'normal', v.w - LW.safe.l - LW.safe.r - 16);
+      else text(ctx, run.relicLine, LW.safe.l + 8, LW.safe.t + 48 + SLOT_LONG + 14, 13, UC.muted, 'left', 'normal', Math.max(120, pz.x - LW.safe.l - 24));
     }
     curFont = '';
   }
@@ -1097,7 +1097,7 @@
     for (i = 0; i < nTab; i++) { c = tabCell[i]; addBtn(tabOn[i].id, c.x, c.y, c.w, c.h, '', 10); }
   }
 
-  function drawTabBar(ctx, g) {
+  function drawTabBar(ctx, run) {
     var v = LW.view, s = LW.safe, i, c, t, col, cx, cy;
     refreshGrow();
     ctx.fillStyle = UF.tabbar;
@@ -1111,14 +1111,14 @@
     for (i = 0; i < nTab; i++) {
       c = tabCell[i]; t = tabOn[i];
       if (nPress > 0 && isPressed(t.id)) { ctx.fillStyle = UF.press; ctx.fillRect(c.x, c.y, c.w, c.h); }
-      col = t.st === g.state ? UC.accent : UC.faint;
+      col = t.st === run.state ? UC.accent : UC.faint;
       cx = v.portrait ? c.x + c.w / 2 : s.l + 36;
       cy = v.portrait ? c.y + 20 : c.y + c.h / 2 - 9;
       UIK.icon(ctx, t.icon, cx, cy, 24, col);
       // 성장 탭의 점: 살 수 있는 강화나 남은 깃털이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
-      if (t.id === 'growth' && (gi.dot || relicDot()) && t.st !== g.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
+      if (t.id === 'growth' && (gi.dot || relicDot()) && t.st !== run.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       // 도감 탭의 점: 새로 열렸고 아직 안 본 항목이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
-      if (t.id === 'codex' && t.st !== g.state && cxDot()) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
+      if (t.id === 'codex' && t.st !== run.state && cxDot()) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       text(ctx, t.label, cx, cy + 22, 12, col, 'center', '600');
     }
   }
@@ -1321,7 +1321,7 @@
     UIK.icon(ctx, 'chevron', x + w - 24, cy, 20, UC.muted);
   }
 
-  function titleScene(ctx, g) {
+  function titleScene(ctx, run) {
     var v = LW.view, s = LW.safe, R = LW.render, A = LW.account, i;
     var t = performance.now() / 1000;
     refreshGrow();
@@ -1387,19 +1387,19 @@
 
     if (hm.hintY <= mn.bottom - 6) text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, v.portrait ? 'left' : 'center', 'normal');     // 가로 화면에서 줄이 많아 아래로 넘치면 키 안내는 뺀다
     text(ctx, VERSION_STR, hm.verX, hm.verY, 12, UC.faint, 'right', 'normal');
-    drawTabBar(ctx, g);
+    drawTabBar(ctx, run);
   }
 
   // 탭 화면과 설정, 계정이 메뉴 배경 위에 그려질 때 부른다(홈에서 연 설정도 포함)
-  ui.drawTitleScene = function (ctx, g) {
+  ui.drawTitleScene = function (ctx, run) {
     curFont = '';
     ui.layout();
-    var st = g.state;
-    if (st === 'TITLE') return titleScene(ctx, g);
-    if (st === 'SELECT') return drawSelect(ctx, g);
-    if (st === 'RANKING') return drawRanking(ctx, g);
-    if (st === 'GROWTH') return drawGrowth(ctx, g);
-    if (st === 'CODEX') return drawCodex(ctx, g);
+    var st = run.state;
+    if (st === 'TITLE') return titleScene(ctx, run);
+    if (st === 'SELECT') return drawSelect(ctx, run);
+    if (st === 'RANKING') return drawRanking(ctx, run);
+    if (st === 'GROWTH') return drawGrowth(ctx, run);
+    if (st === 'CODEX') return drawCodex(ctx, run);
     // 설정과 계정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경)
     drawMenuBg(ctx);
     if (st === 'DAILY') return drawDaily(ctx);
@@ -1554,8 +1554,8 @@
     if (!LW.effects.flashGate()) return;
     winAt = performance.now(); winAl = LW.settings.reduceFx ? 0.12 : 0.5;
   };
-  function drawResult(ctx, g) {
-    var v = LW.view, i, n = res.rows.length, won = g.won, rowH = rz.rowH, r, ry, by;
+  function drawResult(ctx, run) {
+    var v = LW.view, i, n = res.rows.length, won = run.won, rowH = rz.rowH, r, ry, by;
     fillDim(ctx, UF.dimHeavy);
     // 승리하면 올빼미 뒤에서 빛살이 천천히 돈다
     if (won) {
@@ -1571,7 +1571,7 @@
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     drawOwlBig(ctx, rz.cx, rz.owlY, rz.size, won ? 1 : 0, 0, 0);
-    text(ctx, res.head, rz.cx, rz.headY, 30, won ? (g.full ? UC.gold : UC.goldSoft) : UC.muted, 'center', '800');
+    text(ctx, res.head, rz.cx, rz.headY, 30, won ? (run.full ? UC.gold : UC.goldSoft) : UC.muted, 'center', '800');
     if (res.sub) text(ctx, res.sub, rz.cx, rz.subY, 13, UC.muted, 'center', 'normal');
     drawStatCard(ctx, rz.cardX, rz.cardY, rz.cardW, res.vals, RES_NAMES, res.best);
     if (res.unlock) text(ctx, res.unlock, rz.cx, rz.unlockY, 17, UC.accent, 'center', '600', rz.cardW);
@@ -1596,7 +1596,7 @@
       text(ctx, res.luxStr, gx + 20 + res.coinW + 20, rz.gainY, 15, UC.goldSoft, 'left', '600');
       if (res.lvStr) text(ctx, res.lvStr, rz.cx, rz.lvY, 13, UC.goldSoft, 'center', '600', rz.cardW);
     }
-    if (g.diff !== 'normal' && !rz.noDiff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[g.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
+    if (run.diff !== 'normal' && !rz.noDiff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[run.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
     text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');
@@ -1621,11 +1621,11 @@
     }
   }
 
-  ui.draw = function (ctx, g) {
+  ui.draw = function (ctx, run) {
     curFont = '';
     ui.layout();
-    var v = LW.view, i, st = g.state;
-    if (st !== 'RESULT' && st !== 'SETTINGS' && st !== 'CODEX') { drawHud(ctx, g); drawBoss(ctx, g); drawToast(ctx, g); }   // 설정과 도감은 HUD 글자가 비치지 않게 월드만 깐다
+    var v = LW.view, i, st = run.state;
+    if (st !== 'RESULT' && st !== 'SETTINGS' && st !== 'CODEX') { drawHud(ctx, run); drawBoss(ctx, run); drawToast(ctx, run); }   // 설정과 도감은 HUD 글자가 비치지 않게 월드만 깐다
     if (st === 'PLAYING') {
       drawJoystick(ctx);
       for (i = 0; i < nBtn; i++) {
@@ -1637,10 +1637,10 @@
       }
     } else if (st === 'LEVELUP') drawCards(ctx);
     else if (st === 'CHEST') drawChest(ctx);
-    else if (st === 'PAUSED') drawPaused(ctx, g);
+    else if (st === 'PAUSED') drawPaused(ctx, run);
     else if (st === 'SETTINGS') { fillDim(ctx, UF.dimHeavy); drawSettings(ctx); }       // 판 중에 연 설정은 월드 위에 dimHeavy
-    else if (st === 'CODEX') drawCodex(ctx, g);                                       // 일시정지에서 연 도감(월드 위 dimHeavy, 탭 바 없음)
-    else if (st === 'RESULT') drawResult(ctx, g);
+    else if (st === 'CODEX') drawCodex(ctx, run);                                       // 일시정지에서 연 도감(월드 위 dimHeavy, 탭 바 없음)
+    else if (st === 'RESULT') drawResult(ctx, run);
     if (ui.dbgOverlay && LW.params.debug) drawDebug(ctx);
   };
 
@@ -1693,7 +1693,7 @@
   // 카드 안 줄 위치는 카드 높이에 따라 네 단계다. 300 미만이면 종 줄, 280 미만이면 능력치 줄을 빼고,
   // 250 미만(낮은 화면)이면 올빼미를 작게 그려 이름과 무기, 스킬 줄만 남긴다.
   var SEL_OWL = [80, 74, 66, 44], SEL_SC = [2.6, 2.4, 2.2, 1.5], SEL_NAME = [158, 148, 134, 96], SEL_ROW = [212, 186, 162, 124], SEL_GAP = [36, 36, 34, 30];
-  function drawSelect(ctx, g) {
+  function drawSelect(ctx, run) {
     var i, cur = LW.curChar().id, t = performance.now() / 1000, lock = UIK.A.locked;
     drawMenuBg(ctx);
     text(ctx, '등불지기', sel.tx, sel.cy, 30, UC.bone, 'left', '800');
@@ -1732,7 +1732,7 @@
         UIK.icon(ctx, 'check', x + cw - 20, y + 20, 14, UC.white);
       }
     }
-    drawTabBar(ctx, g);
+    drawTabBar(ctx, run);
   }
 
   // ===== 계정과 순위표 화면 =====
@@ -1980,30 +1980,30 @@
 
   // 도전 시작(DAILY 화면의 버튼): 게스트는 계정 화면으로, 아니면 표를 받고 판을 연다. 실패하면 안내 글을 보인다.
   function dailyStart() {
-    var D = LW.daily, g = LW.game;
-    if (!LW.account.loggedIn) { ui.acctFrom = 'DAILY'; g.setState('ACCOUNT'); return; }
+    var D = LW.daily, run = LW.game;
+    if (!LW.account.loggedIn) { ui.acctFrom = 'DAILY'; run.setState('ACCOUNT'); return; }
     if (D.starting()) return;
     D.start().then(function (r) { if (!r.ok) dailyFail(r.why); });
   }
   function dailyFail(why) {
-    var D = LW.daily, g = LW.game;
+    var D = LW.daily, run = LW.game;
     if (why === 'busy') return;
     if (why === 'changed') {
       D.say('새 도전이 열렸어요');
-      if (g.state === 'RESULT') g.setState('DAILY');       // 결과 화면의 다시 하기가 어제 도전이었다면 오늘 도전 화면으로 보낸다
+      if (run.state === 'RESULT') run.setState('DAILY');       // 결과 화면의 다시 하기가 어제 도전이었다면 오늘 도전 화면으로 보낸다
     } else if (why === 'update') D.say('업데이트가 필요해요');
     else if (why === 'guest') D.say('다시 로그인해 주세요');
     else D.say('연결할 수 없어요');
   }
   // 결과 화면의 다시 하기: 도전 판이었으면 새 표를 받고 다시 연다(시도는 무제한), 아니면 그냥 새 판
   function retryRun() {
-    var g = LW.game;
-    if (g.daily && g.daily.day !== 'test') {
+    var run = LW.game;
+    if (run.daily && run.daily.day !== 'test') {
       if (LW.daily.starting()) return;
       LW.daily.start().then(function (r) { if (!r.ok) dailyFail(r.why); });
       return;
     }
-    g.start();
+    run.start();
   }
 
   // 닉네임 입력: 캔버스 UI 에서 유일한 DOM 폼. 열려 있는 동안 캔버스 입력은 무시한다.
@@ -2148,7 +2148,7 @@
   var RK_BOARD_LABELS = ['생존 시간', '처치 수'];
   var K_ROWHI = 'rgba(224,65,74,0.10)';
   var rkMe = { raw: null, board: '', rank: '', val: '', rankW: 0 };
-  function drawRanking(ctx, g) {
+  function drawRanking(ctx, run) {
     var A = LW.account, i, b = A.boards[rank.key], rows = b.rows, n = rows.length;
     var cx = rank.left, cw = rank.w, top = rank.top, h = rank.bottom - rank.top;
     drawMenuBg(ctx);
@@ -2197,7 +2197,7 @@
       curFont = '';             // restore 가 ctx.font 를 되돌렸으니 text() 의 글꼴 기억도 지운다
     }
     drawMeStrip(ctx, b);
-    drawTabBar(ctx, g);
+    drawTabBar(ctx, run);
   }
 
   // 내 순위 띠: 게스트는 로그인 안내(누르면 계정 화면), 기록이 있으면 순위, 캐릭터 그림, 이름, 값
@@ -2702,7 +2702,7 @@
     curFont = '';
   }
 
-  function drawGrowth(ctx, g) {
+  function drawGrowth(ctx, run) {
     drawMenuBg(ctx);
     refreshGrow();
     text(ctx, '성장', gr.x, gr.titleY, 30, UC.bone, 'left', '800');
@@ -2717,7 +2717,7 @@
     else if (ui.growTab === 'relic') drawRelics(ctx);
     else drawGrowTree(ctx);
 
-    drawTabBar(ctx, g);
+    drawTabBar(ctx, run);
   }
 
   // ===== 도감 =====
@@ -2802,16 +2802,16 @@
   // 그 조합이 도감에서 단계 2 이상일 때. 그리기에서만 부르고 판 상태는 읽기만 한다(levelup.js를 고치지 않는다).
   function cardEvoMate(c) {
     if (!cxOn()) return false;
-    var g = LW.game, i, k, evo;
+    var run = LW.game, i, k, evo;
     if (c.type === 'passive') {
       for (k = 0; k < LW.EVOLUTIONS.length; k++) {
         evo = LW.EVOLUTIONS[k];
         if (evo.passive !== c.id) continue;
-        for (i = 0; i < g.weapons.length; i++) if (g.weapons[i].def.id === evo.weapon && !g.weapons[i].evolved) return LW.codex.evoStage(k) >= 2;
+        for (i = 0; i < run.weapons.length; i++) if (run.weapons[i].def.id === evo.weapon && !run.weapons[i].evolved) return LW.codex.evoStage(k) >= 2;
       }
     } else if (c.type === 'weapon' && c.tag === '새로 얻음') {
       evo = LW.EVO_BY_WEAPON[c.id];
-      if (evo) for (i = 0; i < g.passives.length; i++) if (g.passives[i].def.id === evo.passive) return LW.codex.evoStage(CX_EVO_IDX[evo.id]) >= 2;
+      if (evo) for (i = 0; i < run.passives.length; i++) if (run.passives[i].def.id === evo.passive) return LW.codex.evoStage(CX_EVO_IDX[evo.id]) >= 2;
     }
     return false;
   }
@@ -3149,7 +3149,7 @@
     if (d.gold) text(ctx, d.gold, x + 16, bottom - 2, 12, UC.gold, 'left', 'normal', w - 32);
   }
 
-  function drawCodex(ctx, g) {
+  function drawCodex(ctx, run) {
     var v = LW.view, s = LW.safe, paused = ui.codexFrom === 'PAUSED', i, n, x, y, cw, on = cxOn();
     if (paused) fillDim(ctx, UF.dimHeavy); else drawMenuBg(ctx);
     n = on ? cxCount() : 0;
@@ -3176,7 +3176,7 @@
     if (cdx.sec === 0) text(ctx, CXD.RULE, cdx.left + 4, cdx.ruleY, 13, UC.bone, 'left', 'normal', cdx.listW - 8);
     drawCxList(ctx);
     drawCxDesc(ctx);
-    if (!paused) drawTabBar(ctx, g);
+    if (!paused) drawTabBar(ctx, run);
   }
 
   ui.refreshBest();

@@ -32,21 +32,21 @@
 
   // 보유 무기 중 최대 레벨 미만, 슬롯이 남았으면 아직 없는 무기. 보유 1.5, 새 항목 1.0
   function buildPool() {
-    var g = LW.game, list = g.weapons, i, j;
+    var run = LW.game, list = run.weapons, i, j;
     pn = 0;
     for (i = 0; i < list.length; i++) {
       var w = list[i];
       if (w.lv >= w.def.maxLv || w.evolved) continue;
       addCand(0, w.def, w.lv, 1.5);
     }
-    if (list.length < g.mod.slots) {     // 오늘의 도전 한 자루는 slots가 1이다
+    if (list.length < run.mod.slots) {     // 오늘의 도전 한 자루는 slots가 1이다
       for (i = 0; i < LW.WEAPONS.length; i++) {
         var def = LW.WEAPONS[i], owned = false;
         for (j = 0; j < list.length; j++) if (list[j].def === def) owned = true;
         if (!owned) addCand(0, def, 0, 1.0);
       }
     }
-    var pl = g.passives;
+    var pl = run.passives;
     for (i = 0; i < pl.length; i++) {
       if (pl[i].lv >= pl[i].def.maxLv) continue;
       addCand(1, pl[i].def, pl[i].lv, 1.5);
@@ -98,11 +98,11 @@
   }
 
   lu.open = function () {
-    var g = LW.game;
+    var run = LW.game;
     rollCards();
     lu.focus = 0;
     lu.openedAt = performance.now();
-    g.setState('LEVELUP');
+    run.setState('LEVELUP');
     LW.input.onOverlayOpen();
     LW.audio.levelup();
   };
@@ -120,16 +120,16 @@
   };
 
   lu.choose = function (i) {
-    var g = LW.game;
-    if (g.state !== 'LEVELUP' || i < 0 || i >= lu.n) return;
+    var run = LW.game;
+    if (run.state !== 'LEVELUP' || i < 0 || i >= lu.n) return;
     var c = lu.cands[i];
     if (c.type === 'weapon') {
-      var list = g.weapons, found = null;
+      var list = run.weapons, found = null;
       for (var k = 0; k < list.length; k++) if (list[k].def.id === c.id) found = list[k];
       if (found) found.lv++;
       else list.push(LW.makeWeapon(c.id, list.length));
     } else if (c.type === 'passive') {
-      var pl = g.passives, pf = null;
+      var pl = run.passives, pf = null;
       for (var q = 0; q < pl.length; q++) if (pl[q].def.id === c.id) pf = pl[q];
       if (pf) pf.lv++;
       else pl.push({ def: LW.PASSIVE_BY_ID[c.id], lv: 1 });
@@ -138,10 +138,10 @@
       P.hp = Math.min(P.maxHp, P.hp + LW.meta.snap.oilHeal);
     }
     LW.player.recomputeStats();
-    g.pending--;
-    if (g.pending > 0) lu.open();      // 여러 레벨을 넘었으면 창이 연속으로 뜬다
+    run.pending--;
+    if (run.pending > 0) lu.open();      // 여러 레벨을 넘었으면 창이 연속으로 뜬다
     else {
-      g.setState('PLAYING');
+      run.setState('PLAYING');
       // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별
       var P = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
       fxe.emit(FXI.PILLAR_GOLD, P.x, P.y + 14 - 64 * 1.6, 0, 0);
@@ -158,15 +158,15 @@
   var evoBuf = [], itemBuf = [];
 
   function findEvolvable(out) {
-    var g = LW.game, list = g.weapons, i, j;
+    var run = LW.game, list = run.weapons, i, j;
     out.length = 0;
     for (i = 0; i < list.length; i++) {
       var w = list[i];
       if (w.evolved || w.lv < LW.EVO_LV) continue;
       var evo = LW.EVO_BY_WEAPON[w.def.id];
       if (!evo) continue;
-      for (j = 0; j < g.passives.length; j++) {
-        if (g.passives[j].def.id === evo.passive && g.passives[j].lv >= 1) { out.push(w); break; }
+      for (j = 0; j < run.passives.length; j++) {
+        if (run.passives[j].def.id === evo.passive && run.passives[j].lv >= 1) { out.push(w); break; }
       }
     }
     return out;
@@ -179,7 +179,7 @@
   }
 
   function rollOne() {
-    var g = LW.game, P = LW.player, i;
+    var run = LW.game, P = LW.player, i;
     var evs = findEvolvable(evoBuf);
     if (evs.length > 0) {
       var w = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[w.def.id];
@@ -190,11 +190,11 @@
       return;
     }
     itemBuf.length = 0;
-    for (i = 0; i < g.weapons.length; i++) {
-      if (g.weapons[i].lv < g.weapons[i].def.maxLv && !g.weapons[i].evolved) itemBuf.push(g.weapons[i]);
+    for (i = 0; i < run.weapons.length; i++) {
+      if (run.weapons[i].lv < run.weapons[i].def.maxLv && !run.weapons[i].evolved) itemBuf.push(run.weapons[i]);
     }
-    for (i = 0; i < g.passives.length; i++) {
-      if (g.passives[i].lv < g.passives[i].def.maxLv) itemBuf.push(g.passives[i]);
+    for (i = 0; i < run.passives.length; i++) {
+      if (run.passives[i].lv < run.passives[i].def.maxLv) itemBuf.push(run.passives[i]);
     }
     if (itemBuf.length > 0) {
       var it = itemBuf[(LW.randCard() * itemBuf.length) | 0];
@@ -208,7 +208,7 @@
   }
 
   chest.open = function (boss) {
-    var g = LW.game, rolls = boss ? 3 : 1;
+    var run = LW.game, rolls = boss ? 3 : 1;
     chest.n = 0;
     chest.boss = !!boss;
     chest.evoGot = false;
@@ -216,17 +216,17 @@
       rollOne();
       LW.player.recomputeStats();
     }
-    g.chestsOpened++;
+    run.chestsOpened++;
     chest.openedAt = performance.now();
-    g.setState('CHEST');
+    run.setState('CHEST');
     LW.input.onOverlayOpen();
     LW.audio.chest();
   };
 
   chest.close = function () {
-    var g = LW.game;
-    if (g.state !== 'CHEST') return;
-    g.setState('PLAYING');
+    var run = LW.game;
+    if (run.state !== 'CHEST') return;
+    run.setState('PLAYING');
     // 진화를 얻었으면 PLAYING으로 돌아올 때 빛 기둥, 번쩍임, 충격파 두 겹, 흔들림
     if (chest.evoGot) {
       chest.evoGot = false;

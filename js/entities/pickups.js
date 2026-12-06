@@ -120,26 +120,26 @@
 
   // 아이템을 받는다
   function take(it) {
-    var g = LW.game, ms = g.mapStats;
+    var run = LW.game, ms = run.mapStats;
     switch (it.kind) {
       case K.OIL:
-        LW.player.heal(LW.meta.snap.oilHeal); ms.oil++; g.toast('등잔 기름  불 +' + LW.meta.snap.oilHeal);
+        LW.player.heal(LW.meta.snap.oilHeal); ms.oil++; run.toast('등잔 기름  불 +' + LW.meta.snap.oilHeal);
         LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
         LW.effects.ring(LW.player.x, LW.player.y, 8, 58, 0.5, LW.FX.SOFT);
         break;
       case K.BELL:
-        gems.attractAll(); ms.bell++; g.toast('자석종  보석이 모여든다');
+        gems.attractAll(); ms.bell++; run.toast('자석종  보석이 모여든다');
         LW.effects.ring(LW.player.x, LW.player.y, 10, 300, 0.5, 0);
         LW.effects.emit(LW.FX.ID.STAR_GOLD8, LW.player.x, LW.player.y, 0, 0);
         break;
       case K.FLAME:
         var fv = it.val + LW.relics.snap.flameBonus;      // 유물 마른 불쏘시개: 주운 불꽃의 회복량에 더한다
-        LW.player.heal(fv); if (it.src === 0) g.lanternStats.fireRecovered += it.val;
-        g.toast('불꽃  불 +' + Math.round(fv));
+        LW.player.heal(fv); if (it.src === 0) run.lanternStats.fireRecovered += it.val;
+        run.toast('불꽃  불 +' + Math.round(fv));
         LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
         LW.effects.ring(LW.player.x, LW.player.y, 8, 50, 0.45, LW.FX.SOFT);
         break;
-      case K.LIGHT: ms.purified += purify(); ms.light++; g.toast('정화의 빛'); break;
+      case K.LIGHT: ms.purified += purify(); ms.light++; run.toast('정화의 빛'); break;
     }
     LW.audio.pickup();
   }
@@ -164,7 +164,7 @@
   };
 
   gems.update = function (dt) {
-    var P = LW.player, g = LW.game, items = gems.items;
+    var P = LW.player, run = LW.game, items = gems.items;
     var mag2 = P.magnet * P.magnet, got2 = (P.r + 6) * (P.r + 6);
     for (var i = gems.n - 1; i >= 0; i--) {
       var gm = items[i];
@@ -173,10 +173,10 @@
       if (!gm.homing) continue;
       if (gm.spd < 200) gm.spd = 200;
       if (d2 <= got2) {
-        g.addXp(gm.value);
+        run.addXp(gm.value);
         LW.audio.gem();
         // 먹는 순간: 파란 반짝임(스텝당 6개까지)과 등불 빛 번짐이 잠깐 커진다(값 하나의 감쇠)
-        if (starT !== g.time) { starT = g.time; starN = 0; }
+        if (starT !== run.time) { starT = run.time; starN = 0; }
         if (starN < 6) { starN++; LW.effects.emit(LW.FX.ID.STAR_BLUE, gm.x, gm.y, 0, 0); }
         P.gemGlow = 1;
         gems.remove(i);

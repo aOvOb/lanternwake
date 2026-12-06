@@ -641,7 +641,7 @@
   // ===== 월드 그리기 =====
   var GEM_COLORS = ['#4aa3ff', '#5be37d', '#ff5a5a'];
 
-  function drawGems(ctx, g, l, r, t, b) {
+  function drawGems(ctx, run, l, r, t, b) {
     var items = LW.gems.items, n = LW.gems.n;
     for (var i = 0; i < n; i++) {
       var gm = items[i];
@@ -914,9 +914,9 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawEnemies(ctx, g, l, r, t, b, top) {
+  function drawEnemies(ctx, run, l, r, t, b, top) {
     var items = LW.enemies.items, n = LW.enemies.n;
-    var frameBase = (g.time * 6) | 0;
+    var frameBase = (run.time * 6) | 0;
     for (var i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active || e.x < l || e.x > r || e.y < t || e.y > b) continue;
@@ -970,7 +970,7 @@
     if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
 
-  function drawPlayer(ctx, g) {
+  function drawPlayer(ctx, run) {
     var P = LW.player;
     var now = R.time;
     var f = 1 + 0.08 * Math.sin(now * 13 + Math.sin(now * 4.3) * 2.5);   // 불꽃 크기 +-8%
@@ -1374,8 +1374,8 @@
   }
 
   // 항상 켜진 무기 연출: 불빛 고리, 맴도는 등불
-  function drawWeaponFx(ctx, g) {
-    var P = LW.player, list = g.weapons;
+  function drawWeaponFx(ctx, run) {
+    var P = LW.player, list = run.weapons;
     for (var i = 0; i < list.length; i++) {
       var w = list[i], bh = w.def.behavior;
       if (bh === 'halo') {
@@ -1411,7 +1411,7 @@
 
   // ===== 가산 빛 번짐(DESIGN-110-TIME-FX.md F.1 층 2, 4) =====
   // 바닥 빛(적 밑): 무장한 씨앗, 삼키는 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
-  function drawGround(ctx, g, l, r, t, b) {
+  function drawGround(ctx, run, l, r, t, b) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, on = false, i;
     fxCount = true;
     for (i = 0; i < n; i++) {
@@ -1441,8 +1441,8 @@
   }
 
   // 투사체와 무기 밑 빛(투사체 밑 빛 번짐, 속도 방향 줄기, 등롱 빛과 잔상, 궤도 고리, 성역 고리). 화질 단계가 겹 수를 정한다.
-  function drawBlooms(ctx, g, l, r, t, b) {
-    var q = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = g.weapons, P = LW.player, i, j, k;
+  function drawBlooms(ctx, run, l, r, t, b) {
+    var q = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = run.weapons, P = LW.player, i, j, k;
     var capB = fxBudget * CAP_BLOOM, capO = fxBudget * CAP_ORBIT;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
@@ -1509,7 +1509,7 @@
   }
 
   // 4번 층 가산 묶음 안에서 그리는 월드 빛: 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
-  function drawAddWorld(ctx, g, l, r, t, b) {
+  function drawAddWorld(ctx, run, l, r, t, b) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i], p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
@@ -1698,7 +1698,7 @@
   // 가운데 빈 원은 화면 대각선 절반의 38%(buildVignette)라 예고 원, 돌진 예고선, 적 탄이 가려지지 않는다.
   var DARK_BASE = 0.15, DARK_MAX = 0.8, DARK_MAX_RFX = 0.35, DARK_FROM = 0.7;
   R.darkAlpha = 0;
-  function drawDark(ctx, g) {
+  function drawDark(ctx, run) {
     var P = LW.player, f = P.maxHp > 0 ? P.hp / P.maxHp : 1, mx = LW.settings.reduceFx ? DARK_MAX_RFX : DARK_MAX;
     var t = f >= DARK_FROM ? 0 : (DARK_FROM - (f > 0 ? f : 0)) / DARK_FROM;
     var base = DARK_BASE < mx ? DARK_BASE : mx;
@@ -1713,12 +1713,12 @@
     ctx.restore();
   }
 
-  function drawWorld(ctx, g) {
+  function drawWorld(ctx, run) {
     var v = LW.view, cam = R.cam, fx = LW.effects;
     var l = cam.x - v.w / 2 - 32, r = cam.x + v.w / 2 + 32;
     var t = cam.y - v.h / 2 - 32, b = cam.y + v.h / 2 + 32;
     // 화면 흔들림은 월드에만 적용한다(UI는 흔들지 않는다). 플레이 중에만 흔든다.
-    if (g.state === 'PLAYING') fx.shakeCalc(R.time); else { fx.shX = 0; fx.shY = 0; }
+    if (run.state === 'PLAYING') fx.shakeCalc(R.time); else { fx.shX = 0; fx.shY = 0; }
     var tx = v.w / 2 - cam.x + fx.shX, ty = v.h / 2 - cam.y + fx.shY;
     var k = v.scale * v.dprUsed;
     wmK = k; wmX = k * tx + v.offX * v.dprUsed; wmY = k * ty + v.offY * v.dprUsed;
@@ -1727,21 +1727,21 @@
     ctx.translate(tx, ty);
     if (!NF.bg) drawBg(ctx);
     if (!NF.areas) drawAreas(ctx, l, r, t, b, false);
-    if (!NF.ground) drawGround(ctx, g, l, r, t, b);
-    drawGems(ctx, g, l, r, t, b);
+    if (!NF.ground) drawGround(ctx, run, l, r, t, b);
+    drawGems(ctx, run, l, r, t, b);
     drawPickups(ctx, l, r, t, b);
     drawBraziers(ctx, l, r, t, b);
-    drawEnemies(ctx, g, l, r, t, b, false);
+    drawEnemies(ctx, run, l, r, t, b, false);
     if (!NF.ghosts) drawOwlGhosts(ctx);
-    drawPlayer(ctx, g);
+    drawPlayer(ctx, run);
     if (!NF.skillfx) drawSkillFx(ctx);
-    if (!NF.weaponfx) drawWeaponFx(ctx, g);
-    if (!NF.bloom) drawBlooms(ctx, g, l, r, t, b);
+    if (!NF.weaponfx) drawWeaponFx(ctx, run);
+    if (!NF.bloom) drawBlooms(ctx, run, l, r, t, b);
     if (!NF.proj) drawProjectiles(ctx, l, r, t, b);
     if (!NF.parts) drawNormalParts(ctx, l, r, t, b);
     drawAdditive(ctx, l, r, t, b);
-    if (!NF.vig) drawDark(ctx, g);
-    drawEnemies(ctx, g, l, r, t, b, true);
+    if (!NF.vig) drawDark(ctx, run);
+    drawEnemies(ctx, run, l, r, t, b, true);
     if (!NF.areas) drawAreas(ctx, l, r, t, b, true);
     drawChargeLines(ctx, l, r, t, b);
     drawEBullets(ctx, l, r, t, b);
@@ -1750,7 +1750,7 @@
   }
 
   // 한 프레임을 그린다
-  R.frame = function (g) {
+  R.frame = function (run) {
     var ctx = LW.ctx, v = LW.view, cv = LW.canvas, P = LW.player;
     R.time = performance.now() / 1000;
     if (!R.glow) R.onResize();      // 첫 프레임이 resize보다 먼저 오면 캐시부터 만든다
@@ -1764,34 +1764,34 @@
     ctx.setTransform(k, 0, 0, k, v.offX * v.dprUsed, v.offY * v.dprUsed);
     if (v.letterbox) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.w, v.h); ctx.clip(); }
 
-    if (g.state === 'TITLE' || g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'DAILY' || g.state === 'SELECT' || g.state === 'GROWTH' || (g.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED') || (g.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
+    if (run.state === 'TITLE' || run.state === 'ACCOUNT' || run.state === 'RANKING' || run.state === 'DAILY' || run.state === 'SELECT' || run.state === 'GROWTH' || (run.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED') || (run.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
       R.cam.x = 0; R.cam.y = 0;
-      LW.ui.drawTitleScene(ctx, g);
+      LW.ui.drawTitleScene(ctx, run);
       pageBg('#120c0d');
     } else {
       R.cam.x = P.x; R.cam.y = P.y;
       pageBg('#0b1418');
-      drawWorld(ctx, g);
+      drawWorld(ctx, run);
       // 비네트와 피격, 경고 테두리는 화면 전체 크기 그림이라 변환 없이 그린다
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (!NF.vig) ctx.drawImage(R.vig, 0, 0);
-      if (g.state === 'PLAYING' && !NF.vig) {
+      if (run.state === 'PLAYING' && !NF.vig) {
         var rfx = LW.settings.reduceFx;
         if (P.hurtFx > 0) {
           ctx.globalAlpha = (rfx ? 0.14 : 0.45) * Math.min(1, P.hurtFx / 0.3);
           ctx.drawImage(R.vigHurt, 0, 0, cv.width, cv.height);
         }
         // 보스 경고 3초 동안 1초 주기로 천천히 맥동(강한 효과 줄이기에서는 맥동 없이 고정)
-        if (g.bannerT > 0) {
-          ctx.globalAlpha = (rfx ? 0.3 : 0.42 + 0.26 * Math.sin(g.bannerT * TAU)) * Math.min(1, g.bannerT / 0.4);
+        if (run.bannerT > 0) {
+          ctx.globalAlpha = (rfx ? 0.3 : 0.42 + 0.26 * Math.sin(run.bannerT * TAU)) * Math.min(1, run.bannerT / 0.4);
           ctx.drawImage(R.vigWarn, 0, 0, cv.width, cv.height);
         }
         ctx.globalAlpha = 1;
       }
       ctx.restore();
-      if (g.state === 'PLAYING') drawBrazierArrows(ctx);
-      LW.ui.draw(ctx, g);
+      if (run.state === 'PLAYING') drawBrazierArrows(ctx);
+      LW.ui.draw(ctx, run);
     }
     if (v.letterbox) ctx.restore();
     if (R.fxFrameMs > 0) {

@@ -490,15 +490,15 @@
 
   // 공통 피해 함수
   LW.dealDamage = function (e, amount, slot, kx, ky, kb) {
-    var g = LW.game;
+    var run = LW.game;
     e.hp -= amount;
     e.flashT = 0.08;
-    g.dmgBySlot[slot] += amount;
+    run.dmgBySlot[slot] += amount;
     LW.effects.dmgNum(e.x, e.y - e.r, amount);
     // 명중 이펙트: 슬롯별 프리셋을 스텝당 한도(화질 단계) 안에서 낸다. 연출 난수만 쓴다.
     var hp1 = hitFx[slot];
     if (hp1 !== 0) {
-      if (hitTime !== g.time) { hitTime = g.time; hitSp = 0; }
+      if (hitTime !== run.time) { hitTime = run.time; hitSp = 0; }
       if (hitSp < LW.quality.sparkCap) {
         hitSp++;
         var sg = hitSgn[slot], hx = kx * sg, hy = ky * sg;
@@ -518,10 +518,10 @@
   // 주의: dealDamage와 killEnemy 안에서는 LW.qbuf를 쓰는 질의(queryRadius, nearest)를 부르지 않는다.
   // 호출한 쪽이 qbuf를 순회 중이라 덮어써진다. 포자 폭발은 예고 장판으로 미뤄서 처리한다.
   LW.killEnemy = function (e) {
-    var g = LW.game;
+    var run = LW.game;
     e.active = false;
-    g.kills++;
-    var rn = g.runStat, mi = (g.time / 60) | 0;       // 계정 제출용 분별 처치, 엘리트, 보스 수
+    run.kills++;
+    var rn = run.runStat, mi = (run.time / 60) | 0;       // 계정 제출용 분별 처치, 엘리트, 보스 수
     rn.kpm[mi > 14 ? 14 : mi]++;
     if (e.elite) rn.elites++;
     if (e.boss) rn.bosses++;
@@ -529,15 +529,15 @@
     LW.spawnGem(e.x, e.y, e.xp);
     // 불을 든 도둑이 처치되면 훔쳐 간 만큼의 불꽃이 떨어진다(DESIGN-130-LANTERN.md 3.3)
     if (e.def.ai === 'thief') {
-      g.lanternStats.thiefKilled++;
+      run.lanternStats.thiefKilled++;
       if (e.carry > 0) { LW.dropFlame(e.x, e.y, e.carry, e.carryFrom); e.carry = 0; }
     }
     // 기름: 일반 적 0.3%, 엘리트는 상자와 함께 50%(재주 "넉넉한 상자"는 65%)
     if (e.elite) { LW.dropChest(e.x, e.y, false); if (LW.rand() < LW.meta.snap.eliteOil) LW.dropOil(e.x + 16, e.y, true); }
     else if (!e.boss && LW.rand() < 0.003) LW.dropOil(e.x, e.y, false);
     if (e.boss) {
-      LW.dropChest(e.x, e.y, true); g.bossKilled = (g.bossKilled || 0) + 1;
-      if (e.def.id === 'last') g.lastBossKilled = true;
+      LW.dropChest(e.x, e.y, true); run.bossKilled = (run.bossKilled || 0) + 1;
+      if (e.def.id === 'last') run.lastBossKilled = true;
     }
     // 부푼 포자: 0.6초 예고 뒤 반경 55 폭발(플레이어 피해 14). 질의 없이 장판으로 미룬다
     if (e.def.id === 'spore') LW.areas.add(LW.AREA.TELE, 0, e.x, e.y, 55, 14, 0.6);
