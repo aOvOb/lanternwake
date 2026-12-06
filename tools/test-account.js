@@ -1098,6 +1098,28 @@ async function test(name, fn) {
     assert.deepStrictEqual(arr(bare.relics), []);
   });
 
+  await test('유물 16: 판 도중 401 로 게스트가 되면 유물 판은 guestRuns 가 아니라 그 계정의 대기열에 들어가 재로그인 때 올라간다', async () => {
+    const { LW, srv, store } = await loggedIn();
+    const A = LW.account;
+    LW.relics = { snap: { n: 1, id0: 'flint', id1: '' } };
+    A.onRunStart(); await settle();
+    srv.session = false;
+    await A.onOnline(); await settle();         // 판 도중 401
+    A.onRunEnd(fakeGame({ time: 100, kills: 3, level: 2 })); await settle();
+    assert.strictEqual(A.loggedIn, false);
+    const queue = JSON.parse(store['lanternwake.v1.queue']);
+    assert.strictEqual(queue.length, 1);
+    assert.strictEqual(queue[0].uid, 7);
+    assert.ok(!queue[0].run.guest, 'guest 표시가 없다');
+    assert.deepStrictEqual(arr(queue[0].run.relics), ['flint']);
+    assert.ok(!store['lanternwake.v1.guestruns'] || JSON.parse(store['lanternwake.v1.guestruns']).length === 0, 'guestRuns 에 들어가지 않는다');
+    // 유물 없는 판은 전처럼 게스트 판이다
+    LW.relics.snap.n = 0; LW.relics.snap.id0 = '';
+    A.onRunStart(); A.onRunEnd(fakeGame({ time: 100, kills: 3, level: 2 })); await settle();
+    assert.strictEqual(JSON.parse(store['lanternwake.v1.queue']).length, 1);
+    assert.strictEqual(JSON.parse(store['lanternwake.v1.guestruns']).length, 1);
+  });
+
   await test('유물 12: 결과의 relic 이 방금 끝난 판이면 relicNew 가 서고, 아니면 안내 글이 선다', async () => {
     const { LW, srv } = await loggedIn();
     const A = LW.account;

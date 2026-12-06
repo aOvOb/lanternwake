@@ -293,9 +293,10 @@
 
   // 판 시작: 미리 받은 표 하나를 예약하고, 새 표를 요청한다(3초 제한, 기다리지 않는다)
   var runChar = '';                // 판 시작 때 고른 캐릭터. 판 중간에 로그아웃하거나 바뀌어도 요약에는 이 값을 쓴다
+  var runUid = 0;                  // 판 시작 때의 uid. 판 도중 세션이 끝나도 유물 판은 이 계정의 대기열로 간다
   A.onRunStart = function () {
     var seq = ++runSeq, uid = A.uid;
-    runChar = LW.curChar().id;
+    runChar = LW.curChar().id; runUid = uid;
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     A.resultLine = ''; A.lastRunId = ''; A.lastStatus = ''; A.relicNew = '';
     // 도전 판은 LW.daily.start가 받아 둔 도전 표를 쓰고, 일반 표는 예약하지도 요청하지도 않는다.
@@ -398,7 +399,17 @@
     if (LW.params.cheat && !LW.params.devLogin) { A.resultLine = '시험 모드: 순위 제외'; releaseRun(); return; }
     var s = buildSummary(g);
     if (!A.loggedIn) {
-      A.resultLine = '로그인하면 순위에 오를 수 있어요'; reserved = null; fresh = null;
+      reserved = null; fresh = null;
+      // 판 도중 세션이 끝난 유물 판은 guest 로 올리면 서버가 버린다. 시작 때의 계정 대기열에 넣어 같은 계정이 다시 로그인하면 올린다.
+      if (s.relics.length > 0 && runUid > 0) {
+        queue.push({ uid: runUid, run: s });
+        while (queue.length > LW.QUEUE_MAX) queue.shift();
+        LW.storage.saveQueue(queue);
+        A.lastRunId = s.clientRunId; A.lastStatus = 'pending';
+        A.resultLine = '다시 로그인하면 기록이 올라가요';
+        return;
+      }
+      A.resultLine = '로그인하면 순위에 오를 수 있어요';
       // 게스트 판은 요약을 남겨 두었다가 로그인 뒤 계정에 올린다(DESIGN-META.md 7.4). 자동 검사 판은 남기지 않는다.
       if (!(LW.autotest && LW.autotest.active)) {
         s.guest = true;
