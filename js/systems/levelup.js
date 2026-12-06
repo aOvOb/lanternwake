@@ -142,7 +142,7 @@
       if (pf) pf.lv++;
       else pl.push({ def: LW.PASSIVE_BY_ID[c.id], lv: 1 });
     } else if (c.type === 'heal') {
-      let player = LW.player;
+      const player = LW.player;
       player.hp = Math.min(player.maxHp, player.hp + LW.meta.snap.oilHeal);
     }
     LW.player.recomputeStats();
@@ -151,7 +151,7 @@
     else {
       run.setState('PLAYING');
       // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별
-      let player = LW.player, effects = LW.effects, FX_ID = LW.FX.ID;
+      const player = LW.player, effects = LW.effects, FX_ID = LW.FX.ID;
       effects.emit(FX_ID.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
       effects.ring(player.x, player.y, 10, 130, 0.5, 0);
       effects.emit(FX_ID.STAR_GOLD16, player.x, player.y, 0, 0);

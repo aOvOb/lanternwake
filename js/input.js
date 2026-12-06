@@ -96,7 +96,7 @@
     }
   });
   // 순위표와 도감 목록의 세로 끌기: 프레임 사이에 쌓인 이동량(CSS px)을 ui 가 가져간다. 8px 넘게 움직이면 탭이 아니라 끌기로 본다.
-  let drag = { id: -1, y: 0, total: 0 };
+  const drag = { id: -1, y: 0, total: 0 };
   input.dragDy = 0;
   canvas.addEventListener('pointermove', function (e) {
     if (joy.active && e.pointerId === joy.id) updateJoy(e.clientX, e.clientY);

@@ -1222,7 +1222,7 @@
       switch (a.kind) {
         case AREA.POISON:
           ctx.globalAlpha = Math.min(1, a.life / 0.4);
-          let ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 삼키는 늪
+          const ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 삼키는 늪
           if (ps) {
             const psz = a.r * 2 * 64 / 62;                       // 그림의 늪 반경 62가 장판 반경에 맞는다
             ctx.drawImage(ps.c, a.x - psz / 2, a.y - psz / 2, psz, psz);
@@ -1241,7 +1241,7 @@
           ctx.globalAlpha = 1;
           break;
         case AREA.BLAST:
-          let bls = fxSprite('blast', a.flag);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
+          const bls = fxSprite('blast', a.flag);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
           if (bls) {
             const bsz = a.r * (0.4 + 0.6 * p) * 2 * 64 / 62;
             ctx.globalAlpha = 1 - p;
@@ -1277,7 +1277,7 @@
         case AREA.FLASK:
           circle(ctx, a.x, a.y, a.r);
           ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
-          let fks = fxSprite('flask', 0), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
+          const fks = fxSprite('flask', 0), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
           if (fks) { drawFx(ctx, fks, fkx, fky, 1); break; }
           ctx.fillStyle = '#a56bd8';
           circle(ctx, fkx, fky, 5);
@@ -1285,7 +1285,7 @@
           ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1640'; ctx.stroke();
           break;
         case AREA.SEED:
-          let armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0);       // 0 대기, 1 무장
+          const armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0);       // 0 대기, 1 무장
           if (sds) drawFx(ctx, sds, a.x, a.y, 1);
           else {
             ctx.fillStyle = armed && (((renderState.time * 6) | 0) & 1) ? '#f4ff9a' : '#b6e04a';
@@ -1599,9 +1599,9 @@
   let fxBudget = 0;                  // 이번 프레임의 면적 예산(quality.areaBudget / DPR x 화면 넓이)
   // 우선순위가 낮은 것부터 건너뛴다(F.2). 값은 예산에 대한 비율이고, 누적 면적이 이 값을 넘으면 그 종류를 건너뛴다.
   // 투사체 밑 빛 번짐이 가장 먼저 그려지므로 낮은 비율로 막아 뒤에 오는 스킬과 고리가 쓸 여유를 남긴다.
-  let CAP_BLOOM = 0.3;               // 투사체 밑 빛 번짐, 줄기
-  let CAP_ORBIT = 0.75;              // 등롱 빛과 잔상, 궤도와 성역의 빛 띠
-  let CAP_PART0 = 1;                 // 우선순위 0 가산 파티클, 바닥 장식 빛(늪, 보스 밑)
+  const CAP_BLOOM = 0.3;               // 투사체 밑 빛 번짐, 줄기
+  const CAP_ORBIT = 0.75;              // 등롱 빛과 잔상, 궤도와 성역의 빛 띠
+  const CAP_PART0 = 1;                 // 우선순위 0 가산 파티클, 바닥 장식 빛(늪, 보스 밑)
   const CAP_PART1 = 1.6;               // 우선순위 1 가산 파티클(처치, 무기 폭발). 우선순위 2(보스, 스킬, 레벨업)는 건너뛰지 않는다
   const CAP_RING = 1.3;                // 충격파 고리(스킬, 보스, 레벨업)는 가장 늦게 건너뛴다. 스킬 그림과 무장한 씨앗은 건너뛰지 않는다
 
@@ -1702,7 +1702,7 @@
   // 측정 전용 층 끄기(?nofx=ground,bloom,...). 기본은 모두 켜짐이라 평소 비용은 변하지 않는다.
   const NOFXS = ',' + LW.params.nofx + ',';
   function off(name) { return NOFXS.indexOf(',' + name + ',') >= 0; }
-  let NF = {
+  const NF = {
     ground: off('ground'), bloom: off('bloom'), addworld: off('addworld'), rings: off('rings'), glowparts: off('glowparts'),
     parts: off('parts'), vig: off('vig'), ghosts: off('ghosts'), skillfx: off('skillfx'), weaponfx: off('weaponfx'),
     areas: off('areas'), proj: off('proj'), orbit: off('orbit'), bg: off('bg')

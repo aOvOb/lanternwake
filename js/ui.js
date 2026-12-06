@@ -957,14 +957,14 @@
   // mate가 참이면 원래 꼬리표 옆에 금색 "진화 짝" 칩을 붙인다(도감에서 알게 된 조합의 짝일 때, 그리기에서만 계산한다)
   function drawTag(ctx, label, plain, x, cy, center, mate) {
     if (mate) {
-      let wA = plain ? Math.ceil(meas(label, '600', 12)) : tagWidth(label), wB = tagWidth('진화 짝'), x0 = center ? x - (wA + 6 + wB) / 2 : x;
+      const wA = plain ? Math.ceil(meas(label, '600', 12)) : tagWidth(label), wB = tagWidth('진화 짝'), x0 = center ? x - (wA + 6 + wB) / 2 : x;
       drawTag(ctx, label, plain, x0, cy, false, false);
       kit.drawSurface(ctx, 'tagEvo', x0 + wA + 6, cy - 10, wB, 20, 10, false, false);
       text(ctx, '진화 짝', x0 + wA + 6 + 8, cy, 11.5, UC.gold, 'left', '600');
       return;
     }
     if (plain) { text(ctx, label, x, cy, 12, UC.muted, center ? 'center' : 'left', '600'); return; }
-    let w = tagWidth(label), x0 = center ? x - w / 2 : x;
+    const w = tagWidth(label), x0 = center ? x - w / 2 : x;
     kit.drawSurface(ctx, 'tag', x0, cy - 10, w, 20, 10, false, false);
     text(ctx, label, x0 + 8, cy, 11.5, UC.bone, 'left', '600');
   }
@@ -1692,7 +1692,7 @@
 
   // ===== 캐릭터 선택 화면 =====
   // 카드 4장(세로 화면 2x2, 가로 화면 1x4). 버튼 id는 ch0~ch3. 나가는 길은 아래 탭 바다.
-  let sel = { focus: 0, cy: 0, tx: 0, b0: 0 };
+  const sel = { focus: 0, cy: 0, tx: 0, b0: 0 };
   const CH_IDS = ['ch0', 'ch1', 'ch2', 'ch3'];
   const selStat = [], selWeapon = [], selSig = [], selIcon = [];     // 카드 문구는 처음 한 번만 만든다
   (function () {
@@ -1786,7 +1786,7 @@
   // ===== 계정과 순위표 화면 =====
   // 배경은 메뉴 배경(drawMenuBg)이고, 글자는 fillText 로 그린다(고정 문구는 줄바꿈을 한 번만 계산한다).
   let nickOpen = false, delLabel = '';
-  let rank = { board: 'time', diff: 'normal', key: 'time', day: '', hasToday: false, scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, dx: 0, dw: 0, bx: 0, bw: 0, by: 0, stripX: 0, stripY: 0, stripW: 0 };
+  const rank = { board: 'time', diff: 'normal', key: 'time', day: '', hasToday: false, scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, dx: 0, dw: 0, bx: 0, bw: 0, by: 0, stripX: 0, stripY: 0, stripW: 0 };
   let ROW_H = 48;                      // 순위표 줄 높이(화면 높이가 620보다 낮으면 44)
   const accountLayout = { cx: 0, cs: 64, circY: 0, nameY: 0, statusY: 0, hw: 0, gx: 0, gy: 0, gw: 0, rx: 0, rw: 0, rowH: 52, ry: [0, 0, 0, 0, 0], textX: 0, textY: 0, textW: 0, toastY: 0 };
   let confirmDelete = false;
@@ -2291,7 +2291,7 @@
   // 구매와 배우기는 LW.meta.set 으로 쓴다(로그인 상태면 못 올린 구매로 적어 서버에 올리고, 아니면 이 기기의 게스트 성장에 쓴다).
   const MT = LW.META, UPK = MT.UP, TREEK = MT.TREE;
   ui.growTab = 'up';                       // 'up' 강화, 'tree' 재주, 'relic' 유물
-  let growthLayout = {
+  const growthLayout = {
     sel: '', ch: 0,                        // 고른 재주 칸 id, 캐릭터 가지 탭(캐릭터 번호)
     x: 0, w: 0, titleY: 0, chipX: 0, chipY: 0, statY: 0, statW: 0, segX: 0, segY: 0, segW: 0, top: 0,
     cols: 1, colW: 0, rowH: 64, ux: [], uy: [], pureY: 0,
@@ -2312,7 +2312,7 @@
   })();
 
   // 화면에 보이는 값은 성장 상태가 바뀔 때만 다시 만든다(LW.meta.set 과 cur 는 바뀐 때만 새 객체를 돌려주므로 객체가 바뀌면 바뀐 것이다)
-  let growthInfo = { st: null, runs: -1, coins: '', lvStr: '', luxStr: '', frac: 0, feLeft: 0, feStr: '', dot: false, learned: Object.create(null),
+  const growthInfo = { st: null, runs: -1, coins: '', lvStr: '', luxStr: '', frac: 0, feLeft: 0, feStr: '', dot: false, learned: Object.create(null),
     nLearned: 0, up: [], br: { a: '', b: '', c: '' } };
   for (let gu = 0; gu < UPK.length; gu++) growthInfo.up.push({ lv: 0, cost: 0, costStr: '', eff: '', can: false });
 
@@ -2640,8 +2640,8 @@
   // ===== 유물 =====
   // 성장 화면의 세 번째 구획(DESIGN-160-RELICS.md 5.2). 가진 목록은 LW.relics.have(서버 장부 사본), 장착은 LW.relics.toggle이 쓴다.
   // 화면에 보이는 값은 가진 목록과 장착 설정이 바뀔 때만 다시 만든다(relicState).
-  let RLD = LW.RELICS, RL_N = RLD.LIST.length, RL_BTN = [], RL_SLOT = ['rl_s0', 'rl_s1'];
-  let rl = {
+  const RLD = LW.RELICS, RL_N = RLD.LIST.length, RL_BTN = [], RL_SLOT = ['rl_s0', 'rl_s1'];
+  const rl = {
     sel: '', have: null, haveN: -1, eqSrc: null, seenSrc: null, eq: [], dot: false, cntStr: '', eqStr: '',
     cw: 68, ch: 76, names: true, gx: 0, gy: 0, ss: 56, sx: [0, 0], sy: 0, dx: 0, dy: 0, dw: 0, dh: 0, by: 0, bw: 120, bh: 44, noteY: 0
   };
@@ -2809,13 +2809,13 @@
   // ===== 도감 =====
   // 구획 6개(조합, 장비, 유물, 그림자, 등불, 수첩)의 목록과 설명 칸(DESIGN-140-CODEX.md 5장). 해제 상태는 LW.codex(js/codex.js)가 들고 있고 여기서는 읽기만 한다.
   // 자동 검사에서는 &codex=1 등(LW.params.codexUi)일 때만 도감을 읽는다. 그 밖의 자동 검사는 도감 저장소를 건드리지 않는다.
-  let CXD = LW.CODEX;
+  const CXD = LW.CODEX;
   ui.codexFrom = 'TITLE';                  // 도감을 연 곳(TITLE은 탭, PAUSED는 일시정지 시트)
   const CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4', 'cx_t5'], CX_SEC_NAMES = [], CX_EID = [], CX_NOTE = CXD.SECTIONS.length - 1;     // CX_NOTE: 수첩 구획 번호(마지막)
   const CX_EVO_IDX = Object.create(null), CX_BOSS_IDX = Object.create(null);
   const CX_NAME = [], CX_ITEMS = [[], [], [], [], [], []], CX_PAIR = [];     // 항목 이름, 구획별 목록(음수는 묶음 제목), 패시브의 짝 진화 번호
   const CX_EVO_Q = [], CX_EVO_FORM = [];                                  // 진화 단계 1의 "무기 Lv6 + ???", 단계 2 이후의 "무기 Lv6 + 패시브"
-  let cdx = {
+  const cdx = {
     open: false, sec: 0, sel: '', scroll: [0, 0, 0, 0, 0, 0],
     left: 0, listW: 0, titleY: 0, segX: 0, segY: 0, segW: 0, ruleY: 0, listTop: 0, listBot: 0, dx: 0, dy: 0, dw: 0, dh: 0,
     cnt: -1, countStr: ''
