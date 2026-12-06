@@ -81,7 +81,26 @@ REFACTOR-ESM.md 3.2와 R1a(공유 필드 전수 조사)의 결과다. 코드에�
 | `curR`, `pulse`, `fxAcc`, `regenT`, `ang`, `on` | 무기 인스턴스 | 현재 반지름, 맥박, 이펙트 누적, 재생 타이머, 각도, 켜짐 | 무기 종류마다 쓰는 곳이 달라 R6에서 파일을 나눌 때 정리한다 |
 | `hitCd`, `hitIds`, `hitT`, `hitN` | 적, 투사체 | 같은 대상을 다시 때리기까지의 기록 | 풀 칸의 버퍼 이름. 뜻이 분명하다 |
 
-## 4. 다음 단계에 남기는 것
+## 4. R3 상수(`js/config.js`)
+
+| 이름 | 값 | 뜻 | 쓰는 곳 |
+|---|---|---|---|
+| `LW.POLICY.OIL_DROP_CHANCE` | 0.003 | 일반 적 처치 때 기름이 떨어질 확률 | `weapons/behaviors.js` |
+| `LW.POLICY.SPORE_BLAST` | `{ r: 55, dmg: 14, warn: 0.6 }` | 부푼 포자 폭발의 반경, 플레이어 피해, 예고 시간(초) | `weapons/behaviors.js` |
+| `LW.POLICY.COOLDOWN_FLOOR` | 0.4 | 쿨다운 배율의 하한 | `weapons/behaviors.js` |
+| `LW.POLICY.KILL_BURST_PIECES` | `[6, 4, 2]` | 처치 때 튀는 조각 수, 화질 단계 순 | `weapons/behaviors.js` |
+| `LW.POLICY.MIN_DIR_LEN` | 0.01 | 방향 벡터를 정규화하는 최소 길이 | `entities/enemies.js`, `pickups.js`, `projectiles.js` |
+| `LW.STATE` | 상태 이름 13개(값은 같은 문자열) | 게임 상태 이름 | `js/` 전체(파일마다 `const STATE = LW.STATE;`) |
+| `LW.OVERLAY_STATES` | 상태 이름 10개를 키로 가진 표 | 입력을 놓아야 하는 덮개 상태 | `game.js` `setState` |
+| `LW.AUTOTEST` | `LW.params.autotest > 0` | 자동 검사 중인지. 판단은 `config.js`에서 한 번만 한다 | `js/` 전체. `LW.autotest.active`는 같은 값을 복사해 둔 것 |
+
+바꾸지 않은 것:
+
+- `effects.js`의 `life > 0.01`과 `enemies.js`의 밀어내기 `0.01`은 방향 정규화가 아니라 다른 뜻이라 `MIN_DIR_LEN`으로 묶지 않았다.
+- `render.js`의 메뉴 배경 상태 목록은 `CODEX`, `SETTINGS`가 출발 화면에 따라 갈려 표 하나로 만들 수 없어 그대로 두었다.
+- `autotest.js`의 "플레이 중이 아닌 화면" 거름 목록은 쓰는 곳이 하나라 표로 만들지 않았다.
+
+## 5. 다음 단계에 남기는 것
 
 - 필드 이름 바꾸기는 객체 종류를 구분하지 못하는 정규식으로는 하지 않았다. 3.2의 필드는 R6에서 무기 파일을 나눌 때 같이 본다.
 - `sig.stat` 문자열과 레벨업 카드 문구가 데이터 표의 키 이름으로 찾기 때문에 표의 키는 R6 이후에도 바꾸지 않는다.
