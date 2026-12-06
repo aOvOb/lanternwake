@@ -809,7 +809,7 @@
   }
   function drawBraziers(ctx, l, r, t, b) {
     if (!LW.LANTERN.on) return;
-    var items = LW.braziers.items, B = LW.LANTERN.brazier;
+    var items = LW.braziers.items, BRAZIER = LW.LANTERN.brazier;
     for (var i = 0; i < items.length; i++) {
       var br = items[i];
       if (!br.on || br.x < l - 80 || br.x > r + 80 || br.y < t - 80 || br.y > b + 80) continue;
@@ -817,16 +817,16 @@
       if (!br.lit) {
         ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,179,71,0.6)';
         ctx.setLineDash(DASH); ctx.lineDashOffset = -renderState.time * 8;
-        circle(ctx, x, y, B.lightR); ctx.stroke();
+        circle(ctx, x, y, BRAZIER.lightR); ctx.stroke();
         ctx.setLineDash(NODASH);
         if (br.prog > 0) {
-          ctx.beginPath(); ctx.arc(x, y, B.lightR, -Math.PI / 2, -Math.PI / 2 + br.prog * TAU);
+          ctx.beginPath(); ctx.arc(x, y, BRAZIER.lightR, -Math.PI / 2, -Math.PI / 2 + br.prog * TAU);
           ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffd34d'; ctx.stroke();
           glowAt(ctx, x, y - 8, 40 + 70 * br.prog, 0.5 * br.prog);
         }
         drawBrazierBody(ctx, x, y, false);
       } else {
-        var q = Math.min(1, br.fire / B.fire * 1.5, br.life / 5), fl = 0.5 + 0.5 * q;
+        var q = Math.min(1, br.fire / BRAZIER.fire * 1.5, br.life / 5), fl = 0.5 + 0.5 * q;
         glowAt(ctx, x, y - 10, 150 * fl, 0.6);
         drawBrazierBody(ctx, x, y, true);
         var h = 20 * fl * (1 + 0.1 * Math.sin(renderState.time * 12 + x));
@@ -834,7 +834,7 @@
         LW.drawFlame(ctx, x - 6, y - 5 - h * 0.2, h * 0.55);
         // 남은 불 막대
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 14, y + 27, 28, 3);
-        ctx.fillStyle = '#ffb347'; ctx.fillRect(x - 14, y + 27, 28 * Math.min(1, br.fire / B.fire), 3);     // 유물 화로 불씨로 B.fire를 넘어도 막대는 넘치지 않는다
+        ctx.fillStyle = '#ffb347'; ctx.fillRect(x - 14, y + 27, 28 * Math.min(1, br.fire / BRAZIER.fire), 3);     // 유물 화로 불씨로 B.fire를 넘어도 막대는 넘치지 않는다
       }
       if (br.burstT > 0) glowAt(ctx, x, y - 10, 120 + 520 * (1 - br.burstT / 0.5), 0.85 * br.burstT / 0.5);
       if (br.lit && br.healT > 0) drawBrazierHeal(ctx, br);

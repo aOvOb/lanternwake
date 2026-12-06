@@ -117,7 +117,7 @@
   };
 
   // 종류별 동작. 새 무기는 여기에 항목을 더한다.
-  var B = LW.WEAPON_BEHAVIORS = {};
+  var BEHAVIORS = LW.WEAPON_BEHAVIORS = {};
 
   // 쿨다운 배율 적용
   function cdOf(row) { return row.cd * Math.max(0.4, LW.player.stats.cooldown); }
@@ -142,7 +142,7 @@
     player.lantern();
     effects.emit(FX_ID.EMBER_MUZZLE, player.lampX, player.lampY, dir.x, dir.y);      // 등불에서 불씨 두 알
   }
-  B.dart = {
+  BEHAVIORS.dart = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player;
       weapon.cdT -= dt;
@@ -174,7 +174,7 @@
   };
 
   // W2 맴도는 등불: 지속 시간 동안 켜졌다가 쿨다운 동안 꺼진다. 같은 적은 hitGap초에 한 번만 맞는다.
-  B.orbit = {
+  BEHAVIORS.orbit = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
       if (row.always) weapon.on = true;
@@ -213,7 +213,7 @@
   };
 
   // W3 불빛 고리: 항상 켜져 있는 오라. 틱마다 반경 안의 적 전부에게 피해
-  B.halo = {
+  BEHAVIORS.halo = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player;
       var radius = row.r * stats.area;
@@ -266,7 +266,7 @@
   LW.swingAng = function (c, d, span, u) { return c + d * (span * (u - 0.5)); };
   function wrapPi(x) { return x - TAU * Math.round(x / TAU); }
 
-  B.scythe = {
+  BEHAVIORS.scythe = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base, i;
       weapon.cdT -= dt;
@@ -342,7 +342,7 @@
   };
 
   // W5 번개 종: 시야 안의 서로 다른 적을 무작위로 골라 낙뢰
-  B.bell = {
+  BEHAVIORS.bell = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, view = LW.view;
       weapon.cdT -= dt;
@@ -403,7 +403,7 @@
   }
 
   // W6 가시 원반: 무작위 방향으로 던진다
-  B.disc = {
+  BEHAVIORS.disc = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
       weapon.cdT -= dt;
@@ -419,7 +419,7 @@
   };
 
   // W7 독안개 병: 300 단위 안의 무작위 적 위치로 던진다. 없으면 무작위 지점
-  B.flask = {
+  BEHAVIORS.flask = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
       weapon.cdT -= dt;
@@ -455,7 +455,7 @@
   };
 
   // W8 터지는 씨앗: 플레이어 위치에 떨군다. 2개 이상이면 반경 60 안에 흩뿌린다.
-  B.seed = {
+  BEHAVIORS.seed = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
       weapon.cdT -= dt;
@@ -483,7 +483,7 @@
       for (var i = 0; i < list.length; i++) {
         var weapon = list[i];
         if (weapon.hfx !== (weapon.evolved ? 2 : 1)) setHitFx(weapon);
-        B[weapon.def.behavior].update(weapon, dt);
+        BEHAVIORS[weapon.def.behavior].update(weapon, dt);
       }
     }
   };
