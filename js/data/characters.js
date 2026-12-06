@@ -49,7 +49,7 @@
     },
     {
       id: 'miru', name: '미루', species: '가면올빼미', weapon: 'bell',
-      sig: { stat: 'r', mul: 2, label: '범위 2배' },
+      sig: { stat: 'r', mul: 1.4, label: '범위 1.4배' },
       base: { maxHp: 110, speed: 150, magnet: 60, might: 1.1 },
       skill: {
         id: 'beaconplant', name: '등불 심기', cd: 35,
