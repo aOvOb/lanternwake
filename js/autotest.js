@@ -27,7 +27,7 @@
   var acctSince = 0;                                      // acct=1: 계정 준비를 기다리기 시작한 시각
   var benchPlay = 0, benchLast = 0;   // bench: PLAYING 상태로 흐른 실제 시간(ms)
   var START = LW.params.start;
-  var at = LW.autotest = { active: N > 0, done: false, errors: [], seconds: N, angle: 0, endTime: START + N, snapsTaken: [] };
+  var autotest = LW.autotest = { active: N > 0, done: false, errors: [], seconds: N, angle: 0, endTime: START + N, snapsTaken: [] };
   // 게스트 기록과 설정 심기: storage.js 보다 먼저 실행되므로 LW.records 와 LW.settings 가 이 값을 읽는다
   if (LW.params.guestRec && N > 0) {
     try {
@@ -87,13 +87,13 @@
   var dir = { x: 0, y: 0 };
   var snaps = LW.params.snap.slice().sort(function (a, b) { return a - b; });
   var snapIdx = 0;
-  if (!at.active) return;
+  if (!autotest.active) return;
 
   function str(v) {
     try { return typeof v === 'string' ? v : (v && v.stack) || JSON.stringify(v); }
     catch (e) { return String(v); }
   }
-  function push(msg) { if (at.errors.length < 50) at.errors.push(msg); }
+  function push(msg) { if (autotest.errors.length < 50) autotest.errors.push(msg); }
 
   var prevOnError = window.onerror;
   window.onerror = function (msg, src, line, col) {
@@ -351,10 +351,10 @@
   }
 
   // 게임 시간 1스텝마다 호출: 플레이어가 원을 그리며 움직인다(봇이면 botMove)
-  at.tick = function (dt) {
+  autotest.tick = function (dt) {
     if (BOT) { botMove(dt); LW.input.auto = dir; return; }
-    at.angle += dt * 0.5;
-    dir.x = Math.cos(at.angle); dir.y = Math.sin(at.angle);
+    autotest.angle += dt * 0.5;
+    dir.x = Math.cos(autotest.angle); dir.y = Math.sin(autotest.angle);
     // 상자와 아이템이 떨어져 있으면 가장 가까운 것 쪽으로 간다(획득 경로 검사). 촛대는 부서져야 해서 목표로 삼지 않는다.
     var pickups = LW.pickups, player = LW.player, best = 1e12;
     for (var i = 0; i < pickups.n; i++) {
@@ -389,8 +389,8 @@
   var ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
   var toastSeen = 0;
   var cxPause = { stage: 0, time: 0, kills: 0 };      // codexpause=1: 일시정지 시트, 도감 열기, 닫기 뒤 판 시간과 처치 수 비교
-  at.roundStarts = [];
-  at.roundEnds = [];
+  autotest.roundStarts = [];
+  autotest.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
   function endNote(run) {
     return { time: r2(run.time), kills: run.kills, died: !run.won, level: run.level, enemies: LW.enemies.n, projectiles: LW.projectiles.n,
@@ -398,7 +398,7 @@
       skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT), surviveUsed: LW.player.surviveUsed, rerollsUsed: LW.levelup.rerollsUsed };
   }
   function noteRoundStart(run) {
-    at.roundStarts.push({
+    autotest.roundStarts.push({
       enemies: LW.enemies.n, projectiles: LW.projectiles.n, areas: LW.areas.n, ebullets: LW.ebullets.n,
       gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n, dmgNums: LW.dmgNums.n,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: run.time, level: run.level, kills: run.kills, pending: run.pending,
@@ -422,7 +422,7 @@
   }
 
   // 새 판이 시작된 직후 한 번 호출: 시간 건너뛰기와 시작 빌드
-  at.setup = function (run) {
+  autotest.setup = function (run) {
     audioCheck();
     if (START > 0) {
       run.time = START;
@@ -473,7 +473,7 @@
   }
 
   var thiefT = 0;
-  at.carryLog = [];       // &thief=1: 도둑이 불을 들고 있는 게임 시각(초, 스냅샷 시각을 고르는 용도)
+  autotest.carryLog = [];       // &thief=1: 도둑이 불을 들고 있는 게임 시각(초, 스냅샷 시각을 고르는 용도)
   // &thief=1: 5초마다 심지 도둑 1마리를 시야 테두리에 만든다(훔치기, 불꽃, 달아남 경로 검사용)
   function thiefStep(run, dt) {
     if (!LW.params.thief) return;
@@ -485,13 +485,13 @@
     if (te && QS.get('snapcarry') === '1') { te.x = LW.player.x + 14; te.y = LW.player.y + 10; te.tgt = -1; }
   }
   function carryNote(run) {
-    if (!LW.params.thief || at.carryLog.length >= 40) return;
+    if (!LW.params.thief || autotest.carryLog.length >= 40) return;
     var it = LW.enemies.items, n = LW.enemies.n;
     var player = LW.player, view = LW.view;
     for (var i = 0; i < n; i++) {
       if (!it[i].active || it[i].carry <= 0) continue;
       var t = Math.round(run.time);
-      if (at.carryLog[at.carryLog.length - 1] !== t) { at.carryLog.push(t); }
+      if (autotest.carryLog[autotest.carryLog.length - 1] !== t) { autotest.carryLog.push(t); }
       // snapcarry=1: 불을 든 도둑이 화면 안에 있는 장면을 최대 3장(2초 간격, 이름은 901부터) 찍는다
       if (QS.get('snapcarry') === '1' && carrySnaps < 3 && run.time - carryLast > 1 && (it[i].x - player.x) * (it[i].x - player.x) + (it[i].y - player.y) * (it[i].y - player.y) > 12100 && Math.abs(it[i].x - player.x) < view.w / 2 - 10 && Math.abs(it[i].y - player.y) < view.h / 2 - 10) {
         carrySnaps++; carryLast = run.time; takeSnap(900 + carrySnaps);
@@ -541,7 +541,7 @@
     pre.id = 'snap-' + t;
     pre.textContent = url.slice(url.indexOf(',') + 1);
     document.body.appendChild(pre);
-    at.snapsTaken.push(t);
+    autotest.snapsTaken.push(t);
     sinkPost('snap-' + t + '.b64', pre.textContent);
   }
 
@@ -613,17 +613,17 @@
   }
 
   // 프레임마다 호출: 타이틀 통과, 카드와 상자 자동 처리, 스냅샷, 종료 판정
-  at.frame = function () {
-    if (at.done) return;
+  autotest.frame = function () {
+    if (autotest.done) return;
     var run = LW.game;
     if (!run) return;
     var now = performance.now(), sst = LW.params.snapState;
     if (BENCH) {
       if (run.state === 'PLAYING' && benchLast) benchPlay += now - benchLast;
       benchLast = now;
-      if (benchPlay >= BENCH * 1000) { at.finish(); return; }
+      if (benchPlay >= BENCH * 1000) { autotest.finish(); return; }
     }
-    if (flow.active) { if (!flowTick(run, now)) at.finish(); return; }
+    if (flow.active) { if (!flowTick(run, now)) autotest.finish(); return; }
     // snapmeta=1: 밝기 11, 불씨 1,240, 강화 몇 단계, 재주 4칸인 상태를 심는다(이 기기 저장소에 쓴다. 자동 검사 판은 성장을 읽지 않는다)
     if (SEED_RELICS && !relicsSeeded) { relicsSeeded = true; seedRelics(); }
     if (SNAP_META && !metaSeeded) {
@@ -686,18 +686,18 @@
       // dailyrun=1: 서버가 정한 도전으로 시작한다(표 요청이 끝날 때까지 이 프레임들은 건너뛴다). 실패하면 오류로 모은다.
       if (LW.params.dailyRun) {
         if (dailyRunState === 0) {
-          if (!LW.daily.state) { if (now - titleAt0 > 15000) { push('dailyrun: 오늘 정보를 받지 못함'); at.finish(); } else if (!titleAt0) titleAt0 = now; return; }
+          if (!LW.daily.state) { if (now - titleAt0 > 15000) { push('dailyrun: 오늘 정보를 받지 못함'); autotest.finish(); } else if (!titleAt0) titleAt0 = now; return; }
           dailyRunState = 1;
           LW.daily.start().then(function (r) {
             if (!r.ok) { push('dailyrun: 시작 실패 ' + r.why); dailyRunState = 3; return; }
-            dailyRunState = 2; at.setup(run); noteRoundStart(run);        // LW.daily.start가 판을 이미 열었다
+            dailyRunState = 2; autotest.setup(run); noteRoundStart(run);        // LW.daily.start가 판을 이미 열었다
           });
         }
-        if (dailyRunState === 3) { at.finish(); return; }
+        if (dailyRunState === 3) { autotest.finish(); return; }
         return;
       }
       run.start();
-      at.setup(run);
+      autotest.setup(run);
       noteRoundStart(run);
     } else if (run.state === 'CODEX') {
       if (!sceneAt) { sceneAt = now; LW.ui.codexSnap(+QS.get('codextab') || 0, QS.get('codexsel') || '', +QS.get('codexscroll') || 0); }
@@ -766,15 +766,15 @@
       if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
       var more = ROUNDS > 0 && roundNo < ROUNDS;
       if (rage >= 1200 && more) {
-        at.roundEnds.push(endNote(run));
+        autotest.roundEnds.push(endNote(run));
         roundsDone = roundNo; roundNo++; resultAt = 0;
         LW.ui.act('retry');            // 결과 화면의 "다시 하기" 버튼과 같은 경로
-        at.setup(run);
+        autotest.setup(run);
         noteRoundStart(run);
       } else if (!more && (sst !== 'RESULT' || snapIdx >= snaps.length) && rage >= 100) {
-        if (ROUNDS > 0) { at.roundEnds.push(endNote(run)); roundsDone = roundNo; }
+        if (ROUNDS > 0) { autotest.roundEnds.push(endNote(run)); roundsDone = roundNo; }
         if (FLOW && !flow.active) { flow.active = true; return; }
-        at.finish();
+        autotest.finish();
       }
       return;
     } else if (run.state === 'PAUSED' || run.state === 'SETTINGS') {
@@ -825,11 +825,11 @@
       if (sst === 'SETTINGS') LW.ui.act('settings');
     }
     // 연속 판 검사는 마지막 판의 결과 화면에서 끝낸다. 그 밖에는 목표 시각에 끝낸다.
-    if (ROUNDS === 0 && !BENCH && run.time >= at.endTime) at.finish();
+    if (ROUNDS === 0 && !BENCH && run.time >= autotest.endTime) autotest.finish();
   };
 
   // 프레임이 아니라 게임 시간 1스텝마다 호출(game.update에서)
-  at.step = function (dt) {
+  autotest.step = function (dt) {
     buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt); brazierStep(LW.game, dt); thiefStep(LW.game, dt); carryNote(LW.game);
     if (LW.params.firePct > 0) LW.player.hp = LW.player.maxHp * LW.params.firePct;
     // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
@@ -909,17 +909,17 @@
     return ('00000000' + h.toString(16)).slice(-8);
   }
 
-  at.finish = function (extraError) {
-    if (at.done) return;
-    at.done = true;
+  autotest.finish = function (extraError) {
+    if (autotest.done) return;
+    autotest.done = true;
     if (extraError) push(extraError);
     var run = LW.game || {};
     var p = LW.perf || {};
     var res = {
-      ok: at.errors.length === 0,
-      reached: BENCH ? benchPlay >= BENCH * 1000 : (ROUNDS > 0 ? roundsDone >= ROUNDS : (!!run.won || (run.time || 0) >= at.endTime - 1e-6)),
+      ok: autotest.errors.length === 0,
+      reached: BENCH ? benchPlay >= BENCH * 1000 : (ROUNDS > 0 ? roundsDone >= ROUNDS : (!!run.won || (run.time || 0) >= autotest.endTime - 1e-6)),
       died: run.state === 'RESULT' && !run.won,
-      errors: at.errors,
+      errors: autotest.errors,
       gameTime: round(run.time || 0, 2),
       level: run.level || 0,
       kills: run.kills || 0,
@@ -945,17 +945,17 @@
       chestsOpened: run.chestsOpened || 0,
       mapItems: run.mapStats || {},
       lantern: run.lanternStats || {},
-      carryLog: at.carryLog,
+      carryLog: autotest.carryLog,
       bossActive: !!(LW.enemies.boss && LW.enemies.boss.active),
       audioPlayed: LW.audio.played || 0,
       rounds: ROUNDS,
       roundsDone: roundsDone,
-      roundStarts: at.roundStarts,
-      roundEnds: at.roundEnds,
+      roundStarts: autotest.roundStarts,
+      roundEnds: autotest.roundEnds,
       records: LW.records,
       full: !!run.full,
       lastBossKilled: !!run.lastBossKilled,
-      snaps: at.snapsTaken
+      snaps: autotest.snapsTaken
     };
     if (BENCH) res.bench = benchStats(p);
     if (BOT) {
@@ -1009,6 +1009,6 @@
 
   // 게임이 시작되지 못한 경우에도 JSON이 남도록 하는 감시 타이머
   setTimeout(function () {
-    at.finish('watchdog: 게임 시간 ' + N + '초에 도달하지 못함');
+    autotest.finish('watchdog: 게임 시간 ' + N + '초에 도달하지 못함');
   }, BENCH ? N * 2000 + 30000 : (LW.params.rt ? N * 2000 + 60000 : N * 1500 + 8000));
 })();
