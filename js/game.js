@@ -18,6 +18,7 @@
     newBest: { time: false, kills: false, level: false },
     metaGain: { coins: 0, lux: 0, xpBefore: 0, lvBefore: 1, lvAfter: 1 },     // 판 끝에 로컬로 받은 불씨와 빛(결과 화면용, 지급하지 않은 판은 0)
     pureRun: false,    // 이번 판이 맨몸 도전 판인가(판 시작 때 정함, HUD에 "맨몸"을 보인다)
+    relicLine: '',     // 이번 판에 낀 유물 문구("유물: 화로 불씨, 부싯돌", 없으면 빈 문자열). 판 시작 때 한 번 만들고 일시정지 시트가 그린다
     // 이번 판의 난이도(판 시작 때 정함. 판 중에 설정을 바꿔도 다음 판부터 적용). 배율은 LW.DIFFICULTY 표에서 가져온다.
     diff: 'normal', hpMul: 1, dmgMul: 1, spdMul: 1,
     // 오늘의 도전(없으면 null, 있으면 { day, seed, mod, char }). 변형자 값은 g.mod의 고정 칸에 판 시작 때 채운다(DESIGN-132-BOARDS.md 3.4).
@@ -120,6 +121,8 @@
     g.pureRun = daily ? true : !!LW.settings.pure;
     // 유물 값도 판 시작에 한 번 정한다. meta.begin이 metaSnap을 처음으로 돌린 뒤에 더하므로 두 줄을 붙여 둔다. 자동 검사는 &relics=만 듣는다.
     LW.relics.begin(g.pureRun, LW.meta.snap, LW.autotest.active ? LW.params.relics : null);
+    var rsn = LW.relics.snap;
+    g.relicLine = rsn.n > 0 ? '유물: ' + LW.RELICS.BY_ID[rsn.id0].name + (rsn.n > 1 ? ', ' + LW.RELICS.BY_ID[rsn.id1].name : '') : '';
     var dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
     g.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
     g.hpMul = dm.hp; g.dmgMul = dm.dmg; g.spdMul = dm.spd;

@@ -758,6 +758,8 @@
         mg.coins = 128; mg.lux = 124; mg.lvBefore = 7; mg.lvAfter = 8;
         LW.ui.buildResult(g);
       }
+      // snaprelics=1: 서버 없이 결과 화면의 새 유물 줄을 보려고 값을 채워 다시 만든다(판마다 한 번)
+      if (SNAP_RELICS && !LW.account.relicNew) { LW.account.relicNew = 'flint'; LW.ui.buildResult(g); }
       var rage = now - resultAt;
       if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
       var more = ROUNDS > 0 && roundNo < ROUNDS;
