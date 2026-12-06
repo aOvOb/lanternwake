@@ -52,9 +52,9 @@
   };
 
   player.update = function (dt) {
-    var inp = LW.input;
-    inp.getMove();
-    var mx = inp.mx, my = inp.my;
+    var input = LW.input;
+    input.getMove();
+    var mx = input.mx, my = input.my;
     var sp = player.speed * player.moveMul;
     if (player.dashT > 0) {
       // 질주(솔의 스킬): 입력 대신 고정 방향과 속도로 움직인다

@@ -475,10 +475,10 @@
   }
 
   ui.handleInput = function () {
-    var inp = LW.input, run = LW.game, i, k;
-    if (run.state === 'RANKING') { rank.scroll -= inp.dragDy / LW.view.scale; }
-    else if (run.state === 'CODEX') { cdx.scroll[cdx.sec] -= inp.dragDy / LW.view.scale; }
-    inp.dragDy = 0;
+    var input = LW.input, run = LW.game, i, k;
+    if (run.state === 'RANKING') { rank.scroll -= input.dragDy / LW.view.scale; }
+    else if (run.state === 'CODEX') { cdx.scroll[cdx.sec] -= input.dragDy / LW.view.scale; }
+    input.dragDy = 0;
     // 로그인 직후 닉네임을 아직 안 정했으면 한 번 입력을 연다(자동 검사 중에는 열지 않는다)
     if (LW.account.promptNick && run.state === 'TITLE' && !nickOpen && !LW.autotest.active) {
       LW.account.promptNick = false;
@@ -486,10 +486,10 @@
       run.setState('ACCOUNT');
       ui.openNick();
     }
-    if (nickOpen) { inp.evN = 0; inp.keyN = 0; nPress = 0; return; }
+    if (nickOpen) { input.evN = 0; input.keyN = 0; nPress = 0; return; }
     ui.layout();
-    for (i = 0; i < inp.evN; i++) {
-      var type = inp.evType[i], id = inp.evId[i], x = inp.evX[i], y = inp.evY[i];
+    for (i = 0; i < input.evN; i++) {
+      var type = input.evType[i], id = input.evId[i], x = input.evX[i], y = input.evY[i];
       if (type === 0) {
         kbMode = false;
         if (nPress < 8) {
@@ -512,9 +512,9 @@
         }
       }
     }
-    inp.evN = 0;
-    for (i = 0; i < inp.keyN; i++) handleKey(inp.keyQ[i]);
-    inp.keyN = 0;
+    input.evN = 0;
+    for (i = 0; i < input.keyN; i++) handleKey(input.keyQ[i]);
+    input.keyN = 0;
   };
 
   // ===== 그리기 =====

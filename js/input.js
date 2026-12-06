@@ -3,7 +3,7 @@
   var canvas = LW.canvas;
   var J = LW.JOY;
 
-  var inp = LW.input = {
+  var input = LW.input = {
     mx: 0, my: 0,
     auto: null,          // 자동 검사용 이동 입력
     lockUntil: 0,        // 이 시각(ms)까지 입력 잠금
@@ -13,7 +13,7 @@
     evX: new Float32Array(32), evY: new Float32Array(32), evN: 0,
     keyQ: ['', '', '', '', '', '', '', ''], keyN: 0
   };
-  var joy = inp.joy;
+  var joy = input.joy;
   var keys = {};
 
   var held = new Int32Array(8), nHeld = 0;   // 현재 눌려 있는 포인터
@@ -28,12 +28,12 @@
   }
 
   function pushEv(type, id, x, y) {
-    var n = inp.evN;
+    var n = input.evN;
     if (n >= 32) return;
-    inp.evType[n] = type; inp.evId[n] = id; inp.evX[n] = x; inp.evY[n] = y;
-    inp.evN = n + 1;
+    input.evType[n] = type; input.evId[n] = id; input.evX[n] = x; input.evY[n] = y;
+    input.evN = n + 1;
   }
-  function pushKey(code) { if (inp.keyN < 8) inp.keyQ[inp.keyN++] = code; }
+  function pushKey(code) { if (input.keyN < 8) input.keyQ[input.keyN++] = code; }
 
   function toLx(cx) { return (cx - LW.view.offX) / LW.view.scale; }
   function toLy(cy) { return (cy - LW.view.offY) / LW.view.scale; }
@@ -55,26 +55,26 @@
     else { joy.sx = 0; joy.sy = 0; }
   }
 
-  inp.releaseJoy = function () {
+  input.releaseJoy = function () {
     joy.active = false; joy.id = -1; joy.sx = 0; joy.sy = 0;
   };
 
   // 눌림 상태를 모두 지운다(포커스를 잃거나 화면이 숨겨질 때). 남은 포인터 id가 다음 입력을 막지 않게 한다.
-  inp.resetPointers = function () {
+  input.resetPointers = function () {
     nHeld = 0; nIgn = 0;
-    inp.releaseJoy();
-    inp.evN = 0;
+    input.releaseJoy();
+    input.evN = 0;
     if (LW.ui) LW.ui.clearPress();
   };
 
   // 오버레이가 열릴 때: 눌려 있던 포인터를 무시 목록에 넣고 0.4초 잠근다
-  inp.onOverlayOpen = function () {
+  input.onOverlayOpen = function () {
     nIgn = 0;
     for (var i = 0; i < nHeld; i++) ign[nIgn++] = held[i];
-    inp.releaseJoy();
-    inp.evN = 0;
-    inp.keyN = 0;
-    inp.lockUntil = performance.now() + LW.OVERLAY_LOCK * 1000;
+    input.releaseJoy();
+    input.evN = 0;
+    input.keyN = 0;
+    input.lockUntil = performance.now() + LW.OVERLAY_LOCK * 1000;
     if (LW.ui) LW.ui.clearPress();
   };
 
@@ -82,7 +82,7 @@
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
     nHeld = addId(held, nHeld, e.pointerId);
-    if (performance.now() < inp.lockUntil) { nIgn = addId(ign, nIgn, e.pointerId); return; }
+    if (performance.now() < input.lockUntil) { nIgn = addId(ign, nIgn, e.pointerId); return; }
     var x = toLx(e.clientX), y = toLy(e.clientY);
     if (LW.game.state === 'RANKING' || LW.game.state === 'CODEX') { drag.id = e.pointerId; drag.y = e.clientY; drag.total = 0; }
     if (LW.game.state === 'PLAYING' && !joy.active && !LW.ui.hit(x, y)) {
@@ -95,18 +95,18 @@
   });
   // 순위표와 도감 목록의 세로 끌기: 프레임 사이에 쌓인 이동량(CSS px)을 ui 가 가져간다. 8px 넘게 움직이면 탭이 아니라 끌기로 본다.
   var drag = { id: -1, y: 0, total: 0 };
-  inp.dragDy = 0;
+  input.dragDy = 0;
   canvas.addEventListener('pointermove', function (e) {
     if (joy.active && e.pointerId === joy.id) updateJoy(e.clientX, e.clientY);
     if (drag.id === e.pointerId) {
-      inp.dragDy += e.clientY - drag.y; drag.total += Math.abs(e.clientY - drag.y); drag.y = e.clientY;
+      input.dragDy += e.clientY - drag.y; drag.total += Math.abs(e.clientY - drag.y); drag.y = e.clientY;
     }
   });
-  canvas.addEventListener('wheel', function (e) { e.preventDefault(); inp.dragDy -= e.deltaY; }, { passive: false });
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); input.dragDy -= e.deltaY; }, { passive: false });
   function up(e, cancel) {
     nHeld = delId(held, nHeld, e.pointerId);
     if (has(ign, nIgn, e.pointerId) >= 0) { nIgn = delId(ign, nIgn, e.pointerId); return; }
-    if (joy.active && joy.id === e.pointerId) { inp.releaseJoy(); return; }
+    if (joy.active && joy.id === e.pointerId) { input.releaseJoy(); return; }
     if (drag.id === e.pointerId) { drag.id = -1; if (drag.total > 8) cancel = true; }   // 끌었으면 버튼이 눌린 것으로 보지 않는다
     pushEv(cancel ? 2 : 1, e.pointerId, toLx(e.clientX), toLy(e.clientY));
   }
@@ -128,17 +128,17 @@
     if (PREVENT[e.code] || e.code.indexOf('Key') === 0 || e.code.indexOf('Digit') === 0) e.preventDefault();
     if (e.repeat) return;
     keys[e.code] = true;
-    if (performance.now() >= inp.lockUntil) pushKey(e.code);
+    if (performance.now() >= input.lockUntil) pushKey(e.code);
   });
   window.addEventListener('keyup', function (e) { keys[e.code] = false; });
   window.addEventListener('blur', function () {
     keys = {};
-    inp.resetPointers();
+    input.resetPointers();
   });
 
   // 이동 벡터: 자동 검사, 키보드, 조이스틱 순
-  inp.getMove = function () {
-    if (inp.auto) { inp.mx = inp.auto.x; inp.my = inp.auto.y; return; }
+  input.getMove = function () {
+    if (input.auto) { input.mx = input.auto.x; input.my = input.auto.y; return; }
     var x = 0, y = 0;
     if (keys.KeyA || keys.ArrowLeft) x -= 1;
     if (keys.KeyD || keys.ArrowRight) x += 1;
@@ -146,11 +146,11 @@
     if (keys.KeyS || keys.ArrowDown) y += 1;
     if (x || y) {
       if (x && y) { x *= 0.70711; y *= 0.70711; }
-      inp.mx = x; inp.my = y;
+      input.mx = x; input.my = y;
       return;
     }
-    inp.mx = joy.sx; inp.my = joy.sy;
+    input.mx = joy.sx; input.my = joy.sy;
   };
 
-  inp.endFrame = function () { inp.evN = 0; inp.keyN = 0; };
+  input.endFrame = function () { input.evN = 0; input.keyN = 0; };
 })();
