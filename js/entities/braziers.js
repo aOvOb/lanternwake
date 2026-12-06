@@ -7,8 +7,8 @@
   var items = [];
   for (var i = 0; i < N; i++) {
     // on: 칸이 쓰이는가, lit: 켜졌는가, prog: 밝히기 진행 0~1, fire: 봉화가 가진 불, life: 켜진 뒤 남은 시간(초),
-    // hunted: 도둑이 노리는 중이면 남은 표시 시간(그리기 전용), seen: 진행이 한 번이라도 찼는가(실패 집계용), age: 그리기 애니메이션 시계
-    items.push({ on: false, lit: false, x: 0, y: 0, prog: 0, fire: 0, life: 0, hunted: 0, seen: false, age: 0, burstT: 0 });
+    // hunted: 도둑이 노리는 중이면 남은 표시 시간(그리기 전용), healT: 회복 이펙트 남은 시간(그리기 전용), seen: 진행이 한 번이라도 찼는가(실패 집계용), age: 그리기 애니메이션 시계
+    items.push({ on: false, lit: false, x: 0, y: 0, prog: 0, fire: 0, life: 0, hunted: 0, seen: false, age: 0, burstT: 0, healT: 0 });
   }
   var br = LW.braziers = { items: items, n: N, nUnlit: 0, nLit: 0 };
   var spawnT = B.first;
@@ -30,7 +30,7 @@
     var P = LW.player, a = LW.rand() * TAU;
     var d = near ? 150 + LW.rand() * 100 : B.distMin + LW.rand() * (B.distMax - B.distMin);
     b.on = true; b.lit = false; b.x = P.x + Math.cos(a) * d; b.y = P.y + Math.sin(a) * d;
-    b.prog = 0; b.fire = 0; b.life = 0; b.hunted = 0; b.seen = false; b.age = 0; b.burstT = 0;
+    b.prog = 0; b.fire = 0; b.life = 0; b.hunted = 0; b.seen = false; b.age = 0; b.burstT = 0; b.healT = 0;
     br.nUnlit++;
     LW.game.lanternStats.brazierSpawned++;
     // 첫 봉화 안내(판 수가 3 미만이면 방법도 함께)
@@ -118,6 +118,7 @@
       if (!b.on) continue;
       b.age += dt;
       if (b.burstT > 0) b.burstT -= dt;
+      if (b.healT > 0) b.healT -= dt;
       if (b.hunted > 0) b.hunted -= dt;
       var dx = P.x - b.x, dy = P.y - b.y, d2 = dx * dx + dy * dy;
       if (!b.lit) {
@@ -139,6 +140,7 @@
         if (amt > b.fire) amt = b.fire;
         if (amt > P.maxHp - P.hp) amt = P.maxHp - P.hp;
         P.hp += amt; b.fire -= amt; st.fireDrawn += amt;
+        b.healT = 0.3;     // 그리기 전용: 회복 이펙트가 이 시간 동안 남았다가 사라진다(시뮬레이션은 읽지 않는다)
       }
       if (b.life <= 0 || b.fire <= 0.0001) expire(b);
     }

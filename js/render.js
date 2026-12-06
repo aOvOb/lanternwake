@@ -837,7 +837,36 @@
         ctx.fillStyle = '#ffb347'; ctx.fillRect(x - 14, y + 27, 28 * Math.min(1, br.fire / B.fire), 3);     // 유물 화로 불씨로 B.fire를 넘어도 막대는 넘치지 않는다
       }
       if (br.burstT > 0) glowAt(ctx, x, y - 10, 120 + 520 * (1 - br.burstT / 0.5), 0.85 * br.burstT / 0.5);
+      if (br.lit && br.healT > 0) drawBrazierHeal(ctx, br);
     }
+  }
+  // 봉화 회복: 그릇에서 플레이어로 불씨가 휘어 흘러들고, 플레이어 둘레에 따뜻한 빛과 오르는 + 표시. 난수 없이 R.time으로 움직인다.
+  function drawBrazierHeal(ctx, br) {
+    var P = LW.player, a = Math.min(1, br.healT / 0.3), sx = br.x, sy = br.y - 12, ex = P.x, ey = P.y - 4;
+    var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len, i, u, w, px, py, bend;
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < 6; i++) {
+      u = (R.time * 1.6 + i / 6) % 1;
+      bend = Math.sin(u * Math.PI) * 18 * (i % 2 ? 1 : -1);
+      px = sx + dx * u + nx * bend; py = sy + dy * u + ny * bend;
+      w = 2.2 + 1.6 * Math.sin(u * Math.PI);
+      ctx.globalAlpha = a * (0.35 + 0.65 * Math.sin(u * Math.PI));
+      ctx.fillStyle = i % 3 ? '#ffb347' : '#ffe9a0';
+      circle(ctx, px, py, w); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    glowAt(ctx, ex, ey, 70 + 8 * Math.sin(R.time * 9), 0.45 * a);
+    ctx.lineCap = 'round'; ctx.lineWidth = 2.4;
+    for (i = 0; i < 3; i++) {
+      u = (R.time * 0.9 + i / 3) % 1;
+      px = ex + Math.sin(i * 2.1 + 0.7) * 16; py = ey - 6 - u * 26;
+      w = 3.6;
+      ctx.globalAlpha = a * Math.sin(u * Math.PI);
+      ctx.strokeStyle = '#ffd34d';
+      ctx.beginPath(); ctx.moveTo(px - w, py); ctx.lineTo(px + w, py); ctx.moveTo(px, py - w); ctx.lineTo(px, py + w); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
 
   // 화면 밖 봉화 화살표: 가장자리에 최대 2개. 색 3(꺼짐 호박, 켜짐 노랑, 도둑이 노리면 붉은 주황) x 16방향을 미리 그려 둔다.
