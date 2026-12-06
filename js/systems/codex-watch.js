@@ -91,8 +91,8 @@
   // 자동 검사에서는 &codex=1일 때만 도감을 쓴다(결정론 유지). 기록하는 판은 &codex=1이거나 시험 매개변수가 없는 실제 판이다.
   LW.codexWatch = createCodexWatch({
     codex: LW.codex, data: LW.CODEX, evolutions: LW.EVOLUTIONS,
-    enabled: function () { return !LW.autotest.active || LW.params.codex; },
-    on: function () { return LW.params.codex || (!LW.params.cheat && !LW.autotest.active); },
+    enabled: function () { return !LW.AUTOTEST || LW.params.codex; },
+    on: function () { return LW.params.codex || (!LW.params.cheat && !LW.AUTOTEST); },
     charId: function () { return LW.curChar().id; }
   });
 })();

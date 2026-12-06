@@ -42,7 +42,7 @@
   // 지금 소리를 낼 수 있는지. 일시 중단된 컨텍스트에 소리를 쌓지 않는다(자동 검사는 호출 경로 확인을 위해 예외).
   function ok() {
     if (!ctx || !LW.settings.sound) return false;
-    return ctx.state === 'running' || LW.params.autotest > 0;
+    return ctx.state === 'running' || LW.AUTOTEST;
   }
 
   // 한 음: 주파수 f에서 시작해 end로 미끄러지고(선택), 짧게 올라갔다 사라진다
@@ -157,5 +157,5 @@
   };
 
   // 자동 검사에서는 사용자 동작이 없으므로 컨텍스트를 바로 만들고, 호출 경로가 예외 없이 도는지 본다
-  if (LW.params.autotest > 0) ensure();
+  if (LW.AUTOTEST) ensure();
 })();

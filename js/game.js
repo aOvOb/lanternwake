@@ -103,7 +103,7 @@
 
   run.newRun = function (daily) {
     // 자동 검사에서 &daily=변형자 id가 있으면 서버 없이 그 변형자와 seed로 도전 판을 연다. 캐릭터는 char 매개변수나 오렌이다.
-    if (!daily && LW.autotest.active && LW.params.daily && LW.DAILY.mods[LW.params.daily]) {
+    if (!daily && LW.AUTOTEST && LW.params.daily && LW.DAILY.mods[LW.params.daily]) {
       daily = { day: 'test', seed: LW.params.seed, mod: LW.params.daily, char: LW.params.char || 'oren' };
     }
     // 도전 판의 난수와 변형자는 가장 먼저 정한다. 일반 판은 직전 판이 도전 판이었을 때만 난수를 원래대로 돌린다(일반 판의 난수 호출 순서는 그대로).
@@ -119,14 +119,14 @@
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
     // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다. 도전 판은 맨몸이다.
     if (daily) LW.meta.begin(null, true);
-    else if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
+    else if (LW.AUTOTEST) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
     else LW.meta.begin(null, !!LW.settings.pure);
     run.pureRun = daily ? true : !!LW.settings.pure;
     // 유물 값도 판 시작에 한 번 정한다. meta.begin이 metaSnap을 처음으로 돌린 뒤에 더하므로 두 줄을 붙여 둔다. 자동 검사는 &relics=만 듣는다.
-    LW.relics.begin(run.pureRun, LW.meta.snap, LW.autotest.active ? LW.params.relics : null);
+    LW.relics.begin(run.pureRun, LW.meta.snap, LW.AUTOTEST ? LW.params.relics : null);
     const rsn = LW.relics.snap;
     run.relicLine = rsn.n > 0 ? '유물: ' + LW.RELICS.BY_ID[rsn.id0].name + (rsn.n > 1 ? ', ' + LW.RELICS.BY_ID[rsn.id1].name : '') : '';
-    const dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
+    const dn = daily ? 'normal' : (LW.AUTOTEST && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
     run.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
     run.hpMul = dm.hp; run.dmgMul = dm.dmg; run.spdMul = dm.spd;
     if (daily) { run.hpMul *= run.mod.hp; run.dmgMul *= run.mod.dmg; run.spdMul *= run.mod.spd; }
@@ -207,7 +207,7 @@
   function payout(won) {
     const mg = run.metaGain, RULES = LW.META;
     mg.coins = 0; mg.lux = 0; mg.xpBefore = 0; mg.lvBefore = mg.lvAfter = 1;
-    if (LW.params.cheat || LW.autotest.active) return;
+    if (LW.params.cheat || LW.AUTOTEST) return;
     const st = LW.meta.cur();
     const s = LW.account.buildSummary(run);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
     mg.coins = RULES.coinsOf(s, LW.meta.coinMul()); mg.lux = RULES.luxOf(s);
@@ -253,7 +253,7 @@
 
   function update(dt) {
     const player = LW.player;
-    if (LW.autotest.active) { LW.autotest.tick(dt); LW.autotest.step(dt); }
+    if (LW.AUTOTEST) { LW.autotest.tick(dt); LW.autotest.step(dt); }
     // 1. 시간
     run.time += dt;
     // 분 경계를 넘을 때마다 그 분이 끝났을 때의 레벨을 기록한다(시간을 건너뛰면 한꺼번에 채운다)
@@ -288,7 +288,7 @@
   // 헤드리스의 가상 시간에서는 rAF가 거의 돌지 않으므로, 자동 검사 때만 타이머로 돌린다
   function schedule() {
     // bench는 실제 시간으로 재야 하므로 rAF를 쓴다
-    if (LW.autotest.active && !LW.params.bench && !LW.params.rt) setTimeout(function () { frame(performance.now()); }, 16);
+    if (LW.AUTOTEST && !LW.params.bench && !LW.params.rt) setTimeout(function () { frame(performance.now()); }, 16);
     else requestAnimationFrame(frame);
   }
 
@@ -301,7 +301,7 @@
     if (frameDt > 0) perf.fps += (1 / frameDt - perf.fps) * 0.05;
 
     LW.ui.handleInput();
-    if (LW.autotest.active) LW.autotest.frame();
+    if (LW.AUTOTEST) LW.autotest.frame();
 
     acc += frameDt;
     let steps = 0;

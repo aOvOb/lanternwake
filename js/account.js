@@ -415,7 +415,7 @@
       }
       account.resultLine = '로그인하면 순위에 오를 수 있어요';
       // 게스트 판은 요약을 남겨 두었다가 로그인 뒤 계정에 올린다(DESIGN-META.md 7.4). 자동 검사 판은 남기지 않는다.
-      if (!(LW.autotest && LW.autotest.active)) {
+      if (!LW.AUTOTEST) {
         s.guest = true;
         guestRuns.push(s);
         while (guestRuns.length > guestCap()) guestRuns.shift();     // 오래된 판부터 버린다

@@ -13,7 +13,7 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
-  const baseRng = LW.mulberry32(LW.params.autotest ? LW.params.seed : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
+  const baseRng = LW.mulberry32(LW.AUTOTEST ? LW.params.seed : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
   let rng = baseRng, cardRng = null;
   LW.rand = function () { return rng(); };
   LW.randRange = function (a, b) { return a + (b - a) * rng(); };
@@ -27,7 +27,7 @@
   LW.randCard = function () { return cardRng ? cardRng() : rng(); };
   // 그리기 전용 난수. 파티클과 데미지 숫자처럼 게임 결과에 영향이 없는 곳만 쓴다.
   // 화질 단계에 따라 호출 횟수가 달라져도 게임 난수 흐름이 바뀌지 않게 따로 둔다.
-  const fxRng = LW.mulberry32(LW.params.autotest ? 54321 : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
+  const fxRng = LW.mulberry32(LW.AUTOTEST ? 54321 : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
   LW.fxRand = function () { return fxRng(); };
 
   // 가중치 랜덤 선택: ws는 숫자 배열, total은 합계

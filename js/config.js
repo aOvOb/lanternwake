@@ -95,6 +95,9 @@ window.LW = window.LW || {};
     snapToast: q.get('snaptoast') === '1'
   };
 
+  // 자동 검사 중인지(?autotest=초 또는 ?bench=초). 이 판단은 여기서 한 번만 하고 다른 파일은 이 값을 읽는다.
+  LW.AUTOTEST = LW.params.autotest > 0;
+
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
   // 개발용 로그인(devlogin)을 쓰는 자동 검사는 예외로 제출한다.
   const params = LW.params;
@@ -113,7 +116,7 @@ window.LW = window.LW || {};
 
   // 계정 API(같은 출처). 게스트로 바로 플레이하고 서버가 없으면 계정 기능만 "오프라인"이 된다.
   LW.API = './api/';
-  LW.ACCOUNT = isSecureContext && !LW.params.noacct && (LW.params.autotest === 0 || LW.params.acct);
+  LW.ACCOUNT = isSecureContext && !LW.params.noacct && (!LW.AUTOTEST || LW.params.acct);
   LW.TICKET_POOL = 5;
   LW.QUEUE_MAX = 50;
 

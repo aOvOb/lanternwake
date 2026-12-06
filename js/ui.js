@@ -1,7 +1,7 @@
 // 캔버스 UI: HUD, 버튼, 레벨업 카드, 타이틀, 일시정지, 임시 결과 화면, 탭 판정
 (function () {
   const STATE = LW.STATE;
-  const ui = LW.ui = { dbgOverlay: LW.params.debug && LW.params.autotest > 0 };
+  const ui = LW.ui = { dbgOverlay: LW.params.debug && LW.AUTOTEST };
   const FONT = LW.FONT;
   const TAU = Math.PI * 2;
   const kit = LW.UI, UC = kit.C, UF = kit.F;      // 토큰과 부품(js/ui-kit.js)
@@ -541,7 +541,7 @@
     else if (run.state === STATE.CODEX) { cdx.scroll[cdx.sec] -= input.dragDy / LW.view.scale; }
     input.dragDy = 0;
     // 로그인 직후 닉네임을 아직 안 정했으면 한 번 입력을 연다(자동 검사 중에는 열지 않는다)
-    if (LW.account.promptNick && run.state === STATE.TITLE && !nickOpen && !LW.autotest.active) {
+    if (LW.account.promptNick && run.state === STATE.TITLE && !nickOpen && !LW.AUTOTEST) {
       LW.account.promptNick = false;
       ui.acctFrom = STATE.TITLE;
       run.setState(STATE.ACCOUNT);
@@ -2901,7 +2901,7 @@
       for (i = 0; i < CXD.ENTRIES.length; i++) if (CXD.ENTRIES[i].group === grp.id) CX_ITEMS[grp.sec].push(i);
     }
   })();
-  function cxOn() { return !LW.autotest.active || LW.params.codexUi; }
+  function cxOn() { return !LW.AUTOTEST || LW.params.codexUi; }
   // 항목의 열린 정도: 진화 0~3, 보스 0~2, 등불지기 0 잠김, 1 열림, 2 새벽을 맞음, 나머지 0 또는 1
   function cxStage(e) {
     if (!cxOn()) return 0;

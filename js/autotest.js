@@ -28,7 +28,7 @@
   let acctSince = 0;                                      // acct=1: 계정 준비를 기다리기 시작한 시각
   let benchPlay = 0, benchLast = 0;   // bench: PLAYING 상태로 흐른 실제 시간(ms)
   const START = LW.params.start;
-  const autotest = LW.autotest = { active: N > 0, done: false, errors: [], seconds: N, angle: 0, endTime: START + N, snapsTaken: [] };
+  const autotest = LW.autotest = { active: LW.AUTOTEST, done: false, errors: [], seconds: N, angle: 0, endTime: START + N, snapsTaken: [] };
   // 게스트 기록과 설정 심기: storage.js 보다 먼저 실행되므로 LW.records 와 LW.settings 가 이 값을 읽는다
   if (LW.params.guestRec && N > 0) {
     try {
