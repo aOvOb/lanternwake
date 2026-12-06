@@ -348,7 +348,7 @@
       weapon.cdT -= dt;
       if (weapon.cdT > 0) return;
       weapon.cdT += cdOf(row);
-      var items = LW.enemies.items, n = LW.enemies.n, c = 0, i;
+      var items = LW.enemies.items, n = LW.enemies.count, c = 0, i;
       var hw = view.w / 2, hh = view.h / 2;
       for (i = 0; i < n; i++) {
         var enemy = items[i];
@@ -425,7 +425,7 @@
       weapon.cdT -= dt;
       if (weapon.cdT > 0) return;
       weapon.cdT += cdOf(row);
-      var items = LW.enemies.items, en = LW.enemies.n, R2 = base.range * base.range;
+      var items = LW.enemies.items, en = LW.enemies.count, R2 = base.range * base.range;
       var n = row.n + stats.amount;
       for (var i = 0; i < n; i++) {
         var cnt = 0, k, enemy, tx, ty;

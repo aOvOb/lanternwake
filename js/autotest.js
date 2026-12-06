@@ -149,7 +149,7 @@
 
     // 1) 주변 적 밀도 그리드(접촉 피해가 클수록, 엘리트와 보스일수록 가중치가 큼)를 3x3으로 흐려 방향별 광선 위를 읽는다
     dens.fill(0);
-    items = LW.enemies.items; n = LW.enemies.n; nearN = 0;
+    items = LW.enemies.items; n = LW.enemies.count; nearN = 0;
     for (i = 0; i < n; i++) {
       enemy = items[i];
       if (!enemy.active) continue;
@@ -191,7 +191,7 @@
     }
 
     // 2) 보석 쪽으로
-    items = LW.gems.items; n = LW.gems.n;
+    items = LW.gems.items; n = LW.gems.count;
     for (i = 0; i < n; i++) {
       var gm = items[i];
       if (!gm.active) continue;
@@ -205,7 +205,7 @@
     }
     // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석종과 정화의 빛은 조금.
     // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
-    items = LW.pickups.items; n = LW.pickups.n;
+    items = LW.pickups.items; n = LW.pickups.count;
     var PICKUP = LW.PK, low = player.hp < player.maxHp * 0.7;
     for (i = 0; i < n; i++) {
       var pickup = items[i];
@@ -240,7 +240,7 @@
           if (dot > 0) score[k] += bw2 * dot;
         }
       }
-      items = LW.enemies.items; n = LW.enemies.n;
+      items = LW.enemies.items; n = LW.enemies.count;
       for (i = 0; i < n; i++) {
         enemy = items[i];
         if (!enemy.active || enemy.carry <= 0) continue;
@@ -254,7 +254,7 @@
     }
 
     // 3) 적 탄: 방향 k로 가면 탄과 닿는지 0.1~1.2초 앞까지 본다(확실한 피해라 군중 감점보다 크게. 탄은 속도 170이라 플레이어보다 빨라 일찍 옆으로 비켜야 한다)
-    items = LW.ebullets.items; n = LW.ebullets.n;
+    items = LW.ebullets.items; n = LW.ebullets.count;
     for (i = 0; i < n; i++) {
       var b = items[i];
       dx = b.x - player.x; dy = b.y - player.y;
@@ -269,7 +269,7 @@
     }
 
     // 4) 예고 원: 터지는 시각의 위치가 원 안이면 크게 감점(군중을 뚫고 나가는 접촉 피해보다 확실한 큰 피해이므로 밀도 감점보다 훨씬 크게)
-    items = LW.areas.items; n = LW.areas.n;
+    items = LW.areas.items; n = LW.areas.count;
     var teleBig = false;
     for (i = 0; i < n; i++) {
       var a = items[i];
@@ -283,7 +283,7 @@
     }
 
     // 5) 예고선과 돌진: 멧돼지(340/s, 0.6초)와 마지막 그림자(400/s, 0.5초)의 돌진 경로와 겹치는 방향은 감점
-    items = LW.enemies.items; n = LW.enemies.n;
+    items = LW.enemies.items; n = LW.enemies.count;
     for (i = 0; i < n; i++) {
       enemy = items[i];
       if (!enemy.active || enemy.aiState === 0 || (enemy.def.ai !== 'charge' && enemy.def.ai !== 'last')) continue;
@@ -357,7 +357,7 @@
     dir.x = Math.cos(autotest.angle); dir.y = Math.sin(autotest.angle);
     // 상자와 아이템이 떨어져 있으면 가장 가까운 것 쪽으로 간다(획득 경로 검사). 촛대는 부서져야 해서 목표로 삼지 않는다.
     var pickups = LW.pickups, player = LW.player, best = 1e12;
-    for (var i = 0; i < pickups.n; i++) {
+    for (var i = 0; i < pickups.count; i++) {
       if (pickups.items[i].kind === LW.PK.CANDLE) continue;
       var dx = pickups.items[i].x - player.x, dy = pickups.items[i].y - player.y, d2 = dx * dx + dy * dy;
       if (d2 < best && d2 < 640000) { best = d2; var d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
@@ -393,14 +393,14 @@
   autotest.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
   function endNote(run) {
-    return { time: r2(run.time), kills: run.kills, died: !run.won, level: run.level, enemies: LW.enemies.n, projectiles: LW.projectiles.n,
-      areas: LW.areas.n, gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n,
+    return { time: r2(run.time), kills: run.kills, died: !run.won, level: run.level, enemies: LW.enemies.count, projectiles: LW.projectiles.count,
+      areas: LW.areas.count, gems: LW.gems.count, pickups: LW.pickups.count, particles: LW.particles.count, glowParts: LW.glowParts.count, rings: LW.rings.count,
       skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT), surviveUsed: LW.player.surviveUsed, rerollsUsed: LW.levelup.rerollsUsed };
   }
   function noteRoundStart(run) {
     autotest.roundStarts.push({
-      enemies: LW.enemies.n, projectiles: LW.projectiles.n, areas: LW.areas.n, ebullets: LW.ebullets.n,
-      gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n, dmgNums: LW.dmgNums.n,
+      enemies: LW.enemies.count, projectiles: LW.projectiles.count, areas: LW.areas.count, ebullets: LW.ebullets.count,
+      gems: LW.gems.count, pickups: LW.pickups.count, particles: LW.particles.count, glowParts: LW.glowParts.count, rings: LW.rings.count, dmgNums: LW.dmgNums.count,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: run.time, level: run.level, kills: run.kills, pending: run.pending,
       skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: run.weapons.length, passives: run.passives.length, evolved: run.weapons.some(function (weapon) { return weapon.evolved; }),
       candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: run.won, toast: run.toastT, mapItems: run.mapStats.candleSpawned,
@@ -486,7 +486,7 @@
   }
   function carryNote(run) {
     if (!LW.params.thief || autotest.carryLog.length >= 40) return;
-    var it = LW.enemies.items, n = LW.enemies.n;
+    var it = LW.enemies.items, n = LW.enemies.count;
     var player = LW.player, view = LW.view;
     for (var i = 0; i < n; i++) {
       if (!it[i].active || it[i].carry <= 0) continue;
@@ -844,7 +844,7 @@
     // crowd=1: 적 풀을 매 스텝 가득 채운다(special 표시, 상한 무시). 풀이 찬 상태에서 보스가 나오는지 검사한다.
     if (LW.params.crowd) {
       var cp = LW.enemies, Pl = LW.player, guard = 0;
-      while (cp.n < cp.size && guard++ < 400) {
+      while (cp.count < cp.capacity && guard++ < 400) {
         var ce = cp.spawnEnemy('mite', Pl.x + 380 + (guard % 40) * 5, Pl.y + ((guard * 37) % 300) - 150, 0, true);
         if (!ce) break;
         ce.special = true;
@@ -897,14 +897,14 @@
     function mixU(u) { h = Math.imul(h ^ (u >>> 0), 0x01000193) >>> 0; }
     function mixF(v) { hashF[0] = v; mixU(hashU[0]); mixU(hashU[1]); }
     try {
-      var player = LW.player, en = LW.enemies, it = en.items, n = en.n, i;
+      var player = LW.player, en = LW.enemies, it = en.items, n = en.count, i;
       mixF(run.time || 0); mixF(player.x); mixF(player.y); mixF(player.hp); mixF(player.maxHp); mixF(run.xp || 0);
       mixU(n);
       for (i = 0; i < n; i++) {
         if (!it[i].active) continue;
         mixU(i); mixF(it[i].x); mixF(it[i].y); mixF(it[i].hp);
       }
-      mixU(LW.gems.n); mixU(LW.projectiles.n); mixU(LW.areas.n);
+      mixU(LW.gems.count); mixU(LW.projectiles.count); mixU(LW.areas.count);
     } catch (e) { return 'error'; }
     return ('00000000' + h.toString(16)).slice(-8);
   }
@@ -923,7 +923,7 @@
       gameTime: round(run.time || 0, 2),
       level: run.level || 0,
       kills: run.kills || 0,
-      enemiesActive: LW.enemies ? LW.enemies.n : 0,
+      enemiesActive: LW.enemies ? LW.enemies.count : 0,
       maxEnemies: p.maxEnemies || 0,
       avgUpdateMs: p.updN ? round(p.updSum / p.updN, 4) : 0,
       avgRenderMs: p.rndN ? round(p.rndSum / p.rndN, 4) : 0,

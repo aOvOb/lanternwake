@@ -20,7 +20,7 @@
     rebuild: function (pool) {
       var view = LW.view, cam = LW.render.cam;
       var cols = grid.cols, rows = grid.rows, cells = cols * rows;
-      var items = pool.items, n = pool.n, i, c;
+      var items = pool.items, n = pool.count, i, c;
       var ox = grid.ox = cam.x - view.w / 2 - LW.GRID_MARGIN;
       var oy = grid.oy = cam.y - view.h / 2 - LW.GRID_MARGIN;
       grid.src = pool;

@@ -47,7 +47,7 @@
   pool.update = function (dt) {
     var items = pool.items, grid = LW.grid, buf = LW.qbuf, enemies = LW.enemies.items;
     var maxR = LW.MAX_ENEMY_R, time = LW.game.time, view = LW.view, cam = LW.render.cam;
-    for (var i = pool.n - 1; i >= 0; i--) {
+    for (var i = pool.count - 1; i >= 0; i--) {
       var p = items[i];
       if (p.kind === 1) {
         if (p.turn > 0) steer(p, dt);

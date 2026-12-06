@@ -118,7 +118,7 @@
   // 시야 사각형을 64 단위 넓힌 안에 있는 적 수. 상한에 세는 일반 적 수는 normal에 담는다.
   var scan = { near: 0, normal: 0 };
   function count() {
-    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, c = 0, nm = 0;
+    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count, c = 0, nm = 0;
     var hw = view.w / 2 + 64, hh = view.h / 2 + 64;
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
@@ -142,7 +142,7 @@
   spawner.spawnThief = function () {
     var LANTERN = LW.LANTERN;
     if (!LANTERN.on) return null;
-    var T = LANTERN.thief, items = LW.enemies.items, n = LW.enemies.n, alive = 0, i;
+    var T = LANTERN.thief, items = LW.enemies.items, n = LW.enemies.count, alive = 0, i;
     for (i = 0; i < n; i++) if (items[i].active && items[i].def.ai === 'thief') alive++;
     if (alive >= T.maxAlive) return null;
     borderPoint();

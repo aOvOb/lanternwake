@@ -93,7 +93,7 @@
     LW.damageCircle(player.x, player.y, d.radius, dmgOf(d), LW.SKILL_SLOT, d.kb);
     if (d.clearBullets) {
       var cleared = 0;
-      for (i = bp.n - 1; i >= 0; i--) {
+      for (i = bp.count - 1; i >= 0; i--) {
         var b = bi[i], dx = b.x - player.x, dy = b.y - player.y, rr = d.radius + b.r;
         if (dx * dx + dy * dy <= rr * rr) {
           if (cleared < 20) { cleared++; effects.emit(FX_ID.SPARK_CLR, b.x, b.y, 0, 0); }     // 지워진 적 탄마다 불똥(20개까지)
@@ -109,7 +109,7 @@
   // ===== 눈보라 날갯짓(하늬) =====
   // 시야 안의 적 전부에게 피해. 보스가 아닌 적은 빙결(엘리트는 짧게), 보스는 bossSlowDur 초 동안 속도 x bossSlow.
   function snow(d) {
-    var player = LW.player, view = LW.view, items = LW.enemies.items, n = LW.enemies.n, i;
+    var player = LW.player, view = LW.view, items = LW.enemies.items, n = LW.enemies.count, i;
     var hw = view.w / 2, hh = view.h / 2, dmg = dmgOf(d);
     // 이펙트를 먼저 낸다: 서리색 플래시, 충격파, 눈송이 40개(날개는 render가 fxT로 그린다)
     effects.flash(1, 0.2, 0.5);

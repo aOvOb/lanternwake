@@ -120,7 +120,7 @@
         if (enemy.aiT2 <= 0) {
           enemy.aiT2 += 8;
           // 살아 있는 소환 나방이 상한(24)이면 더 부르지 않는다
-          var alive = 0, list = LW.enemies.items, cnt = LW.enemies.n;
+          var alive = 0, list = LW.enemies.items, cnt = LW.enemies.count;
           for (k = 0; k < cnt; k++) if (list[k].active && list[k].summoned) alive++;
           for (k = 0; k < 8 && alive < LW.SUMMON_CAP; k++, alive++) {
             var a = k * TAU / 8, m = LW.enemies.spawnEnemy('moth', enemy.x + Math.cos(a) * 50, enemy.y + Math.sin(a) * 50, LW.game.time / 60);
@@ -148,7 +148,7 @@
   // minutes: 경과 분. 시간 보정은 스폰할 때 한 번만 적용한다
   // 보스가 아닌 적은 풀 끝 BOSS_RESERVE칸을 쓰지 않는다. 보스 칸이 찰 일이 없게 하기 위해서다.
   pool.spawnEnemy = function (defId, x, y, minutes, isBoss) {
-    var enemy = pool.spawn(isBoss ? undefined : pool.size - LW.BOSS_RESERVE);
+    var enemy = pool.spawn(isBoss ? undefined : pool.capacity - LW.BOSS_RESERVE);
     if (!enemy) return null;
     enemy.summoned = false;
     var d = LW.ENEMIES[defId];
@@ -192,7 +192,7 @@
 
   // 풀이 가득 찼을 때 보스 자리를 만든다. 일반 적을 먼저, 없으면 보스가 아닌 아무 적을 고른다.
   function freeFarthest() {
-    var player = LW.player, items = pool.items, n = pool.n, best = -1, bd = -1, bs = false, i;
+    var player = LW.player, items = pool.items, n = pool.count, best = -1, bd = -1, bs = false, i;
     for (i = 0; i < n; i++) {
       var enemy = items[i];
       if (!enemy.active || enemy.boss) continue;
@@ -229,7 +229,7 @@
   };
 
   pool.update = function (dt) {
-    var items = pool.items, n = pool.n, player = LW.player, view = LW.view, grid = LW.grid;
+    var items = pool.items, n = pool.count, player = LW.player, view = LW.view, grid = LW.grid;
     var KB = LW.KB_SCALE;
     var kbDecay = Math.max(0, 1 - 10 * dt);
     var far = Math.max(view.w, view.h) / 2 + 400, far2 = far * far;

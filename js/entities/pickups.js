@@ -25,7 +25,7 @@
   // 일반 적은 풀 끝 4칸을 촛대와 상자 몫으로 남겨 두고, 없으면 그냥 떨어뜨리지 않는다.
   LW.dropOil = function (x, y, force) {
     if (LW.game.mod.noOil) return;      // 오늘의 도전: 마른 등잔(난수는 부르기 전에 이미 썼으므로 흐름이 같다)
-    if (!force && pickups.n >= pickups.size - 4) return;
+    if (!force && pickups.count >= pickups.capacity - 4) return;
     var it = pickups.spawn();
     if (!it) { if (force) LW.player.heal(LW.meta.snap.oilHeal); return; }
     it.kind = PICKUP.OIL; it.x = x; it.y = y; it.life = ITEM_LIFE + LW.relics.snap.itemLife;
@@ -76,7 +76,7 @@
   LW.hitCandles = function (x, y, r) {
     if (pickups.nCandle <= 0) return;
     var items = pickups.items;
-    for (var i = pickups.n - 1; i >= 0; i--) {
+    for (var i = pickups.count - 1; i >= 0; i--) {
       var it = items[i];
       if (it.kind !== PICKUP.CANDLE) continue;
       var dx = it.x - x, dy = it.y - y, rr = r + CANDLE_HIT_R;
@@ -88,7 +88,7 @@
   LW.hitCandlesFan = function (x, y, range, ux, uy, n, cosHalf, circle) {
     if (pickups.nCandle <= 0) return;
     var items = pickups.items;
-    for (var i = pickups.n - 1; i >= 0; i--) {
+    for (var i = pickups.count - 1; i >= 0; i--) {
       var it = items[i];
       if (it.kind !== PICKUP.CANDLE) continue;
       var dx = it.x - x, dy = it.y - y, rr = range + CANDLE_HIT_R, d2 = dx * dx + dy * dy;
@@ -101,7 +101,7 @@
 
   // 정화의 빛: 시야 안의 일반 적(엘리트와 보스 제외)을 모두 처치한다
   function purify() {
-    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, hw = view.w / 2, hh = view.h / 2, c = 0;
+    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count, hw = view.w / 2, hh = view.h / 2, c = 0;
     var effects = LW.effects;
     // 이펙트를 먼저 낸다: 플래시(제한기 경유)와 화면 끝까지 번지는 충격파
     effects.flash(0, 0.5, 0.45);
@@ -149,7 +149,7 @@
     var gm = gems.spawn();
     if (!gm) {
       var items = gems.items, oldest = items[0];
-      for (var i = 1; i < gems.n; i++) if (items[i].seq < oldest.seq) oldest = items[i];
+      for (var i = 1; i < gems.count; i++) if (items[i].seq < oldest.seq) oldest = items[i];
       oldest.value += value;
       oldest.merged = true;
       return oldest;
@@ -160,13 +160,13 @@
 
   // 자석종(S9)에서도 쓴다: 모든 보석이 즉시 날아온다
   gems.attractAll = function () {
-    for (var i = 0; i < gems.n; i++) gems.items[i].homing = true;
+    for (var i = 0; i < gems.count; i++) gems.items[i].homing = true;
   };
 
   gems.update = function (dt) {
     var player = LW.player, run = LW.game, items = gems.items;
     var mag2 = player.magnet * player.magnet, got2 = (player.r + 6) * (player.r + 6);
-    for (var i = gems.n - 1; i >= 0; i--) {
+    for (var i = gems.count - 1; i >= 0; i--) {
       var gm = items[i];
       var dx = player.x - gm.x, dy = player.y - gm.y, d2 = dx * dx + dy * dy;
       if (!gm.homing && d2 <= mag2) { gm.homing = true; gm.spd = 200; }
@@ -196,7 +196,7 @@
     var player = LW.player, items = pickups.items;
     candleT -= dt;
     if (candleT <= 0) { candleT += LW.meta.snap.candleEvery; LW.spawnCandle(false); }
-    for (var i = pickups.n - 1; i >= 0; i--) {
+    for (var i = pickups.count - 1; i >= 0; i--) {
       var it = items[i];
       var dx = player.x - it.x, dy = player.y - it.y, d2 = dx * dx + dy * dy;
       if (it.kind === PICKUP.CANDLE) {

@@ -190,7 +190,7 @@
 
   // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
-    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n;
+    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count;
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
       if (!enemy.active || Math.abs(enemy.x - player.x) > view.w / 2 || Math.abs(enemy.y - player.y) > view.h / 2) continue;
@@ -275,8 +275,8 @@
     if (LW.braziers.update(dt)) LW.enemies.compact();      // 9.5 봉화(빛 터짐으로 처치가 있었으면 풀을 한 번 더 정리)
     LW.effects.update(dt);                 // 10
     stepRingQ(dt);
-    if (LW.enemies.n > perf.maxEnemies) perf.maxEnemies = LW.enemies.n;
-    if (LW.areas.n > perf.maxAreas) perf.maxAreas = LW.areas.n;
+    if (LW.enemies.count > perf.maxEnemies) perf.maxEnemies = LW.enemies.count;
+    if (LW.areas.count > perf.maxAreas) perf.maxAreas = LW.areas.count;
     if (player.hp <= 0) { run.end(false); return; }
     if (run.pending > 0) LW.levelup.open();  // 11
     else if (run.chestB > 0) { run.chestB--; LW.chest.open(true); }

@@ -31,7 +31,7 @@
     var quality = LW.quality;
     var pool = P.add ? glowParts : particles, cap = P.add ? quality.glowCap : quality.partCap;
     // 풀 사용이 한도의 60%를 넘으면 우선순위 0을, 85%를 넘으면 1도 버린다
-    if (P.pri < 2 && pool.n > cap * (P.pri === 0 ? 0.6 : 0.85)) { fx.stats.dropped++; return false; }
+    if (P.pri < 2 && pool.count > cap * (P.pri === 0 ? 0.6 : 0.85)) { fx.stats.dropped++; return false; }
     if (frameNew >= quality.spawnCap) { fx.stats.dropped++; return false; }
     var p = pool.spawn(cap);
     if (!p) { fx.stats.dropped++; return false; }
@@ -150,7 +150,7 @@
   // ===== 갱신 =====
   function stepParts(pool, dt) {
     var items = pool.items, it;
-    for (var i = pool.n - 1; i >= 0; i--) {
+    for (var i = pool.count - 1; i >= 0; i--) {
       it = items[i];
       it.life -= dt;
       if (it.life <= 0) { pool.remove(i); continue; }
@@ -169,12 +169,12 @@
     fx.t += dt;
     stepParts(particles, dt);
     stepParts(glowParts, dt);
-    for (i = rings.n - 1; i >= 0; i--) {
+    for (i = rings.count - 1; i >= 0; i--) {
       it = rings.items[i];
       it.life -= dt;
       if (it.life <= 0) rings.remove(i);
     }
-    for (i = dmgNums.n - 1; i >= 0; i--) {
+    for (i = dmgNums.count - 1; i >= 0; i--) {
       it = dmgNums.items[i];
       it.life -= dt;
       if (it.life <= 0) { dmgNums.remove(i); continue; }
@@ -194,9 +194,9 @@
       flT -= dt;
       fx.flashCur = flT > 0 ? flAl * flT / flDur : 0;
     }
-    if (particles.n > st.partsMax) st.partsMax = particles.n;
-    if (glowParts.n > st.glowMax) st.glowMax = glowParts.n;
-    if (rings.n > st.ringsMax) st.ringsMax = rings.n;
+    if (particles.count > st.partsMax) st.partsMax = particles.count;
+    if (glowParts.count > st.glowMax) st.glowMax = glowParts.count;
+    if (rings.count > st.ringsMax) st.ringsMax = rings.count;
   };
 
   // 새 판: 모두 0으로 돌린다

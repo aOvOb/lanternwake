@@ -642,7 +642,7 @@
   var GEM_COLORS = ['#4aa3ff', '#5be37d', '#ff5a5a'];
 
   function drawGems(ctx, run, l, r, t, b) {
-    var items = LW.gems.items, n = LW.gems.n;
+    var items = LW.gems.items, n = LW.gems.count;
     for (var i = 0; i < n; i++) {
       var gm = items[i];
       if (gm.x < l || gm.x > r || gm.y < t || gm.y > b) continue;
@@ -775,7 +775,7 @@
   }
 
   function drawPickups(ctx, l, r, t, b) {
-    var items = LW.pickups.items, n = LW.pickups.n;
+    var items = LW.pickups.items, n = LW.pickups.count;
     for (var i = 0; i < n; i++) {
       var it = items[i];
       if (it.x < l || it.x > r || it.y < t || it.y > b) continue;
@@ -915,7 +915,7 @@
   }
 
   function drawEnemies(ctx, run, l, r, t, b, top) {
-    var items = LW.enemies.items, n = LW.enemies.n;
+    var items = LW.enemies.items, n = LW.enemies.count;
     var frameBase = (run.time * 6) | 0;
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
@@ -1064,7 +1064,7 @@
   }
 
   function drawProjectiles(ctx, l, r, t, b) {
-    var items = LW.projectiles.items, n = LW.projectiles.n;
+    var items = LW.projectiles.items, n = LW.projectiles.count;
     ctx.lineCap = 'round';
     projRot = false;
     for (var i = 0; i < n; i++) {
@@ -1195,7 +1195,7 @@
 
   // danger가 false면 예고 원을 뺀 장판 전부(1번 층), true면 예고 원만(5번 층, 모든 아군 이펙트 위)
   function drawAreas(ctx, l, r, t, b, danger) {
-    var items = LW.areas.items, n = LW.areas.n, AREA = LW.AREA, i;
+    var items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i];
       if ((a.kind === AREA.TELE) !== danger) continue;
@@ -1338,7 +1338,7 @@
 
   // 돌진 예고선: 멧돼지와 마지막 그림자가 방향을 고정하고 기다리는 동안 그 방향으로 붉은 띠를 보여준다
   function drawChargeLines(ctx, l, r, t, b) {
-    var items = LW.enemies.items, n = LW.enemies.n;
+    var items = LW.enemies.items, n = LW.enemies.count;
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
       if (!enemy.active || enemy.aiState !== 1 || (enemy.def.ai !== 'charge' && enemy.def.ai !== 'last')) continue;
@@ -1360,7 +1360,7 @@
 
   // 적 탄: 어두운 붉은 핵과 주황 테두리
   function drawEBullets(ctx, l, r, t, b) {
-    var items = LW.ebullets.items, n = LW.ebullets.n;
+    var items = LW.ebullets.items, n = LW.ebullets.count;
     for (var i = 0; i < n; i++) {
       var q = items[i];
       if (q.x < l || q.x > r || q.y < t || q.y > b) continue;
@@ -1412,7 +1412,7 @@
   // ===== 가산 빛 번짐(DESIGN-110-TIME-FX.md F.1 층 2, 4) =====
   // 바닥 빛(적 밑): 무장한 씨앗, 삼키는 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
   function drawGround(ctx, run, l, r, t, b) {
-    var items = LW.areas.items, n = LW.areas.n, AREA = LW.AREA, on = false, i;
+    var items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA, on = false, i;
     fxCount = true;
     for (i = 0; i < n; i++) {
       var a = items[i];
@@ -1442,7 +1442,7 @@
 
   // 투사체와 무기 밑 빛(투사체 밑 빛 번짐, 속도 방향 줄기, 등롱 빛과 잔상, 궤도 고리, 성역 고리). 화질 단계가 겹 수를 정한다.
   function drawBlooms(ctx, run, l, r, t, b) {
-    var quality = LW.quality, items = LW.projectiles.items, n = LW.projectiles.n, list = run.weapons, player = LW.player, i, j, k;
+    var quality = LW.quality, items = LW.projectiles.items, n = LW.projectiles.count, list = run.weapons, player = LW.player, i, j, k;
     var capB = fxBudget * CAP_BLOOM, capO = fxBudget * CAP_ORBIT;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
@@ -1510,7 +1510,7 @@
 
   // 4번 층 가산 묶음 안에서 그리는 월드 빛: 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
   function drawAddWorld(ctx, run, l, r, t, b) {
-    var items = LW.areas.items, n = LW.areas.n, AREA = LW.AREA, i;
+    var items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i], p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
       if (p < 0) p = 0;
@@ -1536,7 +1536,7 @@
       }
     }
     // 보스 상자 위에 보라 빛 기둥을 계속 세워 위치를 알린다
-    var pk = LW.pickups.items, pn = LW.pickups.n;
+    var pk = LW.pickups.items, pn = LW.pickups.count;
     for (i = 0; i < pn; i++) {
       var it = pk[i];
       if (it.kind !== 1 || it.x < l - 30 || it.x > r + 30 || it.y < t - 120 || it.y > b + 130) continue;
@@ -1557,7 +1557,7 @@
       }
     }
     // 빙결된 적 위 반짝임(프레임당 6개까지, 눈보라 날갯짓 직후에는 24개까지)
-    var lim = skill.fxKind === 2 && skill.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
+    var lim = skill.fxKind === 2 && skill.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.count;
     for (i = 0; i < m && c < lim; i++) {
       var enemy = en[i];
       if (!enemy.active || enemy.freezeT <= 0 || enemy.x < l || enemy.x > r || enemy.y < t || enemy.y > b) continue;
@@ -1585,7 +1585,7 @@
   // 파티클 한 풀을 그린다. add면 가산 합성이 이미 켜져 있고 면적 예산을 센다.
   // 그림이 없으면 col 색의 사각형으로 대신한다. mode 0은 회전 없음, 1은 분출 방향 고정(저장한 cos, sin), 2는 도는 파티클.
   function drawParts(ctx, pool, l, r, t, b, add, budget) {
-    var items = pool.items, n = pool.n, rot = false, i;
+    var items = pool.items, n = pool.count, rot = false, i;
     for (i = 0; i < n; i++) {
       var p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
@@ -1615,7 +1615,7 @@
 
   // 3번 층: 일반 합성 파티클(연기, 조각)
   function drawNormalParts(ctx, l, r, t, b) {
-    if (LW.particles.n > 0) drawParts(ctx, LW.particles, l, r, t, b, false, 0);
+    if (LW.particles.count > 0) drawParts(ctx, LW.particles, l, r, t, b, false, 0);
   }
 
   // 4번 층: 가산 묶음(충격파 고리, 가산 파티클). 합성 모드는 한 번만 바꾼다.
@@ -1626,7 +1626,7 @@
     fxCount = true;
     if (!NF.addworld) drawAddWorld(ctx, LW.game, l, r, t, b);
     fxCount = false;
-    for (i = 0; i < (NF.rings ? 0 : rg.n); i++) {
+    for (i = 0; i < (NF.rings ? 0 : rg.count); i++) {
       var q = rg.items[i], p = 1 - q.life / q.maxLife;
       if (q.x + q.r1 < l || q.x - q.r1 > r || q.y + q.r1 < t || q.y - q.r1 > b) continue;
       var rad = q.r0 + (q.r1 - q.r0) * (1 - (1 - p) * (1 - p));
@@ -1645,7 +1645,7 @@
       }
     }
     ctx.globalAlpha = 1;
-    if (gp.n > 0 && !NF.glowparts) drawParts(ctx, gp, l, r, t, b, true, fxBudget * CAP_PART0);
+    if (gp.count > 0 && !NF.glowparts) drawParts(ctx, gp, l, r, t, b, true, fxBudget * CAP_PART0);
     ctx.globalCompositeOperation = 'source-over';
     var ar = fxArea / area;
     if (ar > LW.effects.stats.areaMax) LW.effects.stats.areaMax = ar;
@@ -1654,7 +1654,7 @@
   var DMG_FONT = 'bold 11px ' + LW.FONT;
   // 6번 층: 데미지 숫자
   function drawDmgNums(ctx, l, r, t, b) {
-    var dn = LW.dmgNums.items, m = LW.dmgNums.n, i;
+    var dn = LW.dmgNums.items, m = LW.dmgNums.count, i;
     if (m > 0) {
       ctx.font = DMG_FONT;
       ctx.textAlign = 'center';

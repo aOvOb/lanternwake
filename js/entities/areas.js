@@ -17,7 +17,7 @@
   var FX_RESERVE = 24;
   pool.add = function (kind, slot, x, y, r, dmg, life) {
     var fx = kind === AREA.BLAST || kind === AREA.BOLT || kind === AREA.CHAIN || kind === AREA.SWING;
-    var a = pool.spawn(fx ? pool.size - FX_RESERVE : undefined);
+    var a = pool.spawn(fx ? pool.capacity - FX_RESERVE : undefined);
     if (!a) return null;
     a.kind = kind; a.slot = slot; a.x = x; a.y = y; a.r = r; a.dmg = dmg;
     a.life = a.maxLife = life;
@@ -73,7 +73,7 @@
   pool.update = function (dt) {
     var items = pool.items, player = LW.player;
     var effects = LW.effects, FX_ID = LW.FX.ID;
-    for (var i = pool.n - 1; i >= 0; i--) {
+    for (var i = pool.count - 1; i >= 0; i--) {
       var a = items[i];
       a.life -= dt;
       switch (a.kind) {

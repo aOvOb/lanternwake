@@ -56,27 +56,27 @@
     for (var i = 0; i < size; i++) items[i] = factory(i);
     return {
       items: items,
-      size: size,
-      n: 0,
+      capacity: size,
+      count: 0,
       spawn: function (limit) {
-        if (this.n >= (limit === undefined ? size : limit)) return null;
-        var it = items[this.n++];
+        if (this.count >= (limit === undefined ? size : limit)) return null;
+        var it = items[this.count++];
         it.active = true;
         return it;
       },
       remove: function (i) {
-        var last = --this.n;
+        var last = --this.count;
         var it = items[i];
         items[i] = items[last];
         items[last] = it;
         it.active = false;
       },
       compact: function () {
-        for (var i = this.n - 1; i >= 0; i--) if (!items[i].active) this.remove(i);
+        for (var i = this.count - 1; i >= 0; i--) if (!items[i].active) this.remove(i);
       },
       clear: function () {
-        for (var i = 0; i < this.n; i++) items[i].active = false;
-        this.n = 0;
+        for (var i = 0; i < this.count; i++) items[i].active = false;
+        this.count = 0;
       }
     };
   };

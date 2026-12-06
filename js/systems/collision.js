@@ -28,7 +28,7 @@
 
       // 적 탄: 이동, 수명, 플레이어 피격
       var bp = LW.ebullets, bi = bp.items;
-      for (var i = bp.n - 1; i >= 0; i--) {
+      for (var i = bp.count - 1; i >= 0; i--) {
         var b = bi[i];
         b.x += b.vx * dt; b.y += b.vy * dt;
         b.life -= dt;
