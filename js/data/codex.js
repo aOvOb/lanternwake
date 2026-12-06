@@ -10,7 +10,7 @@
 //   inRun 참이면 판 중에 열릴 때 도감 알림을 띄운다(수첩)
 // 한 문구는 3문장 이하, 120자 이하다(tools/test-codex.js가 고정한다).
 (function () {
-  var SECTIONS = [
+  const SECTIONS = [
     { id: 'combo', name: '조합' },
     { id: 'gear', name: '장비' },
     { id: 'relic', name: '유물' },
@@ -20,7 +20,7 @@
   ];
 
   // 묶음. 화면의 묶음 제목 줄에 쓴다.
-  var GROUPS = [
+  const GROUPS = [
     { id: 'evo', name: '진화', sec: 0 },
     { id: 'weapon', name: '무기', sec: 1 },
     { id: 'passive', name: '패시브', sec: 1 },
@@ -32,18 +32,18 @@
     { id: 'note', name: '이야기 조각', sec: 5 }
   ];
 
-  var WORLD = [
+  const WORLD = [
     '잿빛 습지에는 해가 뜨지 않는다. 해가 재 구름 뒤로 숨은 뒤로, 밤눈이 밝은 올빼미들이 마지막 등불을 돌아가며 지켜 왔다. 이들을 등불지기라고 부른다.',
     '밤의 그림자는 빛을 싫어하면서도 빛에 끌려 모여든다. 등불이 한 밤을 끝까지 타면 습지에 잠깐 새벽이 온다. 등불지기는 그 새벽을 조금씩 길게 만들려고 오늘도 불을 든다.'
   ];
 
   function E(id, sec, group, ref, bit, f) {
-    var e = { id: id, sec: sec, group: group, ref: ref, bit: bit, bit2: -1 };
-    for (var k in f) e[k] = f[k];
+    const e = { id: id, sec: sec, group: group, ref: ref, bit: bit, bit2: -1 };
+    for (const k in f) e[k] = f[k];
     return e;
   }
 
-  var ENTRIES = [
+  const ENTRIES = [
     // 조합(진화 8). 비트: 공개 18~25, 달성 26~33
     E('evo_sunlance', 0, 'evo', 'sunlance', 18, { bit2: 26,
       hint: '화살은 더 빨리 쏘고 싶어 한다. 째깍이는 것이 곁에 있으면 좋겠다.',
@@ -211,12 +211,12 @@
 
   // 유물(18). 비트 72~89(예비 영역의 앞 18개)는 새 표시와 seen에만 쓴다. 열림은 비트가 아니라 LW.relics.have()(서버 장부 사본)가 정한다.
   // 이름, 효과 줄(effect), 이야기(text), 잠긴 조건(cond)은 LW.RELICS(js/data/relics.js)에서 읽는다. 목록 순서가 비트 순서다.
-  var RL = LW.RELICS ? LW.RELICS.LIST : [], i;
+  let RL = LW.RELICS ? LW.RELICS.LIST : [], i;
   for (i = 0; i < RL.length; i++) {
     ENTRIES.push(E('relic_' + RL[i].id, 2, 'relic', RL[i].id, 72 + i, { name: RL[i].name, effect: RL[i].desc, text: RL[i].lore, cond: LW.RELICS.LOCKED_HINT }));
   }
 
-  var byId = Object.create(null);
+  const byId = Object.create(null);
   for (i = 0; i < ENTRIES.length; i++) byId[ENTRIES[i].id] = ENTRIES[i];
 
   LW.CODEX = {

@@ -4,7 +4,7 @@
 LW.PACE = { xpScale: 0.62, hpPerMin: 0.225, dmgPerMin: 0.075 };
 (function () {
   // 표의 시각은 15분 판 기준 분 단위로 적고, K로 승리 시각에 맞춰 줄인다
-  var K = LW.WIN_TIME / 900;
+  const K = LW.WIN_TIME / 900;
   function W(from, to, weights, rate, minAlive) { return { from: from * 60 * K, to: to * 60 * K, weights: weights, rate: rate, minAlive: minAlive }; }
   LW.WAVES = [
     W(0, 1, { mite: 100 }, 0.8, 6),

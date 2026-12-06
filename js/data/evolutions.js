@@ -23,5 +23,5 @@
       L: { dmg: 45, r: 80, n: 5, cd: 2.0, mini: 3, miniR: 35, miniMul: 0.5 } }
   ];
   LW.EVO_BY_WEAPON = {};
-  for (var i = 0; i < LW.EVOLUTIONS.length; i++) LW.EVO_BY_WEAPON[LW.EVOLUTIONS[i].weapon] = LW.EVOLUTIONS[i];
+  for (let i = 0; i < LW.EVOLUTIONS.length; i++) LW.EVO_BY_WEAPON[LW.EVOLUTIONS[i].weapon] = LW.EVOLUTIONS[i];
 })();

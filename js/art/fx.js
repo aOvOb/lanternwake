@@ -1,7 +1,7 @@
 // 이펙트와 아이템, 좌표 원점은 각 상자의 중심이다.
 (function () {
-  var art = LW.ART, fx = art.fx, p = art.PAL;
-  var tau = Math.PI * 2;
+  const art = LW.ART, fx = art.fx, p = art.PAL;
+  const tau = Math.PI * 2;
 
   function register(id, w, h, n, draw) {
     fx[id] = { w: w, h: h, n: n, draw: draw };
@@ -21,7 +21,7 @@
   function polygon(ctx, color, points, outline) {
     ctx.beginPath();
     ctx.moveTo(points[0], points[1]);
-    for (var i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
     ctx.closePath();
     paint(ctx, color, outline);
   }
@@ -35,7 +35,7 @@
   function line(ctx, color, width, points) {
     ctx.beginPath();
     ctx.moveTo(points[0], points[1]);
-    for (var i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.lineWidth = width;
@@ -45,15 +45,15 @@
 
   // 마지막 색 정지점에서 알파를 0으로 내려 확대해도 상자 경계가 드러나지 않게 한다.
   function glow(ctx, radius, stops) {
-    var g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-    for (var i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    for (let i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
     return g;
   }
 
   function star(ctx, color, outer, inner, tips, outline) {
-    var points = [];
-    for (var i = 0; i < tips * 2; i++) {
-      var angle = i * Math.PI / tips, r = i % 2 ? inner : outer;
+    const points = [];
+    for (let i = 0; i < tips * 2; i++) {
+      const angle = i * Math.PI / tips, r = i % 2 ? inner : outer;
       points.push(Math.sin(angle) * r, -Math.cos(angle) * r);
     }
     polygon(ctx, color, points, outline);
@@ -95,16 +95,16 @@
   });
 
   register('ember', 16, 16, 2, function (ctx, v) {
-    var tip = v ? 7 : 6, wing = v ? 6 : 4.6;
+    const tip = v ? 7 : 6, wing = v ? 6 : 4.6;
     polygon(ctx, v ? p.flame : p.amber, [tip, 0, -5, wing, -2.8, 0, -5, -wing], 1.2);
     polygon(ctx, v ? p.amber : p.emberDeep, [tip - 1.2, 0.4, -4, wing - 1, -2.8, 0]);
     polygon(ctx, p.flameCore, [tip - 1.5, -0.2, -3.1, -wing + 1.1, -0.9, -0.3]);
   });
 
   register('disc', 32, 32, 2, function (ctx, v) {
-    var points = [], teeth = v ? 6 : 8;
-    for (var i = 0; i < teeth; i++) {
-      var a = i * tau / teeth;
+    const points = [], teeth = v ? 6 : 8;
+    for (let i = 0; i < teeth; i++) {
+      const a = i * tau / teeth;
       points.push(9 * Math.cos(a - 0.26), 9 * Math.sin(a - 0.26),
         14.7 * Math.cos(a), 14.7 * Math.sin(a),
         10.5 * Math.cos(a + (v ? 0.62 : 0.24)), 10.5 * Math.sin(a + (v ? 0.62 : 0.24)));
@@ -130,15 +130,15 @@
   });
 
   register('pool', 128, 128, 2, function (ctx, v) {
-    var base = v ? p.mireDark : p.mire;
+    const base = v ? p.mireDark : p.mire;
     circle(ctx, glow(ctx, 62, [0, base + 'd4', 0.61, base + 'a6',
       0.77, base + '75', 0.86, p.mire + '60', 1, base + '00']), 0, 0, 62);
     if (v) {
       ctx.strokeStyle = p.mire + '85';
       ctx.lineWidth = 3;
       ctx.lineCap = 'round';
-      for (var i = 0; i < 3; i++) {
-        var a = i * tau / 3, x = Math.cos(a), y = Math.sin(a);
+      for (let i = 0; i < 3; i++) {
+        const a = i * tau / 3, x = Math.cos(a), y = Math.sin(a);
         ctx.beginPath();
         ctx.moveTo(x * 38, y * 38);
         ctx.bezierCurveTo(x * 21 - y * 22, y * 21 + x * 22,
@@ -166,19 +166,19 @@
   });
 
   register('blast', 128, 128, 3, function (ctx, v) {
-    var color = [p.amber, p.leaf, p.enemyEye][v];
+    const color = [p.amber, p.leaf, p.enemyEye][v];
     circle(ctx, glow(ctx, 62, [0, color + '00', 0.44, color + '0c',
       0.69, color + '50', 0.82, color + 'ed', 0.89, color + 'b0', 1, color + '00']),
     0, 0, 62);
-    for (var i = 0; i < 7; i++) {
-      var a = (i + 0.22) * tau / 7, x = Math.cos(a), y = Math.sin(a);
+    for (let i = 0; i < 7; i++) {
+      const a = (i + 0.22) * tau / 7, x = Math.cos(a), y = Math.sin(a);
       line(ctx, color + 'a0', 1.8, [x * 35, y * 35, x * 46 - y * 2, y * 46 + x * 2]);
     }
   });
 
   register('swing', 128, 128, 2, function (ctx, v) {
-    var outer = 60, inner = 33, half = 70 * Math.PI / 180;
-    var color = glow(ctx, outer, [0, p.frost + '00', inner / outer, p.frost + '00',
+    const outer = 60, inner = 33, half = 70 * Math.PI / 180;
+    const color = glow(ctx, outer, [0, p.frost + '00', inner / outer, p.frost + '00',
       0.73, p.frost + '5c', 0.89, p.frostLight + 'eb', 1, p.frost + '00']);
     ctx.beginPath();
     if (v) {
@@ -187,7 +187,7 @@
       ctx.arc(0, 0, inner, 0, tau, true);
     } else {
       // 부채꼴 안에서 양 끝을 뾰족하게 좁혀 초승달 윤곽을 만든다.
-      var arcEnd = half - 0.13, tip = 47;
+      const arcEnd = half - 0.13, tip = 47;
       ctx.moveTo(tip * Math.cos(half), -tip * Math.sin(half));
       ctx.quadraticCurveTo(59 * Math.cos(half), -59 * Math.sin(half),
         outer * Math.cos(arcEnd), -outer * Math.sin(arcEnd));
@@ -225,17 +225,17 @@
   });
 
   register('gem', 12, 16, 3, function (ctx, v) {
-    var base = ['#4aa3ff', '#5be37d', '#ff5a5a'][v];
-    var shade = ['#245caa', p.leafDark, '#861f37'][v];
-    var shine = [p.frostLight, '#d4ffc0', '#ffd0b7'][v];
+    const base = ['#4aa3ff', '#5be37d', '#ff5a5a'][v];
+    const shade = ['#245caa', p.leafDark, '#861f37'][v];
+    const shine = [p.frostLight, '#d4ffc0', '#ffd0b7'][v];
     polygon(ctx, base, [0, -7.2, 5.2, 0, 0, 7.2, -5.2, 0], 1.1);
     polygon(ctx, shade, [5, 0, 0, 6.6, -1, 1.4, 1.6, -0.4]);
     polygon(ctx, shine, [0, -6.4, -3.9, -0.5, -1, 1.4, 1.6, -0.4]);
   });
 
   register('chest', 28, 24, 2, function (ctx, v) {
-    var base = v ? p.shade2 : p.brown, shade = v ? p.mireDark : p.brownDark;
-    var trim = v ? p.mire : p.brass;
+    const base = v ? p.shade2 : p.brown, shade = v ? p.mireDark : p.brownDark;
+    const trim = v ? p.mire : p.brass;
     polygon(ctx, base, [-12.5, -3, -10, -8, 9, -8, 12.5, -3, 12, 8, 10, 10,
       -10, 10, -12, 8], 1.4);
     polygon(ctx, shade, [-11.6, -1, 11.6, -1, 11.2, 7.6, 9.6, 9.1, -9.6, 9.1, -11.2, 7.6]);
@@ -259,7 +259,7 @@
 
   // 봉화 화로: 돌 받침과 무쇠 그릇. 불꽃은 게임이 그릇 위(0, -7 부근)에 따로 그린다. v0 식은 재, v1 숯불.
   register('brazier', 36, 48, 2, function (ctx, v) {
-    var stone = '#77726c', stoneDark = '#47433f', stoneLight = '#a49d93';
+    const stone = '#77726c', stoneDark = '#47433f', stoneLight = '#a49d93';
     // 바닥 판과 기둥
     polygon(ctx, stone, [-16, 23, 16, 23, 14, 17.5, -14, 17.5], 1.3);
     line(ctx, stoneLight, 1, [-13, 18.6, 12.6, 18.6]);
@@ -290,11 +290,11 @@
     ctx.stroke();
     if (v) {
       // 숯불: 그릇 속에 붉고 주황 덩이, 가운데는 밝다
-      var coals = [[-8.5, -5.6, 3.1, 1.3, p.emberDeep], [-2.6, -6.6, 3.6, 1.5, p.amber],
+      const coals = [[-8.5, -5.6, 3.1, 1.3, p.emberDeep], [-2.6, -6.6, 3.6, 1.5, p.amber],
         [4.2, -5.9, 3.2, 1.35, p.emberDeep], [9, -6.2, 2.2, 1, p.amber],
         [1.4, -4.9, 2.6, 1, p.emberDeep]];
-      for (var i = 0; i < coals.length; i++) {
-        var c = coals[i];
+      for (let i = 0; i < coals.length; i++) {
+        const c = coals[i];
         ctx.beginPath();
         ctx.ellipse(c[0], c[1], c[2], c[3], 0, 0, tau);
         paint(ctx, c[4]);
@@ -304,10 +304,10 @@
       paint(ctx, p.flame);
     } else {
       // 식은 재: 회색 재 덩이와 타다 남은 검은 숯
-      var ashes = [[-7, -6.1, 3.4, 1.2, '#6c635b'], [-1, -6.6, 4, 1.4, '#7d746b'],
+      const ashes = [[-7, -6.1, 3.4, 1.2, '#6c635b'], [-1, -6.6, 4, 1.4, '#7d746b'],
         [6, -6.1, 3.6, 1.2, '#6c635b']];
-      for (var j = 0; j < ashes.length; j++) {
-        var a = ashes[j];
+      for (let j = 0; j < ashes.length; j++) {
+        const a = ashes[j];
         ctx.beginPath();
         ctx.ellipse(a[0], a[1], a[2], a[3], 0, 0, tau);
         paint(ctx, a[4]);
@@ -331,8 +331,8 @@
     }
     blob();
     paint(ctx, p.emberDeep, 1.2);
-    var layers = [[0.74, 2.4, p.amber], [0.5, 3.6, p.flame], [0.26, 4.6, p.flameCore]];
-    for (var i = 0; i < layers.length; i++) {
+    const layers = [[0.74, 2.4, p.amber], [0.5, 3.6, p.flame], [0.26, 4.6, p.flameCore]];
+    for (let i = 0; i < layers.length; i++) {
       ctx.save();
       ctx.translate(-0.2, layers[i][1]);
       ctx.scale(layers[i][0], layers[i][0]);
@@ -427,8 +427,8 @@
 
   register('snow', 12, 12, 1, function (ctx) {
     ctx.beginPath();
-    for (var i = 0; i < 6; i++) {
-      var a = i * tau / 6, x = Math.sin(a), y = -Math.cos(a);
+    for (let i = 0; i < 6; i++) {
+      const a = i * tau / 6, x = Math.sin(a), y = -Math.cos(a);
       ctx.moveTo(0, 0);
       ctx.lineTo(x * 4.8, y * 4.8);
       ctx.moveTo(x * 3.8 + y * 1.1, y * 3.8 - x * 1.1);
@@ -456,42 +456,42 @@
   }
 
   function linearLight(ctx, x0, y0, x1, y1, stops) {
-    var g = ctx.createLinearGradient(x0, y0, x1, y1);
-    for (var i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (let i = 0; i < stops.length; i += 2) g.addColorStop(stops[i], stops[i + 1]);
     return g;
   }
 
   register('glow', 64, 64, 6, function (ctx, v) {
-    var color = [p.amber, p.flame, p.frost, p.mire, p.leaf, p.enemyEye][v];
-    var core = [p.flame, p.flameCore, p.frostLight, p.mire, p.leaf, p.enemyEye][v];
+    const color = [p.amber, p.flame, p.frost, p.mire, p.leaf, p.enemyEye][v];
+    const core = [p.flame, p.flameCore, p.frostLight, p.mire, p.leaf, p.enemyEye][v];
     circle(ctx, glow(ctx, 32, [0, core, 0.22, color + 'df', 0.55, color + '63',
       0.81, color + '16', 0.98, color + '00', 1, color + '00']), 0, 0, 32);
   });
 
   register('flare', 64, 64, 3, function (ctx, v) {
-    var color = [p.flameCore, p.frostLight, p.flame][v];
-    var beam = [0, color + 'fa', 0.24, color + 'b8', 0.62, color + '38', 1, color + '00'];
+    const color = [p.flameCore, p.frostLight, p.flame][v];
+    const beam = [0, color + 'fa', 0.24, color + 'b8', 0.62, color + '38', 1, color + '00'];
     softEllipse(ctx, 0, 0, 30, 2.6, beam);
     softEllipse(ctx, 0, 0, 2.6, 30, beam);
     circle(ctx, glow(ctx, 6, [0, color, 0.37, color + 'e0', 1, color + '00']), 0, 0, 6);
   });
 
   register('ring', 128, 128, 4, function (ctx, v) {
-    var color = [p.flameCore, p.frost, p.mire, p.enemyEye][v];
+    const color = [p.flameCore, p.frost, p.mire, p.enemyEye][v];
     circle(ctx, glow(ctx, 60, [0, color + '00', 0.80, color + '00', 0.89, color + '28',
       0.94, color + 'dc', 0.97, color + 'a0', 1, color + '00']), 0, 0, 60);
   });
 
   register('ring_soft', 128, 128, 2, function (ctx, v) {
-    var color = v ? p.frost : p.flame;
+    const color = v ? p.frost : p.flame;
     circle(ctx, glow(ctx, 60, [0, color + '00', 46 / 60, color + '00',
       0.85, color + '40', 0.91, color + '78', 0.96, color + '39', 1, color + '00']), 0, 0, 60);
   });
 
   register('streak', 48, 12, 4, function (ctx, v) {
-    var color = [p.amber, p.flame, p.thorn, p.frostLight][v];
-    var core = [p.flame, p.flameCore, p.leaf, p.frostLight][v];
-    var tail = linearLight(ctx, -22, 0, 18, 0, [0, color + '00', 0.45, color + '38',
+    const color = [p.amber, p.flame, p.thorn, p.frostLight][v];
+    const core = [p.flame, p.flameCore, p.leaf, p.frostLight][v];
+    const tail = linearLight(ctx, -22, 0, 18, 0, [0, color + '00', 0.45, color + '38',
       0.79, color + 'b0', 1, color + '00']);
     ctx.beginPath();
     ctx.moveTo(-22, 0);
@@ -504,14 +504,14 @@
   });
 
   register('mote', 8, 8, 6, function (ctx, v) {
-    var color = [p.flameCore, p.amber, p.frostLight, p.mire, p.leaf, p.ash][v];
-    var core = v === 5 ? p.cream : color;
+    const color = [p.flameCore, p.amber, p.frostLight, p.mire, p.leaf, p.ash][v];
+    const core = v === 5 ? p.cream : color;
     circle(ctx, glow(ctx, 3.6, [0, core, 0.34, core + 'e9', 0.65, color + '68',
       1, color + '00']), 0, 0, 3.6);
   });
 
   register('shard', 10, 10, 4, function (ctx, v) {
-    var colors = [
+    const colors = [
       [p.frost, p.night2, p.frostLight],
       [p.ash, p.iron, p.ironLight],
       [p.flame, p.brass, p.flameCore],
@@ -523,12 +523,12 @@
   });
 
   register('petal', 10, 8, 3, function (ctx, v) {
-    var colors = [
+    const colors = [
       [p.leaf, p.leafDark, p.thorn],
       [p.amber, p.emberDeep, p.flame],
       [p.thorn, p.leafDark, p.leaf]
     ][v];
-    var tipY = [-2.6, -1.6, -3.1][v];
+    const tipY = [-2.6, -1.6, -3.1][v];
     ctx.beginPath();
     ctx.moveTo(-4.1, 1.7);
     ctx.quadraticCurveTo(-2.7, -2.9, 4.2, tipY);
@@ -540,16 +540,16 @@
   });
 
   register('star', 12, 12, 3, function (ctx, v) {
-    var color = [p.flame, p.frostLight, p.frost][v];
-    var core = [p.flameCore, p.frostLight, p.frostLight][v];
+    const color = [p.flame, p.frostLight, p.frost][v];
+    const core = [p.flameCore, p.frostLight, p.frostLight][v];
     star(ctx, glow(ctx, 5.5, [0, core, 0.28, color, 0.69, color + 'aa',
       1, color + '00']), 5.5, 2.1, 4);
   });
 
   register('puff', 32, 32, 3, function (ctx, v) {
-    var color = [p.ash, p.brown, p.mireDark][v];
-    var light = [p.ironLight, p.brown, p.mire][v];
-    var lobes = [0, light + 'a0', 0.42, color + '82', 0.73, color + '3c', 1, color + '00'];
+    const color = [p.ash, p.brown, p.mireDark][v];
+    const light = [p.ironLight, p.brown, p.mire][v];
+    const lobes = [0, light + 'a0', 0.42, color + '82', 0.73, color + '3c', 1, color + '00'];
     softEllipse(ctx, -6, 1, 9, 8, lobes);
     softEllipse(ctx, -1, -4, 10, 11, lobes);
     softEllipse(ctx, 6, 1, 9, 9, lobes);
@@ -557,7 +557,7 @@
   });
 
   register('spark_bit', 12, 4, 2, function (ctx, v) {
-    var color = v ? p.flameCore : p.bolt;
+    const color = v ? p.flameCore : p.bolt;
     softEllipse(ctx, 0, 0, 5.7, 1.75, [0, color, 0.48, color + 'eb',
       0.76, color + '81', 1, color + '00']);
   });
@@ -565,9 +565,9 @@
   // 같은 색의 빛살을 한 경로로 모아 채운다.
   function fanRays(ctx, color, start, step) {
     ctx.beginPath();
-    for (var i = start; i < 12; i += step) {
-      var a = i * tau / 12, x = Math.cos(a), y = Math.sin(a);
-      var width = i % 2 ? 3.3 : 5.5;
+    for (let i = start; i < 12; i += step) {
+      const a = i * tau / 12, x = Math.cos(a), y = Math.sin(a);
+      const width = i % 2 ? 3.3 : 5.5;
       ctx.moveTo(0, 0);
       ctx.lineTo(x * 27 - y * width, y * 27 + x * width);
       ctx.lineTo(x * 62, y * 62);
@@ -584,12 +584,12 @@
   });
 
   register('pillar', 32, 128, 2, function (ctx, v) {
-    var color = v ? p.mire : p.flame;
-    var core = v ? p.mire : p.flameCore;
+    const color = v ? p.mire : p.flame;
+    const core = v ? p.mire : p.flameCore;
     ctx.save();
     ctx.scale(14, 64);
     // 아래쪽에 밝은 핵을 두고, 위쪽으로 길게 흐려지게 한다.
-    var g = ctx.createRadialGradient(0, 0.7, 0, 0, 0, 1);
+    const g = ctx.createRadialGradient(0, 0.7, 0, 0, 0, 1);
     g.addColorStop(0, core);
     g.addColorStop(0.19, color + 'e8');
     g.addColorStop(0.52, color + '79');
@@ -601,7 +601,7 @@
   });
 
   register('wing_arc', 128, 96, 1, function (ctx) {
-    var frost = glow(ctx, 61, [0, p.frost + '00', 0.25, p.frost + '22',
+    const frost = glow(ctx, 61, [0, p.frost + '00', 0.25, p.frost + '22',
       0.61, p.frost + 'd9', 0.80, p.frostLight + 'c0', 1, p.frost + '00']);
     ctx.beginPath();
     ctx.moveTo(-32, 35);
@@ -611,10 +611,10 @@
     ctx.closePath();
     paint(ctx, frost);
 
-    var feather = linearLight(ctx, -24, 36, 43, -36, [0, p.frostLight + '00',
+    const feather = linearLight(ctx, -24, 36, 43, -36, [0, p.frostLight + '00',
       0.38, p.frostLight + 'c9', 0.65, p.frostLight + 'ed', 1, p.frostLight + '00']);
     ctx.beginPath();
-    for (var i = 0; i < 4; i++) {
+    for (let i = 0; i < 4; i++) {
       ctx.moveTo(-20 + i * 7, 33 - i * 2);
       ctx.quadraticCurveTo(1 + i * 9, 20 - i * 5, 9 + i * 11, 1 - i * 13);
       ctx.quadraticCurveTo(17 + i * 10, 21 - i * 6, -20 + i * 7, 33 - i * 2);
@@ -624,7 +624,7 @@
   });
 
   register('drop', 8, 10, 2, function (ctx, v) {
-    var colors = v ? [p.flame, p.brass, p.flameCore] : [p.mire, p.mireDark, p.frostLight];
+    const colors = v ? [p.flame, p.brass, p.flameCore] : [p.mire, p.mireDark, p.frostLight];
     ctx.beginPath();
     ctx.moveTo(0.5, -4.2);
     ctx.bezierCurveTo(0.8, -2.5, 3.3, -0.3, 3.3, 1.2);
@@ -642,9 +642,9 @@
   });
 
   register('slash', 48, 16, 2, function (ctx, v) {
-    var color = v ? p.frost : p.flameCore;
-    var core = v ? p.frostLight : p.flameCore;
-    var edge = linearLight(ctx, -23, 0, 23, 0, [0, color + '00',
+    const color = v ? p.frost : p.flameCore;
+    const core = v ? p.frostLight : p.flameCore;
+    const edge = linearLight(ctx, -23, 0, 23, 0, [0, color + '00',
       0.3, color + 'a0', 0.62, core, 0.86, color + 'b0', 1, color + '00']);
     ctx.beginPath();
     ctx.moveTo(-23, 5.5);

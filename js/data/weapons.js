@@ -2,10 +2,10 @@
 // 레벨 객체의 키: dmg 피해, cd 쿨다운, n 개수, pierce 관통, dur 지속, r 반경, tick 틱, range 사거리, speed 속도
 (function () {
   function build(keys, rows) {
-    var out = [], cur = [], i, j;
+    let out = [], cur = [], i, j;
     for (j = 0; j < keys.length; j++) cur.push(0);
     for (i = 0; i < rows.length; i++) {
-      var L = {};
+      const L = {};
       for (j = 0; j < keys.length; j++) {
         if (rows[i][j] !== null) cur[j] = rows[i][j];
         L[keys[j]] = cur[j];
@@ -15,7 +15,7 @@
     return out;
   }
 
-  var N = null;
+  const N = null;
   LW.WEAPONS = [
     {
       id: 'ember', code: 'W1', name: '불씨 화살', behavior: 'dart', color: '#ff9a3c', maxLv: 8,
@@ -147,5 +147,5 @@
     }
   ];
   LW.WEAPON_BY_ID = {};
-  for (var i = 0; i < LW.WEAPONS.length; i++) LW.WEAPON_BY_ID[LW.WEAPONS[i].id] = LW.WEAPONS[i];
+  for (let i = 0; i < LW.WEAPONS.length; i++) LW.WEAPON_BY_ID[LW.WEAPONS[i].id] = LW.WEAPONS[i];
 })();

@@ -1,7 +1,7 @@
 // 그림 모듈 등록부. 아이콘, 캐릭터, 적, 이펙트 그리기 함수는 js/art/ 아래 각 파일이 여기에 등록한다.
 // 계약은 DESIGN-ART-CHARS.md A.2를 따른다. 등록이 없으면 게임은 기존 도형 그림을 쓴다.
 (function () {
-  var ART = LW.ART = { icons: {}, chars: {}, enemies: {}, fx: {} };
+  const ART = LW.ART = { icons: {}, chars: {}, enemies: {}, fx: {} };
 
   // 팔레트(기존 def.color와 맞춘 값, A.3)
   ART.PAL = {

@@ -60,24 +60,24 @@
     }
   ];
 
-  var byId = LW.CHAR_BY_ID = Object.create(null), i;
+  let byId = LW.CHAR_BY_ID = Object.create(null), i;
   for (i = 0; i < LW.CHARACTERS.length; i++) byId[LW.CHARACTERS[i].id] = LW.CHARACTERS[i];
 
   // 자동 검사(autotest)에서만 char=id 매개변수를 듣는다. 그 캐릭터는 해금을 건너뛴다.
   function forcedId() {
-    var params = LW.params, run = LW.game;
+    const params = LW.params, run = LW.game;
     if (run && run.daily && run.mod.fixedChar && byId[run.daily.char]) return run.daily.char;      // 오늘의 도전 정해진 등불지기(해금을 건너뛴다)
     return params && params.autotest > 0 && params.char && byId[params.char] ? params.char : '';
   }
 
   // 해금 여부. 로컬 기록과 계정 기록 사본 중 큰 값으로 계산하고 저장하지 않는다.
   LW.charUnlocked = function (id) {
-    var c = byId[id];
+    const c = byId[id];
     if (!c) return false;
-    var u = c.unlock;
+    const u = c.unlock;
     if (!u || forcedId() === id) return true;
-    var r = LW.records, a = LW.account && LW.account.records ? LW.account.records() : null;
-    var t = r.bestTime, w = r.wins, n = r.runs;
+    const r = LW.records, a = LW.account && LW.account.records ? LW.account.records() : null;
+    let t = r.bestTime, w = r.wins, n = r.runs;
     if (a) {
       if (a.bestTimeMs / 1000 > t) t = a.bestTimeMs / 1000;
       if (a.wins > w) w = a.wins;
@@ -88,15 +88,15 @@
 
   // 열린 캐릭터의 비트 마스크(CHARACTERS 순서). 판 시작과 끝을 비교해 새로 열린 캐릭터를 찾는다.
   LW.charUnlockMask = function () {
-    var m = 0;
-    for (var k = 0; k < LW.CHARACTERS.length; k++) if (LW.charUnlocked(LW.CHARACTERS[k].id)) m |= 1 << k;
+    let m = 0;
+    for (let k = 0; k < LW.CHARACTERS.length; k++) if (LW.charUnlocked(LW.CHARACTERS[k].id)) m |= 1 << k;
     return m;
   };
 
   // 지금 쓰는 캐릭터. 잠겼거나 없는 id면 오렌이다.
   LW.curChar = function () {
-    var id = forcedId() || (LW.settings ? LW.settings.char : 'oren');
-    var c = byId[id];
+    const id = forcedId() || (LW.settings ? LW.settings.char : 'oren');
+    const c = byId[id];
     return c && LW.charUnlocked(c.id) ? c : byId.oren;
   };
 })();

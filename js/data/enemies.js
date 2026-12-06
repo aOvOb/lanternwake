@@ -2,8 +2,8 @@
 // fly 직선 비행(떼 이벤트), thief 불을 훔쳐 달아남, colossus, queen, last는 보스 패턴
 (function () {
   function D(id, name, hp, speed, dmg, xp, r, kbRes, ai, extra) {
-    var d = { id: id, name: name, hp: hp, speed: speed, dmg: dmg, xp: xp, r: r, kbRes: kbRes, ai: ai, shape: id };
-    if (extra) for (var k in extra) d[k] = extra[k];
+    const d = { id: id, name: name, hp: hp, speed: speed, dmg: dmg, xp: xp, r: r, kbRes: kbRes, ai: ai, shape: id };
+    if (extra) for (const k in extra) d[k] = extra[k];
     return d;
   }
   LW.ENEMIES = {

@@ -3,7 +3,7 @@
 // 서버는 효과 수치를 모른다. 비용, 앞 칸, 불씨 배율, 지급 공식만 안다. 밸런스 조정은 이 파일에서만 한다(M 단계).
 // 성장 상태: { coins 불씨, xp 누적 빛, up: { 강화id: 단계 }, tree: [재주id], treeRev }
 (function () {
-  var RULES = LW.META = {};
+  const RULES = LW.META = {};
 
   RULES.minVersion = '1.1.0';       // 이 버전부터 지급한다(서버)
   RULES.dailyCoinCap = 10000;       // 하루 지급 상한(서버)
@@ -66,31 +66,31 @@
     { id: 'm3', br: 'm', char: 'miru', prev: 'm2', name: '잦은 등불', desc: '쿨다운 35초 > 30초', fx: { cd: 30 } }
   ];
 
-  var UP_BY_ID = RULES.UP_BY_ID = Object.create(null);
-  var TREE_BY_ID = RULES.TREE_BY_ID = Object.create(null);
-  var i;
+  const UP_BY_ID = RULES.UP_BY_ID = Object.create(null);
+  const TREE_BY_ID = RULES.TREE_BY_ID = Object.create(null);
+  let i;
   for (i = 0; i < RULES.UP.length; i++) UP_BY_ID[RULES.UP[i].id] = RULES.UP[i];
   for (i = 0; i < RULES.TREE.length; i++) TREE_BY_ID[RULES.TREE[i].id] = RULES.TREE[i];
 
   // 판 요약({timeMs, kills, elites, bosses, won, fullDawn})으로 불씨를 계산한다. mul은 1 또는 1.1(알뜰한 손). 정수만 쓴다.
   RULES.coinsOf = function (s, mul) {
-    var enemy = RULES.earn, sec = Math.floor((s.timeMs || 0) / 1000);
-    var base = Math.floor(sec / enemy.timeDiv) + Math.min(enemy.killCap, Math.floor((s.kills || 0) / enemy.killDiv)) +
+    const enemy = RULES.earn, sec = Math.floor((s.timeMs || 0) / 1000);
+    const base = Math.floor(sec / enemy.timeDiv) + Math.min(enemy.killCap, Math.floor((s.kills || 0) / enemy.killDiv)) +
       enemy.elite * (s.elites || 0) + enemy.boss * (s.bosses || 0) + (s.won ? enemy.win : 0) + (s.fullDawn ? enemy.dawn : 0);
     // 배율은 100분율 정수로 곱해 서버(파이썬)와 부동소수 오차 없이 같은 값이 나오게 한다
     return Math.floor(base * Math.round((mul || 1) * 100) / 100);
   };
   RULES.luxOf = function (s) {
-    var l = RULES.lux, sec = Math.floor((s.timeMs || 0) / 1000);
+    const l = RULES.lux, sec = Math.floor((s.timeMs || 0) / 1000);
     return Math.floor(sec / l.timeDiv) + (s.won ? l.win : 0) + (s.fullDawn ? l.dawn : 0);
   };
   // 밝기 L에 닿는 데 필요한 누적 빛(L은 1~lvMax). 밝기 1은 0
   RULES.xpToLevel = function (L) {
-    var n = Math.max(1, Math.min(RULES.lvMax, Math.floor(L)));
+    const n = Math.max(1, Math.min(RULES.lvMax, Math.floor(L)));
     return (n - 1) * RULES.lvBase + RULES.lvStep * (n - 1) * n / 2;
   };
   RULES.levelOf = function (xp) {
-    var L = 1;
+    let L = 1;
     xp = Math.floor(xp) || 0;
     while (L < RULES.lvMax && xp >= RULES.xpToLevel(L + 1)) L++;
     return L;
@@ -99,13 +99,13 @@
   RULES.feathersOf = function (xp) { return RULES.levelOf(xp); };
 
   RULES.upCost = function (id, lv) {   // lv 단계에서 lv+1 단계로 가는 비용. 끝이면 0
-    var u = UP_BY_ID[id];
+    const u = UP_BY_ID[id];
     return u && lv >= 0 && lv < RULES.UP_MAX ? u.costs[lv] : 0;
   };
   RULES.upTotalCost = function (up) {  // 산 강화의 비용 합
-    var sum = 0, k, j;
+    let sum = 0, k, j;
     for (k = 0; k < RULES.UP.length; k++) {
-      var lv = up && up[RULES.UP[k].id] || 0;
+      const lv = up && up[RULES.UP[k].id] || 0;
       for (j = 0; j < lv && j < RULES.UP_MAX; j++) sum += RULES.UP[k].costs[j];
     }
     return sum;
@@ -115,10 +115,10 @@
 
   // 모르는 id, 범위 밖 단계, 앞 칸 없는 재주를 걸러 낸 새 상태를 돌려준다(입력은 바꾸지 않는다)
   RULES.clean = function (st) {
-    var out = { coins: 0, xp: 0, up: {}, tree: [], treeRev: 0 };
+    const out = { coins: 0, xp: 0, up: {}, tree: [], treeRev: 0 };
     if (!st || typeof st !== 'object') return out;
     out.coins = int0(st.coins); out.xp = int0(st.xp); out.treeRev = int0(st.treeRev);
-    var k, lv;
+    let k, lv;
     if (st.up && typeof st.up === 'object') {
       for (k = 0; k < RULES.UP.length; k++) {
         lv = Math.floor(Number(st.up[RULES.UP[k].id]));
@@ -126,10 +126,10 @@
       }
     }
     if (Array.isArray(st.tree)) {
-      var want = Object.create(null), have = Object.create(null);
+      const want = Object.create(null), have = Object.create(null);
       for (k = 0; k < st.tree.length; k++) if (typeof st.tree[k] === 'string') want[st.tree[k]] = true;
       for (k = 0; k < RULES.TREE.length; k++) {
-        var t = RULES.TREE[k];   // 표는 앞 칸이 먼저 오는 순서다
+        const t = RULES.TREE[k];   // 표는 앞 칸이 먼저 오는 순서다
         if (want[t.id] && (t.prev === '' || have[t.prev])) { have[t.id] = true; out.tree.push(t.id); }
       }
     }
@@ -138,22 +138,22 @@
 
   // 적용된 강화 단계 수와 재주 칸 수의 합(판 요약의 grow, 0이면 맨몸)
   RULES.growOf = function (st) {
-    var c = RULES.clean(st), sum = c.tree.length, k;
+    let c = RULES.clean(st), sum = c.tree.length, k;
     for (k in c.up) sum += c.up[k];
     return sum;
   };
 
   // 밸런스 측정용 프리셋(9.1). mid의 캐릭터 가지는 charId의 3칸만 넣고, max와 max-tree는 30칸 전부다. 알 수 없는 이름이면 null(성장 없음)
-  function allUp(n) { var o = {}, k; for (k = 0; k < RULES.UP.length; k++) o[RULES.UP[k].id] = n; return o; }
+  function allUp(n) { let o = {}, k; for (k = 0; k < RULES.UP.length; k++) o[RULES.UP[k].id] = n; return o; }
   function treeOf(pred) {
-    var o = [], k;
+    let o = [], k;
     for (k = 0; k < RULES.TREE.length; k++) if (pred(RULES.TREE[k])) o.push(RULES.TREE[k].id);
     return o;
   }
   function isCommon(t) { return !t.char; }
   RULES.PRESET_NAMES = ['mid', 'max', 'max-up', 'max-tree'];
   RULES.preset = function (name, charId) {
-    var up = {}, tree = [];
+    let up = {}, tree = [];
     switch (name) {
       case 'mid':
         up = allUp(2); up.hp = 3; up.might = 3;

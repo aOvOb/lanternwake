@@ -23,5 +23,5 @@
       apply: function (player, lv) { player.stats.amount += lv; } }
   ];
   LW.PASSIVE_BY_ID = {};
-  for (var i = 0; i < LW.PASSIVES.length; i++) LW.PASSIVE_BY_ID[LW.PASSIVES[i].id] = LW.PASSIVES[i];
+  for (let i = 0; i < LW.PASSIVES.length; i++) LW.PASSIVE_BY_ID[LW.PASSIVES[i].id] = LW.PASSIVES[i];
 })();

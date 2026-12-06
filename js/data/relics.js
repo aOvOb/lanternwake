@@ -5,7 +5,7 @@
 //   name    이름, desc 효과 한 줄, lore 도감 이야기 한 줄(60자 이하), art 아이콘 그림 설명(Codex용)
 //   fx      효과 수치. 키 하나만 둔다. 키 뜻은 DESIGN-160-RELICS.md 6.1의 스냅 칸과 같다
 (function () {
-  var R = LW.RELICS = {};
+  const R = LW.RELICS = {};
 
   R.minVersion = '1.6.0';                       // 이 버전부터 드롭한다(서버)
   R.equipMax = 2;                               // 한 번에 낄 수 있는 수
@@ -74,5 +74,5 @@
   ];
 
   R.BY_ID = {};
-  for (var i = 0; i < R.LIST.length; i++) R.BY_ID[R.LIST[i].id] = R.LIST[i];
+  for (let i = 0; i < R.LIST.length; i++) R.BY_ID[R.LIST[i].id] = R.LIST[i];
 })();

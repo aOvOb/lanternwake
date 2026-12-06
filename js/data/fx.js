@@ -12,7 +12,7 @@
 //   mode       0 회전 없음, 1 분출 방향으로 고정(cos, sin을 저장), 2 도는 파티클
 //   add        1이면 가산 합성 풀   al  최대 투명도   pri  우선순위 0 낮음, 1 보통, 2 높음
 (function () {
-  var FX = LW.FX = { ID: {}, P: [null], count: 0 };
+  const FX = LW.FX = { ID: {}, P: [null], count: 0 };
 
   // 그림 id별 논리 크기(w, h). 그림 모듈의 값과 같다(F.3). 그림이 없을 때와 면적 계산에는 쓰지 않는다. 참고용이다.
   FX.ART = {
@@ -35,12 +35,12 @@
   FX.SOFT = 4;
 
   function def(name, o) {
-    var p = {
+    const p = {
       art: '', v: 0, col: '#fff', fw: 1.5, n: 1, spd0: 0, spd1: 0, spread: 6.2832, life0: 0.4, life1: 0.6,
       s0: 1, s1: 1, drag: 0, grav: 0, rot: 0, mode: 0, add: 0, al: 1, pri: 1
     };
-    for (var k in o) p[k] = o[k];
-    var id = FX.P.length;
+    for (const k in o) p[k] = o[k];
+    const id = FX.P.length;
     FX.P.push(p);
     FX.ID[name] = id;
     FX.count = id;
