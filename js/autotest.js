@@ -4,6 +4,7 @@
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
 //           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|CODEX|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
+//           &snapstate=DAILY(오늘의 도전 화면), &dailyfake=변형자 id[,in][,me][,캐릭터 id](서버 없이 오늘 정보를 심음, acct=1과 함께), &rankdiff=today(오늘 순위 스냅샷),
 //           &rankdiff=easy|normal|hard|hell(RANKING 스냅샷의 난이도 줄. 설정 난이도로 들어오는 경로도 함께 확인하며 저장하지 않는다. 가짜 순위 20줄을 넣으므로 &acct=1만 있으면 서버 없이 찍힌다),
 //           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음, &codexfresh=1을 더하면 본 항목 없음),
@@ -639,8 +640,16 @@
         if (!titleAt) titleAt = now;
         if (now - titleAt < 700) return;
         sceneAt = 0;
-        if (QS.get('rankdiff')) LW.settings.difficulty = QS.get('rankdiff');
+        if (QS.get('rankdiff') && QS.get('rankdiff') !== 'today') LW.settings.difficulty = QS.get('rankdiff');
         LW.ui.act('ranking');
+        return;
+      }
+      // snapstate=DAILY이면 오늘의 도전 화면을 열고 찍은 뒤 되돌아와 시작한다(dailyfake로 서버 없이 정보를 심는다)
+      if (sst === 'DAILY' && snapIdx < snaps.length) {
+        if (!titleAt) titleAt = now;
+        if (now - titleAt < 700) return;
+        sceneAt = 0;
+        LW.ui.act('daily');
         return;
       }
       // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
@@ -675,6 +684,14 @@
         LW.ui.act('back');
       }
       return;
+    } else if (g.state === 'DAILY') {
+      if (!sceneAt) sceneAt = now;
+      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+        if (snapIdx < snaps.length) { checkBtns('daily'); takeSnap(snaps[snapIdx++]); }
+        sceneAt = 0;
+        LW.ui.act('back');
+      }
+      return;
     } else if (g.state === 'GROWTH') {
       if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : 'up', QS.get('growsel') || '', +QS.get('growch') || 0); }
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
@@ -693,7 +710,7 @@
         LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
       }
       if (now - sceneAt >= 1500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        if (snapIdx < snaps.length) { checkBtns('ranking'); takeSnap(snaps[snapIdx++]); }
         sceneAt = 0; rankFaked = false;
         LW.ui.act('back');
       }
