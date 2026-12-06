@@ -658,6 +658,209 @@
     return true;
   }
 
+  // 타이틀: 스냅샷 시나리오 화면 열기, 오늘의 도전 시작, 일반 시작
+  function frameTitle(run, now, sst) {
+    if (LW.params.acct && !acctReady(now)) return true;
+    if (LW.params.dailyFake && !dailySeeded) { dailySeeded = true; seedDailyFake(); }
+    // snapstate=TITLE이면 타이틀이 그려진 뒤 첫 스냅샷을 찍고 시작한다
+    if (sst === 'TITLE' && snapIdx < snaps.length) {
+      if (!titleAt) titleAt = now;
+      if (now - titleAt < 700) return true;
+      checkBtns('home');
+      takeSnap(snaps[snapIdx++]);
+    }
+    // snapstate=SELECT이면 선택 화면을 열고 찍은 뒤 되돌아와 시작한다
+    if (sst === 'SELECT' && snapIdx < snaps.length) {
+      if (!titleAt) titleAt = now;
+      if (now - titleAt < 700) return true;
+      sceneAt = 0;
+      LW.ui.act('select');
+      return true;
+    }
+    // snapstate=RANKING이면 순위 화면을 열고 가짜 보드를 넣어 찍은 뒤 되돌아와 시작한다(rankdiff: 들어올 때 설정 난이도)
+    if (sst === 'RANKING' && snapIdx < snaps.length) {
+      if (!titleAt) titleAt = now;
+      if (now - titleAt < 700) return true;
+      sceneAt = 0;
+      if (QS.get('rankdiff') && QS.get('rankdiff') !== 'today') LW.settings.difficulty = QS.get('rankdiff');
+      LW.ui.act('ranking');
+      return true;
+    }
+    // snapstate=DAILY이면 오늘의 도전 화면을 열고 찍은 뒤 되돌아와 시작한다(dailyfake로 서버 없이 정보를 심는다)
+    if (sst === 'DAILY' && snapIdx < snaps.length) {
+      if (!titleAt) titleAt = now;
+      if (now - titleAt < 700) return true;
+      sceneAt = 0;
+      LW.ui.act('daily');
+      return true;
+    }
+    // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
+    if (sst === 'GROWTH' && snapIdx < snaps.length) {
+      if (!titleAt) titleAt = now;
+      if (now - titleAt < 700) return true;
+      sceneAt = 0;
+      LW.ui.act('growth');
+      return true;
+    }
+    // snapstate=CODEX이면 도감 화면을 열고 찍은 뒤 되돌아와 시작한다
+    if (sst === 'CODEX' && snapIdx < snaps.length) {
+      if (!titleAt) titleAt = now;
+      if (now - titleAt < 700) return true;
+      sceneAt = 0;
+      LW.ui.act('codex');
+      return true;
+    }
+    // dailyrun=1: 서버가 정한 도전으로 시작한다(표 요청이 끝날 때까지 이 프레임들은 건너뛴다). 실패하면 오류로 모은다.
+    if (LW.params.dailyRun) {
+      if (dailyRunState === 0) {
+        if (!LW.daily.state) { if (now - titleAt0 > 15000) { push('dailyrun: 오늘 정보를 받지 못함'); autotest.finish(); } else if (!titleAt0) titleAt0 = now; return true; }
+        dailyRunState = 1;
+        LW.daily.start().then(function (r) {
+          if (!r.ok) { push('dailyrun: 시작 실패 ' + r.why); dailyRunState = 3; return; }
+          dailyRunState = 2; autotest.setup(run); noteRoundStart(run);        // LW.daily.start가 판을 이미 열었다
+        });
+      }
+      if (dailyRunState === 3) { autotest.finish(); return true; }
+      return true;
+    }
+    run.start();
+    autotest.setup(run);
+    noteRoundStart(run);
+    return false;
+  }
+
+  // 도감 화면 스냅샷
+  function frameCodex(now) {
+    if (!sceneAt) { sceneAt = now; LW.ui.codexSnap(+QS.get('codextab') || 0, QS.get('codexsel') || '', +QS.get('codexscroll') || 0); }
+    if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+      if (snapIdx < snaps.length) {
+        const cxOv = LW.ui.codexOverlaps();
+        if (cxOv > 0) push('codex: 항목 버튼이 겹침 ' + cxOv + '쌍');
+        takeSnap(snaps[snapIdx++]);
+      }
+      sceneAt = 0;
+      if (cxPause.stage === 1) cxPause.stage = 2;
+      LW.ui.act('back');
+    }
+  }
+
+  // 오늘의 도전 화면 스냅샷
+  function frameDaily(now) {
+    if (!sceneAt) sceneAt = now;
+    if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+      if (snapIdx < snaps.length) { checkBtns('daily'); takeSnap(snaps[snapIdx++]); }
+      sceneAt = 0;
+      LW.ui.act('back');
+    }
+  }
+
+  // 성장 화면 스냅샷
+  function frameGrowth(now) {
+    if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : (QS.get('growtab') === 'relic' ? 'relic' : 'up'), QS.get('growsel') || (SNAP_RELICS && QS.get('growtab') === 'relic' ? 'hearthember' : ''), +QS.get('growch') || 0); }
+    if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+      if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+      sceneAt = 0;
+      LW.ui.act('back');
+    }
+  }
+
+  // 순위 화면 스냅샷과 가짜 보드
+  function frameRanking(now) {
+    // 서버가 없어도 두 줄 배치를 볼 수 있게, 조회가 실패한 뒤(1초) 가짜 보드를 넣고 찍는다
+    if (!sceneAt) sceneAt = now;
+    if (!rankFaked && now - sceneAt >= 1000) {
+      rankFaked = true;
+      const fe = [];
+      let fi;
+      for (fi = 1; fi <= 20; fi++) fe.push({ rank: fi, nickname: '등불지기' + fi, timeMs: 900000 - fi * 30000, kills: 4000 - fi * 100, fullDawn: fi === 1, char: ['oren', 'hanui', 'sol', 'miru'][fi % 4] });
+      LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
+    }
+    if (now - sceneAt >= 1500 || snapIdx >= snaps.length) {
+      if (snapIdx < snaps.length) { checkBtns('ranking'); takeSnap(snaps[snapIdx++]); }
+      sceneAt = 0; rankFaked = false;
+      LW.ui.act('back');
+    }
+  }
+
+  // 선택 화면 스냅샷
+  function frameSelect(now) {
+    if (!sceneAt) sceneAt = now;
+    if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+      if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+      sceneAt = 0;
+      LW.ui.act('back');
+    }
+  }
+
+  // 결과 화면: 스냅샷, 다시 하기, 종료
+  function frameResult(run, now, sst) {
+    if (!resultAt) resultAt = now;
+    // snapmeta=1: 자동 검사 판은 지급하지 않으므로 결과 화면의 획득 줄을 보려고 값을 채워 다시 만든다
+    if (SNAP_META && !resultSeeded) {
+      resultSeeded = true;
+      const mg = run.metaGain;
+      mg.coins = 128; mg.lux = 124; mg.lvBefore = 7; mg.lvAfter = 8;
+      LW.ui.buildResult(run);
+    }
+    // snaprelics=1: 서버 없이 결과 화면의 새 유물 줄을 보려고 값을 채워 다시 만든다(판마다 한 번)
+    if (SNAP_RELICS && !LW.account.relicNew) { LW.account.relicNew = 'flint'; LW.ui.buildResult(run); }
+    const rage = now - resultAt;
+    if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
+    const more = ROUNDS > 0 && roundNo < ROUNDS;
+    if (rage >= 1200 && more) {
+      autotest.roundEnds.push(endNote(run));
+      roundsDone = roundNo; roundNo++; resultAt = 0;
+      LW.ui.act('retry');            // 결과 화면의 "다시 하기" 버튼과 같은 경로
+      autotest.setup(run);
+      noteRoundStart(run);
+    } else if (!more && (sst !== 'RESULT' || snapIdx >= snaps.length) && rage >= 100) {
+      if (ROUNDS > 0) { autotest.roundEnds.push(endNote(run)); roundsDone = roundNo; }
+      if (FLOW && !flow.active) { flow.active = true; return; }
+      autotest.finish();
+    }
+  }
+
+  // 일시정지와 설정 화면 스냅샷
+  function framePaused(run, now, sst) {
+    // codexpause=1: 일시정지 시트를 찍고(snap 첫째), 도감을 열어 찍고(둘째, CODEX 분기), 닫은 뒤 판 시간과 처치 수가 같은지 확인하고 계속한다
+    if (QS.get('codexpause') === '1' && run.state === 'PAUSED') {
+      if (!sceneAt) sceneAt = now;
+      if (cxPause.stage === 0 && now - sceneAt >= 500 && snapIdx < snaps.length) {
+        takeSnap(snaps[snapIdx++]);
+        cxPause.time = run.time; cxPause.kills = run.kills; cxPause.stage = 1; sceneAt = 0;
+        LW.ui.act('codex');
+      } else if (cxPause.stage === 2 && now - sceneAt >= 300) {
+        if (run.time !== cxPause.time || run.kills !== cxPause.kills) push('codex: 도감을 열고 닫자 판이 바뀜 time ' + cxPause.time + ' -> ' + run.time + ', kills ' + cxPause.kills + ' -> ' + run.kills);
+        cxPause.stage = 3; sceneAt = 0;
+        LW.ui.act('resume');
+      }
+      return;
+    }
+    // 화면 스냅샷 시나리오: 일시정지와 설정을 연 뒤 찍고 되돌린다
+    if (!sceneAt) sceneAt = now;
+    if (now - sceneAt >= 500 && snapIdx < snaps.length) {
+      takeSnap(snaps[snapIdx++]);
+      if (sst === 'PAUSED' || scene === 1) { LW.ui.act(run.state === 'SETTINGS' ? 'back' : 'resume'); }
+      else { scene = 1; LW.ui.act('settings'); sceneAt = 0; }
+    }
+  }
+
+  // 레벨업 창: 스냅샷과 카드 고르기
+  function frameLevelup(run, sst) {
+    const luAge = performance.now() - LW.levelup.openedAt;
+    // 레벨업 창 스냅샷: 스냅샷 시각이 지났다면 카드가 다 커진 뒤(0.3초) 찍는다
+    if (sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx] && luAge >= 300) takeSnap(snaps[snapIdx++]);
+    if (luAge >= 500 && !(sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx])) { if (BOT) botLevelup(run); else LW.levelup.choose(0); }
+  }
+
+  // 상자 창: 스냅샷과 닫기
+  function frameChest(run) {
+    const age = performance.now() - LW.chest.openedAt;
+    // 상자 창이 열려 있을 때 스냅샷 시각이 지났다면(&snapchest=1이면 시각과 상관없이 다음 스냅샷을) 창이 그려진 뒤에 찍는다
+    if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || run.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
+    if (age >= 500) LW.chest.close();
+  }
+
   // 프레임마다 호출: 타이틀 통과, 카드와 상자 자동 처리, 스냅샷, 종료 판정
   autotest.frame = function () {
     if (autotest.done) return;
@@ -679,184 +882,32 @@
       if (LW.params.diff) { LW.settings.difficulty = LW.params.diff; LW.ui.refreshBest(); }     // 홈의 난이도 표시와 난이도별 기록 카드 확인용(저장하지 않는다)
     }
     if (run.state === 'TITLE') {
-      if (LW.params.acct && !acctReady(now)) return;
-      if (LW.params.dailyFake && !dailySeeded) { dailySeeded = true; seedDailyFake(); }
-      // snapstate=TITLE이면 타이틀이 그려진 뒤 첫 스냅샷을 찍고 시작한다
-      if (sst === 'TITLE' && snapIdx < snaps.length) {
-        if (!titleAt) titleAt = now;
-        if (now - titleAt < 700) return;
-        checkBtns('home');
-        takeSnap(snaps[snapIdx++]);
-      }
-      // snapstate=SELECT이면 선택 화면을 열고 찍은 뒤 되돌아와 시작한다
-      if (sst === 'SELECT' && snapIdx < snaps.length) {
-        if (!titleAt) titleAt = now;
-        if (now - titleAt < 700) return;
-        sceneAt = 0;
-        LW.ui.act('select');
-        return;
-      }
-      // snapstate=RANKING이면 순위 화면을 열고 가짜 보드를 넣어 찍은 뒤 되돌아와 시작한다(rankdiff: 들어올 때 설정 난이도)
-      if (sst === 'RANKING' && snapIdx < snaps.length) {
-        if (!titleAt) titleAt = now;
-        if (now - titleAt < 700) return;
-        sceneAt = 0;
-        if (QS.get('rankdiff') && QS.get('rankdiff') !== 'today') LW.settings.difficulty = QS.get('rankdiff');
-        LW.ui.act('ranking');
-        return;
-      }
-      // snapstate=DAILY이면 오늘의 도전 화면을 열고 찍은 뒤 되돌아와 시작한다(dailyfake로 서버 없이 정보를 심는다)
-      if (sst === 'DAILY' && snapIdx < snaps.length) {
-        if (!titleAt) titleAt = now;
-        if (now - titleAt < 700) return;
-        sceneAt = 0;
-        LW.ui.act('daily');
-        return;
-      }
-      // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
-      if (sst === 'GROWTH' && snapIdx < snaps.length) {
-        if (!titleAt) titleAt = now;
-        if (now - titleAt < 700) return;
-        sceneAt = 0;
-        LW.ui.act('growth');
-        return;
-      }
-      // snapstate=CODEX이면 도감 화면을 열고 찍은 뒤 되돌아와 시작한다
-      if (sst === 'CODEX' && snapIdx < snaps.length) {
-        if (!titleAt) titleAt = now;
-        if (now - titleAt < 700) return;
-        sceneAt = 0;
-        LW.ui.act('codex');
-        return;
-      }
-      // dailyrun=1: 서버가 정한 도전으로 시작한다(표 요청이 끝날 때까지 이 프레임들은 건너뛴다). 실패하면 오류로 모은다.
-      if (LW.params.dailyRun) {
-        if (dailyRunState === 0) {
-          if (!LW.daily.state) { if (now - titleAt0 > 15000) { push('dailyrun: 오늘 정보를 받지 못함'); autotest.finish(); } else if (!titleAt0) titleAt0 = now; return; }
-          dailyRunState = 1;
-          LW.daily.start().then(function (r) {
-            if (!r.ok) { push('dailyrun: 시작 실패 ' + r.why); dailyRunState = 3; return; }
-            dailyRunState = 2; autotest.setup(run); noteRoundStart(run);        // LW.daily.start가 판을 이미 열었다
-          });
-        }
-        if (dailyRunState === 3) { autotest.finish(); return; }
-        return;
-      }
-      run.start();
-      autotest.setup(run);
-      noteRoundStart(run);
+      if (frameTitle(run, now, sst)) return;
     } else if (run.state === 'CODEX') {
-      if (!sceneAt) { sceneAt = now; LW.ui.codexSnap(+QS.get('codextab') || 0, QS.get('codexsel') || '', +QS.get('codexscroll') || 0); }
-      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) {
-          const cxOv = LW.ui.codexOverlaps();
-          if (cxOv > 0) push('codex: 항목 버튼이 겹침 ' + cxOv + '쌍');
-          takeSnap(snaps[snapIdx++]);
-        }
-        sceneAt = 0;
-        if (cxPause.stage === 1) cxPause.stage = 2;
-        LW.ui.act('back');
-      }
+      frameCodex(now);
       return;
     } else if (run.state === 'DAILY') {
-      if (!sceneAt) sceneAt = now;
-      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) { checkBtns('daily'); takeSnap(snaps[snapIdx++]); }
-        sceneAt = 0;
-        LW.ui.act('back');
-      }
+      frameDaily(now);
       return;
     } else if (run.state === 'GROWTH') {
-      if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : (QS.get('growtab') === 'relic' ? 'relic' : 'up'), QS.get('growsel') || (SNAP_RELICS && QS.get('growtab') === 'relic' ? 'hearthember' : ''), +QS.get('growch') || 0); }
-      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
-        sceneAt = 0;
-        LW.ui.act('back');
-      }
+      frameGrowth(now);
       return;
     } else if (run.state === 'RANKING') {
-      // 서버가 없어도 두 줄 배치를 볼 수 있게, 조회가 실패한 뒤(1초) 가짜 보드를 넣고 찍는다
-      if (!sceneAt) sceneAt = now;
-      if (!rankFaked && now - sceneAt >= 1000) {
-        rankFaked = true;
-        const fe = [];
-        let fi;
-        for (fi = 1; fi <= 20; fi++) fe.push({ rank: fi, nickname: '등불지기' + fi, timeMs: 900000 - fi * 30000, kills: 4000 - fi * 100, fullDawn: fi === 1, char: ['oren', 'hanui', 'sol', 'miru'][fi % 4] });
-        LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
-      }
-      if (now - sceneAt >= 1500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) { checkBtns('ranking'); takeSnap(snaps[snapIdx++]); }
-        sceneAt = 0; rankFaked = false;
-        LW.ui.act('back');
-      }
+      frameRanking(now);
       return;
     } else if (run.state === 'SELECT') {
-      if (!sceneAt) sceneAt = now;
-      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
-        sceneAt = 0;
-        LW.ui.act('back');
-      }
+      frameSelect(now);
       return;
     } else if (run.state === 'RESULT') {
-      if (!resultAt) resultAt = now;
-      // snapmeta=1: 자동 검사 판은 지급하지 않으므로 결과 화면의 획득 줄을 보려고 값을 채워 다시 만든다
-      if (SNAP_META && !resultSeeded) {
-        resultSeeded = true;
-        const mg = run.metaGain;
-        mg.coins = 128; mg.lux = 124; mg.lvBefore = 7; mg.lvAfter = 8;
-        LW.ui.buildResult(run);
-      }
-      // snaprelics=1: 서버 없이 결과 화면의 새 유물 줄을 보려고 값을 채워 다시 만든다(판마다 한 번)
-      if (SNAP_RELICS && !LW.account.relicNew) { LW.account.relicNew = 'flint'; LW.ui.buildResult(run); }
-      const rage = now - resultAt;
-      if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
-      const more = ROUNDS > 0 && roundNo < ROUNDS;
-      if (rage >= 1200 && more) {
-        autotest.roundEnds.push(endNote(run));
-        roundsDone = roundNo; roundNo++; resultAt = 0;
-        LW.ui.act('retry');            // 결과 화면의 "다시 하기" 버튼과 같은 경로
-        autotest.setup(run);
-        noteRoundStart(run);
-      } else if (!more && (sst !== 'RESULT' || snapIdx >= snaps.length) && rage >= 100) {
-        if (ROUNDS > 0) { autotest.roundEnds.push(endNote(run)); roundsDone = roundNo; }
-        if (FLOW && !flow.active) { flow.active = true; return; }
-        autotest.finish();
-      }
+      frameResult(run, now, sst);
       return;
     } else if (run.state === 'PAUSED' || run.state === 'SETTINGS') {
-      // codexpause=1: 일시정지 시트를 찍고(snap 첫째), 도감을 열어 찍고(둘째, CODEX 분기), 닫은 뒤 판 시간과 처치 수가 같은지 확인하고 계속한다
-      if (QS.get('codexpause') === '1' && run.state === 'PAUSED') {
-        if (!sceneAt) sceneAt = now;
-        if (cxPause.stage === 0 && now - sceneAt >= 500 && snapIdx < snaps.length) {
-          takeSnap(snaps[snapIdx++]);
-          cxPause.time = run.time; cxPause.kills = run.kills; cxPause.stage = 1; sceneAt = 0;
-          LW.ui.act('codex');
-        } else if (cxPause.stage === 2 && now - sceneAt >= 300) {
-          if (run.time !== cxPause.time || run.kills !== cxPause.kills) push('codex: 도감을 열고 닫자 판이 바뀜 time ' + cxPause.time + ' -> ' + run.time + ', kills ' + cxPause.kills + ' -> ' + run.kills);
-          cxPause.stage = 3; sceneAt = 0;
-          LW.ui.act('resume');
-        }
-        return;
-      }
-      // 화면 스냅샷 시나리오: 일시정지와 설정을 연 뒤 찍고 되돌린다
-      if (!sceneAt) sceneAt = now;
-      if (now - sceneAt >= 500 && snapIdx < snaps.length) {
-        takeSnap(snaps[snapIdx++]);
-        if (sst === 'PAUSED' || scene === 1) { LW.ui.act(run.state === 'SETTINGS' ? 'back' : 'resume'); }
-        else { scene = 1; LW.ui.act('settings'); sceneAt = 0; }
-      }
+      framePaused(run, now, sst);
       return;
     } else if (run.state === 'LEVELUP') {
-      const luAge = performance.now() - LW.levelup.openedAt;
-      // 레벨업 창 스냅샷: 스냅샷 시각이 지났다면 카드가 다 커진 뒤(0.3초) 찍는다
-      if (sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx] && luAge >= 300) takeSnap(snaps[snapIdx++]);
-      if (luAge >= 500 && !(sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx])) { if (BOT) botLevelup(run); else LW.levelup.choose(0); }
+      frameLevelup(run, sst);
     } else if (run.state === 'CHEST') {
-      const age = performance.now() - LW.chest.openedAt;
-      // 상자 창이 열려 있을 때 스냅샷 시각이 지났다면(&snapchest=1이면 시각과 상관없이 다음 스냅샷을) 창이 그려진 뒤에 찍는다
-      if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || run.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
-      if (age >= 500) LW.chest.close();
+      frameChest(run);
     }
     if (run.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'GROWTH' && sst !== 'CODEX' && sst !== 'LEVELUP') {
       while (snapIdx < snaps.length && run.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
