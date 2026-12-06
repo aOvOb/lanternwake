@@ -548,7 +548,10 @@
       if (enemy.def.id === 'last') run.lastBossKilled = true;
     }
     // 부푼 포자: 0.6초 예고 뒤 반경 55 폭발(플레이어 피해 14). 질의 없이 장판으로 미룬다
-    if (enemy.def.id === 'spore') LW.areas.add(LW.AREA.TELE, 0, enemy.x, enemy.y, 55, 14, 0.6);
+    if (enemy.def.id === 'spore') {
+      const blast = LW.POLICY.SPORE_BLAST;
+      LW.areas.add(LW.AREA.TELE, 0, enemy.x, enemy.y, blast.r, blast.dmg, blast.warn);
+    }
     const n = LW.quality.level === 0 ? 6 : (LW.quality.level === 1 ? 4 : 2);
     LW.effects.burst(enemy.x, enemy.y, n, 2);
     // 처치 이펙트(F.4): 보스, 엘리트, 일반 적

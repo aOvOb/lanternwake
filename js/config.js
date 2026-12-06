@@ -164,7 +164,8 @@ window.LW = window.LW || {};
   LW.PASSIVE_SLOTS = 6;
   // 밸런스와 규칙 수치. 코드 안에 숫자를 직접 쓰지 않고 이름으로 부른다.
   LW.POLICY = {
-    OIL_DROP_CHANCE: 0.003      // 기름: 일반 적 처치 때 떨어질 확률
+    OIL_DROP_CHANCE: 0.003,     // 기름: 일반 적 처치 때 떨어질 확률
+    SPORE_BLAST: { r: 55, dmg: 14, warn: 0.6 }    // 부푼 포자: 처치되면 warn초 예고 뒤 반경 r 폭발(플레이어 피해 dmg)
   };
   LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 
