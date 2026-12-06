@@ -118,7 +118,7 @@ async function main() {
       won: b ? b.won : false, deathTime: b ? b.deathTime : null, endTime: b ? b.endTime : null,
       meta: b ? b.meta : '', grow: b ? b.grow : 0, kpmPeak: b ? b.kpmPeak : 0, coins: b ? b.coins : 0, lux: b ? b.lux : 0,
       level: b ? b.level : 0, kills: b ? b.kills : 0, evolutions: b ? b.evolutions : 0, evoAt: b ? b.evoAt : [],
-      dmgPerMin: b ? b.dmgPerMin : [], dmgTotal: b ? b.dmgTotal : 0,
+      dmgPerMin: b ? b.dmgPerMin : [], dmgTotal: b ? b.dmgTotal : 0, dmgBySlot: j ? j.dmgBySlot || [] : [],
       lantern: j ? j.lantern || null : null,
       weapons: j ? j.weapons.map((w) => w.id + ':' + w.level + (w.evolved ? '*' : '')) : [],
       passives: j ? j.passives.map((p) => p.id + ':' + p.level) : [],
