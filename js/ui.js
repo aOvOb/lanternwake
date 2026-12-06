@@ -1106,24 +1106,14 @@
     }
   }
 
-  // 메뉴 배경: 바닥 무늬, 따뜻한 막, 위에서 내려오는 진홍 빛(256x256 한 장을 늘려 그린다)
-  var menuGlow = null;
-  function buildMenuGlow() {
-    var c = mkCv(256, 256), x = c.getContext('2d'), gr = x.createRadialGradient(128, 0, 0, 128, 0, 128);
-    gr.addColorStop(0, 'rgba(224,65,74,0.30)'); gr.addColorStop(1, 'rgba(224,65,74,0)');
-    x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-    menuGlow = c;
-  }
+  // 메뉴 배경: 바닥 무늬와 어두운 막
   function drawMenuBg(ctx) {
-    var v = LW.view, st = LW.safe.t;
+    var v = LW.view;
     ctx.fillStyle = LW.render.bgPat;
     ctx.fillRect(0, 0, v.w, v.h);
     ctx.fillStyle = UF.dim;
     ctx.fillRect(0, 0, v.w, v.h);
-    if (!menuGlow) buildMenuGlow();
-    // 진홍 빛은 상태 표시줄 아래에서 시작한다. 위 버튼 뒤가 붉게 번져 흐려 보였다(1.2.9 아이폰).
-    ctx.drawImage(menuGlow, -v.w * 0.1, st, v.w * 1.2, v.h * 0.5);
-    if (st > 0) { ctx.fillStyle = UF.dimHeavy; ctx.fillRect(0, 0, v.w, st); }
+    // 위쪽 진홍 빛과 상태 표시줄 칸의 진한 막은 그리지 않는다. 제목과 탭 뒤가 붉게 번지고 경계가 생겨 뿌옇게 보였다(1.5.1 아이폰).
   }
 
   // 글자 폭은 한 번만 잰다
