@@ -9,8 +9,9 @@
 //   js/data/waves.js    LW.EVENTS 중 type이 'elite', 'boss'인 항목(t는 초)
 //   js/data/characters.js  LW.CHARACTERS의 id 목록(chars)
 //   js/data/meta.js     LW.META의 성장 요소 비용, 앞 칸, 불씨와 빛 공식(meta, DESIGN-META.md 7.5)
+//   js/data/daily.js    LW.DAILY의 켜진 변형자 id 목록과 kpmMul(daily.mods, daily.kpmMul, DESIGN-132-BOARDS.md 3.5). 파일이 없으면 기존 daily 영역을 그대로 둔다
 // 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach, chars, meta
-// 손으로 정하는 값(kpmMax, minRankedVersion)은 기존 파일의 값을 그대로 둔다.
+// 손으로 정하는 값(kpmMax, minRankedVersion, daily의 minVersion, bonus, bonusMinMs, graceSec, keepDays)은 기존 파일의 값을 그대로 둔다.
 // 파일이 없으면 kpmMax는 분당 1200, minRankedVersion은 LW.VERSION으로 시작한다.
 'use strict';
 
@@ -22,6 +23,8 @@ const ROOT = path.resolve(__dirname, '..');
 const MAX_LEVEL = 200;       // DESIGN-ACCOUNT.md 6.2 range 검사의 레벨 상한
 const MAX_MINUTES = 15;      // 분 단위 칸 수 상한(kpmMax 길이)
 const DEFAULT_KPM_MAX = 1200;
+// daily 영역의 손으로 정하는 값. 기존 파일에 없을 때만 쓰는 시작값이다.
+const DAILY_MANUAL_DEFAULTS = { minVersion: '1.5.0', bonus: 60, bonusMinMs: 60000, graceSec: 21600, keepDays: 7 };
 
 function parseArgs(argv) {
   const opt = {
@@ -30,12 +33,13 @@ function parseArgs(argv) {
     util: path.join(ROOT, 'js', 'util.js'),
     waves: path.join(ROOT, 'js', 'data', 'waves.js'),
     chars: path.join(ROOT, 'js', 'data', 'characters.js'),
-    meta: path.join(ROOT, 'js', 'data', 'meta.js')
+    meta: path.join(ROOT, 'js', 'data', 'meta.js'),
+    daily: path.join(ROOT, 'js', 'data', 'daily.js')
   };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i] && argv[i].replace(/^--/, '');
     if (!(key in opt) || argv[i + 1] === undefined) {
-      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일]');
+      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일] [--daily 파일]');
     }
     opt[key] = path.resolve(argv[i + 1]);
   }
@@ -131,6 +135,41 @@ function buildMeta(M) {
   };
 }
 
+// 오늘의 도전: 켜진 변형자 id(order 순서)와 kpmMul(1이 아닌 것만)을 게임 데이터에서 만든다.
+function buildDaily(D) {
+  if (!D || !D.mods || !Array.isArray(D.order)) throw new Error('LW.DAILY가 없다(js/data/daily.js)');
+  const mods = [];
+  const kpmMul = {};
+  for (const id of D.order) {
+    const m = D.mods[id];
+    if (!/^[a-z0-9_]{1,16}$/.test(id) || mods.includes(id) || !m) throw new Error('변형자 id가 틀렸거나 겹친다: ' + id);
+    if (m.on === false) continue;
+    mods.push(id);
+    if (m.kpmMul !== undefined && m.kpmMul !== 1) {
+      if (!(m.kpmMul > 0)) throw new Error('kpmMul이 양수가 아니다: ' + id);
+      kpmMul[id] = m.kpmMul;
+    }
+  }
+  if (!mods.length) throw new Error('켜진 변형자가 없다');
+  return { mods: mods, kpmMul: kpmMul };
+}
+
+// daily 영역 전체. 게임 데이터 파일이 있으면 자동 값과 손으로 정한 값을 합치고, 없으면 기존 영역을 그대로 둔다.
+// 둘 다 없으면 null(기능 꺼짐).
+function buildDailyArea(file, LW, old) {
+  const prev = old.daily && typeof old.daily === 'object' ? old.daily : null;
+  if (!fs.existsSync(file)) return prev;
+  const out = buildDaily(LW.DAILY);
+  for (const k of Object.keys(DAILY_MANUAL_DEFAULTS)) {
+    out[k] = prev && prev[k] !== undefined ? prev[k] : DAILY_MANUAL_DEFAULTS[k];
+  }
+  return out;
+}
+
+function readOld(file) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
+
 function readManual(file, LW) {
   let old = {};
   if (fs.existsSync(file)) old = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -151,12 +190,14 @@ function format(obj) {
 
 function main() {
   const opt = parseArgs(process.argv.slice(2));
-  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars, opt.meta]);
+  const hasDaily = fs.existsSync(opt.daily);
+  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars, opt.meta].concat(hasDaily ? [opt.daily] : []));
   const auto = buildAuto(LW);
   const manual = readManual(opt.out, LW);
+  const daily = buildDailyArea(opt.daily, LW, readOld(opt.out));
   const out = Object.assign(
-    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5.' },
-    auto, manual);
+    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5. daily는 mods, kpmMul이 자동이고 minVersion, bonus, bonusMinMs, graceSec, keepDays는 손으로 정한다(DESIGN-132-BOARDS.md 3.5).' },
+    auto, daily ? { daily: daily } : {}, manual);
   const text = format(out);
   const same = fs.existsSync(opt.out) && fs.readFileSync(opt.out, 'utf8') === text;
   if (!same) {

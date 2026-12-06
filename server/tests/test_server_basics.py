@@ -265,8 +265,8 @@ class DbTest(unittest.TestCase):
                               " VALUES(1,'h','n','n',?,?)", (n, n))
                     c.execute("INSERT INTO sessions VALUES('old',1,?,?,?)", (n, n, n - 1))
                     c.execute("INSERT INTO sessions VALUES('new',1,?,?,?)", (n, n, n + 100))
-                    c.execute("INSERT INTO tickets VALUES('t-old',1,?,?,NULL)", (n - 99, n - 1))
-                    c.execute("INSERT INTO tickets VALUES('t-new',1,?,?,NULL)", (n, n + 100))
+                    c.execute("INSERT INTO tickets(id, user_id, issued_at, expires_at, used_at) VALUES('t-old',1,?,?,NULL)", (n - 99, n - 1))
+                    c.execute("INSERT INTO tickets(id, user_id, issued_at, expires_at, used_at) VALUES('t-new',1,?,?,NULL)", (n, n + 100))
                     for rid, status, age in (("r1", "rejected", 31), ("r2", "rejected", 29), ("r3", "unranked", 99)):
                         c.execute("INSERT INTO runs(user_id,client_run_id,ver,time_ms,kills,level,won,full_dawn,"
                                   "elites,bosses,detail,status,submitted_at) VALUES(1,?,?,1,0,1,0,0,0,0,'{}',?,?)",
