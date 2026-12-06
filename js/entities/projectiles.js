@@ -1,5 +1,7 @@
 // 아군 투사체 풀. kind 0: 화살류(관통 수만큼 맞히고 사라짐), kind 1: 가시 원반(튕김, 재타격 간격)
 (function () {
+  const MIN_DIR_LEN = LW.POLICY.MIN_DIR_LEN;
+
   function make() {
     return {
       active: false, kind: 0, slot: 0, x: 0, y: 0, vx: 0, vy: 0, dx: 0, dy: 0, r: 5,
@@ -35,7 +37,7 @@
     const enemy = LW.enemies.items[idx];
     let tx = enemy.x - p.x, ty = enemy.y - p.y;
     const d = Math.sqrt(tx * tx + ty * ty);
-    if (d < 0.01) return;
+    if (d < MIN_DIR_LEN) return;
     tx /= d; ty /= d;
     const cross = p.dx * ty - p.dy * tx, dot = p.dx * tx + p.dy * ty;
     let ang = Math.atan2(cross, dot);

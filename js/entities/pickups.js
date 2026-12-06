@@ -1,5 +1,6 @@
 // 보석(경험치)과 맵 아이템 풀(상자, 촛대, 등잔 기름, 자석종, 정화의 빛)
 (function () {
+  const MIN_DIR_LEN = LW.POLICY.MIN_DIR_LEN;
   let seq = 0;
   const gems = LW.gems = LW.makePool(LW.POOL.gems, function () {
     return { active: false, x: 0, y: 0, value: 0, homing: false, spd: 0, seq: 0, merged: false };
@@ -93,7 +94,7 @@
       if (it.kind !== PICKUP.CANDLE) continue;
       const dx = it.x - x, dy = it.y - y, rr = range + CANDLE_HIT_R, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
-      const d = Math.sqrt(d2), vx = d > 0.01 ? dx / d : 0, vy = d > 0.01 ? dy / d : 0;
+      const d = Math.sqrt(d2), vx = d > MIN_DIR_LEN ? dx / d : 0, vy = d > MIN_DIR_LEN ? dy / d : 0;
       let inside = circle || d <= CANDLE_HIT_R;
       for (let k = 0; k < n && !inside; k++) if (vx * ux[k] + vy * uy[k] >= cosHalf) inside = true;
       if (inside) breakCandle(it);

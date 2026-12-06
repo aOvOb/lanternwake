@@ -1,5 +1,6 @@
 // 적 풀과 갱신(AI, 넉백, 밀어내기, 재배치)
 (function () {
+  const MIN_DIR_LEN = LW.POLICY.MIN_DIR_LEN;
   let uidSeq = 0;
 
   function make() {
@@ -17,7 +18,7 @@
 
   // 추적: 플레이어 쪽으로 속도 sp
   function chase(enemy, dx, dy, d, sp) {
-    if (d > 0.01) { enemy.vx = dx / d * sp; enemy.vy = dy / d * sp; }
+    if (d > MIN_DIR_LEN) { enemy.vx = dx / d * sp; enemy.vy = dy / d * sp; }
   }
 
   // 돌진 상태 기계(멧돼지, 마지막 그림자). 0 대기와 추적, 1 예고선, 2 돌진.
@@ -26,7 +27,7 @@
     if (enemy.aiState === 0) {
       chase(enemy, dx, dy, d, sp);
       enemy.aiT -= dt;
-      if (enemy.aiT <= 0 && d <= range && d > 0.01) {
+      if (enemy.aiT <= 0 && d <= range && d > MIN_DIR_LEN) {
         enemy.aiState = 1; enemy.aiT = warn; enemy.ax = dx / d; enemy.ay = dy / d;
       }
     } else if (enemy.aiState === 1) {
@@ -73,7 +74,7 @@
 
   // 적 종류별 행동. enemy.vx, enemy.vy를 정한다.
   function ai(enemy, dt, dx, dy, d) {
-    const sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0;
+    const sp = enemy.speed * enemy.slowMul, ux = d > MIN_DIR_LEN ? dx / d : 0, uy = d > MIN_DIR_LEN ? dy / d : 0;
     let k;
     switch (enemy.def.ai) {
       case 'flutter':
