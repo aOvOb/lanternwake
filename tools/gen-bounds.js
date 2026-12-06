@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // server/bounds.json의 자동 영역을 게임 데이터에서 다시 만든다. Node 기본 모듈만 쓴다.
 //
-//   node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일]
+//   node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일] [--daily 파일] [--relics 파일]
 //
 // 읽는 값
 //   js/config.js        LW.WIN_TIME(초), LW.VERSION
@@ -10,7 +10,8 @@
 //   js/data/characters.js  LW.CHARACTERS의 id 목록(chars)
 //   js/data/meta.js     LW.META의 성장 요소 비용, 앞 칸, 불씨와 빛 공식(meta, DESIGN-META.md 7.5)
 //   js/data/daily.js    LW.DAILY의 켜진 변형자 id 목록과 kpmMul(daily.mods, daily.kpmMul, DESIGN-132-BOARDS.md 3.5). 파일이 없으면 기존 daily 영역을 그대로 둔다
-// 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach, chars, meta
+//   js/data/relics.js   LW.RELICS의 id 목록과 확률, 상한(relics, DESIGN-160-RELICS.md 3.3). 전부 자동 영역이다. 파일이 없으면 영역을 만들지 않는다(기능 꺼짐)
+// 자동 영역: winMs, maxLevel, elites, bosses, lastBossT, xpToReach, chars, meta, relics
 // 손으로 정하는 값(kpmMax, minRankedVersion, daily의 minVersion, bonus, bonusMinMs, graceSec, keepDays)은 기존 파일의 값을 그대로 둔다.
 // 파일이 없으면 kpmMax는 분당 1200, minRankedVersion은 LW.VERSION으로 시작한다.
 'use strict';
@@ -23,6 +24,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MAX_LEVEL = 200;       // DESIGN-ACCOUNT.md 6.2 range 검사의 레벨 상한
 const MAX_MINUTES = 15;      // 분 단위 칸 수 상한(kpmMax 길이)
 const DEFAULT_KPM_MAX = 1200;
+const DIFFS = ['easy', 'normal', 'hard', 'hell'];   // 서버 DIFFS와 같다. 유물 확률 키는 이 안에 있어야 한다
 // daily 영역의 손으로 정하는 값. 기존 파일에 없을 때만 쓰는 시작값이다.
 const DAILY_MANUAL_DEFAULTS = { minVersion: '1.5.0', bonus: 60, bonusMinMs: 60000, graceSec: 21600, keepDays: 7 };
 
@@ -34,12 +36,13 @@ function parseArgs(argv) {
     waves: path.join(ROOT, 'js', 'data', 'waves.js'),
     chars: path.join(ROOT, 'js', 'data', 'characters.js'),
     meta: path.join(ROOT, 'js', 'data', 'meta.js'),
-    daily: path.join(ROOT, 'js', 'data', 'daily.js')
+    daily: path.join(ROOT, 'js', 'data', 'daily.js'),
+    relics: path.join(ROOT, 'js', 'data', 'relics.js')
   };
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i] && argv[i].replace(/^--/, '');
     if (!(key in opt) || argv[i + 1] === undefined) {
-      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일] [--daily 파일]');
+      throw new Error('사용법: node tools/gen-bounds.js [--out 파일] [--config 파일] [--util 파일] [--waves 파일] [--chars 파일] [--meta 파일] [--daily 파일] [--relics 파일]');
     }
     opt[key] = path.resolve(argv[i + 1]);
   }
@@ -166,6 +169,33 @@ function buildDailyArea(file, LW, old) {
   return out;
 }
 
+// 유물: 서버가 아는 id 순서, 확률, 상한. 효과 수치와 문구는 서버에 필요 없어 싣지 않는다.
+function buildRelics(R) {
+  if (!R || !Array.isArray(R.LIST)) throw new Error('LW.RELICS가 없다(js/data/relics.js)');
+  const ids = [];
+  for (const r of R.LIST) {
+    if (!r || typeof r.id !== 'string' || !/^[a-z0-9_]{1,16}$/.test(r.id) || ids.includes(r.id)) {
+      throw new Error('유물 id가 틀렸거나 겹친다: ' + (r && r.id));
+    }
+    ids.push(r.id);
+  }
+  if (!ids.length) throw new Error('유물이 없다');
+  if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(String(R.minVersion))) throw new Error('유물 minVersion이 틀렸다: ' + R.minVersion);
+  if (!Number.isInteger(R.equipMax) || R.equipMax < 1) throw new Error('유물 equipMax가 틀렸다: ' + R.equipMax);
+  const permille = {};
+  for (const k of Object.keys(R.dropPermille || {})) {
+    const v = R.dropPermille[k];
+    if (!DIFFS.includes(k) || !Number.isInteger(v) || v < 0 || v > 1000) throw new Error('유물 확률이 틀렸다: ' + k + '=' + v);
+    permille[k] = v;
+  }
+  if (!Number.isInteger(R.dailyDropCap) || R.dailyDropCap < 0) throw new Error('유물 dailyDropCap이 틀렸다: ' + R.dailyDropCap);
+  if (!Number.isInteger(R.dailyEvery) || R.dailyEvery < 1) throw new Error('유물 dailyEvery가 틀렸다: ' + R.dailyEvery);
+  return {
+    minVersion: R.minVersion, ids: ids, equipMax: R.equipMax, dropPermille: permille,
+    dailyDropCap: R.dailyDropCap, dailyEvery: R.dailyEvery
+  };
+}
+
 function readOld(file) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 }
@@ -191,13 +221,15 @@ function format(obj) {
 function main() {
   const opt = parseArgs(process.argv.slice(2));
   const hasDaily = fs.existsSync(opt.daily);
-  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars, opt.meta].concat(hasDaily ? [opt.daily] : []));
+  const hasRelics = fs.existsSync(opt.relics);
+  const LW = loadLW([opt.config, opt.util, opt.waves, opt.chars, opt.meta].concat(hasDaily ? [opt.daily] : [], hasRelics ? [opt.relics] : []));
   const auto = buildAuto(LW);
   const manual = readManual(opt.out, LW);
   const daily = buildDailyArea(opt.daily, LW, readOld(opt.out));
+  const relics = hasRelics ? buildRelics(LW.RELICS) : null;
   const out = Object.assign(
-    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5. daily는 mods, kpmMul이 자동이고 minVersion, bonus, bonusMinMs, graceSec, keepDays는 손으로 정한다(DESIGN-132-BOARDS.md 3.5).' },
-    auto, daily ? { daily: daily } : {}, manual);
+    { _comment: '자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5. daily는 mods, kpmMul이 자동이고 minVersion, bonus, bonusMinMs, graceSec, keepDays는 손으로 정한다(DESIGN-132-BOARDS.md 3.5). relics는 전부 자동이다(DESIGN-160-RELICS.md 3.3).' },
+    auto, daily ? { daily: daily } : {}, relics ? { relics: relics } : {}, manual);
   const text = format(out);
   const same = fs.existsSync(opt.out) && fs.readFileSync(opt.out, 'utf8') === text;
   if (!same) {

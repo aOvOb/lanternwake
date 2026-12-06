@@ -1,5 +1,5 @@
 {
-  "_comment": "자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5. daily는 mods, kpmMul이 자동이고 minVersion, bonus, bonusMinMs, graceSec, keepDays는 손으로 정한다(DESIGN-132-BOARDS.md 3.5).",
+  "_comment": "자동 영역(winMs부터 meta까지)은 tools/gen-bounds.js가 다시 쓴다. kpmMax, kpmMaxByDiff, minRankedVersion은 손으로 정한다. elites는 [t초, 마릿수]. meta는 DESIGN-META.md 7.5. daily는 mods, kpmMul이 자동이고 minVersion, bonus, bonusMinMs, graceSec, keepDays는 손으로 정한다(DESIGN-132-BOARDS.md 3.5). relics는 전부 자동이다(DESIGN-160-RELICS.md 3.3).",
   "winMs": 600000,
   "maxLevel": 200,
   "elites": [[80,1],[140,1],[160,1],[240,1],[320,2],[360,1],[440,2],[480,1],[520,1],[520,1]],
@@ -9,6 +9,7 @@
   "chars": ["oren","hanui","sol","miru"],
   "meta": {"minVersion":"1.1.0","earn":{"timeDiv":10,"killDiv":40,"killCap":100,"elite":8,"boss":25,"win":60,"dawn":40},"lux":{"timeDiv":3,"win":50,"dawn":30},"lvMax":30,"lvBase":20,"lvStep":20,"up":{"hp":[50,110,200,330,510],"might":[80,170,310,500,740],"cool":[80,170,310,500,740],"speed":[50,110,200,330,510],"area":[50,110,200,330,510],"regen":[50,110,200,330,510],"magnet":[20,60,130,230,360],"oil":[20,60,130,230,360]},"tree":{"a1":"","a2":"a1","a3":"a2","a4":"a3","a5":"a4","a6":"a5","b1":"","b2":"b1","b3":"b2","b4":"b3","b5":"b4","b6":"b5","c1":"","c2":"c1","c3":"c2","c4":"c3","c5":"c4","c6":"c5","o1":"","o2":"o1","o3":"o2","h1":"","h2":"h1","h3":"h2","s1":"","s2":"s1","s3":"s2","m1":"","m2":"m1","m3":"m2"},"coinMul":{"c2":1.1},"dailyCoinCap":10000,"guestRunCap":50},
   "daily": {"mods":["swift","tough","sharp","thinwick","oneblade","nomagnet","nooil","elite","slowgrow","fixedchar"],"kpmMul":{},"minVersion":"1.5.0","bonus":60,"bonusMinMs":60000,"graceSec":21600,"keepDays":7},
+  "relics": {"minVersion":"1.6.0","ids":["ashwick","warmstone","oilvial","dawnfeather","reedsandal","hearthember","flint","longcoal","rattle","flamejar","kindling","lodestone","candlestub","waxseal","oilkey","bonedice","guidecandle","emberheart"],"equipMax":2,"dropPermille":{"hard":30,"hell":50},"dailyDropCap":2,"dailyEvery":3},
   "kpmMax": [11900,11900,11900,11900,11900,11900,11900,11900,11900,11900,11900,11900,11900,11900,11900],
   "minRankedVersion": "1.1.0",
   "kpmMaxByDiff": {"easy":[17200,17200,17200,17200,17200,17200,17200,17200,17200,17200,17200,17200,17200,17200,17200]}

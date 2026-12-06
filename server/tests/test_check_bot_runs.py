@@ -48,6 +48,13 @@ class CheckBotRunsTest(unittest.TestCase):
         self.assertIn("총 4판, 실패 0판", r.stdout)
         self.assertIn("meta=max: 2판 중 2판 통과", r.stdout)
 
+    def test_relics_key_in_summary_is_ignored(self):
+        """유물 판 요약의 relics는 판 검사에 영향이 없다(DESIGN-160-RELICS.md 4.1)."""
+        good = make_run(180000, 170, elites=1, relics=["flint", "ashwick"])
+        r = self.run_tool(self.write("r.json", self.bot(good)))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("총 1판, 실패 0판", r.stdout)
+
     def test_check_run_failure_exits_1_and_names_the_check(self):
         bad = make_run(300000, 520, elites=3, bosses=1)
         bad["kpm"][0] = 5000

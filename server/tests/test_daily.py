@@ -59,7 +59,7 @@ class MigrationV6Test(unittest.TestCase):
         build_v5_db(self.path).close()
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 6)
+            self.assertEqual(db.version, 7)            # V7(유물)까지 올라간다
             self.assertEqual([tuple(r) for r in db.conn.execute("SELECT id, daily, diff FROM runs")],
                              [(1, "", "normal")])
             self.assertEqual([tuple(r) for r in db.conn.execute("SELECT id, daily FROM tickets")], [("tk1", "")])
@@ -97,7 +97,7 @@ class MigrationV6Test(unittest.TestCase):
     def test_fresh_db_is_v6(self):
         db = game_api.Db(os.path.join(self.tmp.name, "new.db"))
         try:
-            self.assertEqual(db.version, 6)
+            self.assertEqual(db.version, 7)            # V7(유물)까지 올라간다
         finally:
             db.close()
 

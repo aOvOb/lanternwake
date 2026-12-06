@@ -284,6 +284,29 @@ class CliTest(unittest.TestCase):
         self.assertNotEqual(self.cli("nope", ok=False).returncode, 0)
         self.assertNotEqual(self.cli(ok=False).returncode, 0)
 
+    def test_relic_commands(self):
+        a = Player(self.srv, "a", "Alpha")
+        self.env["BOUNDS"] = os.path.join(FIXTURES, "bounds-relics-design.json")
+        self.assertIn("유물 0 / 18", self.cli("relics", str(a.id)).stdout)
+        self.assertIn("줌", self.cli("grant-relic", str(a.id), "flint").stdout)
+        self.assertIn("이미", self.cli("grant-relic", str(a.id), "flint").stdout)
+        self.cli("grant-relic", str(a.id), "ashwick")
+        out = self.cli("relics", str(a.id)).stdout
+        self.assertIn("flint src=admin run=-", out)
+        self.assertLess(out.index("ashwick"), out.index("flint"))          # 목록 순서
+        self.assertIn("유물 2 / 18", out)
+
+    def test_relic_commands_errors(self):
+        a = Player(self.srv, "a", "Alpha")
+        self.assertNotEqual(self.cli("relics", str(a.id), ok=False).returncode, 0)             # 기능이 꺼진 bounds
+        self.assertNotEqual(self.cli("grant-relic", str(a.id), "flint", ok=False).returncode, 0)
+        self.env["BOUNDS"] = os.path.join(FIXTURES, "bounds-relics-design.json")
+        self.assertNotEqual(self.cli("grant-relic", str(a.id), "nope", ok=False).returncode, 0)
+        self.assertNotEqual(self.cli("grant-relic", "999", "flint", ok=False).returncode, 0)
+        self.assertNotEqual(self.cli("relics", "999", ok=False).returncode, 0)
+        self.assertNotEqual(self.cli("grant-relic", "abc", "flint", ok=False).returncode, 0)
+        self.assertNotEqual(self.cli("grant-relic", str(a.id), ok=False).returncode, 0)
+
     def test_serve_requires_client_id(self):
         r = self.cli("serve", ok=False)
         self.assertNotEqual(r.returncode, 0)

@@ -5,6 +5,7 @@
   serve [--dev] [--static <폴더>] [--host H] [--port N]   (`--dev ...`만 써도 serve)
   stats | suspects | hide <runId> | unhide <runId> | ban <userId> | unban <userId>
   rename <userId> <닉네임> | rebuild-best | rebuild-meta [userId]
+  relics <userId> | grant-relic <userId> <유물id>
 환경 변수: GOOGLE_CLIENT_ID(serve 필수, --dev는 없어도 됨), PUBLIC_ORIGIN, DATA, BOUNDS
 """
 import base64
@@ -251,7 +252,21 @@ CREATE TABLE daily_days (
 CREATE INDEX runs_daily ON runs(user_id, daily) WHERE daily <> '';
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 유물(DESIGN-160-RELICS.md 3.2). 장부 표와 열을 더하기만 한다. 장부는 원본이라 rebuild-meta, rebuild-best가 건드리지 않는다.
+# 계정을 지우면 ON DELETE CASCADE로 장부 행도 지워진다. 옛 코드로 되돌려도 새 표와 열은 무시된다(runs.relics는 기본값 '').
+SCHEMA_V7 = """
+CREATE TABLE relics (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  relic   TEXT    NOT NULL,
+  src     TEXT    NOT NULL,
+  run_id  INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+  got_at  INTEGER NOT NULL,
+  PRIMARY KEY (user_id, relic)
+);
+ALTER TABLE runs ADD COLUMN relics TEXT NOT NULL DEFAULT '';
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -1132,6 +1147,7 @@ def h_me(app, req):
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (u["id"],)).fetchone()
         st = c.execute("SELECT json, rev FROM settings WHERE user_id=?", (u["id"],)).fetchone()
         mrow = c.execute("SELECT * FROM meta WHERE user_id=?", (u["id"],)).fetchone() if m is not None else None
+        rl = relics_json(c, app.bounds.relics, u["id"], app.bounds.daily) if app.bounds.relics is not None else None
     out = {
         "user": {"id": u["id"], "nickname": u["nickname"], "nicknameSet": bool(u["nickname_set"]),
                  "createdAt": u["created_at"]},
@@ -1142,6 +1158,8 @@ def h_me(app, req):
     }
     if m is not None:      # 성장 기능이 꺼진 bounds.json이면 이 키를 내지 않는다(클라이언트는 게스트 성장으로 동작)
         out["meta"] = meta_json(m, meta_state(m, mrow))
+    if rl is not None:     # 유물 기능이 꺼진 bounds.json이면 이 키를 내지 않는다
+        out["relics"] = rl
     return Resp(200, out)
 
 
@@ -1184,6 +1202,8 @@ class Bounds:
             self.meta = MetaRules(d["meta"]) if "meta" in d else None
             # daily 영역이 없으면 오늘의 도전이 꺼진 것으로 읽는다(meta와 같은 방식)
             self.daily = DailyRules(d["daily"]) if "daily" in d else None
+            # relics 영역이 없으면 유물 기능이 꺼진 것으로 읽는다(meta, daily와 같은 방식)
+            self.relics = RelicRules(d["relics"]) if "relics" in d else None
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
         if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES                 or any(len(a) != MAX_MINUTES for a in self.kpm_by_diff.values()):
@@ -1220,6 +1240,27 @@ class DailyRules:
         if self.min_version is None or self.bonus < 0 or self.bonus_min_ms < 0 or self.grace_sec < 0 \
                 or self.keep_days < 1 or any(v <= 0 for v in self.kpm_mul.values()):
             raise ValueError("daily 값 오류")
+
+
+class RelicRules:
+    """bounds.json의 relics 영역(DESIGN-160-RELICS.md 3.3). 전부 gen-bounds.js가 만든다. 서버는 효과 수치를 모르고 id, 확률, 상한만 안다."""
+
+    def __init__(self, d):
+        ids = d["ids"]
+        if not isinstance(ids, list) or not ids or any(not isinstance(x, str) or not MOD_RE.fullmatch(x) for x in ids)                 or len(set(ids)) != len(ids):
+            raise ValueError("relics.ids 오류")
+        self.ids = list(ids)                                  # 이 순서가 목록 순서이고 드롭 굴림의 순서다
+        self.min_version = parse_version(d["minVersion"])
+        self.equip_max = d["equipMax"]
+        permille = d["dropPermille"]
+        if not isinstance(permille, dict) or any(k not in DIFFS or not is_int(v) or not 0 <= v <= 1000
+                                                  for k, v in permille.items()):
+            raise ValueError("relics.dropPermille 오류")
+        self.drop_permille = dict(permille)                   # 난이도 -> 상자 하나당 확률(1000분율). 없는 난이도는 0
+        self.daily_drop_cap = d["dailyDropCap"]
+        self.daily_every = d["dailyEvery"]
+        if self.min_version is None or not is_int(self.equip_max) or self.equip_max < 1                 or not is_int(self.daily_drop_cap) or self.daily_drop_cap < 0                 or not is_int(self.daily_every) or self.daily_every < 1:
+            raise ValueError("relics 값 오류")
 
 
 class MetaRules:
@@ -1332,6 +1373,27 @@ def read_meta(c, m, user_id, now):
 def meta_json(m, st):
     return {"coins": st["coins"], "coinsTotal": st["coins_total"], "xp": st["xp"], "up": st["up"],
             "tree": st["tree"], "treeRev": st["tree_rev"], "guestLeft": max(0, m.guest_cap - st["guest_runs"])}
+
+
+def relics_have(c, rules, user_id):
+    """사용자가 가진 유물 id 목록(bounds의 ids 순서). 목록에서 빠진 옛 id는 내지 않는다."""
+    got = {r["relic"] for r in c.execute("SELECT relic FROM relics WHERE user_id=?", (user_id,))}
+    return [i for i in rules.ids if i in got]
+
+
+def daily_days_done(c, daily_rules, user_id):
+    """오늘의 도전 보상 조건(ranked, bonusMinMs 이상)을 채운 날의 수(DESIGN-160-RELICS.md 2.3). 표나 열을 더하지 않고 runs에서 센다."""
+    return c.execute("SELECT COUNT(DISTINCT daily) FROM runs WHERE user_id=? AND daily<>'' AND status='ranked'"
+                     " AND time_ms>=?", (user_id, daily_rules.bonus_min_ms)).fetchone()[0]
+
+
+def relics_json(c, rules, user_id, daily_rules=None):
+    """GET /api/me와 POST /api/runs 응답의 relics(DESIGN-160-RELICS.md 3.4).
+    dailyLeft는 다음 도전 보상까지 남은 날 수(1~dailyEvery)이고, 오늘의 도전이 꺼져 있으면(daily_rules가 None) 뺀다."""
+    out = {"have": relics_have(c, rules, user_id)}
+    if daily_rules is not None:
+        out["dailyLeft"] = rules.daily_every - daily_days_done(c, daily_rules, user_id) % rules.daily_every
+    return out
 
 
 def load_bounds(path):
@@ -1523,6 +1585,15 @@ def parse_run(raw):
             r["daily"] = {"day": dl["day"], "seed": dl["seed"], "mod": dl["mod"]}
         else:
             r["bad"] = "range"
+    # 낀 유물(DESIGN-160-RELICS.md 3.6). 없으면 빈 목록이다. 목록이 아니거나 4개를 넘거나 id 형식이 틀리거나 겹치면 형식 오류다.
+    # 개수 상한(equipMax)과 가진 유물인지는 bounds와 장부를 아는 process_run이 본다.
+    r["relics"] = []
+    if "relics" in raw:
+        rl = raw["relics"]
+        if isinstance(rl, list) and len(rl) <= 4 and all(isinstance(x, str) and MOD_RE.fullmatch(x) for x in rl)                 and len(set(rl)) == len(rl):
+            r["relics"] = list(rl)
+        else:
+            r["bad"] = "range"
     r["guest"] = raw.get("guest") is True
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")
     r["char"] = raw.get("char", "oren")      # 판정에는 쓰지 않는다. 목록 확인은 저장 때 한다
@@ -1697,6 +1768,76 @@ def daily_bonus_taken(c, rules, user_id, day, except_run=None):
                      (user_id, day, rules.bonus_min_ms, except_run or 0)).fetchone() is not None
 
 
+def relic_roll(app, user_id, cid, permille, n, pool):
+    """상자 n개의 드롭 굴림(DESIGN-160-RELICS.md 2.2). 줄 유물 id 또는 None.
+    HMAC이라 같은 입력이면 같은 결과이고, 클라이언트는 키를 몰라 client_run_id로 결과를 맞출 수 없다.
+    확률 비교는 정수로만 한다: roll / 2^32 < 1 - (1 - p)^n 을 양변에 2^32 x 1000^n을 곱해 본다."""
+    if permille <= 0 or n < 1 or not pool:
+        return None
+    key = hmac.new(app.pepper, b"lw-relic-v1", hashlib.sha256).digest()
+    h = hmac.new(key, ("%d:%s" % (user_id, cid)).encode("ascii"), hashlib.sha256).digest()
+    roll = int.from_bytes(h[0:4], "big")
+    if roll * 1000 ** n >= 2 ** 32 * (1000 ** n - (1000 - permille) ** n):
+        return None
+    return pool[int.from_bytes(h[4:8], "big") % len(pool)]
+
+
+def relic_pick(app, user_id, cid, pool):
+    """오늘의 도전 보상으로 줄 유물. 굴림과 같은 HMAC의 h[4:8]로 가지지 않은 것 중에서 고른다(DESIGN-160-RELICS.md 2.3)."""
+    if not pool:
+        return None
+    key = hmac.new(app.pepper, b"lw-relic-v1", hashlib.sha256).digest()
+    h = hmac.new(key, ("%d:%s" % (user_id, cid)).encode("ascii"), hashlib.sha256).digest()
+    return pool[int.from_bytes(h[4:8], "big") % len(pool)]
+
+
+def relic_daily_reward(app, c, user_id, run_id, r, now):
+    """오늘의 도전 보상 조건을 채운 날의 수가 dailyEvery의 배수가 되는 판에 유물 1개를 준다. 하루 상자 드롭 상한에 세지 않는다.
+    호출하는 쪽이 그 판이 그날 보상 조건을 처음 채운 판인지 미리 확인해야 한다(DESIGN-160-RELICS.md 2.3)."""
+    rules = app.bounds.relics
+    if rules is None or app.bounds.daily is None:
+        return None
+    if daily_days_done(c, app.bounds.daily, user_id) % rules.daily_every != 0:
+        return None
+    have = set(relics_have(c, rules, user_id))
+    pick = relic_pick(app, user_id, r["cid"], [i for i in rules.ids if i not in have])
+    if pick is None:
+        return None
+    c.execute("INSERT OR IGNORE INTO relics(user_id, relic, src, run_id, got_at) VALUES(?,?,'daily',?,?)",
+              (user_id, pick, run_id, now))
+    return pick
+
+
+def relic_of_run(c, user_id, run_id):
+    """그 판으로 얻은 유물 id(없으면 None). duplicate 결과가 처음과 같은 relic을 다시 싣는 데 쓴다."""
+    row = c.execute("SELECT relic FROM relics WHERE user_id=? AND run_id=?", (user_id, run_id)).fetchone()
+    return row["relic"] if row is not None else None
+
+
+def relic_drop(app, c, user_id, run_id, r, now):
+    """상자 드롭 판정. 조건을 모두 채우면 장부에 넣고 유물 id를 돌려준다(DESIGN-160-RELICS.md 2.2). 호출하는 쪽이
+    rejected와 guest_limit 판을 미리 걸러야 한다. 한 판에 최대 1개이고, 가지지 않은 유물에서만 고른다."""
+    rules = app.bounds.relics
+    if rules is None or parse_version(r["ver"]) < rules.min_version:
+        return None
+    permille = rules.drop_permille.get(r["diff"], 0)
+    n = r["elites"] + r["bosses"]          # check_run이 시간표로 상한을 확인한 값이다
+    if permille <= 0 or n < 1:
+        return None
+    got = c.execute("SELECT COUNT(*) FROM relics WHERE user_id=? AND src='chest' AND got_at>?",
+                    (user_id, now - 86400)).fetchone()[0]
+    if got >= rules.daily_drop_cap:
+        return None
+    have = set(relics_have(c, rules, user_id))
+    pool = [i for i in rules.ids if i not in have]
+    pick = relic_roll(app, user_id, r["cid"], permille, n, pool)
+    if pick is None:
+        return None
+    c.execute("INSERT OR IGNORE INTO relics(user_id, relic, src, run_id, got_at) VALUES(?,?,'chest',?,?)",
+              (user_id, pick, run_id, now))
+    return pick
+
+
 def run_result(cid, status, reason=None, rank=None, first=None, diff=None):
     out = {"clientRunId": cid, "status": status}
     if first is not None:
@@ -1727,14 +1868,26 @@ def process_run(app, c, user_id, raw, now):
             rk = rank_of(c, daily_board(prev["daily"]), user_id) if old["status"] == "ranked" else None
             if rk is not None:
                 out["rank"] = {"time": rk}
-            return out
-        rank = user_ranks(c, user_id, prev["diff"]) if old["status"] == "ranked" else None
-        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=prev["diff"])
+        else:
+            rank = user_ranks(c, user_id, prev["diff"]) if old["status"] == "ranked" else None
+            out = run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=prev["diff"])
+        # 응답을 잃고 다시 보낸 클라이언트도 새 유물을 본다(DESIGN-160-RELICS.md 3.4)
+        if app.bounds.relics is not None:
+            got = relic_of_run(c, user_id, old["id"])
+            if got is not None:
+                out["relic"] = got
+        return out
 
     b = app.bounds
     m = b.meta
     status, reason, ticket_age = None, None, None
     guest_slot = False
+    # 낀 유물. 기능이 꺼져 있으면 빈 목록으로 본다(DESIGN-160-RELICS.md 3.6)
+    equipped = r["relics"] if b.relics is not None else []
+    relic_bad = False
+    if equipped:
+        have = set(relics_have(c, b.relics, user_id))
+        relic_bad = r["guest"] or len(equipped) > b.relics.equip_max or any(i not in have for i in equipped)
     dl = r["daily"]
     reason = r["bad"]
     if not reason and dl is not None:
@@ -1744,6 +1897,9 @@ def process_run(app, c, user_id, raw, now):
         reason = check_run(b, r)
     if reason:
         status = "rejected"
+    elif relic_bad:
+        # 정상 클라이언트는 서버가 준 목록에 있는 것만, 로그인한 채로 낀다. 걸리는 것은 고친 클라이언트뿐이다.
+        status, reason = "rejected", "relic"
     elif r["guest"]:
         # 게스트로 한 판(DESIGN-META.md 7.4). 표와 순위를 쓰지 않고 개인 기록도 올리지 않는다(기록은 /api/me/import가 합친다).
         # 불씨와 빛은 준다. 계정당 평생 guestRunCap판까지만 받고, 넘는 판은 저장만 하고 주지 않는다.
@@ -1761,6 +1917,9 @@ def process_run(app, c, user_id, raw, now):
     elif r["grow"] > 0:
         # 성장 판은 순위에 올리지 않는다(DESIGN-META.md 6.1). 표를 쓰지 않으므로 표는 그대로 남는다.
         status, reason = "unranked", "grown"
+    elif equipped:
+        # 유물 판은 순위에 올리지 않는다(DESIGN-160-RELICS.md 4.2). 표를 쓰지 않으므로 표는 그대로 남는다.
+        status, reason = "unranked", "relic"
     elif r["ticket"] is None:
         status, reason = "unranked", "no_ticket"
     else:
@@ -1785,13 +1944,13 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff, daily)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff, daily, relics)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
          clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
          r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"],
-         run_daily))
+         run_daily, ",".join(equipped)))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
@@ -1809,8 +1968,10 @@ def process_run(app, c, user_id, raw, now):
     # 불씨와 빛은 rejected가 아니고 meta.minVersion 이상인 판에만, 서버가 식으로 계산해 준다. duplicate는 위에서 이미 돌아갔다.
     paid = None
     bonus = 0
-    if status == "ranked" and dl is not None and b.daily.bonus > 0 and r["time_ms"] >= b.daily.bonus_min_ms \
-            and not daily_bonus_taken(c, b.daily, user_id, run_daily, run_id):
+    # 그날 처음 보상 조건(ranked, bonusMinMs 이상)을 채운 판이다. 불씨 보상과 유물 보상이 같은 조건을 쓴다.
+    first_today = status == "ranked" and dl is not None and r["time_ms"] >= b.daily.bonus_min_ms \
+        and not daily_bonus_taken(c, b.daily, user_id, run_daily, run_id)
+    if first_today and b.daily.bonus > 0:
         bonus = b.daily.bonus            # 그날 처음 보상 조건을 채운 판(3.5의 보상)
     if m is not None and reason != "guest_limit" and parse_version(r["ver"]) >= m.min_version:
         paid = pay_run(c, m, user_id, run_id, r, now, bonus)
@@ -1829,6 +1990,16 @@ def process_run(app, c, user_id, raw, now):
         out["coins"], out["lux"] = paid[0], paid[1]
         if paid[2] > 0:
             out["bonus"] = paid[2]
+    # 상자 드롭. rejected는 위에서 돌아갔고, guest_limit 판은 받지 않는다. 게스트 판은 하루 상한 안에서 받는다.
+    if reason != "guest_limit":
+        got = relic_drop(app, c, user_id, run_id, r, now)
+        if got is not None:
+            out["relic"] = got
+    # 오늘의 도전 보상. 도전 판은 중간 난이도 고정이라 상자 드롭과 한 판에서 겹치지 않는다.
+    if first_today and "relic" not in out:
+        got = relic_daily_reward(app, c, user_id, run_id, r, now)
+        if got is not None:
+            out["relic"] = got
     return out
 
 
@@ -1871,9 +2042,12 @@ def h_runs_submit(app, req):
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (uid,)).fetchone()
         m = app.bounds.meta
         mj = meta_json(m, read_meta(c, m, uid, now)) if m is not None else None
+        rl = relics_json(c, app.bounds.relics, uid, app.bounds.daily) if app.bounds.relics is not None else None
     out = {"results": results, "records": records_json(rec)}
     if mj is not None:
         out["meta"] = mj
+    if rl is not None:
+        out["relics"] = rl
     return Resp(200, out)
 
 
@@ -2236,6 +2410,21 @@ def rename_user(app, user_id, nickname):
     app.boards.clear()
 
 
+def grant_relic(app, user_id, relic):
+    """운영자 지급(src=admin). 문의 대응용이다. 새로 줬으면 True, 이미 가졌으면 False."""
+    rules = app.bounds.relics
+    if rules is None:
+        raise ValueError("유물 기능이 꺼져 있음(bounds.json에 relics 영역이 없음)")
+    if relic not in rules.ids:
+        raise ValueError("모르는 유물 id: %s" % relic)
+    with app.db.tx() as c:
+        if c.execute("SELECT 1 FROM users WHERE id=?", (user_id,)).fetchone() is None:
+            raise KeyError("사용자 %d 없음" % user_id)
+        cur = c.execute("INSERT OR IGNORE INTO relics(user_id, relic, src, run_id, got_at) VALUES(?,?,'admin',NULL,?)",
+                        (user_id, relic, int(app.now())))
+        return cur.rowcount == 1
+
+
 def find_suspects(app):
     """분당 처치가 상위 0.1%인 판, 미리 받은 표로 1위가 된 판을 모은다(DESIGN-ACCOUNT.md 6.2)."""
     with app.db.read() as c:
@@ -2416,9 +2605,35 @@ def cmd_rebuild_meta(args):
     print("사용자 %d명의 불씨와 빛을 다시 계산함" % n)
 
 
+def cmd_relics(args):
+    uid = need_int(args, 1)
+
+    def run(app):
+        if app.bounds.relics is None:
+            raise ValueError("유물 기능이 꺼져 있음(bounds.json에 relics 영역이 없음)")
+        with app.db.read() as c:
+            if c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone() is None:
+                raise KeyError("사용자 %d 없음" % uid)
+            rows = {r["relic"]: r for r in c.execute("SELECT * FROM relics WHERE user_id=?", (uid,))}
+        for i in app.bounds.relics.ids:
+            if i in rows:
+                r = rows[i]
+                print("%s src=%s run=%s at=%d" % (i, r["src"], r["run_id"] if r["run_id"] is not None else "-", r["got_at"]))
+        print("유물 %d / %d" % (sum(1 for i in app.bounds.relics.ids if i in rows), len(app.bounds.relics.ids)))
+    with_admin_app(run)
+
+
+def cmd_grant_relic(args):
+    if len(args) != 2 or not is_uint(args[0], 12):
+        sys.exit("사용법: grant-relic <userId> <유물id>")
+    new = with_admin_app(lambda app: grant_relic(app, int(args[0]), args[1]))
+    print("사용자 %s에게 %s를 줌" % (args[0], args[1]) if new else "사용자 %s는 이미 %s를 가지고 있음" % (args[0], args[1]))
+
+
 COMMANDS = {"serve": cmd_serve, "stats": cmd_stats, "suspects": cmd_suspects, "hide": cmd_hide,
             "unhide": cmd_unhide, "ban": cmd_ban, "unban": cmd_unban, "rename": cmd_rename,
-            "rebuild-best": cmd_rebuild_best, "rebuild-meta": cmd_rebuild_meta}
+            "rebuild-best": cmd_rebuild_best, "rebuild-meta": cmd_rebuild_meta,
+            "relics": cmd_relics, "grant-relic": cmd_grant_relic}
 
 
 def main(argv=None):
