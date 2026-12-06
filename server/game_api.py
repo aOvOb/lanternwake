@@ -5,6 +5,7 @@
   serve [--dev] [--static <폴더>] [--host H] [--port N]   (`--dev ...`만 써도 serve)
   stats | suspects | hide <runId> | unhide <runId> | ban <userId> | unban <userId>
   rename <userId> <닉네임> | rebuild-best | rebuild-meta [userId]
+  relics <userId> | grant-relic <userId> <유물id>
 환경 변수: GOOGLE_CLIENT_ID(serve 필수, --dev는 없어도 됨), PUBLIC_ORIGIN, DATA, BOUNDS
 """
 import base64
@@ -251,7 +252,21 @@ CREATE TABLE daily_days (
 CREATE INDEX runs_daily ON runs(user_id, daily) WHERE daily <> '';
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 유물(DESIGN-160-RELICS.md 3.2). 장부 표와 열을 더하기만 한다. 장부는 원본이라 rebuild-meta, rebuild-best가 건드리지 않는다.
+# 계정을 지우면 ON DELETE CASCADE로 장부 행도 지워진다. 옛 코드로 되돌려도 새 표와 열은 무시된다(runs.relics는 기본값 '').
+SCHEMA_V7 = """
+CREATE TABLE relics (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  relic   TEXT    NOT NULL,
+  src     TEXT    NOT NULL,
+  run_id  INTEGER REFERENCES runs(id) ON DELETE SET NULL,
+  got_at  INTEGER NOT NULL,
+  PRIMARY KEY (user_id, relic)
+);
+ALTER TABLE runs ADD COLUMN relics TEXT NOT NULL DEFAULT '';
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -1132,6 +1147,7 @@ def h_me(app, req):
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (u["id"],)).fetchone()
         st = c.execute("SELECT json, rev FROM settings WHERE user_id=?", (u["id"],)).fetchone()
         mrow = c.execute("SELECT * FROM meta WHERE user_id=?", (u["id"],)).fetchone() if m is not None else None
+        rl = relics_json(c, app.bounds.relics, u["id"]) if app.bounds.relics is not None else None
     out = {
         "user": {"id": u["id"], "nickname": u["nickname"], "nicknameSet": bool(u["nickname_set"]),
                  "createdAt": u["created_at"]},
@@ -1142,6 +1158,8 @@ def h_me(app, req):
     }
     if m is not None:      # 성장 기능이 꺼진 bounds.json이면 이 키를 내지 않는다(클라이언트는 게스트 성장으로 동작)
         out["meta"] = meta_json(m, meta_state(m, mrow))
+    if rl is not None:     # 유물 기능이 꺼진 bounds.json이면 이 키를 내지 않는다
+        out["relics"] = rl
     return Resp(200, out)
 
 
@@ -1355,6 +1373,17 @@ def read_meta(c, m, user_id, now):
 def meta_json(m, st):
     return {"coins": st["coins"], "coinsTotal": st["coins_total"], "xp": st["xp"], "up": st["up"],
             "tree": st["tree"], "treeRev": st["tree_rev"], "guestLeft": max(0, m.guest_cap - st["guest_runs"])}
+
+
+def relics_have(c, rules, user_id):
+    """사용자가 가진 유물 id 목록(bounds의 ids 순서). 목록에서 빠진 옛 id는 내지 않는다."""
+    got = {r["relic"] for r in c.execute("SELECT relic FROM relics WHERE user_id=?", (user_id,))}
+    return [i for i in rules.ids if i in got]
+
+
+def relics_json(c, rules, user_id):
+    """GET /api/me와 POST /api/runs 응답의 relics(DESIGN-160-RELICS.md 3.4)."""
+    return {"have": relics_have(c, rules, user_id)}
 
 
 def load_bounds(path):
@@ -1894,9 +1923,12 @@ def h_runs_submit(app, req):
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (uid,)).fetchone()
         m = app.bounds.meta
         mj = meta_json(m, read_meta(c, m, uid, now)) if m is not None else None
+        rl = relics_json(c, app.bounds.relics, uid) if app.bounds.relics is not None else None
     out = {"results": results, "records": records_json(rec)}
     if mj is not None:
         out["meta"] = mj
+    if rl is not None:
+        out["relics"] = rl
     return Resp(200, out)
 
 
@@ -2259,6 +2291,21 @@ def rename_user(app, user_id, nickname):
     app.boards.clear()
 
 
+def grant_relic(app, user_id, relic):
+    """운영자 지급(src=admin). 문의 대응용이다. 새로 줬으면 True, 이미 가졌으면 False."""
+    rules = app.bounds.relics
+    if rules is None:
+        raise ValueError("유물 기능이 꺼져 있음(bounds.json에 relics 영역이 없음)")
+    if relic not in rules.ids:
+        raise ValueError("모르는 유물 id: %s" % relic)
+    with app.db.tx() as c:
+        if c.execute("SELECT 1 FROM users WHERE id=?", (user_id,)).fetchone() is None:
+            raise KeyError("사용자 %d 없음" % user_id)
+        cur = c.execute("INSERT OR IGNORE INTO relics(user_id, relic, src, run_id, got_at) VALUES(?,?,'admin',NULL,?)",
+                        (user_id, relic, int(app.now())))
+        return cur.rowcount == 1
+
+
 def find_suspects(app):
     """분당 처치가 상위 0.1%인 판, 미리 받은 표로 1위가 된 판을 모은다(DESIGN-ACCOUNT.md 6.2)."""
     with app.db.read() as c:
@@ -2439,9 +2486,35 @@ def cmd_rebuild_meta(args):
     print("사용자 %d명의 불씨와 빛을 다시 계산함" % n)
 
 
+def cmd_relics(args):
+    uid = need_int(args, 1)
+
+    def run(app):
+        if app.bounds.relics is None:
+            raise ValueError("유물 기능이 꺼져 있음(bounds.json에 relics 영역이 없음)")
+        with app.db.read() as c:
+            if c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone() is None:
+                raise KeyError("사용자 %d 없음" % uid)
+            rows = {r["relic"]: r for r in c.execute("SELECT * FROM relics WHERE user_id=?", (uid,))}
+        for i in app.bounds.relics.ids:
+            if i in rows:
+                r = rows[i]
+                print("%s src=%s run=%s at=%d" % (i, r["src"], r["run_id"] if r["run_id"] is not None else "-", r["got_at"]))
+        print("유물 %d / %d" % (sum(1 for i in app.bounds.relics.ids if i in rows), len(app.bounds.relics.ids)))
+    with_admin_app(run)
+
+
+def cmd_grant_relic(args):
+    if len(args) != 2 or not is_uint(args[0], 12):
+        sys.exit("사용법: grant-relic <userId> <유물id>")
+    new = with_admin_app(lambda app: grant_relic(app, int(args[0]), args[1]))
+    print("사용자 %s에게 %s를 줌" % (args[0], args[1]) if new else "사용자 %s는 이미 %s를 가지고 있음" % (args[0], args[1]))
+
+
 COMMANDS = {"serve": cmd_serve, "stats": cmd_stats, "suspects": cmd_suspects, "hide": cmd_hide,
             "unhide": cmd_unhide, "ban": cmd_ban, "unban": cmd_unban, "rename": cmd_rename,
-            "rebuild-best": cmd_rebuild_best, "rebuild-meta": cmd_rebuild_meta}
+            "rebuild-best": cmd_rebuild_best, "rebuild-meta": cmd_rebuild_meta,
+            "relics": cmd_relics, "grant-relic": cmd_grant_relic}
 
 
 def main(argv=None):
