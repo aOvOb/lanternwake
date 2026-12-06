@@ -123,7 +123,7 @@
   const BEHAVIORS = LW.WEAPON_BEHAVIORS = {};
 
   // 쿨다운 배율 적용
-  function cdOf(row) { return row.cd * Math.max(0.4, LW.player.stats.cooldown); }
+  function cdOf(row) { return row.cd * Math.max(LW.POLICY.COOLDOWN_FLOOR, LW.player.stats.cooldown); }
 
   // W1 불씨 화살: 가장 가까운 적에게 쏜다. 적이 없으면 마지막 이동 방향. 여러 발은 연사.
   function aim(out) {
