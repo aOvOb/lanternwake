@@ -106,11 +106,11 @@
       LW.game.toast('품은 불씨');
     }
     // 피격 연출: 붉은 테두리는 플래시 제한기를 거친다(거부되면 흔들림만). 깃털과 불똥.
-    var fxe = LW.effects, FXI = LW.FX.ID;
+    var fxe = LW.effects, FX_ID = LW.FX.ID;
     if (fxe.flashGate()) player.hurtFx = 0.3;
     fxe.shake(3, 0.15);
-    fxe.emit(FXI.FEATHER4, player.x, player.y, 0, 0);
-    fxe.emit(FXI.MOTE_HURT, player.x, player.y, 0, 0);
+    fxe.emit(FX_ID.FEATHER4, player.x, player.y, 0, 0);
+    fxe.emit(FX_ID.MOTE_HURT, player.x, player.y, 0, 0);
     LW.audio.hurt();
     LW.audio.vibrate(30);
   };

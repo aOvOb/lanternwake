@@ -3,7 +3,7 @@
 (function () {
   var TAU = Math.PI * 2;
   var cand = new Int32Array(LW.POOL.enemies);
-  var FXI = LW.FX.ID, fxe = LW.effects;
+  var FX_ID = LW.FX.ID, fxe = LW.effects;
 
   // 슬롯별 명중 이펙트(DESIGN-110-TIME-FX.md F.4). 무기를 얻거나 진화할 때 길이 7의 Int8Array에 넣어 두고 dealDamage가 읽는다.
   // hitFx 주 프리셋, hitFx2 보조 프리셋(0이면 없음), hitSgn 방향 부호(-1이면 진행 반대쪽, 1이면 진행 방향). 마지막 칸은 스킬이라 비어 있다.
@@ -12,10 +12,10 @@
   var hitSgn = LW.hitSgn = new Int8Array(LW.WEAPON_SLOTS + 1);
   function setHitFx(weapon) {
     var id = weapon.def.id, evo = weapon.evolved, a = 0, b = 0, s = -1;
-    if (id === 'ember') { if (evo) { a = FXI.HIT_STAR2; b = FXI.HIT_SPARK4; } else { a = FXI.HIT_SPARK; b = FXI.FLARE_WARM; } }
-    else if (id === 'orbit') a = FXI.HIT_MOTE_LANTERN;
-    else if (id === 'scythe') { a = FXI.HIT_SLASH_FROST; s = 1; }
-    else if (id === 'disc') a = evo ? FXI.HIT_SPARK2 : FXI.HIT_PETAL_THORN;
+    if (id === 'ember') { if (evo) { a = FX_ID.HIT_STAR2; b = FX_ID.HIT_SPARK4; } else { a = FX_ID.HIT_SPARK; b = FX_ID.FLARE_WARM; } }
+    else if (id === 'orbit') a = FX_ID.HIT_MOTE_LANTERN;
+    else if (id === 'scythe') { a = FX_ID.HIT_SLASH_FROST; s = 1; }
+    else if (id === 'disc') a = evo ? FX_ID.HIT_SPARK2 : FX_ID.HIT_PETAL_THORN;
     hitFx[weapon.slot] = a; hitFx2[weapon.slot] = b; hitSgn[weapon.slot] = s;
     weapon.hfx = evo ? 2 : 1;
   }
@@ -24,7 +24,7 @@
   function killPreset(d) {
     if (d.fxKill === undefined) {
       var fam = KILL_FAMILY[d.id];
-      d.fxKill = fam === 1 ? FXI.KILL_SHARD_METAL : (fam === 2 ? FXI.KILL_MOTE_SPORE : FXI.KILL_SHARD_SHADOW);
+      d.fxKill = fam === 1 ? FX_ID.KILL_SHARD_METAL : (fam === 2 ? FX_ID.KILL_MOTE_SPORE : FX_ID.KILL_SHARD_SHADOW);
     }
     return d.fxKill;
   }
@@ -140,7 +140,7 @@
     LW.projectiles.fire(weapon.slot, player.x, player.y, dir.x, dir.y, (row.speed || base.speed) * stats.projSpeed, row.r || base.r,
       row.dmg * stats.might, row.pierce, base.life, base.kb);
     player.lantern();
-    fxe.emit(FXI.EMBER_MUZZLE, player.lampX, player.lampY, dir.x, dir.y);      // 등불에서 불씨 두 알
+    fxe.emit(FX_ID.EMBER_MUZZLE, player.lampX, player.lampY, dir.x, dir.y);      // 등불에서 불씨 두 알
   }
   B.dart = {
     update: function (weapon, dt) {
@@ -224,13 +224,13 @@
       if (weapon.fxAcc >= 1) {
         weapon.fxAcc -= 1;
         var fa = LW.fxRand() * TAU, fr = radius * Math.sqrt(LW.fxRand());
-        fxe.emit(weapon.evolved ? FXI.MOTE_SANCT : FXI.MOTE_ASH, player.x + Math.cos(fa) * fr, player.y + Math.sin(fa) * fr, 0, 0);
+        fxe.emit(weapon.evolved ? FX_ID.MOTE_SANCT : FX_ID.MOTE_ASH, player.x + Math.cos(fa) * fr, player.y + Math.sin(fa) * fr, 0, 0);
       }
       weapon.tickT -= dt;
       if (weapon.tickT <= 0) {
         weapon.tickT += row.tick;
         weapon.pulse = 0.3;                                   // 틱마다 번지는 선 고리를 그리는 시간(render가 읽는다)
-        if (weapon.evolved) fxe.emit(FXI.FLARE_SANCT, player.x, player.y, 0, 0);
+        if (weapon.evolved) fxe.emit(FX_ID.FLARE_SANCT, player.x, player.y, 0, 0);
         LW.hitCandles(player.x, player.y, radius);
         var buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = row.dmg * stats.might;
         var m = LW.grid.queryRadius(player.x, player.y, radius + LW.MAX_ENEMY_R, buf);
@@ -285,8 +285,8 @@
         if (circle) {
           // 얼음 반달: 충격파, 서리 조각 12개, 눈송이 10개가 밖으로
           fxe.ring(player.x, player.y, weapon.swR * 0.3, weapon.swR * 1.05, 0.38, 1);
-          fxe.emit(FXI.SHARD_FROST12, player.x, player.y, 0, 0);
-          fxe.emit(FXI.SNOW_BURST10, player.x, player.y, 0, 0);
+          fxe.emit(FX_ID.SHARD_FROST12, player.x, player.y, 0, 0);
+          fxe.emit(FX_ID.SNOW_BURST10, player.x, player.y, 0, 0);
           LW.hitCandlesFan(player.x, player.y, weapon.swR, weapon.px, weapon.py, 1, 1, true);
         }
       }
@@ -302,7 +302,7 @@
         weapon.fxAcc -= 0.04;
         for (i = 0; i < n; i++) {
           var ta = LW.swingAng(weapon.swC + i * arm, d, span, u1);
-          fxe.emit(FXI.SHARD_FROST, player.x + Math.cos(ta) * range * 0.9, player.y + Math.sin(ta) * range * 0.9, -Math.sin(ta) * d, Math.cos(ta) * d);
+          fxe.emit(FX_ID.SHARD_FROST, player.x + Math.cos(ta) * range * 0.9, player.y + Math.sin(ta) * range * 0.9, -Math.sin(ta) * d, Math.cos(ta) * d);
         }
       }
       // 이번 프레임에 날이 지난 각도 범위(조각)에 든 촛불과 적을 친다
@@ -367,9 +367,9 @@
         done++;
         var x = tg.x, y = tg.y;
         // 낙뢰 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
-        fxe.emit(FXI.GLOW_STRIKE, x, y, 0, 0);
+        fxe.emit(FX_ID.GLOW_STRIKE, x, y, 0, 0);
         fxe.ring(x, y, 10, 60, 0.2, 0);
-        fxe.emit(FXI.SPARK_BOLT, x, y, 0, 0);
+        fxe.emit(FX_ID.SPARK_BOLT, x, y, 0, 0);
         if (row.chain && (LW.game.time - lastBellShake >= 0.3 || LW.game.time < lastBellShake)) { fxe.shake(1.5, 0.2); lastBellShake = LW.game.time; }
         LW.damageCircle(x, y, r, dmg, weapon.slot, kb);
         LW.areas.add(LW.AREA.BOLT, weapon.slot, x, y, r, 0, 0.25);
@@ -550,19 +550,19 @@
       fxe.ring(ex, ey, 14, 150, 0.5, 0);
       LW.ringLater(0.12, ex, ey, 14, 220, 0.55, 0);
       LW.ringLater(0.24, ex, ey, 14, 300, 0.6, 0);
-      fxe.emit(FXI.SHARD_BOSS20, ex, ey, 0, 0);
-      fxe.emit(FXI.STAR_BOSS20, ex, ey, 0, 0);
-      fxe.emit(FXI.ELITE_FLARE, ex, ey, 0, 0);
+      fxe.emit(FX_ID.SHARD_BOSS20, ex, ey, 0, 0);
+      fxe.emit(FX_ID.STAR_BOSS20, ex, ey, 0, 0);
+      fxe.emit(FX_ID.ELITE_FLARE, ex, ey, 0, 0);
       fxe.shake(6, 0.5);
     } else if (enemy.elite) {
       fxe.ring(ex, ey, 10, 80, 0.38, 0);
-      fxe.emit(FXI.ELITE_SHARD, ex, ey, 0, 0);
-      fxe.emit(FXI.ELITE_FLARE, ex, ey, 0, 0);
-      fxe.emit(FXI.STAR_GOLD, ex, ey, 0, 0);
+      fxe.emit(FX_ID.ELITE_SHARD, ex, ey, 0, 0);
+      fxe.emit(FX_ID.ELITE_FLARE, ex, ey, 0, 0);
+      fxe.emit(FX_ID.STAR_GOLD, ex, ey, 0, 0);
       fxe.shake(2.5, 0.25);
     } else {
       fxe.emit(killPreset(enemy.def), ex, ey, 0, 0);
-      if (LW.quality.fxLevel === 0) fxe.emit(FXI.KILL_PUFF, ex, ey, 0, 0);
+      if (LW.quality.fxLevel === 0) fxe.emit(FX_ID.KILL_PUFF, ex, ey, 0, 0);
     }
   };
 })();

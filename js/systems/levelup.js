@@ -143,10 +143,10 @@
     else {
       run.setState('PLAYING');
       // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별
-      var player = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
-      fxe.emit(FXI.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
+      var player = LW.player, fxe = LW.effects, FX_ID = LW.FX.ID;
+      fxe.emit(FX_ID.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
       fxe.ring(player.x, player.y, 10, 130, 0.5, 0);
-      fxe.emit(FXI.STAR_GOLD16, player.x, player.y, 0, 0);
+      fxe.emit(FX_ID.STAR_GOLD16, player.x, player.y, 0, 0);
     }
   };
 
@@ -230,9 +230,9 @@
     // 진화를 얻었으면 PLAYING으로 돌아올 때 빛 기둥, 번쩍임, 충격파 두 겹, 흔들림
     if (chest.evoGot) {
       chest.evoGot = false;
-      var player = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
-      fxe.emit(FXI.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
-      fxe.emit(FXI.FLARE_GOLD, player.x, player.y, 0, 0);
+      var player = LW.player, fxe = LW.effects, FX_ID = LW.FX.ID;
+      fxe.emit(FX_ID.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
+      fxe.emit(FX_ID.FLARE_GOLD, player.x, player.y, 0, 0);
       fxe.ring(player.x, player.y, 10, 120, 0.5, 0);
       fxe.ring(player.x, player.y, 10, 190, 0.7, 0);
       fxe.shake(2, 0.3);
