@@ -4,7 +4,7 @@
 // dealDamage, killEnemy 안에서는 qbuf 질의를 부르지 않는다(여기서는 질의 결과를 도는 중에 dealDamage 만 부른다).
 (function () {
   var SN = 24, FN = 10;           // 눈송이 수, 질주 잔상 깃털 수(그리기 전용 상태)
-  var S = LW.skill = {
+  var skill = LW.skill = {
     def: null,                    // 이번 판의 스킬 수치(noskill=1이면 null)
     icon: '',                     // 버튼 아이콘 id
     cdT: 0,                       // 남은 쿨다운(초). 0이면 준비됨
@@ -49,14 +49,14 @@
   }
 
   // 새 판: 스킬을 고르고 준비된 상태로 시작한다
-  S.reset = function () {
-    S.def = LW.params.noskill ? null : makeDef(LW.curChar());
-    S.icon = 'skill_' + LW.curChar().id;
-    S.cdT = 0; S.request = false; S.uses = 0;
-    S.dashUntil = 0; S.featherT = 0; S.fxKind = 0; S.fxT = 0; S.fIdx = 0;
-    for (var i = 0; i < FN; i++) S.fL[i] = 0;
-    S.dashOn = false; S.oI = 0; S.oT = 0; S.trT = 0;
-    for (i = 0; i < 8; i++) S.oL[i] = 0;
+  skill.reset = function () {
+    skill.def = LW.params.noskill ? null : makeDef(LW.curChar());
+    skill.icon = 'skill_' + LW.curChar().id;
+    skill.cdT = 0; skill.request = false; skill.uses = 0;
+    skill.dashUntil = 0; skill.featherT = 0; skill.fxKind = 0; skill.fxT = 0; skill.fIdx = 0;
+    for (var i = 0; i < FN; i++) skill.fL[i] = 0;
+    skill.dashOn = false; skill.oI = 0; skill.oT = 0; skill.trT = 0;
+    for (i = 0; i < 8; i++) skill.oL[i] = 0;
   };
 
   function autoOn() { return LW.settings.skillAuto || !!LW.params.bot; }
@@ -102,7 +102,7 @@
       }
     }
     giveInv(d.invuln);
-    S.fxKind = 1; S.fxT = S.fxMax = 0.5; S.fxX = player.x; S.fxY = player.y; S.fxR = d.radius;
+    skill.fxKind = 1; skill.fxT = skill.fxMax = 0.5; skill.fxX = player.x; skill.fxY = player.y; skill.fxR = d.radius;
     return true;
   }
 
@@ -127,9 +127,9 @@
       }
       LW.dealDamage(e, dmg, LW.SKILL_SLOT, 0, 0, 0);
     }
-    S.fxKind = 2; S.fxT = S.fxMax = 1.2; S.fxX = player.x; S.fxY = player.y;
+    skill.fxKind = 2; skill.fxT = skill.fxMax = 1.2; skill.fxX = player.x; skill.fxY = player.y;
     for (i = 0; i < SN; i++) {
-      S.snowX[i] = (LW.fxRand() - 0.5) * v.w; S.snowY[i] = (LW.fxRand() - 0.5) * v.h; S.snowV[i] = LW.fxRand();
+      skill.snowX[i] = (LW.fxRand() - 0.5) * v.w; skill.snowY[i] = (LW.fxRand() - 0.5) * v.h; skill.snowV[i] = LW.fxRand();
     }
     return true;
   }
@@ -139,9 +139,9 @@
     var player = LW.player, run = LW.game;
     player.dashT = d.dashDur; player.dashDx = player.lastDx; player.dashDy = player.lastDy; player.dashSp = d.dashSpeed;
     giveInv(d.dashDur + d.invulnAfter);
-    S.dashUntil = run.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
-    S.featherT = 0;
-    S.dashOn = true; S.oT = 0; S.trT = 0;
+    skill.dashUntil = run.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
+    skill.featherT = 0;
+    skill.dashOn = true; skill.oT = 0; skill.trT = 0;
     // 출발점에서도 서리색 충격파와 깃털(끝에서 한 번 더 난다)
     fxe.ring(player.x, player.y, 6, 44, 0.3, 1);
     fxe.emit(FXI.FEATHER6, player.x, player.y, 0, 0);
@@ -157,7 +157,7 @@
       if (!e.active || e.skillCd > run.time) continue;
       var dx = e.x - player.x, dy = e.y - player.y, rr = player.r + 6 + e.r, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
-      e.skillCd = S.dashUntil;
+      e.skillCd = skill.dashUntil;
       fxe.emit(FXI.SLASH_DASH, e.x, e.y, player.dashDx, player.dashDy);       // 스친 적마다 베기 자국
       var dd = Math.sqrt(d2);
       LW.dealDamage(e, dmg, LW.SKILL_SLOT, dd > 0.01 ? dx / dd : player.dashDx, dd > 0.01 ? dy / dd : player.dashDy, d.kb);
@@ -176,7 +176,7 @@
   }
 
   // 등불 한 번의 틱(areas.update 가 부른다): 반경 안 적에게 피해, 보스가 아닌 적은 감속(slow는 감속 비율이라 속도 배율은 1 - slow)
-  S.beaconTick = function (a) {
+  skill.beaconTick = function (a) {
     var buf = LW.qbuf, items = LW.enemies.items, mul = 1 - a.extra;
     LW.hitCandles(a.x, a.y, a.r);
     var m = LW.grid.queryRadius(a.x, a.y, a.r + LW.MAX_ENEMY_R, buf);
@@ -192,9 +192,9 @@
   };
 
   // 지금 쓸 수 있으면 쓰고 true. 쿨다운 중이거나 스킬이 없으면 false.
-  S.use = function () {
-    var d = S.def;
-    if (!d || S.cdT > 0 || LW.game.state !== 'PLAYING') return false;
+  skill.use = function () {
+    var d = skill.def;
+    if (!d || skill.cdT > 0 || LW.game.state !== 'PLAYING') return false;
     var ok = false;
     switch (d.id) {
       case 'dawnflash': ok = dawn(d); break;
@@ -203,15 +203,15 @@
       case 'beaconplant': ok = plant(d); break;
     }
     if (!ok) return false;
-    S.cdT = d.cd; S.uses++; S.hinted = true;
+    skill.cdT = d.cd; skill.uses++; skill.hinted = true;
     LW.audio.skill();
     return true;
   };
 
   // 자동 사용 조건(B.3 표). 봇과 "스킬 자동 사용" 설정이 같은 함수를 쓴다.
   // 반경 안(중심 거리) 적이 count마리 이상이고, hpBelow가 있으면 HP 비율이 그 값 미만일 때 참이다.
-  S.shouldAuto = function () {
-    var d = S.def, player = LW.player;
+  skill.shouldAuto = function () {
+    var d = skill.def, player = LW.player;
     if (!d || !d.auto || player.dashT > 0) return false;
     var a = d.auto;
     if (a.hpBelow > 0 && player.hp >= player.maxHp * a.hpBelow) return false;
@@ -219,48 +219,48 @@
   };
 
   // 고정 스텝마다. grid.rebuild 뒤, weapons.update 앞에서 부른다.
-  S.update = function (dt) {
-    var player = LW.player, d = S.def, i;
+  skill.update = function (dt) {
+    var player = LW.player, d = skill.def, i;
     // 연출 타이머
-    if (S.fxT > 0) S.fxT -= dt;
-    for (i = 0; i < FN; i++) if (S.fL[i] > 0) S.fL[i] -= dt;
-    for (i = 0; i < 8; i++) if (S.oL[i] > 0) S.oL[i] -= dt;
+    if (skill.fxT > 0) skill.fxT -= dt;
+    for (i = 0; i < FN; i++) if (skill.fL[i] > 0) skill.fL[i] -= dt;
+    for (i = 0; i < 8; i++) if (skill.oL[i] > 0) skill.oL[i] -= dt;
     if (!d) return;
-    if (S.cdT > 0) { S.cdT -= dt; if (S.cdT < 0) S.cdT = 0; }
+    if (skill.cdT > 0) { skill.cdT -= dt; if (skill.cdT < 0) skill.cdT = 0; }
 
     // 질주: 이번 스텝에 질주로 움직였으면 스친 적을 맞히고 잔상 깃털을 남긴다
     if (player.dashStep) {
       player.dashStep = false;
       dashHit(d);
-      S.featherT -= dt;
-      if (S.featherT <= 0) {
-        S.featherT += 0.04;
-        var fi = S.fIdx; S.fIdx = (fi + 1) % FN;
-        S.fX[fi] = player.x; S.fY[fi] = player.y; S.fA[fi] = Math.atan2(player.dashDy, player.dashDx); S.fL[fi] = 0.35;
+      skill.featherT -= dt;
+      if (skill.featherT <= 0) {
+        skill.featherT += 0.04;
+        var fi = skill.fIdx; skill.fIdx = (fi + 1) % FN;
+        skill.fX[fi] = player.x; skill.fY[fi] = player.y; skill.fA[fi] = Math.atan2(player.dashDy, player.dashDx); skill.fL[fi] = 0.35;
       }
       // 올빼미 잔상(위치 버퍼, 0.06초마다)과 경로 뒤에 남는 서리색 줄기(0.08초마다)
-      S.oT -= dt; S.trT -= dt;
-      if (S.oT <= 0) {
-        S.oT += 0.06;
-        var oi = S.oI; S.oI = (oi + 1) & 7;
-        S.oX[oi] = player.x; S.oY[oi] = player.y; S.oL[oi] = 0.24; S.oF[oi] = (player.facing >= 0 ? 0 : 2) + (((player.animT * 3.5) | 0) & 1);
+      skill.oT -= dt; skill.trT -= dt;
+      if (skill.oT <= 0) {
+        skill.oT += 0.06;
+        var oi = skill.oI; skill.oI = (oi + 1) & 7;
+        skill.oX[oi] = player.x; skill.oY[oi] = player.y; skill.oL[oi] = 0.24; skill.oF[oi] = (player.facing >= 0 ? 0 : 2) + (((player.animT * 3.5) | 0) & 1);
       }
-      if (S.trT <= 0) { S.trT += 0.04; fxe.emit(FXI.STREAK_TRAIL, player.x, player.y, player.dashDx, player.dashDy); }
+      if (skill.trT <= 0) { skill.trT += 0.04; fxe.emit(FXI.STREAK_TRAIL, player.x, player.y, player.dashDx, player.dashDy); }
       // 질주가 끝나는 스텝: 끝에서 작은 충격파와 깃털 6개
-      if (player.dashT <= 0 && S.dashOn) {
-        S.dashOn = false;
+      if (player.dashT <= 0 && skill.dashOn) {
+        skill.dashOn = false;
         fxe.ring(player.x, player.y, 6, 34, 0.3, 0);
         fxe.emit(FXI.FEATHER6, player.x, player.y, 0, 0);
       }
     }
 
-    var want = S.request;
-    S.request = false;
-    if (S.cdT <= 0) {
-      if (want || (autoOn() && S.shouldAuto())) S.use();
-      else if (!S.hinted && !autoOn() && LW.game.time > 1) {
+    var want = skill.request;
+    skill.request = false;
+    if (skill.cdT <= 0) {
+      if (want || (autoOn() && skill.shouldAuto())) skill.use();
+      else if (!skill.hinted && !autoOn() && LW.game.time > 1) {
         LW.game.toast('스킬 버튼을 눌러 보세요');   // 처음 준비됐을 때 한 번만
-        S.hinted = true;
+        skill.hinted = true;
       }
     }
   };

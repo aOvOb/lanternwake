@@ -135,19 +135,19 @@
   }
   var dir = { x: 0, y: 0 };
   function fireDart(w, L) {
-    var player = LW.player, b = w.def.base, S = player.stats;
+    var player = LW.player, b = w.def.base, stats = player.stats;
     aim(dir);
-    LW.projectiles.fire(w.slot, player.x, player.y, dir.x, dir.y, (L.speed || b.speed) * S.projSpeed, L.r || b.r,
-      L.dmg * S.might, L.pierce, b.life, b.kb);
+    LW.projectiles.fire(w.slot, player.x, player.y, dir.x, dir.y, (L.speed || b.speed) * stats.projSpeed, L.r || b.r,
+      L.dmg * stats.might, L.pierce, b.life, b.kb);
     player.lantern();
     fxe.emit(FXI.EMBER_MUZZLE, player.lampX, player.lampY, dir.x, dir.y);      // 등불에서 불씨 두 알
   }
   B.dart = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player;
       w.cdT -= dt;
       if (w.burstLeft <= 0 && w.cdT <= 0) {
-        w.burstLeft = L.n + S.amount;
+        w.burstLeft = L.n + stats.amount;
         w.burstT = 0;
         w.cdT += cdOf(L);
         w.volley++;
@@ -156,8 +156,8 @@
           fxe.ring(player.x, player.y, 6, 30, 0.28, 0);       // 고리 탄 발사: 플레이어 둘레의 작은 충격파
           for (var i = 0; i < 8; i++) {
             var a = i * TAU / 8;
-            LW.projectiles.fire(w.slot, player.x, player.y, Math.cos(a), Math.sin(a), (L.speed || w.def.base.speed) * S.projSpeed,
-              L.r || w.def.base.r, L.dmg * S.might, 1, w.def.base.life, w.def.base.kb);
+            LW.projectiles.fire(w.slot, player.x, player.y, Math.cos(a), Math.sin(a), (L.speed || w.def.base.speed) * stats.projSpeed,
+              L.r || w.def.base.r, L.dmg * stats.might, 1, w.def.base.life, w.def.base.kb);
           }
         }
       }
@@ -176,20 +176,20 @@
   // W2 맴도는 등불: 지속 시간 동안 켜졌다가 쿨다운 동안 꺼진다. 같은 적은 hitGap초에 한 번만 맞는다.
   B.orbit = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player, b = w.def.base;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player, b = w.def.base;
       if (L.always) w.on = true;
       else {
         w.stT -= dt;
         if (w.stT <= 0) {
           if (w.on) { w.on = false; w.stT = cdOf(L); }
-          else { w.on = true; w.stT = L.dur * S.duration; }
+          else { w.on = true; w.stT = L.dur * stats.duration; }
         }
       }
       if (!w.on) { w.pn = 0; return; }
       w.ang += b.spin * dt;
-      var n = Math.min(8, L.n + S.amount);
-      var R = (L.orbitR || b.orbitR) * S.area, rad = b.r * S.area;
-      var gap = L.hitGap || b.hitGap, time = LW.game.time, dmg = L.dmg * S.might;
+      var n = Math.min(8, L.n + stats.amount);
+      var R = (L.orbitR || b.orbitR) * stats.area, rad = b.r * stats.area;
+      var gap = L.hitGap || b.hitGap, time = LW.game.time, dmg = L.dmg * stats.might;
       var buf = LW.qbuf, items = LW.enemies.items, grid = LW.grid;
       w.pn = n; w.curR = R;
       for (var i = 0; i < n; i++) {
@@ -215,8 +215,8 @@
   // W3 불빛 고리: 항상 켜져 있는 오라. 틱마다 반경 안의 적 전부에게 피해
   B.halo = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player;
-      var R = L.r * S.area;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player;
+      var R = L.r * stats.area;
       w.curR = R;
       if (w.pulse > 0) w.pulse -= dt;
       // 원 안을 떠도는 불씨(그리기 전용): 불빛 고리은 초당 4개, 성스러운 빛 고리은 위로 오르는 빛 초당 6개
@@ -232,7 +232,7 @@
         w.pulse = 0.3;                                   // 틱마다 번지는 선 고리를 그리는 시간(render가 읽는다)
         if (w.evolved) fxe.emit(FXI.FLARE_SANCT, player.x, player.y, 0, 0);
         LW.hitCandles(player.x, player.y, R);
-        var buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = L.dmg * S.might;
+        var buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = L.dmg * stats.might;
         var m = LW.grid.queryRadius(player.x, player.y, R + LW.MAX_ENEMY_R, buf);
         for (var k = 0; k < m; k++) {
           var e = items[buf[k]];
@@ -268,15 +268,15 @@
 
   B.scythe = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player, b = w.def.base, i;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player, b = w.def.base, i;
       w.cdT -= dt;
       if (!w.swOn && w.cdT <= 0) {
         w.cdT += cdOf(L);
         var circle = !!L.circle;
         w.swOn = true; w.swT = 0; w.fxAcc = 0;
         w.swCirc = circle;
-        w.swN = circle ? 2 : Math.min(4, L.n + S.amount);
-        w.swR = L.range * S.area;
+        w.swN = circle ? 2 : Math.min(4, L.n + stats.amount);
+        w.swR = L.range * stats.area;
         w.swSpan = circle ? Math.PI : b.arc * Math.PI / 180;
         w.swD = w.swFlip ? -1 : 1; w.swFlip = !w.swFlip;
         w.swC = Math.atan2(player.lastDy, player.lastDx);
@@ -295,7 +295,7 @@
       var t0 = w.swT, t1 = Math.min(b.anim, t0 + dt), u0 = LW.swingU(t0 / b.anim), u1 = LW.swingU(t1 / b.anim);
       w.swT = t1;
       var last = t1 >= b.anim, first = t0 === 0;
-      var sl = (u1 - u0) * span, dmg = L.dmg * S.might, arm = TAU / n;
+      var sl = (u1 - u0) * span, dmg = L.dmg * stats.might, arm = TAU / n;
       // 날 끝에서 흩날리는 서리 조각. 진행 방향(접선)으로 뒤따라 날린다
       w.fxAcc += dt;
       if (w.fxAcc >= 0.04) {
@@ -344,7 +344,7 @@
   // W5 번개 종: 시야 안의 서로 다른 적을 무작위로 골라 낙뢰
   B.bell = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player, v = LW.view;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player, v = LW.view;
       w.cdT -= dt;
       if (w.cdT > 0) return;
       w.cdT += cdOf(L);
@@ -357,8 +357,8 @@
         if (dx < hw && dx > -hw && dy < hh && dy > -hh) cand[c++] = i;
       }
       // 앞선 낙뢰가 후보를 죽였다면 그 후보는 건너뛰고 남은 후보에서 계속 뽑는다(낙뢰 수 유지)
-      var strikes = Math.min(c, L.n + S.amount), done = 0;
-      var r = L.r * S.area, dmg = L.dmg * S.might, kb = w.def.base.kb;
+      var strikes = Math.min(c, L.n + stats.amount), done = 0;
+      var r = L.r * stats.area, dmg = L.dmg * stats.might, kb = w.def.base.kb;
       for (i = 0; i < c && done < strikes; i++) {
         var j = i + ((LW.rand() * (c - i)) | 0);
         var t = cand[i]; cand[i] = cand[j]; cand[j] = t;
@@ -405,15 +405,15 @@
   // W6 가시 원반: 무작위 방향으로 던진다
   B.disc = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player, b = w.def.base;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player, b = w.def.base;
       w.cdT -= dt;
       if (w.cdT > 0) return;
       w.cdT += cdOf(L);
-      var n = L.n + S.amount;
+      var n = L.n + stats.amount;
       for (var i = 0; i < n; i++) {
         var a = LW.rand() * TAU;
-        LW.projectiles.fireDisc(w.slot, player.x, player.y, Math.cos(a), Math.sin(a), L.speed * S.projSpeed,
-          (L.r || b.r) * S.area, L.dmg * S.might, L.dur * S.duration, b.kb, b.hitGap, L.turn || 0);
+        LW.projectiles.fireDisc(w.slot, player.x, player.y, Math.cos(a), Math.sin(a), L.speed * stats.projSpeed,
+          (L.r || b.r) * stats.area, L.dmg * stats.might, L.dur * stats.duration, b.kb, b.hitGap, L.turn || 0);
       }
     }
   };
@@ -421,12 +421,12 @@
   // W7 독안개 병: 300 단위 안의 무작위 적 위치로 던진다. 없으면 무작위 지점
   B.flask = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player, b = w.def.base;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player, b = w.def.base;
       w.cdT -= dt;
       if (w.cdT > 0) return;
       w.cdT += cdOf(L);
       var items = LW.enemies.items, en = LW.enemies.n, R2 = b.range * b.range;
-      var n = L.n + S.amount;
+      var n = L.n + stats.amount;
       for (var i = 0; i < n; i++) {
         var cnt = 0, k, e, tx, ty;
         for (k = 0; k < en; k++) {
@@ -448,8 +448,8 @@
           var ang = LW.rand() * TAU, dd = Math.sqrt(LW.rand()) * b.range;
           tx = player.x + Math.cos(ang) * dd; ty = player.y + Math.sin(ang) * dd;
         }
-        var a = LW.areas.add(LW.AREA.FLASK, w.slot, tx, ty, L.r * S.area, L.dmg * S.might, b.fly);
-        if (a) { a.sx = player.x; a.sy = player.y; a.extra = L.dur * S.duration; a.flag = L.pull ? 1 : 0; }
+        var a = LW.areas.add(LW.AREA.FLASK, w.slot, tx, ty, L.r * stats.area, L.dmg * stats.might, b.fly);
+        if (a) { a.sx = player.x; a.sy = player.y; a.extra = L.dur * stats.duration; a.flag = L.pull ? 1 : 0; }
       }
     }
   };
@@ -457,18 +457,18 @@
   // W8 터지는 씨앗: 플레이어 위치에 떨군다. 2개 이상이면 반경 60 안에 흩뿌린다.
   B.seed = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, player = LW.player, b = w.def.base;
+      var L = LW.weaponLevel(w), stats = LW.player.stats, player = LW.player, b = w.def.base;
       w.cdT -= dt;
       if (w.cdT > 0) return;
       w.cdT += cdOf(L);
-      var n = L.n + S.amount;
+      var n = L.n + stats.amount;
       for (var i = 0; i < n; i++) {
         var x = player.x, y = player.y;
         if (n > 1) {
           var ang = LW.rand() * TAU, dd = Math.sqrt(LW.rand()) * b.scatter;
           x += Math.cos(ang) * dd; y += Math.sin(ang) * dd;
         }
-        var a = LW.areas.add(LW.AREA.SEED, w.slot, x, y, L.r * S.area, L.dmg * S.might, b.life);
+        var a = LW.areas.add(LW.AREA.SEED, w.slot, x, y, L.r * stats.area, L.dmg * stats.might, b.life);
         if (a) {
           a.extra = b.kb;
           a.tick = L.mini || 0; a.sx = L.miniR || 0; a.sy = L.miniMul || 0;

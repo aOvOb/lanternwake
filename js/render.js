@@ -954,18 +954,18 @@
 
   // 깃털 질주의 올빼미 잔상: 위치 버퍼의 최근 몇 개를 가산으로 옅게(플레이어 밑에 깔린다)
   function drawOwlGhosts(ctx) {
-    var S = LW.skill, i, on = false;
-    if (S.dashOn) {
+    var skill = LW.skill, i, on = false;
+    if (skill.dashOn) {
       // 질주 중에는 몸 둘레에 서리빛 번짐이 붙는다
       ctx.globalCompositeOperation = 'lighter'; on = true;
       drawArt(ctx, 'glow', 2, LW.player.x, LW.player.y, 74, 74, 0, 0.85);
     }
     for (i = 0; i < 8; i++) {
-      if (S.oL[i] <= 0) continue;
+      if (skill.oL[i] <= 0) continue;
       if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
-      var spr = R.owl[S.oF[i]];
-      ctx.globalAlpha = S.oL[i] / 0.24 * 0.95;
-      ctx.drawImage(spr, S.oX[i] - OWL_OX, S.oY[i] - OWL_OY, spr.width / R.ppu, spr.height / R.ppu);
+      var spr = R.owl[skill.oF[i]];
+      ctx.globalAlpha = skill.oL[i] / 0.24 * 0.95;
+      ctx.drawImage(spr, skill.oX[i] - OWL_OX, skill.oY[i] - OWL_OY, spr.width / R.ppu, spr.height / R.ppu);
     }
     if (on) { ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
@@ -1297,24 +1297,24 @@
 
   // 스킬 연출: 새벽 섬광 고리, 눈보라 눈송이, 질주 잔상 깃털. 상태는 LW.skill에 있고 여기서는 읽기만 한다.
   function drawSkillFx(ctx) {
-    var S = LW.skill, i;
-    if (S.fxT > 0) {
-      var p = 1 - S.fxT / S.fxMax;
-      if (S.fxKind === 1) {
+    var skill = LW.skill, i;
+    if (skill.fxT > 0) {
+      var p = 1 - skill.fxT / skill.fxMax;
+      if (skill.fxKind === 1) {
         // 빛 고리가 중심에서 반경까지 빠르게 퍼지며 사라진다
-        var rs = fxSprite('skill_ring', 0), rad = S.fxR * (0.2 + 0.8 * p * (2 - p)), size = rad * 2 * 64 / 62;
+        var rs = fxSprite('skill_ring', 0), rad = skill.fxR * (0.2 + 0.8 * p * (2 - p)), size = rad * 2 * 64 / 62;
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 1 - p;
-        if (rs) ctx.drawImage(rs.c, S.fxX - size / 2, S.fxY - size / 2, size, size);
-        else { circle(ctx, S.fxX, S.fxY, rad); ctx.lineWidth = 5; ctx.strokeStyle = '#fff6d0'; ctx.stroke(); }
+        if (rs) ctx.drawImage(rs.c, skill.fxX - size / 2, skill.fxY - size / 2, size, size);
+        else { circle(ctx, skill.fxX, skill.fxY, rad); ctx.lineWidth = 5; ctx.strokeStyle = '#fff6d0'; ctx.stroke(); }
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
-      } else if (S.fxKind === 2) {
+      } else if (skill.fxKind === 2) {
         // 눈송이가 시야 전체에 흩날리며 내려앉는다
         var ss = fxSprite('snow', 0);
         ctx.globalAlpha = Math.min(1, (1 - p) * 2);
-        for (i = 0; i < S.SN; i++) {
-          var v = S.snowV[i], x = S.fxX + S.snowX[i] + Math.sin(p * 6 + i) * 8, y = S.fxY + S.snowY[i] + p * (40 + v * 50);
+        for (i = 0; i < skill.SN; i++) {
+          var v = skill.snowV[i], x = skill.fxX + skill.snowX[i] + Math.sin(p * 6 + i) * 8, y = skill.fxY + skill.snowY[i] + p * (40 + v * 50);
           var sz2 = 9 + v * 9;
           if (ss) ctx.drawImage(ss.c, x - sz2 / 2, y - sz2 / 2, sz2, sz2);
           else { ctx.fillStyle = '#e6f8ff'; ctx.fillRect(x - 2, y - 2, 4, 4); }
@@ -1323,12 +1323,12 @@
       }
     }
     var fs = fxSprite('feather', 0);
-    for (i = 0; i < S.fN; i++) {
-      if (S.fL[i] <= 0) continue;
+    for (i = 0; i < skill.fN; i++) {
+      if (skill.fL[i] <= 0) continue;
       ctx.save();
-      ctx.translate(S.fX[i], S.fY[i]);
-      ctx.rotate(S.fA[i]);
-      ctx.globalAlpha = S.fL[i] / 0.35;
+      ctx.translate(skill.fX[i], skill.fY[i]);
+      ctx.rotate(skill.fA[i]);
+      ctx.globalAlpha = skill.fL[i] / 0.35;
       if (fs) ctx.drawImage(fs.c, -12, -6, 24, 12);
       else { ctx.fillStyle = '#e8d3a8'; ctx.fillRect(-9, -2, 18, 4); }
       ctx.restore();
@@ -1543,9 +1543,9 @@
       drawArt(ctx, 'pillar', 1, it.x, it.y + 8 - 64 * 1.4, 32 * 1.4, 128 * 1.4, 0, 0.7 + 0.2 * Math.sin(R.time * 4));
     }
     // 눈보라 날갯짓: 서리 날개 한 쌍이 0.35초 동안 펼쳐지고 옅어진다(플레이어를 따라간다)
-    var S = LW.skill, player = LW.player;
-    if (S.fxKind === 2 && S.fxT > 0) {
-      var el = S.fxMax - S.fxT, op = Math.min(1, el / 0.35), wa = el < 0.35 ? 1 : Math.max(0, 1 - (el - 0.35) / 0.45);
+    var skill = LW.skill, player = LW.player;
+    if (skill.fxKind === 2 && skill.fxT > 0) {
+      var el = skill.fxMax - skill.fxT, op = Math.min(1, el / 0.35), wa = el < 0.35 ? 1 : Math.max(0, 1 - (el - 0.35) / 0.45);
       if (wa > 0) {
         var ws = 128 * (0.5 + 1.0 * op * (2 - op)), wh = ws * 0.75;
         drawArt(ctx, 'wing_arc', 0, player.x + 0.25 * ws, player.y - 0.36 * wh, ws, wh, 0, wa);
@@ -1557,7 +1557,7 @@
       }
     }
     // 빙결된 적 위 반짝임(프레임당 6개까지, 눈보라 날갯짓 직후에는 24개까지)
-    var lim = S.fxKind === 2 && S.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
+    var lim = skill.fxKind === 2 && skill.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.n;
     for (i = 0; i < m && c < lim; i++) {
       var e = en[i];
       if (!e.active || e.freezeT <= 0 || e.x < l || e.x > r || e.y < t || e.y > b) continue;

@@ -781,9 +781,9 @@
     skillC.id = id; skillC.size = size; skillC.k = k;
   }
   function drawSkillBtn(ctx, b) {
-    var S = LW.skill, d = S.def, size = Math.round(b.w), k = LW.render.ppu;
-    var cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = S.cdT;
-    if (skillC.id !== S.icon || skillC.size !== size || skillC.k !== k) buildSkillBtn(S.icon, size, k);
+    var skill = LW.skill, d = skill.def, size = Math.round(b.w), k = LW.render.ppu;
+    var cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = skill.cdT;
+    if (skillC.id !== skill.icon || skillC.size !== size || skillC.k !== k) buildSkillBtn(skill.icon, size, k);
     if (cd <= 0) {
       ctx.drawImage(skillC.ready, b.x, b.y, b.w, b.h);
       // 준비됐다는 표시: 바깥 고리가 천천히 숨 쉰다(강한 효과 줄이기에서는 그리지 않는다)
@@ -851,8 +851,8 @@
       lines.push('슬롯' + i + ' ' + LW.weaponName(w) + ' Lv' + w.lv + ' 누적 ' + Math.round(run.dmgBySlot[i]));
       lines.push('  ' + txt);
     }
-    var S = run.passives, ps = '';
-    for (i = 0; i < S.length; i++) ps += ' ' + S[i].def.code + ':' + S[i].lv;
+    var passives = run.passives, ps = '';
+    for (i = 0; i < passives.length; i++) ps += ' ' + passives[i].def.code + ':' + passives[i].lv;
     lines.push('패시브' + (ps || ' 없음'));
     var st = LW.player.stats;
     lines.push('피해x' + st.might.toFixed(2) + ' 쿨x' + st.cooldown.toFixed(2) + ' 범위x' + st.area.toFixed(2) + ' 지속x' + st.duration.toFixed(2) + ' 속도x' + st.projSpeed.toFixed(2) + ' +' + st.amount);
