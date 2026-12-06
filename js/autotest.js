@@ -6,9 +6,9 @@
 //           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|CODEX|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
 //           &snapstate=DAILY(오늘의 도전 화면), &dailyfake=변형자 id[,in][,me][,캐릭터 id](서버 없이 오늘 정보를 심음, acct=1과 함께), &rankdiff=today(오늘 순위 스냅샷), &dailyrun=1(서버가 정한 도전 판으로 시작, devlogin과 함께, 종단 검사용),
 //           &rankdiff=easy|normal|hard|hell(RANKING 스냅샷의 난이도 줄. 설정 난이도로 들어오는 경로도 함께 확인하며 저장하지 않는다. 가짜 순위 20줄을 넣으므로 &acct=1만 있으면 서버 없이 찍힌다),
-//           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
+//           &growtab=up|tree|relic, &growsel=재주칸id 또는 유물 id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음, &codexfresh=1을 더하면 본 항목 없음),
-//           &codextab=0~4(CODEX 스냅샷의 구획), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
+//           &codextab=0~5(CODEX 스냅샷의 구획. 2가 유물, &snaprelics=1을 더하면 가진 유물 7개), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
 //           &codexpause=1(snapstate=PAUSED와 snap=T1,T2: 시트를 찍고 도감을 열어 찍고 닫은 뒤 판 시간과 처치 수가 같은지 확인),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &nolantern=1(등불 규칙 끄기, 1.2.7과 같은 결과), &brazier=1(8초마다 가까이 꺼진 봉화), &thief=1(5초마다 심지 도둑 1마리), &firepct=0.3(불을 그 비율로 고정, god=1과 함께),
@@ -16,7 +16,8 @@
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
 //           &bot=naive(선택 캐릭터의 시작 무기만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
 //           &noskill=1(특수 스킬 끄기), &skillside=left(스킬 버튼 왼쪽), &skillauto=1(스킬 자동 사용 설정 켜기), &skillforce=1(스킬이 준비되면 조건 없이 바로 사용, 검사용), &shake=0(화면 흔들림 끄기), &reducefx=1(강한 효과 줄이기 켜기). 스킬은 봇이면 LW.skill.shouldAuto() 조건에서 자동으로 쓴다.
-//           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0).
+//           &snaprelics=1(스냅샷용 유물 상태를 심음: 가진 유물 7개와 장착 2개, 계정 기능이 켜진 것처럼 보임. 서버를 쓰지 않고 저장하지 않음. 성장 화면은 &growtab=relic),
+//           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0), &relics=id,id(유물 주입, 최대 2개, 저장소와 가진 목록을 읽지 않음. 없으면 유물 0).
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
   var N = LW.params.autotest;
@@ -55,6 +56,17 @@
   }
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
   var QS = new URLSearchParams(location.search);
+  // snaprelics=1: 가진 유물 7개와 장착 2개를 심는다(화면 확인 전용, 서버를 쓰지 않는다). &noacct=1이면 계정 기능을 켜지 않아 구획이 2칸이다.
+  var SNAP_RELICS = QS.get('snaprelics') === '1', relicsSeeded = false;
+  function seedRelics() {
+    var A = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
+    if (!LW.params.noacct) A.enabled = true;
+    A.relicsHave = function () { return have; };
+    A.relicsActive = function () { return true; };
+    A.relicsDailyLeft = function () { return 2; };
+    LW.settings.relicEq = 'hearthember,flint';
+    LW.settings.relicSeen = '';
+  }
   var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
   // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 서버 없이 오늘 정보를 심는다(화면 확인 전용). 오늘 날짜는 가짜 값이다.
   function seedDailyFake() {
@@ -611,6 +623,7 @@
     }
     if (flow.active) { if (!flowTick(g, now)) at.finish(); return; }
     // snapmeta=1: 밝기 11, 불씨 1,240, 강화 몇 단계, 재주 4칸인 상태를 심는다(이 기기 저장소에 쓴다. 자동 검사 판은 성장을 읽지 않는다)
+    if (SNAP_RELICS && !relicsSeeded) { relicsSeeded = true; seedRelics(); }
     if (SNAP_META && !metaSeeded) {
       metaSeeded = true;
       LW.meta.setGuest({ coins: 1240, xp: 1500, up: { hp: 3, might: 2, cool: 1, magnet: 5 }, tree: ['a1', 'a2', 'b1', 'c1'], treeRev: 1 });
@@ -706,7 +719,7 @@
       }
       return;
     } else if (g.state === 'GROWTH') {
-      if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : 'up', QS.get('growsel') || '', +QS.get('growch') || 0); }
+      if (!sceneAt) { sceneAt = now; LW.ui.growSnap(QS.get('growtab') === 'tree' ? 'tree' : (QS.get('growtab') === 'relic' ? 'relic' : 'up'), QS.get('growsel') || (SNAP_RELICS && QS.get('growtab') === 'relic' ? 'hearthember' : ''), +QS.get('growch') || 0); }
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
         if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
         sceneAt = 0;
@@ -745,6 +758,8 @@
         mg.coins = 128; mg.lux = 124; mg.lvBefore = 7; mg.lvAfter = 8;
         LW.ui.buildResult(g);
       }
+      // snaprelics=1: 서버 없이 결과 화면의 새 유물 줄을 보려고 값을 채워 다시 만든다(판마다 한 번)
+      if (SNAP_RELICS && !LW.account.relicNew) { LW.account.relicNew = 'flint'; LW.ui.buildResult(g); }
       var rage = now - resultAt;
       if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
       var more = ROUNDS > 0 && roundNo < ROUNDS;
@@ -971,6 +986,7 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
+    if (LW.params.relics) res.relics = { ids: [LW.relics.snap.id0, LW.relics.snap.id1].filter(Boolean), on: LW.relics.snap.on, heartUsed: LW.relics.snap.heartUsed };      // &relics=가 있을 때만(일반 판의 결과 JSON은 그대로)
     if (g.daily) res.daily = { day: g.daily.day, seed: g.daily.seed, mod: g.daily.mod, char: LW.curChar().id };      // 도전 판일 때만(일반 판의 결과 JSON은 그대로)
     if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew(), toasts: LW.ui.codexToastLog, resultLine: LW.ui.res.codex };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
     // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.

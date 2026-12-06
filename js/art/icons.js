@@ -592,4 +592,282 @@
     lantern(ctx, 32, 24, 0.93);
     ctx.restore();
   };
+
+  // ===== 유물 아이콘 18개(DESIGN-160-RELICS.md 1.4). 이름은 r_<유물 id>이고 기존 id와 겹치지 않는다. =====
+  const R = {
+    wickLight: '#f3e9d6',
+    wickShade: '#cdbd9f',
+    char: '#2a2224',
+    coal: '#4a3f40',
+    stone: '#8d8587',
+    stoneLight: '#aca3a4',
+    stoneDark: '#6c6567',
+    straw: '#d3b46f',
+    strawDark: '#9a7a3c',
+    glass: '#cfe4ec',
+    glassShade: '#a8c9d6',
+    cork: '#c08a52',
+    clay: '#b8693b',
+    clayDark: '#8a4a28',
+    wax: '#b8322e',
+    waxDark: '#8a2421',
+    waxLight: '#d4524a',
+    bone: '#f1e6cf',
+    boneShade: '#d6c5a2',
+    boneDark: '#b8a47e',
+    feather: '#fbf6ec',
+    apricot: '#f8b88c',
+    magnet: '#c9443c',
+    gem: '#4fa8e8'
+  };
+
+  // 끝이 그을린 짧은 흰 심지 한 가닥, 끝에 작은 주황 불티
+  icons.r_ashwick = function (ctx) {
+    shape(ctx, R.wickLight, [[27, 57], [27, 33], [30, 25], [36, 25], [39, 33], [39, 57]]);
+    line(ctx, R.wickShade, [[28, 50], [38, 44]], 2);
+    line(ctx, R.wickShade, [[28, 40], [38, 34]], 2);
+    shape(ctx, U.iron, [[30, 26], [31, 15], [35, 15], [36, 26]]);
+    flame(ctx, 33, 11, 0.5, true);
+    oval(ctx, U.amber, 46, 19, 2.2, 2.2, false);
+    oval(ctx, U.flame, 20, 15, 1.8, 1.8, false);
+  };
+
+  // 둥글납작한 회색 조약돌, 가운데에 은은한 주황 빛 무늬
+  icons.r_warmstone = function (ctx) {
+    oval(ctx, R.stone, 32, 36, 25, 17);
+    oval(ctx, R.stoneLight, 24, 30, 11, 5, false, -0.4);
+    oval(ctx, R.stoneDark, 40, 46, 13, 4, false, -0.1);
+    oval(ctx, U.emberDeep, 33, 37, 11, 7, false);
+    oval(ctx, U.amber, 33, 37, 7.5, 4.8, false);
+    oval(ctx, U.flame, 33, 37, 3.6, 2.4, false);
+    line(ctx, R.stoneDark, [[14, 40], [20, 44]], 1.4);
+  };
+
+  // 코르크 마개를 한 작은 유리병, 바닥에 금빛 기름 한 층
+  icons.r_oilvial = function (ctx) {
+    shape(ctx, R.glass, [[27, 24], [37, 24], [37, 30], [45, 38], [47, 52], [42, 58], [22, 58], [17, 52], [19, 38], [27, 30]]);
+    shape(ctx, U.flame, [[19, 45], [45, 45], [46, 52], [42, 57], [22, 57], [18, 52]], false);
+    shape(ctx, U.amber, [[18, 51], [46, 51], [42, 57], [22, 57]], false);
+    line(ctx, U.flameCore, [[23, 38], [22, 47]], 2);
+    line(ctx, R.glassShade, [[27, 26], [27, 31]], 1.4);
+    shape(ctx, R.cork, [[26, 12], [38, 12], [37, 25], [27, 25]]);
+    line(ctx, U.brown, [[28, 17], [36, 17]], 1.4);
+  };
+
+  // 끝이 살구빛으로 물든 흰 깃 하나, 비스듬히
+  icons.r_dawnfeather = function (ctx) {
+    const body = [[10, 56], [12, 34, 30, 14, 54, 8], [56, 28, 40, 50, 10, 56]];
+    shape(ctx, R.feather, body);
+    ctx.save();
+    path(ctx, body);
+    ctx.closePath();
+    ctx.clip();
+    shape(ctx, R.apricot, [[34, 20], [58, 2], [60, 30], [46, 36]], false);
+    ctx.restore();
+    line(ctx, R.wickShade, [[10, 56], [26, 38], [40, 22], [54, 8]], 1.8);
+    line(ctx, U.brown, [[5, 61], [13, 52]], 2.6);
+    line(ctx, R.wickShade, [[22, 44], [14, 40]], 1.2);
+    line(ctx, R.wickShade, [[32, 33], [26, 24]], 1.2);
+  };
+
+  // 갈대를 엮은 짚신 한 짝, 옆에서 본 모습
+  icons.r_reedsandal = function (ctx) {
+    shape(ctx, R.straw, [[6, 46], [56, 44], [60, 50], [54, 56], [12, 57], [6, 52]]);
+    shape(ctx, R.straw, [[14, 45], [15, 35], [26, 31], [40, 34], [52, 40], [55, 45]]);
+    line(ctx, R.strawDark, [[20, 36], [22, 45]], 1.6);
+    line(ctx, R.strawDark, [[28, 33], [30, 45]], 1.6);
+    line(ctx, R.strawDark, [[36, 35], [38, 45]], 1.6);
+    line(ctx, R.strawDark, [[44, 38], [46, 45]], 1.6);
+    line(ctx, R.strawDark, [[9, 51], [56, 50]], 1.6);
+    shape(ctx, U.leaf, [[8, 45], [6, 30], [10, 18], [13, 30], [14, 45]]);
+    line(ctx, U.leafDark, [[10, 42], [10, 24]], 1.2);
+  };
+
+  // 검은 재 더미 위에 놓인 붉은 숯 한 알과 작은 불꽃
+  icons.r_hearthember = function (ctx) {
+    shape(ctx, R.char, [[6, 56], [14, 44], [24, 39], [40, 39], [50, 44], [58, 56]]);
+    line(ctx, R.coal, [[14, 52], [22, 46]], 2);
+    line(ctx, R.coal, [[44, 48], [52, 53]], 2);
+    oval(ctx, U.emberDeep, 32, 41, 12, 8.5);
+    oval(ctx, U.amber, 32, 42, 8, 5, false);
+    oval(ctx, U.flame, 31, 41, 4, 2.4, false);
+    flame(ctx, 32, 24, 0.85, true);
+  };
+
+  // 모난 회색 돌과 쇳조각이 부딪치며 금빛 불똥 세 개
+  icons.r_flint = function (ctx) {
+    shape(ctx, R.stone, [[8, 52], [8, 41], [20, 33], [37, 38], [39, 54], [24, 59]]);
+    shape(ctx, R.stoneLight, [[12, 42], [20, 36], [27, 39], [16, 46]], false);
+    shape(ctx, U.ironLight, [[39, 33], [49, 21], [58, 28], [49, 41]]);
+    line(ctx, U.cream, [[43, 29], [50, 24]], 1.6);
+    diamond(ctx, U.flame, 29, 24, 3.4, 5);
+    diamond(ctx, U.flameCore, 20, 19, 2.6, 4);
+    diamond(ctx, U.amber, 36, 14, 2.6, 4);
+  };
+
+  // 길쭉한 검은 숯 토막, 한쪽 끝만 붉게 달아 있다
+  icons.r_longcoal = function (ctx) {
+    ctx.save();
+    ctx.translate(32, 34);
+    ctx.rotate(-0.42);
+    ctx.translate(-32, -34);
+    shape(ctx, R.char, [[6, 31], [14, 26], [48, 26], [58, 30], [59, 38], [50, 43], [14, 43], [6, 38]]);
+    shape(ctx, U.emberDeep, [[45, 26], [48, 26], [58, 30], [59, 38], [50, 43], [45, 43]], false);
+    shape(ctx, U.amber, [[50, 28], [57, 31], [58, 37], [52, 41], [50, 41]], false);
+    line(ctx, R.coal, [[12, 32], [38, 31]], 1.8);
+    line(ctx, R.coal, [[10, 38], [34, 40]], 1.8);
+    oval(ctx, U.flame, 54, 34, 2.4, 3, false);
+    ctx.restore();
+    oval(ctx, U.amber, 56, 14, 1.8, 1.8, false);
+    oval(ctx, U.flame, 49, 9, 1.4, 1.4, false);
+  };
+
+  // 끈 달린 작은 놋쇠 방울, 양옆에 소리 줄 두 개
+  icons.r_rattle = function (ctx) {
+    line(ctx, U.brown, [[32, 24], [37, 14, 46, 10], [52, 8, 55, 11]], 2.4);
+    ctx.beginPath();
+    ctx.ellipse(32, 24, 5, 4, 0, 0, 2 * Math.PI);
+    stroke(ctx, INK, 6.5);
+    stroke(ctx, U.brass, 3);
+    oval(ctx, U.brass, 32, 39, 15, 15);
+    line(ctx, INK, [[19, 44], [32, 47, 45, 44]], 2.4);
+    oval(ctx, INK, 32, 49, 2.4, 2.4, false);
+    line(ctx, U.flameCore, [[23, 31], [27, 27]], 2);
+    line(ctx, U.cream, [[9, 30], [5, 38, 9, 46]], 2);
+    line(ctx, U.cream, [[55, 30], [59, 38, 55, 46]], 2);
+  };
+
+  // 뚜껑이 반쯤 열린 흙 단지, 안에서 주황 불꽃이 비친다
+  icons.r_flamejar = function (ctx) {
+    shape(ctx, R.clay, [[21, 27], [43, 27], [54, 38], [49, 54], [41, 59], [23, 59], [15, 54], [10, 38]]);
+    shape(ctx, R.clayDark, [[44, 31], [53, 40], [49, 54], [41, 59], [38, 58], [45, 50]], false);
+    line(ctx, U.amber, [[17, 42], [19, 52]], 1.8);
+    line(ctx, U.amber, [[24, 36], [25, 54]], 1.8);
+    oval(ctx, U.emberDeep, 32, 27, 13, 4.5);
+    oval(ctx, U.amber, 32, 27, 9, 2.8, false);
+    flame(ctx, 31, 21, 0.75, true);
+    shape(ctx, R.clayDark, [[37, 19], [50, 8], [57, 14], [44, 26]]);
+    line(ctx, R.clay, [[41, 20], [51, 12]], 1.6);
+  };
+
+  // 끈으로 묶은 마른 나뭇가지 다발
+  icons.r_kindling = function (ctx) {
+    const twig = (pts) => {
+      path(ctx, pts);
+      stroke(ctx, INK, 7.5);
+      stroke(ctx, U.brown, 4.2);
+    };
+    twig([[12, 57], [20, 36], [24, 12]]);
+    twig([[24, 58], [27, 36], [32, 8]]);
+    twig([[36, 58], [36, 34], [40, 10]]);
+    twig([[48, 56], [43, 36], [50, 14]]);
+    line(ctx, U.cream, [[16, 40], [18, 28]], 1.2);
+    line(ctx, U.cream, [[38, 40], [38, 24]], 1.2);
+    shape(ctx, U.cream, [[16, 36], [45, 31], [47, 41], [17, 46]]);
+    line(ctx, R.boneDark, [[18, 40], [45, 36]], 1.4);
+    line(ctx, U.brown, [[30, 33], [36, 45], [30, 56]], 2);
+    line(ctx, U.brown, [[34, 33], [29, 47], [34, 57]], 2);
+  };
+
+  // 부러진 말굽 자석의 한쪽 다리, 끝에 푸른 보석 조각 하나
+  icons.r_lodestone = function (ctx) {
+    shape(ctx, R.magnet, [[34, 24], [49, 24], [49, 46], [44, 57], [30, 62], [12, 58], [6, 47], [17, 45], [23, 49], [34, 50]]);
+    shape(ctx, U.ironLight, [[33, 24], [50, 24], [50, 33], [33, 33]]);
+    line(ctx, U.cream, [[36, 28], [47, 28]], 1.6);
+    line(ctx, R.waxLight, [[38, 38], [38, 48]], 2);
+    shape(ctx, R.gem, [[40, 7], [49, 15], [46, 24], [36, 22], [34, 13]]);
+    shape(ctx, U.frostLight, [[40, 9], [44, 14], [39, 17]], false);
+    line(ctx, U.cream, [[36, 20], [43, 22]], 1.2);
+  };
+
+  // 촛농이 흘러내린 아주 짧은 초, 작은 불꽃
+  icons.r_candlestub = function (ctx) {
+    shape(ctx, U.brass, [[10, 58], [54, 58], [52, 63], [12, 63]]);
+    shape(ctx, R.bone, [[17, 56], [17, 33], [47, 33], [47, 56], [41, 59], [23, 59]]);
+    shape(ctx, R.boneShade, [[41, 34], [47, 34], [47, 56], [41, 59]], false);
+    oval(ctx, R.wickLight, 32, 33, 15, 4.5);
+    shape(ctx, R.bone, [[17, 34], [17, 47], [22, 47], [22, 36]]);
+    shape(ctx, R.bone, [[38, 36], [39, 51], [45, 51], [45, 34]]);
+    line(ctx, U.brownDark, [[32, 33], [32, 27]], 2);
+    flame(ctx, 32, 19, 0.65, true);
+  };
+
+  // 둥근 붉은 밀랍 도장 자국, 가운데에 등불 무늬
+  icons.r_waxseal = function (ctx) {
+    oval(ctx, R.wax, 32, 32, 22, 21);
+    oval(ctx, R.wax, 12, 34, 5, 6);
+    oval(ctx, R.wax, 51, 24, 5, 5);
+    oval(ctx, R.wax, 44, 52, 6, 5);
+    oval(ctx, R.wax, 20, 14, 5, 4);
+    oval(ctx, R.wax, 32, 32, 22, 21, false);
+    oval(ctx, R.waxDark, 32, 32, 16, 15.2, false);
+    oval(ctx, R.wax, 32, 32, 14.2, 13.4, false);
+    shape(ctx, R.waxDark, [[27, 26], [37, 26], [39, 42], [25, 42]], false);
+    shape(ctx, U.flame, [[30, 31], [34, 31], [34, 38], [30, 38]], false);
+    shape(ctx, U.amber, [[31, 33], [33, 33], [33, 38], [31, 38]], false);
+    line(ctx, R.waxDark, [[27, 24], [32, 20], [37, 24]], 2);
+    line(ctx, R.waxLight, [[19, 24], [24, 17]], 2);
+  };
+
+  // 낡은 놋쇠 열쇠, 머리에서 금빛 기름 한 방울이 떨어진다
+  icons.r_oilkey = function (ctx) {
+    shape(ctx, U.brass, [[29, 27], [35, 27], [35, 58], [29, 58]]);
+    shape(ctx, U.brass, [[35, 44], [45, 44], [45, 49], [40, 49], [40, 53], [35, 53]]);
+    shape(ctx, U.brass, [[35, 54], [43, 54], [43, 58], [35, 58]], false);
+    oval(ctx, U.brass, 32, 17, 12, 12);
+    oval(ctx, U.night0, 32, 17, 5.2, 5.2);
+    line(ctx, U.flameCore, [[23, 12], [27, 8]], 2);
+    line(ctx, U.brown, [[32, 30], [32, 56]], 1.2);
+    shape(ctx, U.flame, [[52, 9], [59, 20, 57, 27, 52, 27], [47, 27, 45, 20, 52, 9]]);
+    shape(ctx, U.amber, [[50, 21], [54, 21], [54, 25], [50, 25]], false);
+    line(ctx, U.flameCore, [[50, 19], [50, 23]], 1.6);
+  };
+
+  // 뼈색 주사위 하나, 보이는 면의 눈은 1과 3
+  icons.r_bonedice = function (ctx) {
+    const pip = (x, y) => oval(ctx, INK, x, y, 2.7, 2.7, false);
+    shape(ctx, R.bone, [[32, 6], [55, 19], [32, 32], [9, 19]]);
+    shape(ctx, R.boneShade, [[9, 19], [32, 32], [32, 59], [9, 46]]);
+    shape(ctx, R.boneDark, [[55, 19], [32, 32], [32, 59], [55, 46]]);
+    oval(ctx, INK, 32, 19, 3.6, 2, false);
+    pip(15.5, 28.7);
+    pip(21, 39);
+    pip(26.5, 49.3);
+    pip(47.4, 31.4);
+    pip(38.6, 46.6);
+  };
+
+  // 가는 촛대에 꽂힌 긴 초, 불꽃 둘레에 옅은 빛 고리
+  icons.r_guidecandle = function (ctx) {
+    ctx.save();
+    ctx.globalAlpha *= 0.5;
+    ctx.beginPath();
+    ctx.arc(32, 15, 12, 0, 2 * Math.PI);
+    stroke(ctx, U.flameCore, 1.6);
+    ctx.globalAlpha *= 0.5;
+    ctx.beginPath();
+    ctx.arc(32, 15, 16.5, 0, 2 * Math.PI);
+    stroke(ctx, U.flame, 1.4);
+    ctx.restore();
+    shape(ctx, U.brass, [[18, 58], [46, 58], [43, 52], [21, 52]]);
+    shape(ctx, U.brass, [[29, 52], [35, 52], [34, 45], [30, 45]]);
+    shape(ctx, U.brass, [[23, 45], [41, 45], [38, 49], [26, 49]]);
+    shape(ctx, R.bone, [[28, 45], [28, 24], [36, 24], [36, 45]]);
+    shape(ctx, R.boneShade, [[33, 25], [36, 25], [36, 45], [33, 45]], false);
+    line(ctx, U.brownDark, [[32, 24], [32, 20]], 1.8);
+    flame(ctx, 32, 14, 0.62, true);
+  };
+
+  // 깃털 두 장이 감싼 작은 불씨, 가운데가 가장 밝다
+  icons.r_emberheart = function (ctx) {
+    glow(ctx, U.flame);
+    shape(ctx, R.feather, [[32, 58], [8, 50, 4, 26, 16, 10], [28, 24, 36, 42, 32, 58]]);
+    shape(ctx, R.feather, [[32, 58], [56, 50, 60, 26, 48, 10], [36, 24, 28, 42, 32, 58]]);
+    line(ctx, R.wickShade, [[32, 56], [22, 40], [16, 12]], 1.4);
+    line(ctx, R.wickShade, [[32, 56], [42, 40], [48, 12]], 1.4);
+    oval(ctx, U.emberDeep, 32, 39, 9, 9, false);
+    oval(ctx, U.amber, 32, 39, 6.2, 6.2, false);
+    oval(ctx, U.flame, 32, 38, 3.8, 3.8, false);
+    oval(ctx, U.flameCore, 32, 37.5, 1.8, 1.8, false);
+  };
 })();

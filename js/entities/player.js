@@ -21,6 +21,7 @@
     P.maxHp = cb.maxHp; P.speed = cb.speed; P.magnet = cb.magnet; P.armor = 0; P.regen = 0;
     s.might = cb.might;
     LW.meta.applyStats(P);      // 성장(강화, 재주): 캐릭터 기본값 뒤, 패시브 앞. 성장 0이면 아무것도 바꾸지 않는다
+    LW.relics.applyStats(P);    // 유물: 불 최대치, 재생, 이동 속도, 보석 거리(성장 바로 뒤). 유물이 없으면 아무것도 바꾸지 않는다
     var list = LW.game ? LW.game.passives : null;
     if (list) for (var i = 0; i < list.length; i++) list[i].def.apply(P, list[i].lv);
     // 오늘의 도전 변형자(배율이 1이면 건너뛴다): 짧은 심지는 최대 불, 무딘 손은 보석 끌어오는 거리
@@ -96,6 +97,13 @@
       P.invuln = 2;
       LW.effects.ring(P.x, P.y, 12, 160, 0.45, 0);      // 새벽 섬광의 고리를 다시 쓴다(피해 없음)
       LW.game.toast('꺼지지 않는 불씨');
+    }
+    // 품은 불씨(유물): 판마다 한 번, 불이 30% 아래로 내려가면 불을 되찾는다
+    var rs = LW.relics.snap;
+    if (rs.heart > 0 && !rs.heartUsed && P.hp > 0 && P.hp < P.maxHp * 0.3) {
+      rs.heartUsed = true;
+      P.heal(rs.heart);
+      LW.game.toast('품은 불씨');
     }
     // 피격 연출: 붉은 테두리는 플래시 제한기를 거친다(거부되면 흔들림만). 깃털과 불똥.
     var fxe = LW.effects, FXI = LW.FX.ID;

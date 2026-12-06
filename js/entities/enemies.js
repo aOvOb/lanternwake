@@ -61,6 +61,7 @@
       if (bd <= e.r + LW.LANTERN.brazier.r) {
         e.carry = LW.braziers.steal(tb, T.brazierSteal); e.carryFrom = 1;
         e.aiState = 1; e.aiT = T.fleeTime; e.dmg = 0;
+        if (LW.relics.snap.thiefHold > 0) e.freezeT = LW.relics.snap.thiefHold;     // 유물 도둑 방울
       }
     } else {
       chase(e, dx, dy, d, sp);

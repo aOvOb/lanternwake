@@ -17,6 +17,8 @@ const KINDS = ['icons', 'chars', 'enemies', 'fx'];
 const FILES = ['kit', 'icons', 'chars', 'enemies', 'fx'];
 const FORBID_CALL = ['drawImage', 'getImageData', 'createPattern', 'fillText', 'strokeText', 'measureText', 'putImageData'];
 const FORBID_SET = ['shadowBlur', 'shadowColor', 'filter'];
+// 유물 아이콘(r_<유물 id>, DESIGN-160-RELICS.md 1.4)이 모두 있어야 하는가. 18개가 다 들어와 켰다(새 유물을 더하면 그림도 같이 더한다).
+const RELIC_ICONS_REQUIRED = true;
 const ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40, thief: 10 };
 const BOSS = { colossus: 1, queen: 1, last: 1 };
 
@@ -70,10 +72,13 @@ function loadArt(use) {
   });
   sb.performance = new Proxy({}, { get() { use.perf++; return () => 0; } });
   vm.createContext(sb);
+  const rp = path.join(ROOT, 'js', 'data', 'relics.js');
+  vm.runInContext(fs.readFileSync(rp, 'utf8'), sb, { filename: rp });      // 유물 id 목록(LW.RELICS)
   for (const f of FILES) {
     const p = path.join(ROOT, 'js', 'art', f + '.js');
     vm.runInContext(fs.readFileSync(p, 'utf8'), sb, { filename: p });
   }
+  sb.LW.ART.RELIC_IDS = sb.LW.RELICS.LIST.map((r) => 'r_' + r.id);
   return sb.LW.ART;
 }
 
@@ -112,6 +117,14 @@ function main() {
     const missing = ids.filter((id) => !reg[id]);
     summary.push(`${kind}: 등록 ${have.length}/${ids.length}` + (have.length === 0 ? ' (등록된 항목 없음)' : ''));
     if (missing.length) problems.push(`${kind} 필수 id 누락 ${missing.length}개: ${missing.join(', ')}`);
+
+    if (kind === 'icons') {
+      // 유물 아이콘: 등록된 것은 다른 아이콘과 같은 규칙으로 검사한다
+      const rids = ART.RELIC_IDS, rhave = rids.filter((id) => reg[id]), rmiss = rids.filter((id) => !reg[id]);
+      summary.push(`icons(유물): 등록 ${rhave.length}/${rids.length}` + (rmiss.length && !RELIC_ICONS_REQUIRED ? ' (없는 것은 대체 그림)' : ''));
+      if (RELIC_ICONS_REQUIRED && rmiss.length) problems.push(`icons 유물 아이콘 누락 ${rmiss.length}개: ${rmiss.join(', ')}`);
+      for (const id of rhave) runOne(kind, id, id, (ctx) => reg[id](ctx));
+    }
 
     for (const id of have) {
       if (kind === 'icons') {

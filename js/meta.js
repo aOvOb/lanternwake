@@ -6,6 +6,7 @@
   var guest = null;   // 게스트 성장 사본(저장소에서 한 번 읽는다)
 
   // 성장 0일 때의 판 값. 기본값은 지금 게임의 값과 같다(등잔 기름 30, 무적 LW.INVULN, 촛대 40초, 엘리트 기름 50%).
+  // 유물(js/relics.js)이 판 시작 때 oilHeal, invuln, candleEvery, eliteOil, rerolls에 값을 더할 수 있다(meta.begin 바로 뒤).
   // 값은 판 시작 때만 채우므로 갱신 루프에서 할당하지 않는다.
   var snap = {
     on: false, grow: 0, up: {}, tree: {},

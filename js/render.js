@@ -834,7 +834,7 @@
         LW.drawFlame(ctx, x - 6, y - 5 - h * 0.2, h * 0.55);
         // 남은 불 막대
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 14, y + 27, 28, 3);
-        ctx.fillStyle = '#ffb347'; ctx.fillRect(x - 14, y + 27, 28 * (br.fire / B.fire), 3);
+        ctx.fillStyle = '#ffb347'; ctx.fillRect(x - 14, y + 27, 28 * Math.min(1, br.fire / B.fire), 3);     // 유물 화로 불씨로 B.fire를 넘어도 막대는 넘치지 않는다
       }
       if (br.burstT > 0) glowAt(ctx, x, y - 10, 120 + 520 * (1 - br.burstT / 0.5), 0.85 * br.burstT / 0.5);
     }
