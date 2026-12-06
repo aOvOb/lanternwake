@@ -804,7 +804,8 @@ test('book 아이콘이 있고 도감 탭이 순위 탭 앞에 있다', () => {
 });
 test('CODEX 상태가 상태 목록(오버레이 열림, 메뉴 배경, 세로 끌기)에 들어 있다', () => {
   const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
-  assert.ok(/s === STATE\.GROWTH \|\| s === STATE\.CODEX\) LW\.input\.onOverlayOpen/.test(game));
+  assert.ok(game.includes('LW.OVERLAY_STATES[s] === true) LW.input.onOverlayOpen'));
+  assert.ok(/OVERLAY_STATES = Object\.freeze\(\{[^}]*GROWTH: true, CODEX: true/.test(fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8')));
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/render.js'), 'utf8').includes("run.state === STATE.CODEX && LW.ui.codexFrom !== STATE.PAUSED"));
   assert.ok(fs.readFileSync(path.join(ROOT, 'js/input.js'), 'utf8').includes("LW.game.state === STATE.CODEX"));
 });

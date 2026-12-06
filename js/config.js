@@ -175,6 +175,10 @@ window.LW = window.LW || {};
     TITLE: 'TITLE', PLAYING: 'PLAYING', PAUSED: 'PAUSED', LEVELUP: 'LEVELUP', CHEST: 'CHEST', RESULT: 'RESULT',
     SELECT: 'SELECT', SETTINGS: 'SETTINGS', ACCOUNT: 'ACCOUNT', RANKING: 'RANKING', GROWTH: 'GROWTH', CODEX: 'CODEX', DAILY: 'DAILY'
   });
+  // 화면 위에 덮이는 메뉴와 결과 화면. 이 상태로 들어가면 눌려 있던 입력을 놓는다(game.js setState).
+  LW.OVERLAY_STATES = Object.freeze({
+    PAUSED: true, RESULT: true, TITLE: true, SETTINGS: true, ACCOUNT: true, RANKING: true, DAILY: true, SELECT: true, GROWTH: true, CODEX: true
+  });
   LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 
   // 질의 결과 공용 버퍼

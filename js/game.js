@@ -77,7 +77,7 @@
     if (s === STATE.TITLE) LW.platform.setMenu(true);
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
     LW.platform.wakeLock(s === STATE.PLAYING || s === STATE.LEVELUP || s === STATE.CHEST);
-    if (s === STATE.PAUSED || s === STATE.RESULT || s === STATE.TITLE || s === STATE.SETTINGS || s === STATE.ACCOUNT || s === STATE.RANKING || s === STATE.DAILY || s === STATE.SELECT || s === STATE.GROWTH || s === STATE.CODEX) LW.input.onOverlayOpen();
+    if (LW.OVERLAY_STATES[s] === true) LW.input.onOverlayOpen();
     LW.ui.onState(s);
     if (s === STATE.PLAYING) LW.audio.resume();       // 일시정지를 풀면 오디오도 다시 연다
   };
