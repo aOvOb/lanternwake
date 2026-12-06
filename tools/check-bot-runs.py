@@ -8,6 +8,8 @@ DESIGN-META.md 6.3, 9.3의 MM6 단계: 성장 max 봇 판이 전부 통과해야
 - 자동 검사 한 판의 결과: {"bot": {"summary": {...}, "coins": 128, "lux": 124, ...}}
 - tools/balance.js 결과: {"rows": [{"mode", "seed", "summary", "coins", "lux", ...}]}  (rows에 summary가 있어야 한다)
 - 판 요약의 목록, 또는 판 요약 하나(clientRunId가 있는 객체)
+- 오늘의 도전 판: 요약에 daily({day, seed, mod})가 있으면 서버와 같이 그 변형자의 kpmMul을 처치 속도 상한에 곱한다.
+  자동 검사 결과의 daily(&daily=변형자 id로 연 판)는 요약에 없으므로 검사용 날짜를 붙여 같은 규칙으로 본다.
 검사:
 - 요약을 parse_run과 check_run에 넣는다. 하나라도 거부되면 실패다(사유는 검사 이름).
 - 결과에 coins, lux가 있고 bounds의 meta 영역이 있으면 서버 식의 값과 같은지 본다(알뜰한 손 x1.1도 허용).
@@ -25,6 +27,16 @@ sys.path.insert(0, os.path.join(ROOT, "server"))
 import game_api  # noqa: E402
 
 
+def with_daily(summary, daily):
+    """자동 검사 결과의 daily 항목을 요약에 붙인다(요약에 이미 있으면 그대로). 날짜는 서버 형식을 맞추는 검사용 값이다."""
+    if not isinstance(summary, dict) or "daily" in summary or not isinstance(daily, dict):
+        return summary
+    seed = daily.get("seed")
+    out = dict(summary)
+    out["daily"] = {"day": "2026-01-01", "seed": seed if isinstance(seed, int) and seed >= 0 else 1, "mod": daily.get("mod", "")}
+    return out
+
+
 def collect(path):
     """파일 하나에서 (이름, 요약, 결과 항목) 목록을 꺼낸다. 요약이 없는 항목은 요약 자리에 None."""
     with open(path, encoding="utf-8") as f:
@@ -36,11 +48,11 @@ def collect(path):
             if not isinstance(row, dict):
                 continue
             label = "%s %s:%s" % (base, row.get("mode", "?"), row.get("seed", i))
-            out.append((label, row.get("summary"), row))
+            out.append((label, with_daily(row.get("summary"), row.get("daily")), row))
     elif isinstance(doc, dict) and isinstance(doc.get("bot"), dict):
         bot = doc["bot"]
         label = "%s %s:%s" % (base, bot.get("mode", "?"), bot.get("seed", "?"))
-        out.append((label, bot.get("summary"), bot))
+        out.append((label, with_daily(bot.get("summary"), doc.get("daily")), bot))
     elif isinstance(doc, list):
         for i, s in enumerate(doc):
             out.append(("%s #%d" % (base, i), s, {}))
