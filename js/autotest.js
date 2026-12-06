@@ -206,11 +206,11 @@
     // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석종과 정화의 빛은 조금.
     // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
     items = LW.pickups.items; n = LW.pickups.n;
-    var K = LW.PK, low = player.hp < player.maxHp * 0.7;
+    var PICKUP = LW.PK, low = player.hp < player.maxHp * 0.7;
     for (i = 0; i < n; i++) {
       var pk = items[i];
       if (!pk.active) continue;
-      var kw = pk.kind === K.CHEST || pk.kind === K.BOSS_CHEST ? 4 : (pk.kind === K.OIL ? (low ? 3 : 0.5) : (pk.kind === K.BELL ? 1.5 : (pk.kind === K.LIGHT ? 2 : (pk.kind === K.FLAME ? (low ? 3 : 1) : (pk.kind === K.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
+      var kw = pk.kind === PICKUP.CHEST || pk.kind === PICKUP.BOSS_CHEST ? 4 : (pk.kind === PICKUP.OIL ? (low ? 3 : 0.5) : (pk.kind === PICKUP.BELL ? 1.5 : (pk.kind === PICKUP.LIGHT ? 2 : (pk.kind === PICKUP.FLAME ? (low ? 3 : 1) : (pk.kind === PICKUP.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
       if (!kw) continue;
       dx = pk.x - player.x; dy = pk.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 700 || d < 1) continue;
