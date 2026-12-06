@@ -2562,7 +2562,7 @@
   var RLD = LW.RELICS, RL_N = RLD.LIST.length, RL_BTN = [], RL_SLOT = ['rl_s0', 'rl_s1'];
   var rl = {
     sel: '', have: null, haveN: -1, eqSrc: null, seenSrc: null, eq: [], dot: false, cntStr: '', eqStr: '',
-    cw: 68, ch: 76, gx: 0, gy: 0, ss: 56, sx: [0, 0], sy: 0, dx: 0, dy: 0, dw: 0, dh: 0, by: 0, bw: 120, bh: 44, noteY: 0
+    cw: 68, ch: 76, names: true, gx: 0, gy: 0, ss: 56, sx: [0, 0], sy: 0, dx: 0, dy: 0, dw: 0, dh: 0, by: 0, bw: 120, bh: 44, noteY: 0
   };
   (function () { for (var i = 0; i < RL_N; i++) RL_BTN.push('rl_' + i); })();
 
@@ -2639,6 +2639,8 @@
     for (i = 0; i < RL_N; i++) addBtn(RL_BTN[i], rl.gx + (i % 6) * rl.cw, rl.gy + ((i / 6) | 0) * rl.ch, rl.cw, rl.ch, '', 4);
     rl.by = rl.dy + rl.dh - 10 - h44;
     addBtn(LW.account.relicsActive() ? 'rl_eq' : 'rl_login', rl.dx + 16, rl.by, rl.bw, h44, '', 3);
+    // 칸이 낮아 아이콘 아래에 이름이 들어갈 자리가 없으면 격자에는 아이콘만 그린다(이름은 설명 칸에 나온다)
+    rl.names = rl.ch >= 66;
   }
 
   function drawRelics(ctx) {
@@ -2660,8 +2662,8 @@
       d = RLD.LIST[i]; x = rl.gx + (i % 6) * rl.cw; y = rl.gy + ((i / 6) | 0) * rl.ch;
       has = rl.have.indexOf(d.id) >= 0; on = rl.eq.indexOf(d.id) >= 0;
       UIK.drawSurface(ctx, on ? 'cardSel' : 'slotUsed', x + 3, y + 3, rl.cw - 6, rl.ch - 6, 12, false, false);
-      UIK.itemIcon(ctx, d.id, 'relic', x + rl.cw / 2, y + 3 + (rl.ch - 6) * 0.42, Math.min(40, rl.cw - 20), !has);
-      text(ctx, has ? d.name : '???', x + rl.cw / 2, y + rl.ch - 15, 11, has ? UC.text : UC.faint, 'center', 'normal', rl.cw - 10);
+      UIK.itemIcon(ctx, d.id, 'relic', x + rl.cw / 2, rl.names ? y + 3 + (rl.ch - 6) * 0.42 : y + rl.ch / 2, Math.min(40, rl.cw - 20, rl.ch - 14), !has);
+      if (rl.names) text(ctx, has ? d.name : '???', x + rl.cw / 2, y + rl.ch - 15, 11, has ? UC.text : UC.faint, 'center', 'normal', rl.cw - 10);
       if (d.id === rl.sel) UIK.drawFocus(ctx, x + 3, y + 3, rl.cw - 6, rl.ch - 6, 12);
     }
     // 맨몸 도전이 켜져 있으면 유물은 꺼진다
