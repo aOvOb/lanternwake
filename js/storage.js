@@ -10,7 +10,8 @@
   // pure는 맨몸 도전(성장을 끄고 하는 판, 순위에 오른다)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다.
   // difficulty는 난이도('easy', 'normal', 'hard', 'hell')이다. 이 기기에만 저장하고(서버 설정 동기화 제외) 모르는 값은 normal로 읽는다.
   // relicEq는 장착한 유물 id(쉼표로 이음, 최대 2개)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다(DESIGN-160-RELICS.md 3.5).
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '' };
+  // relicSeen은 성장 화면에서 이미 본 유물 id(쉼표로 이음)이다. 새 유물 점을 끄는 데 쓰고 이 기기에만 저장한다.
+  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '', relicSeen: '' };
   var KEY_META = 'lanternwake.v1.meta';
   var KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
   var KEY_ACC = 'lanternwake.v1.account';

@@ -217,7 +217,9 @@
   }
 
   // ===== 아이템 원판 =====
-  // kind는 weapon(원), passive(둥근 사각형), evo(금색 두 줄 고리), skill(금색 고리), bare(원판 없음)
+  // kind는 weapon(원), passive(둥근 사각형), evo(금색 두 줄 고리), skill(금색 고리), bare(원판 없음), relic(유물, 원판은 weapon과 같고 그림은 icons.r_<id>)
+  // relic은 그림이 아직 없으면 색 원판에 이름 첫 글자를 그린다(DESIGN-160-RELICS.md 1.4). 잠기면 흐린 원판에 물음표다.
+  var RELIC_COLOR = ['#e08a7a', '#e6b35a', '#7ec8e3', '#9bd68f', '#f2d36b', '#d98fc4', '#8fa8e6', '#ffb14d'];
   var itemCache = {}, nItem = 0, itemK = 0;
   // locked가 참이면 원판은 그대로 두고 그림만 실루엣(faint 색, 투명도 0.5)으로 그린다(도감의 잠긴 항목)
   UI.itemIcon = function (ctx, id, kind, x, y, size, locked) {
@@ -254,7 +256,15 @@
           }
         }
       }
-      var art = LW.ART && LW.ART.icons && LW.ART.icons[id];
+      var rel = kind === 'relic', art = LW.ART && LW.ART.icons && LW.ART.icons[rel ? 'r_' + id : id];
+      if (rel && !art) {
+        var rd = LW.RELICS && LW.RELICS.BY_ID[id], ri = rd ? LW.RELICS.LIST.indexOf(rd) : 0;
+        cx.fillStyle = locked ? C.line : RELIC_COLOR[ri % RELIC_COLOR.length];
+        if (locked) cx.globalAlpha = 0.6;
+        cx.beginPath(); cx.arc(mid, mid, size * 0.34, 0, TAU); cx.fill();
+        cx.globalAlpha = 1;
+        UI.text(cx, locked ? '?' : (rd ? rd.name.charAt(0) : '?'), mid, mid + 1, size * 0.34, locked ? C.faint : '#2a1c10', UI.WT.b, 'center');
+      }
       if (art) {
         var s = kind === 'bare' ? size : size * 0.78, tc = null, tx = cx;
         if (locked) { tc = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k); tx = tc.getContext('2d'); tx.scale(k, k); }

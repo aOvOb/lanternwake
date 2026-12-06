@@ -114,7 +114,7 @@
     if (cdx.open && s !== 'CODEX') { cdx.open = false; if (cxOn()) LW.codex.clearFresh(cdx.sec); }
     if (s === 'CODEX') { cdx.open = true; cdx.sec = 0; cdx.sel = ''; cdx.scroll.fill(0); }
     if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
-    if (s === 'GROWTH') { gr.sel = ''; gr.ch = charIndex(LW.curChar().id); }
+    if (s === 'GROWTH') { gr.sel = ''; rl.sel = ''; gr.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
     if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushAll(); }
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
@@ -240,7 +240,7 @@
         if (g.state === 'PAUSED') { ui.codexFrom = 'PAUSED'; g.setState('CODEX'); }
         else if (g.state === 'TITLE' || g.state === 'SELECT' || g.state === 'GROWTH' || g.state === 'RANKING') { ui.codexFrom = 'TITLE'; g.setState('CODEX'); }
         break;
-      case 'g_up': case 'g_tree': growAct(id); break;
+      case 'g_up': case 'g_tree': case 'g_relic': growAct(id); break;
       case 'pure': if (g.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
       case 'tree_learn': case 'tree_reset': growAct(id); break;
       case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
@@ -1099,7 +1099,7 @@
       cy = v.portrait ? c.y + 20 : c.y + c.h / 2 - 9;
       UIK.icon(ctx, t.icon, cx, cy, 24, col);
       // 성장 탭의 점: 살 수 있는 강화나 남은 깃털이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
-      if (t.id === 'growth' && gi.dot && t.st !== g.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
+      if (t.id === 'growth' && (gi.dot || relicDot()) && t.st !== g.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       // 도감 탭의 점: 새로 열렸고 아직 안 본 항목이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
       if (t.id === 'codex' && t.st !== g.state && cxDot()) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       text(ctx, t.label, cx, cy + 22, 12, col, 'center', '600');
@@ -2187,19 +2187,19 @@
   // 위쪽 머리(제목, 재화 칩, 밝기 줄, 강화와 재주 구획 선택) 아래에 강화 탭 또는 재주 탭이 놓인다. 나가는 길은 아래 탭 바다.
   // 구매와 배우기는 LW.meta.set 으로 쓴다(로그인 상태면 못 올린 구매로 적어 서버에 올리고, 아니면 이 기기의 게스트 성장에 쓴다).
   var MT = LW.META, UPK = MT.UP, TREEK = MT.TREE;
-  ui.growTab = 'up';                       // 'up' 강화, 'tree' 재주
+  ui.growTab = 'up';                       // 'up' 강화, 'tree' 재주, 'relic' 유물
   var gr = {
     sel: '', ch: 0,                        // 고른 재주 칸 id, 캐릭터 가지 탭(캐릭터 번호)
     x: 0, w: 0, titleY: 0, chipX: 0, chipY: 0, statY: 0, statW: 0, segX: 0, segY: 0, segW: 0, top: 0,
     cols: 1, colW: 0, rowH: 64, ux: [], uy: [], pureY: 0,
     nx: Object.create(null), ny: Object.create(null), ns: 56, colPitch: 0, labelY: 0, P: 0, gridTop: 0,
-    cx: 0, cnx: [0, 0, 0], cny: 0, cns: 56, dx: 0, dy: 0, dw: 0, dh: 0, bty: 0, bth: 44, lblX: 0, lblY: 0, cSegX: 0, cSegY: 0, cSegW: 0
+    cx: 0, cnx: [0, 0, 0], cny: 0, cns: 56, dx: 0, dy: 0, dw: 0, dh: 0, bty: 0, bth: 44, lblX: 0, lblY: 0, cSegX: 0, cSegY: 0, cSegW: 0, nSeg: 2
   };
   var confirmTree = false;                 // "모두 되돌리기"를 한 번 눌렀는지
   var UP_BTN = [], TN_BTN = Object.create(null), TR_KEY = Object.create(null), GC_BTN = ['gc0', 'gc1', 'gc2', 'gc3'];
   var UP_COLOR = ['#e08a7a', '#e6b35a', '#7ec8e3', '#9bd68f', '#f2d36b', '#d98fc4', '#8fa8e6', '#ffb14d'];   // 그림이 생기기 전까지 쓰는 색 판
   var BR_NAMES = { a: '불꽃', b: '깃', c: '살림' }, BR_COL = { a: 0, b: 1, c: 2 };
-  var GC_NAMES = [], GR_TABS = ['강화', '재주'];
+  var GC_NAMES = [], GR_TABS = ['강화', '재주'], GR_TABS3 = ['강화', '재주', '유물'], GR_TAB_IDS = ['g_up', 'g_tree', 'g_relic'];
   var K_NODE_ON = 'rgba(255,211,77,0.18)', K_LINK_ON = 'rgba(255,211,77,0.55)';
   (function () {
     var i;
@@ -2285,7 +2285,8 @@
   function growAct(id) {
     var st = LW.meta.cur(), t, tree;
     refreshGrow();
-    if (id === 'g_up' || id === 'g_tree') { ui.growTab = id === 'g_up' ? 'up' : 'tree'; confirmTree = false; return; }
+    if (id === 'g_up' || id === 'g_tree' || id === 'g_relic') { ui.growTab = id === 'g_up' ? 'up' : (id === 'g_tree' ? 'tree' : 'relic'); confirmTree = false; return; }
+    if (id.indexOf('rl_') === 0) { relicAct(id); return; }
     if (id.indexOf('up_') === 0) { buyUp(id.slice(3)); return; }
     if (id.indexOf('tn_') === 0) { gr.sel = id.slice(3); confirmTree = false; return; }
     if (id.indexOf('gc') === 0) {
@@ -2309,7 +2310,7 @@
     }
   }
   // 자동 검사용: 탭, 고른 칸, 캐릭터 가지를 정해 화면을 찍을 수 있게 한다
-  ui.growSnap = function (tab, sel, ch) { ui.growTab = tab; gr.sel = sel || ''; gr.ch = ch || 0; confirmTree = false; };
+  ui.growSnap = function (tab, sel, ch) { ui.growTab = tab; gr.sel = sel || ''; gr.ch = ch || 0; confirmTree = false; if (tab === 'relic') rl.sel = RLD.BY_ID[sel] ? sel : ''; };
 
   // 자리 잡기. 세로 화면은 공통 갈래 3열 아래에 캐릭터 가지와 설명 칸을 두고,
   // 가로 화면은 왼쪽에 공통 3열, 오른쪽에 캐릭터 가지와 설명 칸을 둔다. 강화는 세로 1열, 가로 2열이다.
@@ -2322,13 +2323,17 @@
     gr.chipX = gr.x + gr.w - 96;
     // 제목 줄: 왼쪽 제목, 가운데 강화와 재주 구획 선택, 오른쪽 재화 칩. 그 아래에 밝기 줄.
     gr.titleY = mn.top + (v.portrait ? 36 : 30); gr.statY = mn.top + (v.portrait ? 62 : 56); gr.statW = v.portrait ? gr.w : Math.min(gr.w, 460);
-    gr.segW = 200; gr.segX = mn.cx - 100; gr.segY = gr.titleY - 18;
+    // 구획 선택: 유물이 있으면 3칸이다. 세로 화면은 제목과 재화 칩 사이(칸 폭 78 단위)에, 가로 화면은 가운데에 둔다.
+    gr.nSeg = relicShown() ? 3 : 2;
+    if (gr.nSeg === 2 && ui.growTab === 'relic') ui.growTab = 'up';
+    if (gr.nSeg === 3) { gr.segW = v.portrait ? 240 : 270; gr.segX = v.portrait ? gr.chipX - 8 - gr.segW : mn.cx - gr.segW / 2; }
+    else { gr.segW = 200; gr.segX = mn.cx - 100; }
+    gr.segY = gr.titleY - 18;
     ct = gr.statY + 40 + 8;
     gr.chipY = gr.titleY - 18;
     gr.top = ct;
-    half = Math.floor((gr.segW - 4) / 2);
-    addBtn('g_up', gr.segX + 2, gr.segY + 18 - h44 / 2, half, h44, '강화', 12);
-    addBtn('g_tree', gr.segX + 2 + half, gr.segY + 18 - h44 / 2, half, h44, '재주', 12);
+    half = Math.floor((gr.segW - 4) / gr.nSeg);
+    for (i = 0; i < gr.nSeg; i++) addBtn(GR_TAB_IDS[i], gr.segX + 2 + i * half, gr.segY + 18 - h44 / 2, half, h44, GR_TABS3[i], 12);
     if (ui.growTab === 'up') {
       var pureH = 56, per = v.portrait ? 8 : 4, avail = mn.bottom - 8 - ct - pureH - 8;
       gr.cols = v.portrait ? 1 : 2;
@@ -2343,6 +2348,7 @@
       addBtn('pure', gr.x, gr.pureY, gr.w, Math.max(MIN, pureH), '', 3);
       return;
     }
+    if (ui.growTab === 'relic') { layoutRelics(MIN, ct, h44); return; }
     // 재주 탭
     var gridTop = ct + 20, P, charTop, n2, ci, c = LW.CHARACTERS[gr.ch] || LW.CHARACTERS[0], cs, ts, cwSeg, rx, rw;
     if (v.portrait) {
@@ -2513,15 +2519,159 @@
     curFont = '';
   }
 
+  // ===== 유물 =====
+  // 성장 화면의 세 번째 구획(DESIGN-160-RELICS.md 5.2). 가진 목록은 LW.relics.have(서버 장부 사본), 장착은 LW.relics.toggle이 쓴다.
+  // 화면에 보이는 값은 가진 목록과 장착 설정이 바뀔 때만 다시 만든다(relicState).
+  var RLD = LW.RELICS, RL_N = RLD.LIST.length, RL_BTN = [], RL_SLOT = ['rl_s0', 'rl_s1'];
+  var rl = {
+    sel: '', have: null, haveN: -1, eqSrc: null, seenSrc: null, eq: [], dot: false, cntStr: '', eqStr: '',
+    cw: 68, ch: 76, gx: 0, gy: 0, ss: 56, sx: [0, 0], sy: 0, dx: 0, dy: 0, dw: 0, dh: 0, by: 0, bw: 120, bh: 44, noteY: 0
+  };
+  (function () { for (var i = 0; i < RL_N; i++) RL_BTN.push('rl_' + i); })();
+
+  // 유물 구획을 보이는가: 계정 기능이 켜져 있고, 로그아웃 상태(잠긴 격자)이거나 서버가 유물 장부를 줄 때. 옛 서버나 기능이 꺼진 서버면 숨긴다.
+  function relicShown() {
+    var A = LW.account;
+    return !!(A.enabled && (!A.loggedIn || A.relicsActive()));
+  }
+  function relicState() {
+    var have = LW.relics.have(), i, seen = LW.settings.relicSeen || '', nw = false;
+    if (rl.have === have && rl.haveN === have.length && rl.eqSrc === LW.settings.relicEq && rl.seenSrc === seen) return;
+    rl.have = have; rl.haveN = have.length; rl.eqSrc = LW.settings.relicEq; rl.seenSrc = seen;
+    rl.eq = LW.relics.equipped();
+    rl.cntStr = '유물 ' + have.length + ' / ' + RL_N;
+    rl.eqStr = '장착 ' + rl.eq.length + ' / ' + RLD.equipMax;
+    for (i = 0; i < have.length && !nw; i++) if (!hasId(seen, have[i])) nw = true;
+    rl.dot = nw;
+  }
+  // 쉼표로 이은 문자열에 id가 있는가(문자열을 새로 만들지 않는다)
+  function hasId(list, id) {
+    var at = list.indexOf(id), end;
+    while (at >= 0) {
+      end = at + id.length;
+      if ((at === 0 || list.charAt(at - 1) === ',') && (end === list.length || list.charAt(end) === ',')) return true;
+      at = list.indexOf(id, at + 1);
+    }
+    return false;
+  }
+  function relicDot() { relicState(); return rl.dot && relicShown(); }
+  function markRelicsSeen() {
+    relicState();
+    if (!rl.dot) return;
+    LW.settings.relicSeen = rl.have.join(',');
+    LW.saveSettings();
+  }
+  function relicAct(id) {
+    var k = id.slice(3), n, t;
+    relicState();
+    if (id === 'rl_eq') { if (rl.sel) LW.relics.toggle(rl.sel); return; }
+    if (id === 'rl_login') { ui.acctFrom = 'TITLE'; LW.game.setState('ACCOUNT'); return; }
+    if (k.charAt(0) === 's') { t = rl.eq[k.charCodeAt(1) - 48]; if (t) rl.sel = t; return; }
+    n = +k;
+    if (n >= 0 && n < RL_N) rl.sel = RLD.LIST[n].id;
+  }
+
+  // 자리 잡기. 세로: 장착 칸 줄, 6열 3줄 격자, 설명 칸을 위에서 아래로. 가로: 왼쪽에 장착 칸 줄과 격자, 오른쪽에 설명 칸.
+  // 터치 영역은 칸 그대로이고(칸 68x76 단위, 폭 360px 기기에서 54x61 CSS px) 서로 겹치지 않는다.
+  function layoutRelics(MIN, ct, h44) {
+    var v = LW.view, i, ss = Math.max(MIN, 56), noteH = LW.settings.pure ? 22 : 0, y0, avail, rx;
+    relicState();
+    rl.ss = ss; rl.sy = ct + 4 + ss / 2; rl.bh = h44;
+    for (i = 0; i < 2; i++) {
+      rl.sx[i] = gr.x + ss / 2 + i * (ss + 12);
+      addBtn(RL_SLOT[i], rl.sx[i] - ss / 2, rl.sy - ss / 2, ss, ss, '', 4);
+    }
+    rl.gy = ct + ss + 14;
+    if (v.portrait) {
+      rl.cw = Math.floor(gr.w / 6); rl.gx = gr.x + (gr.w - rl.cw * 6) / 2;
+      avail = mn.bottom - 8 - rl.gy - 8 - noteH - 140;
+      rl.ch = Math.max(MIN, Math.min(76, Math.floor(avail / 3)));
+      y0 = rl.gy + rl.ch * 3 + 8;
+      rl.dx = gr.x; rl.dw = gr.w;
+    } else {
+      rl.cw = Math.max(48, Math.min(68, Math.floor((gr.w - 24 - 240) / 6))); rl.gx = gr.x;
+      rl.ch = Math.max(MIN, Math.min(76, Math.floor((mn.bottom - 8 - rl.gy) / 3)));
+      rx = rl.gx + rl.cw * 6 + 24;
+      rl.dx = rx; rl.dw = gr.x + gr.w - rx;
+      y0 = ct;
+    }
+    rl.noteY = y0 + 10;
+    rl.dy = y0 + noteH;
+    rl.dh = v.portrait ? Math.max(140, Math.min(190, mn.bottom - 8 - rl.dy)) : mn.bottom - 8 - rl.dy;
+    for (i = 0; i < RL_N; i++) addBtn(RL_BTN[i], rl.gx + (i % 6) * rl.cw, rl.gy + ((i / 6) | 0) * rl.ch, rl.cw, rl.ch, '', 4);
+    rl.by = rl.dy + rl.dh - 10 - h44;
+    addBtn(LW.account.relicsActive() ? 'rl_eq' : 'rl_login', rl.dx + 16, rl.by, rl.bw, h44, '', 3);
+  }
+
+  function drawRelics(ctx) {
+    var out = !LW.account.relicsActive(), i, s, id, d, x, y, has, on, sel, lines, ly, k, eqAt, full, label, pid;
+    relicState();
+    if (rl.dot) markRelicsSeen();
+    // 장착 칸 2개와 개수
+    for (s = 0; s < 2; s++) {
+      id = rl.eq[s];
+      UIK.drawSurface(ctx, id ? 'cardSel' : 'slotUsed', rl.sx[s] - rl.ss / 2, rl.sy - rl.ss / 2, rl.ss, rl.ss, rl.ss / 2, false, false);
+      if (id) UIK.itemIcon(ctx, id, 'relic', rl.sx[s], rl.sy, rl.ss - 14);
+      else text(ctx, '빈 칸', rl.sx[s], rl.sy, 11, UC.faint, 'center', 'normal');
+      if (id && id === rl.sel) UIK.drawFocus(ctx, rl.sx[s] - rl.ss / 2, rl.sy - rl.ss / 2, rl.ss, rl.ss, rl.ss / 2);
+    }
+    text(ctx, rl.eqStr, rl.sx[1] + rl.ss / 2 + 16, rl.sy, 16, UC.text, 'left', '600');
+    text(ctx, rl.cntStr, rl.gx + rl.cw * 6 - 4, rl.sy, 15, UC.gold, 'right', '600');
+    // 격자 18칸: 가진 유물은 원색, 없는 유물은 실루엣과 ???
+    for (i = 0; i < RL_N; i++) {
+      d = RLD.LIST[i]; x = rl.gx + (i % 6) * rl.cw; y = rl.gy + ((i / 6) | 0) * rl.ch;
+      has = rl.have.indexOf(d.id) >= 0; on = rl.eq.indexOf(d.id) >= 0;
+      UIK.drawSurface(ctx, on ? 'cardSel' : 'slotUsed', x + 3, y + 3, rl.cw - 6, rl.ch - 6, 12, false, false);
+      UIK.itemIcon(ctx, d.id, 'relic', x + rl.cw / 2, y + 3 + (rl.ch - 6) * 0.42, Math.min(40, rl.cw - 20), !has);
+      text(ctx, has ? d.name : '???', x + rl.cw / 2, y + rl.ch - 15, 11, has ? UC.text : UC.faint, 'center', 'normal', rl.cw - 10);
+      if (d.id === rl.sel) UIK.drawFocus(ctx, x + 3, y + 3, rl.cw - 6, rl.ch - 6, 12);
+    }
+    // 맨몸 도전이 켜져 있으면 유물은 꺼진다
+    if (LW.settings.pure) text(ctx, '맨몸 도전이 켜져 있어 유물이 꺼져요', rl.dx + 4, rl.noteY, 12, UC.bone, 'left', '600', rl.dw - 8);
+    // 설명 칸
+    x = rl.dx; y = rl.dy;
+    UIK.drawSurface(ctx, 'surface', x, y, rl.dw, rl.dh, UIK.R.md, false, false);
+    sel = RLD.BY_ID[rl.sel];
+    has = !!sel && rl.have.indexOf(sel.id) >= 0;
+    eqAt = sel ? rl.eq.indexOf(sel.id) : -1;
+    full = rl.eq.length >= RLD.equipMax;
+    ly = y + 48;
+    if (out) {
+      text(ctx, '로그인하면 유물을 모을 수 있어요', x + 16, y + 24, 15, UC.text, 'left', '600', rl.dw - 32);
+      lines = wrap('rl_lock', RLD.LOCKED_HINT, 13, rl.dw - 32);
+      for (k = 0; k < lines.length && ly < rl.by - 8; k++, ly += 18) text(ctx, lines[k], x + 16, ly, 13, UC.muted, 'left', 'normal');
+    } else if (!sel) {
+      text(ctx, '유물을 눌러 효과를 확인해요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', rl.dw - 32);
+    } else if (has) {
+      text(ctx, sel.name, x + 16, y + 24, 17, UC.text, 'left', '600', rl.dw - 32);
+      lines = wrap('rl_d' + sel.id, sel.desc, 13, rl.dw - 32);
+      for (k = 0; k < lines.length && ly < rl.by - 8; k++, ly += 18) text(ctx, lines[k], x + 16, ly, 13, UC.gold, 'left', 'normal');
+    } else {
+      text(ctx, '???', x + 16, y + 24, 17, UC.faint, 'left', '600', rl.dw - 32);
+      lines = wrap('rl_lock', RLD.LOCKED_HINT, 13, rl.dw - 32);
+      for (k = 0; k < lines.length && ly < rl.by - 8; k++, ly += 18) text(ctx, lines[k], x + 16, ly, 13, UC.muted, 'left', 'normal');
+    }
+    if (out) { label = '로그인'; pid = 'rl_login'; }
+    else { label = eqAt >= 0 ? '빼기' : (has ? '끼기' : '아직 없어요'); pid = 'rl_eq'; }
+    UIK.button(ctx, out || (has && eqAt < 0 && !full) ? 'primary' : 'glass', x + 16, rl.by + (rl.bh - 44) / 2, rl.bw, 44, label,
+      { pressed: nPress > 0 && isPressed(pid), disabled: !out && (!has || (eqAt < 0 && full)) });
+    if (!out && has && eqAt < 0 && full) text(ctx, '먼저 하나를 빼요', x + 16 + rl.bw + 12, rl.by + rl.bh / 2, 12, UC.faint, 'left', 'normal', rl.dw - 16 - rl.bw - 12 - 16);
+    curFont = '';
+  }
+
   function drawGrowth(ctx, g) {
     drawMenuBg(ctx);
     refreshGrow();
     text(ctx, '성장', gr.x, gr.titleY, 30, UC.bone, 'left', '800');
     drawCoinChip(ctx, gr.chipX, gr.chipY, false);
     drawGrowStats(ctx);
-    UIK.drawSegmented(ctx, gr.segX, gr.segY, gr.segW, GR_TABS, ui.growTab === 'up' ? 0 : 1, false);
+    UIK.drawSegmented(ctx, gr.segX, gr.segY, gr.segW, gr.nSeg === 3 ? GR_TABS3 : GR_TABS, ui.growTab === 'up' ? 0 : (ui.growTab === 'tree' ? 1 : 2), false);
+    if (gr.nSeg === 3 && ui.growTab !== 'relic' && relicDot()) {
+      ctx.beginPath(); ctx.arc(gr.segX + 2 + 3 * Math.floor((gr.segW - 4) / 3) - 9, gr.segY + 9, 3.5, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill();
+    }
     curFont = '';
     if (ui.growTab === 'up') drawGrowUp(ctx);
+    else if (ui.growTab === 'relic') drawRelics(ctx);
     else drawGrowTree(ctx);
 
     drawTabBar(ctx, g);
