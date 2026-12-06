@@ -17,8 +17,8 @@ const KINDS = ['icons', 'chars', 'enemies', 'fx'];
 const FILES = ['kit', 'icons', 'chars', 'enemies', 'fx'];
 const FORBID_CALL = ['drawImage', 'getImageData', 'createPattern', 'fillText', 'strokeText', 'measureText', 'putImageData'];
 const FORBID_SET = ['shadowBlur', 'shadowColor', 'filter'];
-// 유물 아이콘(r_<유물 id>, DESIGN-160-RELICS.md 1.4)이 모두 있어야 하는가. 없는 것은 색 원판과 첫 글자로 대신 그리므로 그림이 다 들어올 때까지 꺼 둔다.
-const RELIC_ICONS_REQUIRED = false;
+// 유물 아이콘(r_<유물 id>, DESIGN-160-RELICS.md 1.4)이 모두 있어야 하는가. 18개가 다 들어와 켰다(새 유물을 더하면 그림도 같이 더한다).
+const RELIC_ICONS_REQUIRED = true;
 const ENEMY_R = { mite: 8, moth: 9, mudling: 14, spore: 12, rusthelm: 15, eye: 12, boar: 15, crow: 9, colossus: 36, queen: 32, last: 40, thief: 10 };
 const BOSS = { colossus: 1, queen: 1, last: 1 };
 

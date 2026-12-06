@@ -779,4 +779,95 @@
     shape(ctx, U.frostLight, [[40, 9], [44, 14], [39, 17]], false);
     line(ctx, U.cream, [[36, 20], [43, 22]], 1.2);
   };
+
+  // 촛농이 흘러내린 아주 짧은 초, 작은 불꽃
+  icons.r_candlestub = function (ctx) {
+    shape(ctx, U.brass, [[10, 58], [54, 58], [52, 63], [12, 63]]);
+    shape(ctx, R.bone, [[17, 56], [17, 33], [47, 33], [47, 56], [41, 59], [23, 59]]);
+    shape(ctx, R.boneShade, [[41, 34], [47, 34], [47, 56], [41, 59]], false);
+    oval(ctx, R.wickLight, 32, 33, 15, 4.5);
+    shape(ctx, R.bone, [[17, 34], [17, 47], [22, 47], [22, 36]]);
+    shape(ctx, R.bone, [[38, 36], [39, 51], [45, 51], [45, 34]]);
+    line(ctx, U.brownDark, [[32, 33], [32, 27]], 2);
+    flame(ctx, 32, 19, 0.65, true);
+  };
+
+  // 둥근 붉은 밀랍 도장 자국, 가운데에 등불 무늬
+  icons.r_waxseal = function (ctx) {
+    oval(ctx, R.wax, 32, 32, 22, 21);
+    oval(ctx, R.wax, 12, 34, 5, 6);
+    oval(ctx, R.wax, 51, 24, 5, 5);
+    oval(ctx, R.wax, 44, 52, 6, 5);
+    oval(ctx, R.wax, 20, 14, 5, 4);
+    oval(ctx, R.wax, 32, 32, 22, 21, false);
+    oval(ctx, R.waxDark, 32, 32, 16, 15.2, false);
+    oval(ctx, R.wax, 32, 32, 14.2, 13.4, false);
+    shape(ctx, R.waxDark, [[27, 26], [37, 26], [39, 42], [25, 42]], false);
+    shape(ctx, U.flame, [[30, 31], [34, 31], [34, 38], [30, 38]], false);
+    shape(ctx, U.amber, [[31, 33], [33, 33], [33, 38], [31, 38]], false);
+    line(ctx, R.waxDark, [[27, 24], [32, 20], [37, 24]], 2);
+    line(ctx, R.waxLight, [[19, 24], [24, 17]], 2);
+  };
+
+  // 낡은 놋쇠 열쇠, 머리에서 금빛 기름 한 방울이 떨어진다
+  icons.r_oilkey = function (ctx) {
+    shape(ctx, U.brass, [[29, 27], [35, 27], [35, 58], [29, 58]]);
+    shape(ctx, U.brass, [[35, 44], [45, 44], [45, 49], [40, 49], [40, 53], [35, 53]]);
+    shape(ctx, U.brass, [[35, 54], [43, 54], [43, 58], [35, 58]], false);
+    oval(ctx, U.brass, 32, 17, 12, 12);
+    oval(ctx, U.night0, 32, 17, 5.2, 5.2);
+    line(ctx, U.flameCore, [[23, 12], [27, 8]], 2);
+    line(ctx, U.brown, [[32, 30], [32, 56]], 1.2);
+    shape(ctx, U.flame, [[52, 9], [59, 20, 57, 27, 52, 27], [47, 27, 45, 20, 52, 9]]);
+    shape(ctx, U.amber, [[50, 21], [54, 21], [54, 25], [50, 25]], false);
+    line(ctx, U.flameCore, [[50, 19], [50, 23]], 1.6);
+  };
+
+  // 뼈색 주사위 하나, 보이는 면의 눈은 1과 3
+  icons.r_bonedice = function (ctx) {
+    const pip = (x, y) => oval(ctx, INK, x, y, 2.7, 2.7, false);
+    shape(ctx, R.bone, [[32, 6], [55, 19], [32, 32], [9, 19]]);
+    shape(ctx, R.boneShade, [[9, 19], [32, 32], [32, 59], [9, 46]]);
+    shape(ctx, R.boneDark, [[55, 19], [32, 32], [32, 59], [55, 46]]);
+    oval(ctx, INK, 32, 19, 3.6, 2, false);
+    pip(15.5, 28.7);
+    pip(21, 39);
+    pip(26.5, 49.3);
+    pip(47.4, 31.4);
+    pip(38.6, 46.6);
+  };
+
+  // 가는 촛대에 꽂힌 긴 초, 불꽃 둘레에 옅은 빛 고리
+  icons.r_guidecandle = function (ctx) {
+    ctx.save();
+    ctx.globalAlpha *= 0.5;
+    ctx.beginPath();
+    ctx.arc(32, 15, 12, 0, 2 * Math.PI);
+    stroke(ctx, U.flameCore, 1.6);
+    ctx.globalAlpha *= 0.5;
+    ctx.beginPath();
+    ctx.arc(32, 15, 16.5, 0, 2 * Math.PI);
+    stroke(ctx, U.flame, 1.4);
+    ctx.restore();
+    shape(ctx, U.brass, [[18, 58], [46, 58], [43, 52], [21, 52]]);
+    shape(ctx, U.brass, [[29, 52], [35, 52], [34, 45], [30, 45]]);
+    shape(ctx, U.brass, [[23, 45], [41, 45], [38, 49], [26, 49]]);
+    shape(ctx, R.bone, [[28, 45], [28, 24], [36, 24], [36, 45]]);
+    shape(ctx, R.boneShade, [[33, 25], [36, 25], [36, 45], [33, 45]], false);
+    line(ctx, U.brownDark, [[32, 24], [32, 20]], 1.8);
+    flame(ctx, 32, 14, 0.62, true);
+  };
+
+  // 깃털 두 장이 감싼 작은 불씨, 가운데가 가장 밝다
+  icons.r_emberheart = function (ctx) {
+    glow(ctx, U.flame);
+    shape(ctx, R.feather, [[32, 58], [8, 50, 4, 26, 16, 10], [28, 24, 36, 42, 32, 58]]);
+    shape(ctx, R.feather, [[32, 58], [56, 50, 60, 26, 48, 10], [36, 24, 28, 42, 32, 58]]);
+    line(ctx, R.wickShade, [[32, 56], [22, 40], [16, 12]], 1.4);
+    line(ctx, R.wickShade, [[32, 56], [42, 40], [48, 12]], 1.4);
+    oval(ctx, U.emberDeep, 32, 39, 9, 9, false);
+    oval(ctx, U.amber, 32, 39, 6.2, 6.2, false);
+    oval(ctx, U.flame, 32, 38, 3.8, 3.8, false);
+    oval(ctx, U.flameCore, 32, 37.5, 1.8, 1.8, false);
+  };
 })();
