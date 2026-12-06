@@ -3,7 +3,7 @@
 //
 //   node tools/check.js
 //
-// 순서: eslint, test-account, test-meta, test-daily, test-relics, test-relics-client, art-check, gen-bounds(unchanged 확인), python unittest, test-codex(파일이 있을 때만).
+// 순서: eslint, test-account, test-meta, test-daily, test-relics, test-relics-client, test-maps, art-check, gen-bounds(unchanged 확인), python unittest, test-codex(파일이 있을 때만).
 // 하나라도 실패하면 그 출력의 끝부분을 보이고 종료 코드 1이다. 끝까지 다 돌린다.
 'use strict';
 
@@ -33,7 +33,7 @@ steps.push({
   note(r) { const m = /(\d+) warnings?/.exec(r.out); return m ? '경고 ' + m[1] + '개' : ''; }
 });
 
-for (const t of ['test-account.js', 'test-meta.js', 'test-daily.js', 'test-relics.js', 'test-relics-client.js', 'art-check.js']) {
+for (const t of ['test-account.js', 'test-meta.js', 'test-daily.js', 'test-relics.js', 'test-relics-client.js', 'test-maps.js', 'art-check.js']) {
   steps.push({ name: t.replace(/\.js$/, ''), run: () => run(process.execPath, [path.join('tools', t)]) });
 }
 

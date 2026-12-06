@@ -75,6 +75,8 @@ window.LW = window.LW || {};
     // shake=0, reducefx=1: 자동 검사에서 설정(화면 흔들림 끔, 강한 효과 줄이기 켬)을 심는다(autotest.js가 저장소에 쓴다)
     shakeOff: q.get('shake') === '0',
     reduceFx: q.get('reducefx') === '1',
+    // map=맵 id: 자동 검사에서 그 맵으로 판을 연다(해금을 건너뛴다, DESIGN-170-MAPS.md 9장). 모르는 값이면 기본 맵. cheat로 세지 않는다(그믐 숲 판은 서버가 순위에서 뺀다)
+    map: q.get('map') || '',
     // 등불 규칙(DESIGN-130-LANTERN.md 5장): nolantern=1 새 규칙 끔(1.2.7과 같은 결과), brazier=1 8초마다 가까이 꺼진 봉화, thief=1 5초마다 심지 도둑 1마리(자동 검사용)
     noLantern: q.get('nolantern') === '1',
     brazier: q.get('brazier') === '1',

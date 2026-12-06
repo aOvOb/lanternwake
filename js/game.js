@@ -25,6 +25,8 @@
     // 오늘의 도전(없으면 null, 있으면 { day, seed, mod, char }). 변형자 값은 run.mod의 고정 칸에 판 시작 때 채운다(DESIGN-132-BOARDS.md 3.4).
     // 배율 칸이 1이면 각 적용 지점이 계산을 건너뛰므로 일반 판은 예전과 같다.
     daily: null,
+    // 이번 판의 맵 id(판 시작 때 LW.maps.begin이 정한다, DESIGN-170-MAPS.md 2장)
+    map: 'marsh',
     mod: { hp: 1, spd: 1, dmg: 1, maxHp: 1, magnet: 1, eliteHp: 1, xpNeed: 1, slots: LW.WEAPON_SLOTS, noMagnetBell: false, noOil: false, fixedChar: false }
   };
   const perf = LW.perf = {
@@ -116,6 +118,9 @@
       seeded = false;
       run.daily = null; fillMod('');
     }
+    // 맵은 도전 판 처리 바로 뒤, meta.begin과 relics.begin보다 앞에서 정한다(relics.js가 판 시작 때 lightTime을 읽는다).
+    // 오늘의 도전은 항상 기본 맵이다. 자동 검사는 &map=만 듣고(해금을 건너뛴다), 평소에는 설정 값이 해금된 맵일 때만 쓴다.
+    run.map = LW.maps.begin(daily ? LW.MAPS.def : (LW.AUTOTEST ? LW.params.map : (LW.maps.unlocked(LW.settings.map, LW.records.wins) ? LW.settings.map : LW.MAPS.def)));
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
     // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다. 도전 판은 맨몸이다.
     if (daily) LW.meta.begin(null, true);
