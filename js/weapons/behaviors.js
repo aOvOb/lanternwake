@@ -68,7 +68,7 @@
   // 무기 인스턴스를 만든다. 슬롯 번호는 보유 순서다.
   LW.makeWeapon = function (id, slot) {
     return {
-      def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdT: 0.2, burstLeft: 0, burstT: 0,
+      def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdLeft: 0.2, burstLeft: 0, burstT: 0,
       evolved: false, evo: null, sig: sigFor(id), sigSrc: null, sigL: null,
       ang: 0, on: false, stT: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
       px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0,
@@ -145,11 +145,11 @@
   BEHAVIORS.dart = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player;
-      weapon.cdT -= dt;
-      if (weapon.burstLeft <= 0 && weapon.cdT <= 0) {
+      weapon.cdLeft -= dt;
+      if (weapon.burstLeft <= 0 && weapon.cdLeft <= 0) {
         weapon.burstLeft = row.n + stats.amount;
         weapon.burstT = 0;
-        weapon.cdT += cdOf(row);
+        weapon.cdLeft += cdOf(row);
         weapon.volley++;
         // 햇살 화살비: 일정 연사마다 8방향 원형 탄 추가
         if (row.ring && weapon.volley % row.ring === 0) {
@@ -269,9 +269,9 @@
   BEHAVIORS.scythe = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base, i;
-      weapon.cdT -= dt;
-      if (!weapon.swOn && weapon.cdT <= 0) {
-        weapon.cdT += cdOf(row);
+      weapon.cdLeft -= dt;
+      if (!weapon.swOn && weapon.cdLeft <= 0) {
+        weapon.cdLeft += cdOf(row);
         var circle = !!row.circle;
         weapon.swOn = true; weapon.swT = 0; weapon.fxAcc = 0;
         weapon.swCirc = circle;
@@ -345,9 +345,9 @@
   BEHAVIORS.bell = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, view = LW.view;
-      weapon.cdT -= dt;
-      if (weapon.cdT > 0) return;
-      weapon.cdT += cdOf(row);
+      weapon.cdLeft -= dt;
+      if (weapon.cdLeft > 0) return;
+      weapon.cdLeft += cdOf(row);
       var items = LW.enemies.items, n = LW.enemies.count, c = 0, i;
       var hw = view.w / 2, hh = view.h / 2;
       for (i = 0; i < n; i++) {
@@ -406,9 +406,9 @@
   BEHAVIORS.disc = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
-      weapon.cdT -= dt;
-      if (weapon.cdT > 0) return;
-      weapon.cdT += cdOf(row);
+      weapon.cdLeft -= dt;
+      if (weapon.cdLeft > 0) return;
+      weapon.cdLeft += cdOf(row);
       var n = row.n + stats.amount;
       for (var i = 0; i < n; i++) {
         var a = LW.rand() * TAU;
@@ -422,9 +422,9 @@
   BEHAVIORS.flask = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
-      weapon.cdT -= dt;
-      if (weapon.cdT > 0) return;
-      weapon.cdT += cdOf(row);
+      weapon.cdLeft -= dt;
+      if (weapon.cdLeft > 0) return;
+      weapon.cdLeft += cdOf(row);
       var items = LW.enemies.items, en = LW.enemies.count, R2 = base.range * base.range;
       var n = row.n + stats.amount;
       for (var i = 0; i < n; i++) {
@@ -458,9 +458,9 @@
   BEHAVIORS.seed = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
-      weapon.cdT -= dt;
-      if (weapon.cdT > 0) return;
-      weapon.cdT += cdOf(row);
+      weapon.cdLeft -= dt;
+      if (weapon.cdLeft > 0) return;
+      weapon.cdLeft += cdOf(row);
       var n = row.n + stats.amount;
       for (var i = 0; i < n; i++) {
         var x = player.x, y = player.y;

@@ -7,7 +7,7 @@
   var skill = LW.skill = {
     def: null,                    // 이번 판의 스킬 수치(noskill=1이면 null)
     icon: '',                     // 버튼 아이콘 id
-    cdT: 0,                       // 남은 쿨다운(초). 0이면 준비됨
+    cdLeft: 0,                       // 남은 쿨다운(초). 0이면 준비됨
     request: false,               // 버튼이나 Space 가 세운 발동 요청. update 가 한 번 읽고 지운다
     uses: 0,                      // 이번 판 사용 횟수
     hinted: false,                // 안내 글을 보였는지(페이지를 연 동안 한 번만, 저장하지 않는다)
@@ -52,7 +52,7 @@
   skill.reset = function () {
     skill.def = LW.params.noskill ? null : makeDef(LW.curChar());
     skill.icon = 'skill_' + LW.curChar().id;
-    skill.cdT = 0; skill.request = false; skill.uses = 0;
+    skill.cdLeft = 0; skill.request = false; skill.uses = 0;
     skill.dashUntil = 0; skill.featherT = 0; skill.fxKind = 0; skill.fxT = 0; skill.fIdx = 0;
     for (var i = 0; i < FN; i++) skill.fL[i] = 0;
     skill.dashOn = false; skill.oI = 0; skill.oT = 0; skill.trT = 0;
@@ -194,7 +194,7 @@
   // 지금 쓸 수 있으면 쓰고 true. 쿨다운 중이거나 스킬이 없으면 false.
   skill.use = function () {
     var d = skill.def;
-    if (!d || skill.cdT > 0 || LW.game.state !== 'PLAYING') return false;
+    if (!d || skill.cdLeft > 0 || LW.game.state !== 'PLAYING') return false;
     var ok = false;
     switch (d.id) {
       case 'dawnflash': ok = dawn(d); break;
@@ -203,7 +203,7 @@
       case 'beaconplant': ok = plant(d); break;
     }
     if (!ok) return false;
-    skill.cdT = d.cd; skill.uses++; skill.hinted = true;
+    skill.cdLeft = d.cd; skill.uses++; skill.hinted = true;
     LW.audio.skill();
     return true;
   };
@@ -226,7 +226,7 @@
     for (i = 0; i < FN; i++) if (skill.fL[i] > 0) skill.fL[i] -= dt;
     for (i = 0; i < 8; i++) if (skill.oL[i] > 0) skill.oL[i] -= dt;
     if (!d) return;
-    if (skill.cdT > 0) { skill.cdT -= dt; if (skill.cdT < 0) skill.cdT = 0; }
+    if (skill.cdLeft > 0) { skill.cdLeft -= dt; if (skill.cdLeft < 0) skill.cdLeft = 0; }
 
     // 질주: 이번 스텝에 질주로 움직였으면 스친 적을 맞히고 잔상 깃털을 남긴다
     if (player.dashStep) {
@@ -256,7 +256,7 @@
 
     var want = skill.request;
     skill.request = false;
-    if (skill.cdT <= 0) {
+    if (skill.cdLeft <= 0) {
       if (want || (autoOn() && skill.shouldAuto())) skill.use();
       else if (!skill.hinted && !autoOn() && LW.game.time > 1) {
         LW.game.toast('스킬 버튼을 눌러 보세요');   // 처음 준비됐을 때 한 번만

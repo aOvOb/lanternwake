@@ -395,14 +395,14 @@
   function endNote(run) {
     return { time: r2(run.time), kills: run.kills, died: !run.won, level: run.level, enemies: LW.enemies.count, projectiles: LW.projectiles.count,
       areas: LW.areas.count, gems: LW.gems.count, pickups: LW.pickups.count, particles: LW.particles.count, glowParts: LW.glowParts.count, rings: LW.rings.count,
-      skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdT), surviveUsed: LW.player.surviveUsed, rerollsUsed: LW.levelup.rerollsUsed };
+      skillUses: LW.skill.uses, skillCd: r2(LW.skill.cdLeft), surviveUsed: LW.player.surviveUsed, rerollsUsed: LW.levelup.rerollsUsed };
   }
   function noteRoundStart(run) {
     autotest.roundStarts.push({
       enemies: LW.enemies.count, projectiles: LW.projectiles.count, areas: LW.areas.count, ebullets: LW.ebullets.count,
       gems: LW.gems.count, pickups: LW.pickups.count, particles: LW.particles.count, glowParts: LW.glowParts.count, rings: LW.rings.count, dmgNums: LW.dmgNums.count,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: run.time, level: run.level, kills: run.kills, pending: run.pending,
-      skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: run.weapons.length, passives: run.passives.length, evolved: run.weapons.some(function (weapon) { return weapon.evolved; }),
+      skillCd: LW.skill.cdLeft, skillUses: LW.skill.uses, weapons: run.weapons.length, passives: run.passives.length, evolved: run.weapons.some(function (weapon) { return weapon.evolved; }),
       candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: run.won, toast: run.toastT, mapItems: run.mapStats.candleSpawned,
       grow: LW.meta.snap.grow, surviveUsed: LW.player.surviveUsed, rerollsLeft: LW.levelup.rerollsLeft, rerollsUsed: LW.levelup.rerollsUsed, skillCdMax: LW.skill.def ? LW.skill.def.cd : 0
     });
@@ -833,7 +833,7 @@
     buildStep(LW.game, dt); eliteStep(LW.game, dt); candleStep(LW.game, dt); brazierStep(LW.game, dt); thiefStep(LW.game, dt); carryNote(LW.game);
     if (LW.params.firePct > 0) LW.player.hp = LW.player.maxHp * LW.params.firePct;
     // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
-    if (LW.params.skillForce && LW.skill.def && LW.skill.cdT <= 0) LW.skill.request = true;
+    if (LW.params.skillForce && LW.skill.def && LW.skill.cdLeft <= 0) LW.skill.request = true;
     if (BOT) {
       var evN = 0, wl = LW.game.weapons;
       for (var wi = 0; wi < wl.length; wi++) if (wl[wi].evolved) evN++;

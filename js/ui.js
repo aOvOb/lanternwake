@@ -782,7 +782,7 @@
   }
   function drawSkillBtn(ctx, b) {
     var skill = LW.skill, d = skill.def, size = Math.round(b.w), k = LW.render.ppu;
-    var cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = skill.cdT;
+    var cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = b.w / 2, cd = skill.cdLeft;
     if (skillC.id !== skill.icon || skillC.size !== size || skillC.k !== k) buildSkillBtn(skill.icon, size, k);
     if (cd <= 0) {
       ctx.drawImage(skillC.ready, b.x, b.y, b.w, b.h);
@@ -857,7 +857,7 @@
     var st = LW.player.stats;
     lines.push('피해x' + st.might.toFixed(2) + ' 쿨x' + st.cooldown.toFixed(2) + ' 범위x' + st.area.toFixed(2) + ' 지속x' + st.duration.toFixed(2) + ' 속도x' + st.projSpeed.toFixed(2) + ' +' + st.amount);
     var sk = LW.skill;
-    lines.push('스킬 ' + (sk.def ? sk.def.id + ' 쿨다운 ' + sk.cdT.toFixed(1) + '/' + sk.def.cd + '초  사용 ' + sk.uses + '  누적 ' + Math.round(run.dmgBySlot[LW.SKILL_SLOT]) + (LW.settings.skillAuto || LW.params.bot ? '  자동' : '') : '없음(noskill)'));
+    lines.push('스킬 ' + (sk.def ? sk.def.id + ' 쿨다운 ' + sk.cdLeft.toFixed(1) + '/' + sk.def.cd + '초  사용 ' + sk.uses + '  누적 ' + Math.round(run.dmgBySlot[LW.SKILL_SLOT]) + (LW.settings.skillAuto || LW.params.bot ? '  자동' : '') : '없음(noskill)'));
     lines.push('이동x' + LW.player.moveMul.toFixed(2) + ' 불 ' + LW.player.maxHp + ' 재생 ' + LW.player.regen.toFixed(1) + ' 자석 ' + LW.player.magnet + ' 방어 ' + LW.player.armor);
     ctx.font = '10px monospace';
     curFont = '';
