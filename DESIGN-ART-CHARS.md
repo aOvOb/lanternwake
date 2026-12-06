@@ -384,7 +384,7 @@ node tools/art-shot.js fx <임시 폴더>/fx.png 도 실행해 보고 JSON에 �
 | 미루 | 등불 심기 | 35초 | 제자리에 8초 동안 등불을 심는다. 반경 100 안의 적에게 0.5초마다 `(8 + 1.5 x 레벨) x might` 피해, 보스가 아닌 적 40% 감속 | 반경 100 안에 적 8마리 이상 |
 
 구현 메모(C2):
-- 새 파일 `js/systems/skill.js`에 `LW.skill = { def, cdT, request, uses, use(), update(dt), shouldAuto(), reset() }`를 둔다. `game.js`의 `update`에서 `grid.rebuild`(4단계) 뒤, `weapons.update`(5단계) 앞에 `LW.skill.update(dt)`를 부른다. 그리드 질의가 최신 위치를 보게 하기 위해서다.
+- 새 파일 `js/systems/skill.js`에 `LW.skill = { def, cdLeft, request, uses, use(), update(dt), shouldAuto(), reset() }`를 둔다. `game.js`의 `update`에서 `grid.rebuild`(4단계) 뒤, `weapons.update`(5단계) 앞에 `LW.skill.update(dt)`를 부른다. 그리드 질의가 최신 위치를 보게 하기 위해서다.
 - 버튼과 Space는 `LW.skill.request = true`만 세운다. 발동은 고정 스텝 안에서 한다.
 - 피해 집계: `dealDamage`가 `g.dmgBySlot[slot]`에 더하므로 스킬은 슬롯 6을 쓴다. `g.dmgBySlot`을 `WEAPON_SLOTS + 1`칸으로 늘리고 결과 화면에 스킬 줄을 더한다. `ui.buildResult`가 이 배열을 도는 방식은 확인 필요.
 - 빙결과 감속은 기존 `freezeT`, `slowT`, `slowMul`을 쓴다. 보스에게 `slowT`가 적용되는지는 `js/entities/enemies.js`에서 확인 필요. 안 되면 보스 감속 분기를 더한다.

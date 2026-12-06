@@ -37,9 +37,9 @@ REFACTOR-ESM.md 3.2와 R1a(공유 필드 전수 조사)의 결과다. 코드에�
 | `inp` | `input` | `LW.input` |
 | `at` | `autotest` | `LW.autotest` |
 | `q` | `quality` | `LW.quality` |
-| `mn`, `hm`, `rz`, `pz`, `ac`, `gr`, `gi`, `tl` | `menuLayout`, `homeLayout`, `resultLayout`, `pauseLayout`, `accountLayout`, `rankLayout`, `rankInfo`, `timeline` | `ui.js`의 화면별 배치 객체(실제 대상은 R1 커밋 로그에 적었다) |
+| `mn`, `hm`, `rz`, `pz`, `ac`, `gr`, `gi`, `tl` | `menuLayout`, `homeLayout`, `resultLayout`, `pauseLayout`, `accountLayout`, `growthLayout`, `growthInfo`, `titleFlame` | `ui.js`의 화면별 배치 객체. `gi`는 성장 탭 표시 캐시, `tl`은 타이틀 등불 깜빡임 상태다 |
 
-바꾸지 않은 것: 같은 글자가 다른 뜻으로 쓰인 곳(`w`가 너비, `e`가 이벤트나 `catch`의 오류, `g`가 그라디언트나 오디오 게인, `q`가 주소 매개변수 읽기 도구, `sp`가 속도, `K`가 비율 계수)은 그대로 둔다.
+바꾸지 않은 것: `effects.js`의 `P`(파티클 프리셋, `preset`이 이미 있다)와 `account.js` `buildSummary`의 `g`(`run` 지역 변수가 이미 있다)는 충돌이라 그대로다. 같은 글자가 다른 뜻으로 쓰인 곳(`w`가 너비, `e`가 이벤트나 `catch`의 오류, `g`가 그라디언트나 오디오 게인, `q`가 주소 매개변수 읽기 도구, `sp`가 속도, `K`가 비율 계수)은 그대로 둔다.
 
 ## 2. 풀
 

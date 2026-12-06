@@ -256,7 +256,7 @@ HP 12(시간 보정 적용), 속도 100, 접촉 피해 6(이 값이 훔치는 �
 
 새 파일 `js/data/lantern.js`, `js/entities/braziers.js`. `index.html` 순서는 `lantern.js`를 `js/data/meta.js` 뒤, `braziers.js`를 `js/entities/pickups.js` 뒤에. `game.js` 갱신 순서에서 `LW.pickups.update` 다음에 `LW.braziers.update(dt)`, 처치가 있었으면 `LW.enemies.compact()`를 한 번 더.
 
-고치는 곳: `js/entities/enemies.js`(carry, tgt, ai thief), `js/systems/spawner.js`(도둑 타이머), `js/systems/collision.js`(도둑 훔치기), `js/weapons/behaviors.js`(killEnemy에서 불꽃 드롭), `js/entities/pickups.js`(FLAME 종류), `js/systems/skill.js`(LW.slowEnemy), `js/entities/player.js`(P.stolen).
+고치는 곳: `js/entities/enemies.js`(carry, targetBrazier, ai thief), `js/systems/spawner.js`(도둑 타이머), `js/systems/collision.js`(도둑 훔치기), `js/weapons/behaviors.js`(killEnemy에서 불꽃 드롭), `js/entities/pickups.js`(FLAME 종류), `js/systems/skill.js`(LW.slowEnemy), `js/entities/player.js`(P.stolen).
 
 ## 9. 구현 단계
 
