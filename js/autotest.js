@@ -208,11 +208,11 @@
     items = LW.pickups.items; n = LW.pickups.n;
     var PICKUP = LW.PK, low = player.hp < player.maxHp * 0.7;
     for (i = 0; i < n; i++) {
-      var pk = items[i];
-      if (!pk.active) continue;
-      var kw = pk.kind === PICKUP.CHEST || pk.kind === PICKUP.BOSS_CHEST ? 4 : (pk.kind === PICKUP.OIL ? (low ? 3 : 0.5) : (pk.kind === PICKUP.BELL ? 1.5 : (pk.kind === PICKUP.LIGHT ? 2 : (pk.kind === PICKUP.FLAME ? (low ? 3 : 1) : (pk.kind === PICKUP.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
+      var pickup = items[i];
+      if (!pickup.active) continue;
+      var kw = pickup.kind === PICKUP.CHEST || pickup.kind === PICKUP.BOSS_CHEST ? 4 : (pickup.kind === PICKUP.OIL ? (low ? 3 : 0.5) : (pickup.kind === PICKUP.BELL ? 1.5 : (pickup.kind === PICKUP.LIGHT ? 2 : (pickup.kind === PICKUP.FLAME ? (low ? 3 : 1) : (pickup.kind === PICKUP.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
       if (!kw) continue;
-      dx = pk.x - player.x; dy = pk.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
+      dx = pickup.x - player.x; dy = pickup.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 700 || d < 1) continue;
       for (k = 0; k < NDIR; k++) {
         dot = (dx * COS[k] + dy * SIN[k]) / d;
@@ -356,10 +356,10 @@
     at.angle += dt * 0.5;
     dir.x = Math.cos(at.angle); dir.y = Math.sin(at.angle);
     // 상자와 아이템이 떨어져 있으면 가장 가까운 것 쪽으로 간다(획득 경로 검사). 촛대는 부서져야 해서 목표로 삼지 않는다.
-    var pk = LW.pickups, player = LW.player, best = 1e12;
-    for (var i = 0; i < pk.n; i++) {
-      if (pk.items[i].kind === LW.PK.CANDLE) continue;
-      var dx = pk.items[i].x - player.x, dy = pk.items[i].y - player.y, d2 = dx * dx + dy * dy;
+    var pickups = LW.pickups, player = LW.player, best = 1e12;
+    for (var i = 0; i < pickups.n; i++) {
+      if (pickups.items[i].kind === LW.PK.CANDLE) continue;
+      var dx = pickups.items[i].x - player.x, dy = pickups.items[i].y - player.y, d2 = dx * dx + dy * dy;
       if (d2 < best && d2 < 640000) { best = d2; var d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
     }
     // 봉화: 꺼진 봉화는 곁에 머물러 밝히고, 켜진 봉화는 불이 모자랄 때 곁에 선다(진행 원 안에서는 멈춘다)

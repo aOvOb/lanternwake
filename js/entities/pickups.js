@@ -6,7 +6,7 @@
   });
   // 맵 아이템 풀. kind: 0 상자, 1 보스 상자, 2 촛대, 3 등잔 기름, 4 자석종, 5 정화의 빛, 6 불꽃(val 불의 양, src 0 플레이어에게서 훔친 불, 1 봉화에서 훔친 불)
   // life는 남은 수명(초)이다. 0이면 사라지지 않는다(상자, 촛대).
-  var pk = LW.pickups = LW.makePool(LW.POOL.pickups, function () {
+  var pickups = LW.pickups = LW.makePool(LW.POOL.pickups, function () {
     return { active: false, kind: 0, x: 0, y: 0, life: 0, val: 0, src: 0 };
   });
   var PICKUP = LW.PK = { CHEST: 0, BOSS_CHEST: 1, CANDLE: 2, OIL: 3, BELL: 4, LIGHT: 5, FLAME: 6 };
@@ -16,7 +16,7 @@
 
   // 상자를 떨어뜨린다. 풀이 가득 차면 바로 받는다.
   LW.dropChest = function (x, y, boss) {
-    var it = pk.spawn();
+    var it = pickups.spawn();
     if (!it) { LW.game.giveChest(boss); return; }
     it.kind = boss ? PICKUP.BOSS_CHEST : PICKUP.CHEST; it.x = x; it.y = y; it.life = 0;
   };
@@ -25,33 +25,33 @@
   // 일반 적은 풀 끝 4칸을 촛대와 상자 몫으로 남겨 두고, 없으면 그냥 떨어뜨리지 않는다.
   LW.dropOil = function (x, y, force) {
     if (LW.game.mod.noOil) return;      // 오늘의 도전: 마른 등잔(난수는 부르기 전에 이미 썼으므로 흐름이 같다)
-    if (!force && pk.n >= pk.size - 4) return;
-    var it = pk.spawn();
+    if (!force && pickups.n >= pickups.size - 4) return;
+    var it = pickups.spawn();
     if (!it) { if (force) LW.player.heal(LW.meta.snap.oilHeal); return; }
     it.kind = PICKUP.OIL; it.x = x; it.y = y; it.life = ITEM_LIFE + LW.relics.snap.itemLife;
   };
 
   // 불꽃: 불을 든 도둑을 잡으면 그 자리에 떨어진다. 훔쳐 간 만큼 불을 돌려준다. 풀이 가득 차면 바로 돌려준다.
   LW.dropFlame = function (x, y, val, src) {
-    var it = pk.spawn();
+    var it = pickups.spawn();
     if (!it) { LW.player.heal(val); if (src === 0) LW.game.lanternStats.fireRecovered += val; return; }
     it.kind = PICKUP.FLAME; it.x = x; it.y = y; it.life = LW.LANTERN.flame.life + LW.relics.snap.flameLife; it.val = val; it.src = src;
   };
 
-  pk.nCandle = 0;     // 지금 있는 촛대 수(투사체마다 풀 전체를 훑지 않으려고 따로 센다)
+  pickups.nCandle = 0;     // 지금 있는 촛대 수(투사체마다 풀 전체를 훑지 않으려고 따로 센다)
 
   // 촛대를 만든다. near가 true면 가까이(자동 검사용), 아니면 플레이어에게서 300~600 떨어진 곳.
   // 동시에 최대 3개다.
   LW.spawnCandle = function (near) {
-    if (pk.nCandle >= CANDLE_MAX) return null;
-    var it = pk.spawn();
+    if (pickups.nCandle >= CANDLE_MAX) return null;
+    var it = pickups.spawn();
     if (!it) return null;
     var player = LW.player, a = LW.rand() * 6.2832;
     var d = near ? 150 + LW.rand() * 100 : 300 + LW.rand() * 300;
     it.kind = PICKUP.CANDLE; it.x = player.x + Math.cos(a) * d; it.y = player.y + Math.sin(a) * d; it.life = 0;
-    pk.nCandle++;
+    pickups.nCandle++;
     LW.game.mapStats.candleSpawned++;
-    if (pk.nCandle > LW.game.mapStats.candleMax) LW.game.mapStats.candleMax = pk.nCandle;
+    if (pickups.nCandle > LW.game.mapStats.candleMax) LW.game.mapStats.candleMax = pickups.nCandle;
     return it;
   };
 
@@ -63,7 +63,7 @@
     // 오늘의 도전: 무딘 손은 자석종 자리에 기름, 마른 등잔은 기름 자리에 아무것도 남기지 않는다(다음 갱신에서 사라진다)
     if (it.kind === PICKUP.BELL && LW.game.mod.noMagnetBell) it.kind = PICKUP.OIL;
     if (it.kind === PICKUP.OIL && LW.game.mod.noOil) it.life = 0.001;
-    pk.nCandle--;
+    pickups.nCandle--;
     LW.game.mapStats.candleBroken++;
     LW.effects.burst(it.x, it.y, 6, 0);
     LW.effects.emit(LW.FX.ID.SHARD_WAX6, it.x, it.y, 0, 0);
@@ -74,9 +74,9 @@
 
   // 아군 공격이 촛대에 닿았는지 확인한다(원). 닿으면 1회로 부서진다. LW.qbuf를 쓰지 않아 어디서든 부를 수 있다.
   LW.hitCandles = function (x, y, r) {
-    if (pk.nCandle <= 0) return;
-    var items = pk.items;
-    for (var i = pk.n - 1; i >= 0; i--) {
+    if (pickups.nCandle <= 0) return;
+    var items = pickups.items;
+    for (var i = pickups.n - 1; i >= 0; i--) {
       var it = items[i];
       if (it.kind !== PICKUP.CANDLE) continue;
       var dx = it.x - x, dy = it.y - y, rr = r + CANDLE_HIT_R;
@@ -86,9 +86,9 @@
 
   // 부채꼴 또는 원형 베기(서리 낫). ux, uy는 휘두름 방향 단위 벡터 배열, cosHalf는 반각의 코사인
   LW.hitCandlesFan = function (x, y, range, ux, uy, n, cosHalf, circle) {
-    if (pk.nCandle <= 0) return;
-    var items = pk.items;
-    for (var i = pk.n - 1; i >= 0; i--) {
+    if (pickups.nCandle <= 0) return;
+    var items = pickups.items;
+    for (var i = pickups.n - 1; i >= 0; i--) {
       var it = items[i];
       if (it.kind !== PICKUP.CANDLE) continue;
       var dx = it.x - x, dy = it.y - y, rr = range + CANDLE_HIT_R, d2 = dx * dx + dy * dy;
@@ -190,29 +190,29 @@
   };
 
   gems.reset = function () { gems.clear(); seq = 0; };
-  pk.reset = function () { pk.clear(); pk.nCandle = 0; candleT = LW.meta.snap.candleEvery; };
-  pk.update = function (dt) {
+  pickups.reset = function () { pickups.clear(); pickups.nCandle = 0; candleT = LW.meta.snap.candleEvery; };
+  pickups.update = function (dt) {
     gems.update(dt);
-    var player = LW.player, items = pk.items;
+    var player = LW.player, items = pickups.items;
     candleT -= dt;
     if (candleT <= 0) { candleT += LW.meta.snap.candleEvery; LW.spawnCandle(false); }
-    for (var i = pk.n - 1; i >= 0; i--) {
+    for (var i = pickups.n - 1; i >= 0; i--) {
       var it = items[i];
       var dx = player.x - it.x, dy = player.y - it.y, d2 = dx * dx + dy * dy;
       if (it.kind === PICKUP.CANDLE) {
         // 너무 멀어진 촛대는 없애서 새 촛대가 생길 자리를 낸다
-        if (d2 > CANDLE_FAR * CANDLE_FAR) { pk.nCandle--; pk.remove(i); }
+        if (d2 > CANDLE_FAR * CANDLE_FAR) { pickups.nCandle--; pickups.remove(i); }
         continue;
       }
       if (it.life > 0) {
         it.life -= dt;
-        if (it.life <= 0) { pk.remove(i); continue; }
+        if (it.life <= 0) { pickups.remove(i); continue; }
       }
       var rr = player.r + (it.kind === PICKUP.BOSS_CHEST ? 18 : (it.kind === PICKUP.CHEST ? 13 : 12));
       if (d2 > rr * rr) continue;
       if (it.kind === PICKUP.CHEST || it.kind === PICKUP.BOSS_CHEST) LW.game.giveChest(it.kind === PICKUP.BOSS_CHEST);
       else take(it);
-      pk.remove(i);
+      pickups.remove(i);
     }
   };
 })();
