@@ -542,7 +542,7 @@
     }
     // 기름: 일반 적 0.3%, 엘리트는 상자와 함께 50%(재주 "넉넉한 상자"는 65%)
     if (enemy.elite) { LW.dropChest(enemy.x, enemy.y, false); if (LW.rand() < LW.meta.snap.eliteOil) LW.dropOil(enemy.x + 16, enemy.y, true); }
-    else if (!enemy.boss && LW.rand() < 0.003) LW.dropOil(enemy.x, enemy.y, false);
+    else if (!enemy.boss && LW.rand() < LW.POLICY.OIL_DROP_CHANCE) LW.dropOil(enemy.x, enemy.y, false);
     if (enemy.boss) {
       LW.dropChest(enemy.x, enemy.y, true); run.bossKilled = (run.bossKilled || 0) + 1;
       if (enemy.def.id === 'last') run.lastBossKilled = true;

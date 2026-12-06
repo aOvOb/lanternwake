@@ -162,6 +162,10 @@ window.LW = window.LW || {};
   LW.WEAPON_SLOTS = 6;
   LW.SKILL_SLOT = LW.WEAPON_SLOTS;    // 스킬 피해는 run.dmgBySlot 의 마지막 칸(무기 칸 뒤)에 모은다
   LW.PASSIVE_SLOTS = 6;
+  // 밸런스와 규칙 수치. 코드 안에 숫자를 직접 쓰지 않고 이름으로 부른다.
+  LW.POLICY = {
+    OIL_DROP_CHANCE: 0.003      // 기름: 일반 적 처치 때 떨어질 확률
+  };
   LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 
   // 질의 결과 공용 버퍼
