@@ -1096,6 +1096,47 @@
     ctx.globalAlpha = 1;
   }
 
+  // 서리 낫 휘두름: 낫 날이 플레이어 둘레를 호로 돈다. 날 뒤로 초승달 모양 잔상이 남고 휘두른 뒤 옅어진다.
+  // 각도는 무기(behaviors.js)가 쓰는 LW.swingU, LW.swingAng를 그대로 써서 판정과 그림이 맞는다. 위치는 플레이어를 따라간다.
+  var SW_SEG = 8;
+  function drawSwing(ctx, a) {
+    var P = LW.player, el = a.maxLife - a.life, anim = a.sy, d = a.extra, span = a.sx, n = a.tick || 1, circle = a.flag === 1;
+    var t = el >= anim ? 1 : el / anim, u = LW.swingU(t), fade = el > anim ? 1 - (el - anim) / (a.maxLife - anim) : 1;
+    if (fade <= 0) return;
+    var r = a.r, arm = TAU / n, uTail = Math.max(0, u - 0.6), x = P.x, y = P.y, ccw = d < 0, i, sg;
+    var old = ctx.globalAlpha;
+    ctx.fillStyle = circle ? '#9fe0ff' : '#8fd8ff';
+    for (i = 0; i < n; i++) {
+      var c = a.ang + i * arm, head = LW.swingAng(c, d, span, u), tail = LW.swingAng(c, d, span, uTail);
+      for (sg = 0; sg < SW_SEG; sg++) {
+        var f0 = sg / SW_SEG, f1 = (sg + 1) / SW_SEG, a0 = tail + (head - tail) * f0, a1 = tail + (head - tail) * f1;
+        var ri = r * (1 - (circle ? 0.55 : 0.42) * f1);       // 날 쪽으로 갈수록 두꺼운 초승달
+        ctx.globalAlpha = fade * (0.08 + 0.5 * f1 * f1);
+        ctx.beginPath();
+        ctx.arc(x, y, r, a0, a1, ccw);
+        ctx.arc(x, y, ri, a1, a0, !ccw);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 바깥 가장자리 선과 낫 자루, 낫 날
+      ctx.globalAlpha = fade * 0.85;
+      ctx.lineWidth = circle ? 2.5 : 2; ctx.strokeStyle = '#e6f8ff';
+      ctx.beginPath(); ctx.arc(x, y, r, tail, head, ccw); ctx.stroke();
+      ctx.globalAlpha = fade;
+      ctx.lineWidth = 3; ctx.strokeStyle = '#7f93aa';
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(head) * 10, y + Math.sin(head) * 10); ctx.lineTo(x + Math.cos(head) * r * 0.78, y + Math.sin(head) * r * 0.78); ctx.stroke();
+      var bt = head - d * 0.5;
+      ctx.fillStyle = '#e6f8ff';
+      ctx.beginPath();
+      ctx.arc(x, y, r * 1.02, bt, head, ccw);
+      ctx.arc(x, y, r * 0.62, head, bt, !ccw);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = circle ? '#9fe0ff' : '#8fd8ff';
+    }
+    ctx.globalAlpha = old;
+  }
+
   // danger가 false면 예고 원을 뺀 장판 전부(1번 층), true면 예고 원만(5번 층, 모든 아군 이펙트 위)
   function drawAreas(ctx, l, r, t, b, danger) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
@@ -1143,36 +1184,7 @@
           ctx.globalAlpha = 1;
           break;
         case K.SWING:
-          var sws = fxSprite('swing', a.flag ? 1 : 0);      // 0 140도 베기, 1 원형 서리 고리
-          if (sws) {
-            var swr = a.flag ? a.r * (0.5 + 0.5 * p) : a.r * (0.7 + 0.3 * p);
-            var swz = swr * 2 * 64 / 60;                       // 그림의 바깥 반경 60이 swr에 맞는다
-            ctx.globalAlpha = 1 - p;
-            if (a.flag) ctx.drawImage(sws.c, a.x - swz / 2, a.y - swz / 2, swz, swz);
-            else {
-              ctx.save();
-              ctx.translate(a.x, a.y);
-              ctx.rotate(a.ang);
-              ctx.drawImage(sws.c, -swz / 2, -swz / 2, swz, swz);
-              ctx.restore();
-            }
-            ctx.globalAlpha = 1;
-            break;
-          }
-          ctx.globalAlpha = (1 - p) * 0.8;
-          ctx.beginPath();
-          if (a.flag) {
-            ctx.arc(a.x, a.y, a.r * (0.5 + 0.5 * p), 0, TAU);
-            ctx.arc(a.x, a.y, a.r * 0.55 * (0.5 + 0.5 * p), 0, TAU, true);
-          } else {
-            var rr = a.r * (0.7 + 0.3 * p), half = 70 * Math.PI / 180;
-            ctx.arc(a.x, a.y, rr, a.ang - half, a.ang + half);
-            ctx.arc(a.x, a.y, rr * 0.55, a.ang + half, a.ang - half, true);
-          }
-          ctx.closePath();
-          ctx.fillStyle = 'rgba(143,216,255,0.55)'; ctx.fill();
-          ctx.lineWidth = 1.5; ctx.strokeStyle = '#e6f8ff'; ctx.stroke();
-          ctx.globalAlpha = 1;
+          drawSwing(ctx, a);
           break;
         case K.BOLT:
           ctx.globalAlpha = Math.min(1, a.life / 0.12);
@@ -1440,19 +1452,13 @@
     fxCount = false;
   }
 
-  // 4번 층 가산 묶음 안에서 그리는 월드 빛: 서리 낫의 겹친 휘두름, 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
+  // 4번 층 가산 묶음 안에서 그리는 월드 빛: 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
   function drawAddWorld(ctx, g, l, r, t, b) {
     var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i], p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
       if (p < 0) p = 0;
-      if (a.kind === K.SWING) {
-        // 같은 그림을 1.08배, 가산으로 한 번 더(사라지며 옅어짐)
-        var swr = a.flag ? a.r * (0.5 + 0.5 * p) : a.r * (0.7 + 0.3 * p), swz = swr * 2 * 64 / 60 * 1.08;
-        // 지속해서 깔리는 겹침이라 LOW에서는 건너뛰고, 그 밖에서는 면적 예산 안에서만 그린다
-        if (LW.quality.fxLevel < 2 && fxArea + swz * swz <= fxBudget * CAP_PART1) drawArt(ctx, 'swing', a.flag ? 1 : 0, a.x, a.y, swz, swz, a.flag ? 0 : a.ang, (1 - p) * 0.7);
-        else LW.effects.stats.areaSkip++;
-      } else if (a.kind === K.BOLT) {
+      if (a.kind === K.BOLT) {
         if (a.x + 60 < l || a.x - 60 > r || a.y + 20 < t || a.y - 170 > b) continue;
         var ba = Math.min(1, a.life / 0.12);
         drawArt(ctx, 'bolt', 0, a.x, a.y - 80, 48, 160, 0, ba);                 // 그림의 아래 끝(0, 80)이 낙뢰 지점

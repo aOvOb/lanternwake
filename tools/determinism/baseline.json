@@ -252,16 +252,16 @@
     "errors": [],
     "gameTime": 120.02,
     "level": 15,
-    "kills": 313,
+    "kills": 310,
     "enemiesActive": 14,
-    "maxEnemies": 40,
-    "maxNormal": 23,
-    "maxAreas": 4,
+    "maxEnemies": 37,
+    "maxNormal": 24,
+    "maxAreas": 1,
     "state": "PLAYING",
     "weapons": [
      {
       "id": "ember",
-      "level": 5,
+      "level": 6,
       "evolved": false
      },
      {
@@ -270,17 +270,7 @@
       "evolved": false
      },
      {
-      "id": "halo",
-      "level": 1,
-      "evolved": false
-     },
-     {
       "id": "disc",
-      "level": 2,
-      "evolved": false
-     },
-     {
-      "id": "flask",
       "level": 3,
       "evolved": false
      }
@@ -293,16 +283,24 @@
      {
       "id": "P1",
       "level": 1
+     },
+     {
+      "id": "P6",
+      "level": 1
+     },
+     {
+      "id": "P5",
+      "level": 1
      }
     ],
     "skill": "dawnflash",
     "skillUses": 0,
     "dmgBySlot": [
-     4716,
-     379,
-     142,
-     198,
-     314,
+     5776,
+     385,
+     251,
+     0,
+     0,
      0,
      0
     ],
@@ -312,35 +310,36 @@
      "swarm": 1
     },
     "spawned": {
-     "mite": 217,
-     "moth": 60,
+     "mite": 202,
+     "moth": 72,
      "thief": 4,
-     "mudling": 36,
-     "crow": 16
+     "mudling": 41,
+     "crow": 16,
+     "spore": 1
     },
     "chestsOpened": 1,
     "mapItems": {
      "candleSpawned": 3,
-     "candleBroken": 1,
+     "candleBroken": 2,
      "candleMax": 1,
      "oil": 1,
-     "bell": 0,
-     "light": 1,
-     "purified": 6
+     "bell": 1,
+     "light": 0,
+     "purified": 0
     },
     "lantern": {
      "brazierSpawned": 2,
      "brazierLit": 2,
      "brazierExpired": 1,
      "lightBroken": 0,
-     "burstKills": 22,
-     "burstKillsMax": 18,
+     "burstKills": 11,
+     "burstKillsMax": 6,
      "burstStuns": 0,
      "fireDrawn": 0,
-     "brazierFireStolen": 20,
+     "brazierFireStolen": 0,
      "thiefSpawned": 4,
-     "thiefKilled": 2,
-     "thiefEscaped": 2,
+     "thiefKilled": 4,
+     "thiefEscaped": 0,
      "fireStolen": 0,
      "fireRecovered": 0
     },
@@ -425,7 +424,7 @@
      "deathTime": null,
      "endTime": 120.02,
      "level": 15,
-     "kills": 313,
+     "kills": 310,
      "skillUses": 0,
      "evolutions": 0,
      "evoAt": [],
@@ -449,7 +448,7 @@
      "dmgTotal": 0,
      "meta": "0",
      "grow": 0,
-     "kpmPeak": 181,
+     "kpmPeak": 178,
      "coins": 27,
      "lux": 40,
      "rerollsUsed": 0,
@@ -457,7 +456,7 @@
      "summary": {
       "ticket": null,
       "timeMs": 120017,
-      "kills": 313,
+      "kills": 310,
       "level": 15,
       "won": false,
       "fullDawn": false,
@@ -465,11 +464,11 @@
       "bosses": 0,
       "kpm": [
        132,
-       181,
+       178,
        0
       ],
       "lvm": [
-       9,
+       10,
        15,
        15
       ],
@@ -479,11 +478,11 @@
       "relics": []
      }
     },
-    "stateHash": "915e1df2",
+    "stateHash": "bdcc4c0f",
     "rngProbe": [
-     0.9541295999661088,
-     0.016368634765967727,
-     0.33141291816718876
+     0.5286299670115113,
+     0.3921992848627269,
+     0.4742791075259447
     ]
    },
    "conditional": {}
@@ -496,31 +495,31 @@
     "died": false,
     "errors": [],
     "gameTime": 120.02,
-    "level": 9,
-    "kills": 125,
-    "enemiesActive": 50,
-    "maxEnemies": 68,
-    "maxNormal": 64,
+    "level": 12,
+    "kills": 223,
+    "enemiesActive": 16,
+    "maxEnemies": 51,
+    "maxNormal": 51,
     "maxAreas": 1,
     "state": "PLAYING",
     "weapons": [
      {
       "id": "scythe",
-      "level": 2,
+      "level": 4,
       "evolved": false
      }
     ],
     "passives": [],
     "skill": "snowwing",
-    "skillUses": 2,
+    "skillUses": 1,
     "dmgBySlot": [
-     594,
+     4134,
      0,
      0,
      0,
      0,
      0,
-     1866
+     774
     ],
     "bossesSeen": [],
     "eventsFired": {
@@ -528,35 +527,36 @@
      "swarm": 1
     },
     "spawned": {
-     "mite": 125,
-     "moth": 30,
+     "mite": 158,
+     "moth": 37,
      "thief": 4,
-     "mudling": 16,
-     "crow": 16
+     "mudling": 26,
+     "crow": 16,
+     "spore": 1
     },
     "chestsOpened": 0,
     "mapItems": {
      "candleSpawned": 3,
-     "candleBroken": 1,
+     "candleBroken": 2,
      "candleMax": 1,
      "oil": 1,
      "bell": 0,
-     "light": 0,
-     "purified": 0
+     "light": 1,
+     "purified": 9
     },
     "lantern": {
      "brazierSpawned": 2,
-     "brazierLit": 1,
-     "brazierExpired": 1,
-     "lightBroken": 3,
-     "burstKills": 7,
-     "burstKillsMax": 7,
-     "burstStuns": 0,
-     "fireDrawn": 0,
-     "brazierFireStolen": 0,
+     "brazierLit": 2,
+     "brazierExpired": 2,
+     "lightBroken": 0,
+     "burstKills": 19,
+     "burstKillsMax": 16,
+     "burstStuns": 1,
+     "fireDrawn": 35.33333333333341,
+     "brazierFireStolen": 4.666666666666721,
      "thiefSpawned": 4,
-     "thiefKilled": 4,
-     "thiefEscaped": 0,
+     "thiefKilled": 3,
+     "thiefEscaped": 1,
      "fireStolen": 0,
      "fireRecovered": 0
     },
@@ -640,14 +640,14 @@
      "won": false,
      "deathTime": null,
      "endTime": 120.02,
-     "level": 9,
-     "kills": 125,
-     "skillUses": 2,
+     "level": 12,
+     "kills": 223,
+     "skillUses": 1,
      "evolutions": 0,
      "evoAt": [],
      "dmgPerMin": [
-      0,
-      11,
+      17,
+      42,
       0,
       0,
       0,
@@ -662,32 +662,32 @@
       0,
       0
      ],
-     "dmgTotal": 11,
+     "dmgTotal": 58,
      "meta": "0",
      "grow": 0,
-     "kpmPeak": 69,
-     "coins": 15,
+     "kpmPeak": 135,
+     "coins": 17,
      "lux": 40,
      "rerollsUsed": 0,
      "surviveUsed": false,
      "summary": {
       "ticket": null,
       "timeMs": 120017,
-      "kills": 125,
-      "level": 9,
+      "kills": 223,
+      "level": 12,
       "won": false,
       "fullDawn": false,
       "elites": 0,
       "bosses": 0,
       "kpm": [
-       69,
-       56,
+       88,
+       135,
        0
       ],
       "lvm": [
-       7,
-       9,
-       9
+       8,
+       12,
+       12
       ],
       "char": "hanui",
       "grow": 0,
@@ -695,11 +695,11 @@
       "relics": []
      }
     },
-    "stateHash": "3049111a",
+    "stateHash": "2ad6adb0",
     "rngProbe": [
-     0.5925008829217404,
-     0.19334594788961112,
-     0.580718218581751
+     0.2741910160984844,
+     0.6659977389499545,
+     0.5926169129088521
     ]
    },
    "conditional": {}
@@ -712,12 +712,12 @@
     "died": false,
     "errors": [],
     "gameTime": 600.02,
-    "level": 73,
-    "kills": 8678,
+    "level": 56,
+    "kills": 8765,
     "enemiesActive": 0,
-    "maxEnemies": 307,
+    "maxEnemies": 335,
     "maxNormal": 300,
-    "maxAreas": 60,
+    "maxAreas": 61,
     "state": "RESULT",
     "weapons": [
      {
@@ -780,12 +780,12 @@
     "skill": "featherdash",
     "skillUses": 0,
     "dmgBySlot": [
-     105825,
-     19745,
-     22307,
-     99388,
-     431682,
-     582165,
+     102962,
+     23614,
+     21589,
+     88342,
+     409917,
+     623344,
      0
     ],
     "bossesSeen": [
@@ -798,11 +798,11 @@
      "boss": 1
     },
     "spawned": {
-     "eye": 972,
-     "rusthelm": 2395,
-     "spore": 890,
-     "moth": 2262,
-     "boar": 2393,
+     "eye": 985,
+     "rusthelm": 2414,
+     "spore": 917,
+     "moth": 2223,
+     "boar": 2431,
      "mite": 56,
      "last": 1,
      "thief": 9
@@ -812,18 +812,18 @@
      "candleSpawned": 1,
      "candleBroken": 1,
      "candleMax": 1,
-     "oil": 8,
+     "oil": 5,
      "bell": 0,
      "light": 0,
      "purified": 0
     },
     "lantern": {
      "brazierSpawned": 1,
-     "brazierLit": 1,
+     "brazierLit": 0,
      "brazierExpired": 0,
      "lightBroken": 0,
-     "burstKills": 8,
-     "burstKillsMax": 8,
+     "burstKills": 0,
+     "burstKillsMax": 0,
      "burstStuns": 0,
      "fireDrawn": 0,
      "brazierFireStolen": 0,
@@ -877,8 +877,8 @@
     "roundEnds": [],
     "records": {
      "bestTime": 600,
-     "bestKills": 8678,
-     "bestLevel": 73,
+     "bestKills": 8765,
+     "bestLevel": 56,
      "wins": 1,
      "runs": 1,
      "fullDawns": 1,
@@ -891,8 +891,8 @@
       },
       "normal": {
        "bestTime": 600,
-       "bestKills": 8678,
-       "bestLevel": 73
+       "bestKills": 8765,
+       "bestLevel": 56
       },
       "hard": {
        "bestTime": 0,
@@ -913,8 +913,8 @@
      "won": true,
      "deathTime": null,
      "endTime": 600.02,
-     "level": 73,
-     "kills": 8678,
+     "level": 56,
+     "kills": 8765,
      "skillUses": 0,
      "evolutions": 6,
      "evoAt": [
@@ -945,7 +945,7 @@
      "dmgTotal": 0,
      "meta": "0",
      "grow": 0,
-     "kpmPeak": 6695,
+     "kpmPeak": 6608,
      "coins": 301,
      "lux": 280,
      "rerollsUsed": 0,
@@ -953,8 +953,8 @@
      "summary": {
       "ticket": null,
       "timeMs": 600000,
-      "kills": 8678,
-      "level": 73,
+      "kills": 8765,
+      "level": 56,
       "won": true,
       "fullDawn": true,
       "elites": 2,
@@ -968,8 +968,8 @@
        0,
        0,
        0,
-       1983,
-       6695
+       2157,
+       6608
       ],
       "lvm": [
        1,
@@ -980,8 +980,8 @@
        1,
        1,
        1,
-       43,
-       73
+       44,
+       56
       ],
       "char": "sol",
       "grow": 0,
@@ -989,11 +989,11 @@
       "relics": []
      }
     },
-    "stateHash": "30fc0d87",
+    "stateHash": "8e1c4305",
     "rngProbe": [
-     0.47249056096188724,
-     0.4762598071247339,
-     0.7912802072241902
+     0.2311475439928472,
+     0.697555938269943,
+     0.9154644133523107
     ]
    },
    "conditional": {}
@@ -1296,23 +1296,23 @@
     "died": false,
     "errors": [],
     "gameTime": 220,
-    "level": 20,
-    "kills": 364,
+    "level": 17,
+    "kills": 325,
     "enemiesActive": 15,
-    "maxEnemies": 59,
-    "maxNormal": 20,
-    "maxAreas": 8,
+    "maxEnemies": 60,
+    "maxNormal": 25,
+    "maxAreas": 5,
     "state": "PLAYING",
     "weapons": [
      {
       "id": "ember",
-      "level": 8,
+      "level": 4,
       "evolved": false
      },
      {
       "id": "scythe",
-      "level": 6,
-      "evolved": true
+      "level": 3,
+      "evolved": false
      },
      {
       "id": "orbit",
@@ -1320,30 +1320,38 @@
       "evolved": false
      },
      {
-      "id": "flask",
-      "level": 3,
+      "id": "seed",
+      "level": 1,
       "evolved": false
      },
      {
       "id": "halo",
-      "level": 2,
+      "level": 1,
       "evolved": false
      }
     ],
     "passives": [
      {
       "id": "P1",
+      "level": 3
+     },
+     {
+      "id": "P2",
+      "level": 2
+     },
+     {
+      "id": "P9",
       "level": 2
      }
     ],
     "skill": "dawnflash",
     "skillUses": 0,
     "dmgBySlot": [
-     8686,
-     7040,
-     557,
-     607,
-     66,
+     6851,
+     2234,
+     1533,
+     2833,
+     78,
      0,
      0
     ],
@@ -1359,74 +1367,81 @@
     },
     "spawned": {
      "crow": 16,
-     "moth": 73,
-     "mudling": 85,
+     "moth": 69,
+     "mudling": 70,
      "mite": 73,
      "thief": 28,
-     "spore": 71,
-     "rusthelm": 50,
+     "spore": 54,
+     "rusthelm": 51,
      "colossus": 1
     },
-    "chestsOpened": 3,
+    "chestsOpened": 2,
     "mapItems": {
      "candleSpawned": 2,
      "candleBroken": 0,
      "candleMax": 2,
-     "oil": 1,
+     "oil": 0,
      "bell": 0,
      "light": 0,
      "purified": 0
     },
     "lantern": {
      "brazierSpawned": 11,
-     "brazierLit": 9,
+     "brazierLit": 10,
      "brazierExpired": 9,
-     "lightBroken": 1,
-     "burstKills": 62,
-     "burstKillsMax": 10,
-     "burstStuns": 3,
-     "fireDrawn": 98.99999999999953,
-     "brazierFireStolen": 51.40000000000001,
+     "lightBroken": 0,
+     "burstKills": 83,
+     "burstKillsMax": 11,
+     "burstStuns": 5,
+     "fireDrawn": 85.41497916667383,
+     "brazierFireStolen": 85.59762499999918,
      "thiefSpawned": 28,
-     "thiefKilled": 22,
-     "thiefEscaped": 6,
+     "thiefKilled": 18,
+     "thiefEscaped": 10,
      "fireStolen": 0,
      "fireRecovered": 0
     },
     "carryLog": [
-     117,
      118,
      119,
      120,
      121,
+     123,
+     124,
+     125,
      126,
      127,
      128,
      129,
-     130,
      131,
      132,
+     133,
+     144,
      145,
      146,
      147,
      148,
-     149,
-     150,
-     151,
-     152,
      153,
      154,
-     178,
-     179,
-     180,
-     181,
-     182,
-     183,
-     184,
+     155,
+     156,
+     157,
+     158,
+     163,
+     164,
+     165,
+     166,
+     167,
+     168,
+     170,
+     171,
+     172,
+     173,
+     187,
+     188,
      189,
      190,
-     191,
-     192
+     191
     ],
     "bossActive": true,
     "full": false,
@@ -1507,18 +1522,16 @@
      "won": false,
      "deathTime": null,
      "endTime": 220,
-     "level": 20,
-     "kills": 364,
+     "level": 17,
+     "kills": 325,
      "skillUses": 0,
-     "evolutions": 1,
-     "evoAt": [
-      190.02
-     ],
+     "evolutions": 0,
+     "evoAt": [],
      "dmgPerMin": [
       0,
       5,
-      117,
-      13,
+      48,
+      39,
       0,
       0,
       0,
@@ -1531,34 +1544,34 @@
       0,
       0
      ],
-     "dmgTotal": 134,
+     "dmgTotal": 91,
      "meta": "0",
      "grow": 0,
-     "kpmPeak": 172,
-     "coins": 72,
+     "kpmPeak": 141,
+     "coins": 46,
      "lux": 73,
      "rerollsUsed": 0,
      "surviveUsed": false,
      "summary": {
       "ticket": null,
       "timeMs": 220000,
-      "kills": 364,
-      "level": 20,
+      "kills": 325,
+      "level": 17,
       "won": false,
       "fullDawn": false,
       "elites": 2,
-      "bosses": 1,
+      "bosses": 0,
       "kpm": [
        0,
-       39,
-       153,
-       172
+       44,
+       140,
+       141
       ],
       "lvm": [
        1,
        6,
        13,
-       20
+       17
       ],
       "char": "oren",
       "grow": 0,
@@ -1566,11 +1579,11 @@
       "relics": []
      }
     },
-    "stateHash": "b3078a96",
+    "stateHash": "16ad40ae",
     "rngProbe": [
-     0.7083794127684087,
-     0.6806975998915732,
-     0.7407979464624077
+     0.1914247376844287,
+     0.0036199537571519613,
+     0.4412349699996412
     ]
    },
    "conditional": {}
@@ -2053,12 +2066,12 @@
     "died": false,
     "errors": [],
     "gameTime": 600.02,
-    "level": 125,
-    "kills": 17398,
+    "level": 58,
+    "kills": 11950,
     "enemiesActive": 0,
-    "maxEnemies": 346,
+    "maxEnemies": 356,
     "maxNormal": 300,
-    "maxAreas": 48,
+    "maxAreas": 44,
     "state": "RESULT",
     "weapons": [
      {
@@ -2068,28 +2081,28 @@
      },
      {
       "id": "scythe",
-      "level": 8,
+      "level": 6,
       "evolved": true
      },
      {
       "id": "orbit",
-      "level": 6,
+      "level": 8,
       "evolved": true
+     },
+     {
+      "id": "seed",
+      "level": 8,
+      "evolved": false
      },
      {
       "id": "flask",
       "level": 8,
-      "evolved": true
+      "evolved": false
      },
      {
-      "id": "halo",
+      "id": "bell",
       "level": 8,
-      "evolved": true
-     },
-     {
-      "id": "disc",
-      "level": 6,
-      "evolved": true
+      "evolved": false
      }
     ],
     "passives": [
@@ -2099,34 +2112,34 @@
      },
      {
       "id": "P1",
-      "level": 5
-     },
-     {
-      "id": "P4",
-      "level": 5
+      "level": 4
      },
      {
       "id": "P7",
       "level": 5
      },
      {
-      "id": "P5",
+      "id": "P6",
+      "level": 4
+     },
+     {
+      "id": "P4",
       "level": 5
      },
      {
-      "id": "P8",
-      "level": 5
+      "id": "P5",
+      "level": 4
      }
     ],
     "skill": "dawnflash",
     "skillUses": 0,
     "dmgBySlot": [
-     509237,
-     113394,
-     52161,
-     493278,
-     15114,
-     914944,
+     413781,
+     187006,
+     64222,
+     168974,
+     299809,
+     298822,
      0
     ],
     "bossesSeen": [
@@ -2142,16 +2155,16 @@
      "boss": 3
     },
     "spawned": {
-     "mite": 1677,
-     "moth": 2966,
+     "mite": 1191,
+     "moth": 2167,
      "thief": 78,
-     "mudling": 1005,
+     "mudling": 748,
      "crow": 72,
-     "spore": 1489,
-     "rusthelm": 4017,
+     "spore": 1069,
+     "rusthelm": 2504,
      "colossus": 1,
-     "boar": 4098,
-     "eye": 2186,
+     "boar": 2766,
+     "eye": 1674,
      "queen": 1,
      "last": 1
     },
@@ -2160,31 +2173,31 @@
      "candleSpawned": 14,
      "candleBroken": 13,
      "candleMax": 2,
-     "oil": 19,
-     "bell": 1,
+     "oil": 21,
+     "bell": 0,
      "light": 1,
      "purified": 12
     },
     "lantern": {
-     "brazierSpawned": 10,
+     "brazierSpawned": 9,
      "brazierLit": 6,
      "brazierExpired": 6,
-     "lightBroken": 11,
-     "burstKills": 50,
-     "burstKillsMax": 19,
-     "burstStuns": 1,
-     "fireDrawn": 27.649999999982768,
-     "brazierFireStolen": 40,
+     "lightBroken": 5,
+     "burstKills": 98,
+     "burstKillsMax": 43,
+     "burstStuns": 2,
+     "fireDrawn": 39.066666666666926,
+     "brazierFireStolen": 30,
      "thiefSpawned": 78,
-     "thiefKilled": 76,
-     "thiefEscaped": 2,
-     "fireStolen": 4.90025000000017,
-     "fireRecovered": 4.90025000000017
+     "thiefKilled": 74,
+     "thiefEscaped": 3,
+     "fireStolen": 0,
+     "fireRecovered": 0
     },
     "carryLog": [],
     "bossActive": false,
-    "full": true,
-    "lastBossKilled": true,
+    "full": false,
+    "lastBossKilled": false,
     "rounds": 0,
     "roundsDone": 0,
     "roundStarts": [
@@ -2225,11 +2238,11 @@
     "roundEnds": [],
     "records": {
      "bestTime": 600,
-     "bestKills": 17398,
-     "bestLevel": 125,
+     "bestKills": 11950,
+     "bestLevel": 58,
      "wins": 1,
      "runs": 1,
-     "fullDawns": 1,
+     "fullDawns": 0,
      "era": 2,
      "byDiff": {
       "easy": {
@@ -2239,8 +2252,8 @@
       },
       "normal": {
        "bestTime": 600,
-       "bestKills": 17398,
-       "bestLevel": 125
+       "bestKills": 11950,
+       "bestLevel": 58
       },
       "hard": {
        "bestTime": 0,
@@ -2261,75 +2274,72 @@
      "won": true,
      "deathTime": null,
      "endTime": 600.02,
-     "level": 125,
-     "kills": 17398,
+     "level": 58,
+     "kills": 11950,
      "skillUses": 0,
-     "evolutions": 6,
+     "evolutions": 3,
      "evoAt": [
-      212.1,
-      217.77,
-      333.68,
-      383.27,
-      455.75,
-      455.75
+      216.27,
+      344.33,
+      371.87
      ],
      "dmgPerMin": [
       0,
+      5,
+      29,
+      47,
+      9,
+      32,
+      130,
       0,
-      30,
-      42,
-      31,
-      0,
-      87,
-      18,
-      0,
-      18,
+      9,
+      9,
       0,
       0,
       0,
       0,
       0
      ],
-     "dmgTotal": 225,
+     "dmgTotal": 270,
      "meta": "0",
      "grow": 0,
-     "kpmPeak": 5610,
-     "coins": 431,
-     "lux": 280,
+     "kpmPeak": 3268,
+     "coins": 366,
+     "lux": 250,
      "rerollsUsed": 0,
      "surviveUsed": false,
      "summary": {
       "ticket": null,
       "timeMs": 600000,
-      "kills": 17398,
-      "level": 125,
+      "kills": 11950,
+      "level": 58,
       "won": true,
-      "fullDawn": true,
+      "fullDawn": false,
       "elites": 12,
-      "bosses": 3,
+      "bosses": 2,
       "kpm": [
        116,
-       143,
-       147,
-       277,
-       568,
-       781,
-       1707,
-       2579,
-       5610,
-       5470
+       133,
+       154,
+       225,
+       383,
+       577,
+       1784,
+       2415,
+       3268,
+       2895
       ],
       "lvm": [
        9,
        13,
        18,
        24,
-       34,
-       46,
-       54,
-       59,
-       101,
-       125
+       31,
+       40,
+       50,
+       53,
+       56,
+       58
       ],
       "char": "oren",
       "grow": 0,
@@ -2337,11 +2347,11 @@
       "relics": []
      }
     },
-    "stateHash": "5a57406e",
+    "stateHash": "346a76e0",
     "rngProbe": [
-     0.07318182126618922,
-     0.4257431095466018,
-     0.19532853364944458
+     0.08390709012746811,
+     0.878205985063687,
+     0.6241719347890466
     ]
    },
    "conditional": {}

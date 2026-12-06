@@ -71,7 +71,8 @@
       def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdT: 0.2, burstLeft: 0, burstT: 0,
       evolved: false, evo: null, sig: sigFor(id), sigSrc: null, sigL: null,
       ang: 0, on: false, stT: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
-      px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0
+      px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0,
+      swOn: false, swT: 0, swD: 1, swC: 0, swN: 1, swR: 0, swSpan: 0, swCirc: false, swFlip: false
     };
   };
   // 레벨 표 값(진화하면 진화 표 값). 주무기 보너스가 있으면 곱한 값을 캐시해 두고 원본 표가 바뀔 때만 다시 만든다.
@@ -254,37 +255,65 @@
     }
   };
 
-  // W4 서리 낫: 마지막 이동 방향 중심 140도 부채꼴. 휘두름 수만큼 같은 간격으로 나눠 동시에 벤다.
+  // W4 서리 낫: 플레이어 둘레에서 낫을 호로 휘두른다. 휘두름마다 시계 방향과 반시계 방향을 번갈아 쓴다(화면 기준).
+  // 판정은 날이 훑고 지나간 얇은 부채꼴 조각을 프레임마다 검사하므로 그림의 날이 닿는 순간에 적이 맞는다.
+  // 일반형은 바라보는 방향 중심 140도 호를 n개(균등 간격), 얼음 반달은 반원 두 개가 마주 보며 돌아 한 바퀴를 덮는다.
+  // 휘두름 상태는 무기 인스턴스(swOn, swT, swD, swC, swN, swR, swSpan, swCirc)에 두고, 그림은 장판 SWING이 같은 값을 복사해 그린다.
+  var SW_FADE = 0.14;                   // 휘두른 뒤 잔상이 옅어지는 시간
+  // 휘두름 진행도 t(0~1)를 각도 진행도 u(0~1)로. 처음에 빠르고 끝에서 느려지는 곡선
+  LW.swingU = function (t) { var k = 1 - t; return 1 - k * k; };
+  // 날 끝의 각도. c는 팔의 기준 각, d는 방향(1 시계, -1 반시계), span은 호 크기
+  LW.swingAng = function (c, d, span, u) { return c + d * (span * (u - 0.5)); };
+  function wrapPi(x) { return x - TAU * Math.round(x / TAU); }
+
   B.scythe = {
     update: function (w, dt) {
-      var L = LW.weaponLevel(w), S = LW.player.stats, P = LW.player, b = w.def.base;
+      var L = LW.weaponLevel(w), S = LW.player.stats, P = LW.player, b = w.def.base, i;
       w.cdT -= dt;
-      if (w.cdT > 0) return;
-      w.cdT += cdOf(L);
-      var n = Math.min(4, L.n + S.amount), circle = !!L.circle;
-      var range = L.range * S.area, dmg = L.dmg * S.might;
-      var base = Math.atan2(P.lastDy, P.lastDx), i;
-      var cosHalf = Math.cos(b.arc * Math.PI / 360);
-      for (i = 0; i < n; i++) {
-        var a = base + i * TAU / n;
-        w.px[i] = Math.cos(a); w.py[i] = Math.sin(a);
-        var ar = LW.areas.add(LW.AREA.SWING, w.slot, P.x, P.y, range, 0, b.anim);
-        if (ar) { ar.ang = a; ar.flag = circle ? 1 : 0; }
-        if (circle) break;
-        // 호를 따라 서리 조각 6개(휘두름이 여러 번이면 나눠서)
-        var sm = Math.max(2, Math.round(6 / n));
-        for (var sj = 0; sj < sm; sj++) {
-          var sa = a + (sj / (sm - 1) - 0.5) * b.arc * Math.PI / 180;
-          fxe.emit(FXI.SHARD_FROST, P.x + Math.cos(sa) * range * 0.85, P.y + Math.sin(sa) * range * 0.85, Math.cos(sa), Math.sin(sa));
+      if (!w.swOn && w.cdT <= 0) {
+        w.cdT += cdOf(L);
+        var circle = !!L.circle;
+        w.swOn = true; w.swT = 0; w.fxAcc = 0;
+        w.swCirc = circle;
+        w.swN = circle ? 2 : Math.min(4, L.n + S.amount);
+        w.swR = L.range * S.area;
+        w.swSpan = circle ? Math.PI : b.arc * Math.PI / 180;
+        w.swD = w.swFlip ? -1 : 1; w.swFlip = !w.swFlip;
+        w.swC = Math.atan2(P.lastDy, P.lastDx);
+        var ar = LW.areas.add(LW.AREA.SWING, w.slot, P.x, P.y, w.swR, 0, b.anim + SW_FADE);
+        if (ar) { ar.ang = w.swC; ar.extra = w.swD; ar.sx = w.swSpan; ar.sy = b.anim; ar.tick = w.swN; ar.flag = circle ? 1 : 0; }
+        if (circle) {
+          // 얼음 반달: 충격파, 서리 조각 12개, 눈송이 10개가 밖으로
+          fxe.ring(P.x, P.y, w.swR * 0.3, w.swR * 1.05, 0.38, 1);
+          fxe.emit(FXI.SHARD_FROST12, P.x, P.y, 0, 0);
+          fxe.emit(FXI.SNOW_BURST10, P.x, P.y, 0, 0);
+          LW.hitCandlesFan(P.x, P.y, w.swR, w.px, w.py, 1, 1, true);
         }
       }
-      if (circle) {
-        // 얼음 반달: 충격파, 서리 조각 12개, 눈송이 10개가 밖으로
-        fxe.ring(P.x, P.y, range * 0.3, range * 1.05, 0.38, 1);
-        fxe.emit(FXI.SHARD_FROST12, P.x, P.y, 0, 0);
-        fxe.emit(FXI.SNOW_BURST10, P.x, P.y, 0, 0);
+      if (!w.swOn) return;
+      var n = w.swN, range = w.swR, d = w.swD, span = w.swSpan, circle2 = w.swCirc;
+      var t0 = w.swT, t1 = Math.min(b.anim, t0 + dt), u0 = LW.swingU(t0 / b.anim), u1 = LW.swingU(t1 / b.anim);
+      w.swT = t1;
+      var last = t1 >= b.anim, first = t0 === 0;
+      var sl = (u1 - u0) * span, dmg = L.dmg * S.might, arm = TAU / n;
+      // 날 끝에서 흩날리는 서리 조각. 진행 방향(접선)으로 뒤따라 날린다
+      w.fxAcc += dt;
+      if (w.fxAcc >= 0.04) {
+        w.fxAcc -= 0.04;
+        for (i = 0; i < n; i++) {
+          var ta = LW.swingAng(w.swC + i * arm, d, span, u1);
+          fxe.emit(FXI.SHARD_FROST, P.x + Math.cos(ta) * range * 0.9, P.y + Math.sin(ta) * range * 0.9, -Math.sin(ta) * d, Math.cos(ta) * d);
+        }
       }
-      LW.hitCandlesFan(P.x, P.y, range, w.px, w.py, circle ? 1 : n, cosHalf, circle);
+      // 이번 프레임에 날이 지난 각도 범위(조각)에 든 촛불과 적을 친다
+      if (!circle2) {
+        var cosHalf = Math.cos(sl / 2 + 0.05);
+        for (i = 0; i < n; i++) {
+          var ma = LW.swingAng(w.swC + i * arm, d, span, (u0 + u1) / 2);
+          w.px[i] = Math.cos(ma); w.py[i] = Math.sin(ma);
+        }
+        LW.hitCandlesFan(P.x, P.y, range, w.px, w.py, n, cosHalf, false);
+      }
       var buf = LW.qbuf, items = LW.enemies.items;
       var m = LW.grid.queryRadius(P.x, P.y, range + LW.MAX_ENEMY_R, buf);
       for (var k = 0; k < m; k++) {
@@ -293,13 +322,22 @@
         var dx = e.x - P.x, dy = e.y - P.y, rr = range + e.r;
         var d2 = dx * dx + dy * dy;
         if (d2 > rr * rr) continue;
-        var d = Math.sqrt(d2), ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0;
-        var inside = circle;
-        for (i = 0; i < n && !inside; i++) if (ux * w.px[i] + uy * w.py[i] >= cosHalf) inside = true;
-        if (!inside && d > e.r) continue;
+        var dd = Math.sqrt(d2), ux = dd > 0.01 ? dx / dd : 0, uy = dd > 0.01 ? dy / dd : 0;
+        var inside = false;
+        if (dd <= e.r) inside = first;               // 몸에 붙은 적은 휘두름 시작에 한 번만 맞는다
+        else {
+          var ea = Math.atan2(dy, dx);
+          for (i = 0; i < n && !inside; i++) {
+            var a0 = LW.swingAng(w.swC + i * arm, d, span, u0);
+            var rel = wrapPi(ea - a0) * d;
+            if (rel >= (first ? -0.0001 : 0) && (last ? rel <= sl + 0.0001 : rel < sl)) inside = true;
+          }
+        }
+        if (!inside) continue;
         LW.dealDamage(e, dmg, w.slot, ux, uy, b.kb);
         if (L.freeze && !e.boss && e.active) e.freezeT = L.freeze * (e.elite ? 0.5 : 1);
       }
+      if (last) w.swOn = false;
     }
   };
 
