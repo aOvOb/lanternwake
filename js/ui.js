@@ -514,7 +514,7 @@
   // 그라데이션, 경로, 글자는 build로 시작하는 함수가 캐시를 만들 때만 쓰고, 캐시는 ppu가 바뀌면 다시 만든다.
   var STRIP_H = 56, XP_H = 4, SLOT_SZ = 30, SLOT_GAP = 4, SLOT_LONG = SLOT_SZ * 6 + SLOT_GAP * 5, SLOT_SHORT = SLOT_SZ * 2 + SLOT_GAP;
   // 색 문자열은 상수로 둔다(프레임마다 만들지 않는다)
-  var K_STRIP = 'rgba(12,8,9,0.55)', K_STRIP0 = 'rgba(12,8,9,0)', K_BOSS_BG = 'rgba(12,8,9,0.7)';
+  var K_STRIP = 'rgba(11,20,24,0.6)', K_STRIP0 = 'rgba(11,20,24,0)', K_BOSS_BG = 'rgba(12,8,9,0.7)';
   var K_BANNER = 'rgba(158,31,39,0.86)', K_SECTOR = 'rgba(12,8,9,0.66)', K_SKILL_BG = 'rgba(22,16,18,0.82)';
   var K_JOY_FILL = 'rgba(234,215,191,0.08)', K_JOY_LINE = 'rgba(234,215,191,0.3)', K_OUTLINE = 'rgba(0,0,0,0.7)';
   var K_DIM70 = 'rgba(12,8,9,0.70)';
@@ -621,8 +621,8 @@
     var v = LW.view, s = LW.safe, k = LW.render.ppu;
     // 위쪽 띠와 노치 영역
     if (strip.k !== k) buildStrip(k);
-    if (s.t > 0) { ctx.fillStyle = K_STRIP; ctx.fillRect(0, 0, v.w, s.t); }
-    ctx.drawImage(strip.cv, 0, s.t, v.w, STRIP_H);
+    // 노치 영역부터 띠 끝까지 한 번에 옅어지게 그린다(노치 칸을 반투명으로 따로 칠하면 경계가 생겨 뿌옇게 보였다)
+    ctx.drawImage(strip.cv, 0, 0, v.w, s.t + STRIP_H);
     // 경험치 바
     ctx.fillStyle = UF.track;
     ctx.fillRect(0, s.t, v.w, XP_H);
