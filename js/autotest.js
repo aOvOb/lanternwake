@@ -20,6 +20,7 @@
 //           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0), &relics=id,id(유물 주입, 최대 2개, 저장소와 가진 목록을 읽지 않음. 없으면 유물 0).
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
+  const STATE = LW.STATE;
   const N = LW.params.autotest;
   const BENCH = LW.params.bench;
   const FLOW = LW.params.flow === 'acct';
@@ -388,7 +389,7 @@
     // 거절: 카드를 고르지 않고 레벨업 창만 닫는다(choose의 끝부분과 같은 경로)
     run.pending--;
     if (run.pending > 0) levelup.open();
-    else run.setState('PLAYING');
+    else run.setState(STATE.PLAYING);
   }
 
   // 게임 시간 1스텝마다 호출: 플레이어가 원을 그리며 움직인다(봇이면 botMove)
@@ -663,14 +664,14 @@
     if (LW.params.acct && !acctReady(now)) return true;
     if (LW.params.dailyFake && !dailySeeded) { dailySeeded = true; seedDailyFake(); }
     // snapstate=TITLE이면 타이틀이 그려진 뒤 첫 스냅샷을 찍고 시작한다
-    if (sst === 'TITLE' && snapIdx < snaps.length) {
+    if (sst === STATE.TITLE && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
       checkBtns('home');
       takeSnap(snaps[snapIdx++]);
     }
     // snapstate=SELECT이면 선택 화면을 열고 찍은 뒤 되돌아와 시작한다
-    if (sst === 'SELECT' && snapIdx < snaps.length) {
+    if (sst === STATE.SELECT && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
       sceneAt = 0;
@@ -678,7 +679,7 @@
       return true;
     }
     // snapstate=RANKING이면 순위 화면을 열고 가짜 보드를 넣어 찍은 뒤 되돌아와 시작한다(rankdiff: 들어올 때 설정 난이도)
-    if (sst === 'RANKING' && snapIdx < snaps.length) {
+    if (sst === STATE.RANKING && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
       sceneAt = 0;
@@ -687,7 +688,7 @@
       return true;
     }
     // snapstate=DAILY이면 오늘의 도전 화면을 열고 찍은 뒤 되돌아와 시작한다(dailyfake로 서버 없이 정보를 심는다)
-    if (sst === 'DAILY' && snapIdx < snaps.length) {
+    if (sst === STATE.DAILY && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
       sceneAt = 0;
@@ -695,7 +696,7 @@
       return true;
     }
     // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
-    if (sst === 'GROWTH' && snapIdx < snaps.length) {
+    if (sst === STATE.GROWTH && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
       sceneAt = 0;
@@ -703,7 +704,7 @@
       return true;
     }
     // snapstate=CODEX이면 도감 화면을 열고 찍은 뒤 되돌아와 시작한다
-    if (sst === 'CODEX' && snapIdx < snaps.length) {
+    if (sst === STATE.CODEX && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
       sceneAt = 0;
@@ -805,7 +806,7 @@
     // snaprelics=1: 서버 없이 결과 화면의 새 유물 줄을 보려고 값을 채워 다시 만든다(판마다 한 번)
     if (SNAP_RELICS && !LW.account.relicNew) { LW.account.relicNew = 'flint'; LW.ui.buildResult(run); }
     const rage = now - resultAt;
-    if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
+    if (sst === STATE.RESULT && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
     const more = ROUNDS > 0 && roundNo < ROUNDS;
     if (rage >= 1200 && more) {
       autotest.roundEnds.push(endNote(run));
@@ -813,7 +814,7 @@
       LW.ui.act('retry');            // 결과 화면의 "다시 하기" 버튼과 같은 경로
       autotest.setup(run);
       noteRoundStart(run);
-    } else if (!more && (sst !== 'RESULT' || snapIdx >= snaps.length) && rage >= 100) {
+    } else if (!more && (sst !== STATE.RESULT || snapIdx >= snaps.length) && rage >= 100) {
       if (ROUNDS > 0) { autotest.roundEnds.push(endNote(run)); roundsDone = roundNo; }
       if (FLOW && !flow.active) { flow.active = true; return; }
       autotest.finish();
@@ -823,7 +824,7 @@
   // 일시정지와 설정 화면 스냅샷
   function framePaused(run, now, sst) {
     // codexpause=1: 일시정지 시트를 찍고(snap 첫째), 도감을 열어 찍고(둘째, CODEX 분기), 닫은 뒤 판 시간과 처치 수가 같은지 확인하고 계속한다
-    if (QS.get('codexpause') === '1' && run.state === 'PAUSED') {
+    if (QS.get('codexpause') === '1' && run.state === STATE.PAUSED) {
       if (!sceneAt) sceneAt = now;
       if (cxPause.stage === 0 && now - sceneAt >= 500 && snapIdx < snaps.length) {
         takeSnap(snaps[snapIdx++]);
@@ -840,7 +841,7 @@
     if (!sceneAt) sceneAt = now;
     if (now - sceneAt >= 500 && snapIdx < snaps.length) {
       takeSnap(snaps[snapIdx++]);
-      if (sst === 'PAUSED' || scene === 1) { LW.ui.act(run.state === 'SETTINGS' ? 'back' : 'resume'); }
+      if (sst === STATE.PAUSED || scene === 1) { LW.ui.act(run.state === STATE.SETTINGS ? 'back' : 'resume'); }
       else { scene = 1; LW.ui.act('settings'); sceneAt = 0; }
     }
   }
@@ -849,8 +850,8 @@
   function frameLevelup(run, sst) {
     const luAge = performance.now() - LW.levelup.openedAt;
     // 레벨업 창 스냅샷: 스냅샷 시각이 지났다면 카드가 다 커진 뒤(0.3초) 찍는다
-    if (sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx] && luAge >= 300) takeSnap(snaps[snapIdx++]);
-    if (luAge >= 500 && !(sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx])) { if (BOT) botLevelup(run); else LW.levelup.choose(0); }
+    if (sst === STATE.LEVELUP && snapIdx < snaps.length && run.time >= snaps[snapIdx] && luAge >= 300) takeSnap(snaps[snapIdx++]);
+    if (luAge >= 500 && !(sst === STATE.LEVELUP && snapIdx < snaps.length && run.time >= snaps[snapIdx])) { if (BOT) botLevelup(run); else LW.levelup.choose(0); }
   }
 
   // 상자 창: 스냅샷과 닫기
@@ -868,7 +869,7 @@
     if (!run) return;
     const now = performance.now(), sst = LW.params.snapState;
     if (BENCH) {
-      if (run.state === 'PLAYING' && benchLast) benchPlay += now - benchLast;
+      if (run.state === STATE.PLAYING && benchLast) benchPlay += now - benchLast;
       benchLast = now;
       if (benchPlay >= BENCH * 1000) { autotest.finish(); return; }
     }
@@ -881,46 +882,46 @@
       if (QS.get('pure') === '1') LW.settings.pure = true;     // 홈의 맨몸 도전 표시 확인용(저장하지 않는다)
       if (LW.params.diff) { LW.settings.difficulty = LW.params.diff; LW.ui.refreshBest(); }     // 홈의 난이도 표시와 난이도별 기록 카드 확인용(저장하지 않는다)
     }
-    if (run.state === 'TITLE') {
+    if (run.state === STATE.TITLE) {
       if (frameTitle(run, now, sst)) return;
-    } else if (run.state === 'CODEX') {
+    } else if (run.state === STATE.CODEX) {
       frameCodex(now);
       return;
-    } else if (run.state === 'DAILY') {
+    } else if (run.state === STATE.DAILY) {
       frameDaily(now);
       return;
-    } else if (run.state === 'GROWTH') {
+    } else if (run.state === STATE.GROWTH) {
       frameGrowth(now);
       return;
-    } else if (run.state === 'RANKING') {
+    } else if (run.state === STATE.RANKING) {
       frameRanking(now);
       return;
-    } else if (run.state === 'SELECT') {
+    } else if (run.state === STATE.SELECT) {
       frameSelect(now);
       return;
-    } else if (run.state === 'RESULT') {
+    } else if (run.state === STATE.RESULT) {
       frameResult(run, now, sst);
       return;
-    } else if (run.state === 'PAUSED' || run.state === 'SETTINGS') {
+    } else if (run.state === STATE.PAUSED || run.state === STATE.SETTINGS) {
       framePaused(run, now, sst);
       return;
-    } else if (run.state === 'LEVELUP') {
+    } else if (run.state === STATE.LEVELUP) {
       frameLevelup(run, sst);
-    } else if (run.state === 'CHEST') {
+    } else if (run.state === STATE.CHEST) {
       frameChest(run);
     }
-    if (run.state === 'PLAYING' && !LW.params.snapChest && sst !== 'RESULT' && sst !== 'PAUSED' && sst !== 'SETTINGS' && sst !== 'TITLE' && sst !== 'SELECT' && sst !== 'GROWTH' && sst !== 'CODEX' && sst !== 'LEVELUP') {
+    if (run.state === STATE.PLAYING && !LW.params.snapChest && sst !== STATE.RESULT && sst !== STATE.PAUSED && sst !== STATE.SETTINGS && sst !== STATE.TITLE && sst !== STATE.SELECT && sst !== STATE.GROWTH && sst !== STATE.CODEX && sst !== STATE.LEVELUP) {
       while (snapIdx < snaps.length && run.time >= snaps[snapIdx]) takeSnap(snaps[snapIdx++]);
     }
     // snaptoast=1(&codex=1과 함께): 도감 알림이 처음 그려진 다음 틱에 찍는다(알림은 실제 시간 1.6초만 보여 게임 초로는 맞추기 어렵다)
     if (LW.params.snapToast && LW.ui.codexToastLog.length > toastSeen) { toastSeen = LW.ui.codexToastLog.length; takeSnap('toast' + toastSeen); }
     // 레벨업 스냅샷: 스냅샷 시각이 되면 경험치를 채워 레벨업 창을 연다
-    if (run.state === 'PLAYING' && sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx] && run.pending === 0) run.addXp(run.xpNeed - run.xp);
+    if (run.state === STATE.PLAYING && sst === STATE.LEVELUP && snapIdx < snaps.length && run.time >= snaps[snapIdx] && run.pending === 0) run.addXp(run.xpNeed - run.xp);
     // 일시정지, 설정 화면 스냅샷: 스냅샷 시각이 되면 일시정지를 연다
-    if (run.state === 'PLAYING' && (sst === 'PAUSED' || sst === 'SETTINGS') && snapIdx < snaps.length && run.time >= snaps[snapIdx]) {
-      sceneAt = 0; scene = sst === 'SETTINGS' ? 0 : 1;
+    if (run.state === STATE.PLAYING && (sst === STATE.PAUSED || sst === STATE.SETTINGS) && snapIdx < snaps.length && run.time >= snaps[snapIdx]) {
+      sceneAt = 0; scene = sst === STATE.SETTINGS ? 0 : 1;
       LW.ui.act('pause');
-      if (sst === 'SETTINGS') LW.ui.act('settings');
+      if (sst === STATE.SETTINGS) LW.ui.act('settings');
     }
     // 연속 판 검사는 마지막 판의 결과 화면에서 끝낸다. 그 밖에는 목표 시각에 끝낸다.
     if (ROUNDS === 0 && !BENCH && run.time >= autotest.endTime) autotest.finish();
@@ -1019,7 +1020,7 @@
     const res = {
       ok: autotest.errors.length === 0,
       reached: BENCH ? benchPlay >= BENCH * 1000 : (ROUNDS > 0 ? roundsDone >= ROUNDS : (!!run.won || (run.time || 0) >= autotest.endTime - 1e-6)),
-      died: run.state === 'RESULT' && !run.won,
+      died: run.state === STATE.RESULT && !run.won,
       errors: autotest.errors,
       gameTime: round(run.time || 0, 2),
       level: run.level || 0,
@@ -1065,7 +1066,7 @@
       res.bot = {
         mode: BOT, seed: LW.params.seed, char: LW.curChar().id,
         won: !!run.won,
-        deathTime: run.state === 'RESULT' && !run.won ? r2(run.time) : null,   // 사망으로 끝났을 때만. 시간 초과로 멈췄으면 null
+        deathTime: run.state === STATE.RESULT && !run.won ? r2(run.time) : null,   // 사망으로 끝났을 때만. 시간 초과로 멈췄으면 null
         endTime: r2(run.time || 0),
         level: run.level || 0, kills: run.kills || 0, skillUses: LW.skill.uses, evolutions: evoN, evoAt: botEvoAt.slice(),
         dmgPerMin: Array.prototype.map.call(botDmg, function (v) { return Math.round(v); }),

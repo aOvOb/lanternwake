@@ -1,5 +1,6 @@
 // 레벨업 후보 생성과 선택. 후보 버퍼와 카드 객체 3개는 미리 만들어 재사용한다(열 때 배열, 객체를 새로 만들지 않는다).
 (function () {
+  const STATE = LW.STATE;
   function mkCard() { return { type: '', id: '', name: '', color: '', tag: '', desc: '' }; }
   const levelup = LW.levelup = {
     cands: [mkCard(), mkCard(), mkCard()],   // 화면에 보이는 카드 {type, id, name, color, tag, desc}
@@ -108,7 +109,7 @@
     rollCards();
     levelup.focus = 0;
     levelup.openedAt = performance.now();
-    run.setState('LEVELUP');
+    run.setState(STATE.LEVELUP);
     LW.input.onOverlayOpen();
     LW.audio.levelup();
   };
@@ -116,7 +117,7 @@
   // 다시 뽑기(재주 c6): 같은 후보 풀에서 카드를 다시 뽑는다. 카드 난수(LW.randCard)를 쓴다.
   // 레벨업 창에서만, 횟수가 남았고 카드가 실제 후보일 때만 된다(후보가 없어 회복 카드만 있으면 안 된다). 성공하면 true.
   levelup.reroll = function () {
-    if (LW.game.state !== 'LEVELUP' || levelup.rerollsLeft <= 0 || levelup.cands[0].type === 'heal') return false;
+    if (LW.game.state !== STATE.LEVELUP || levelup.rerollsLeft <= 0 || levelup.cands[0].type === 'heal') return false;
     levelup.rerollsLeft--; levelup.rerollsUsed++;
     rollCards();
     levelup.focus = 0;
@@ -127,7 +128,7 @@
 
   levelup.choose = function (i) {
     const run = LW.game;
-    if (run.state !== 'LEVELUP' || i < 0 || i >= levelup.n) return;
+    if (run.state !== STATE.LEVELUP || i < 0 || i >= levelup.n) return;
     const c = levelup.cands[i];
     if (c.type === 'weapon') {
       const list = run.weapons;
@@ -149,7 +150,7 @@
     run.pending--;
     if (run.pending > 0) levelup.open();      // 여러 레벨을 넘었으면 창이 연속으로 뜬다
     else {
-      run.setState('PLAYING');
+      run.setState(STATE.PLAYING);
       // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별
       const player = LW.player, effects = LW.effects, FX_ID = LW.FX.ID;
       effects.emit(FX_ID.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
@@ -228,15 +229,15 @@
     }
     run.chestsOpened++;
     chest.openedAt = performance.now();
-    run.setState('CHEST');
+    run.setState(STATE.CHEST);
     LW.input.onOverlayOpen();
     LW.audio.chest();
   };
 
   chest.close = function () {
     const run = LW.game;
-    if (run.state !== 'CHEST') return;
-    run.setState('PLAYING');
+    if (run.state !== STATE.CHEST) return;
+    run.setState(STATE.PLAYING);
     // 진화를 얻었으면 PLAYING으로 돌아올 때 빛 기둥, 번쩍임, 충격파 두 겹, 흔들림
     if (chest.evoGot) {
       chest.evoGot = false;

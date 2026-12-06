@@ -1,5 +1,6 @@
 // 캔버스 UI: HUD, 버튼, 레벨업 카드, 타이틀, 일시정지, 임시 결과 화면, 탭 판정
 (function () {
+  const STATE = LW.STATE;
   const ui = LW.ui = { dbgOverlay: LW.params.debug && LW.params.autotest > 0 };
   const FONT = LW.FONT;
   const TAU = Math.PI * 2;
@@ -106,24 +107,24 @@
 
   // ===== 레이아웃 =====
   let confirmTitle = false;               // 일시정지에서 "타이틀로"를 한 번 눌렀는지
-  ui.settingsFrom = 'TITLE';              // 설정 화면을 연 곳(TITLE 또는 PAUSED)
-  ui.acctFrom = 'TITLE';                  // 계정 화면을 연 곳(TITLE 또는 RANKING)
+  ui.settingsFrom = STATE.TITLE;              // 설정 화면을 연 곳(TITLE 또는 PAUSED)
+  ui.acctFrom = STATE.TITLE;                  // 계정 화면을 연 곳(TITLE 또는 RANKING)
   ui.rec = { has: false, time: '', kills: '', lvl: '' };   // 홈의 기록 카드 문구
   ui.onState = function (s) {
     confirmTitle = false; confirmDelete = false;
-    if (s === 'PAUSED') ui.pausedAt = performance.now();
-    if (s === 'RANKING') rank.scroll = 0;
+    if (s === STATE.PAUSED) ui.pausedAt = performance.now();
+    if (s === STATE.RANKING) rank.scroll = 0;
     // 도감: 나가면 보던 구획의 새 표시를 지운다. 들어오면 조합 구획부터 보인다.
-    if (cdx.open && s !== 'CODEX') { cdx.open = false; if (cxOn()) LW.codex.clearFresh(cdx.sec); }
-    if (s === 'CODEX') { cdx.open = true; cdx.sec = 0; cdx.sel = ''; cdx.scroll.fill(0); }
-    if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
-    if (s === 'GROWTH') { growthLayout.sel = ''; rl.sel = ''; growthLayout.ch = charIndex(LW.curChar().id); }
+    if (cdx.open && s !== STATE.CODEX) { cdx.open = false; if (cxOn()) LW.codex.clearFresh(cdx.sec); }
+    if (s === STATE.CODEX) { cdx.open = true; cdx.sec = 0; cdx.sel = ''; cdx.scroll.fill(0); }
+    if (s === STATE.SELECT) sel.focus = charIndex(LW.curChar().id);
+    if (s === STATE.GROWTH) { growthLayout.sel = ''; rl.sel = ''; growthLayout.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
-    if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushAll(); }
+    if (s === STATE.TITLE) { LW.account.refillTickets(); LW.account.flushAll(); }
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
-    if (s === 'ACCOUNT' && LW.account.enabled && LW.account.status !== 'online') LW.account.onOnline();
+    if (s === STATE.ACCOUNT && LW.account.enabled && LW.account.status !== 'online') LW.account.onOnline();
     // 도전 화면에 들어올 때 오늘 정보를 새로 받는다(내 기록과 참가자 수)
-    if (s === 'DAILY' && LW.daily) LW.daily.fetch(false);
+    if (s === STATE.DAILY && LW.daily) LW.daily.fetch(false);
   };
   let cardN = 0;
   let kbMode = false;                     // 마지막 입력이 키보드면 레벨업 카드에 초점 고리를 보인다
@@ -138,7 +139,7 @@
     const MIN = 44 / view.scale;
     nBtn = 0;
     const st = run.state;
-    if (st === 'PLAYING') {
+    if (st === STATE.PLAYING) {
       // 일시정지 버튼: 그림 40(중심은 safe.t + 24), 터치 영역은 max(44 CSS px, 44 단위)로 그림 중심에 맞춘다
       const bs = Math.max(MIN, 44);
       addBtn('pause', view.w - s.r - 28 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 1);
@@ -160,29 +161,29 @@
         addBtn('d_lvl', dx, dy + (ds + 6), ds, ds, 'LV', 2);
         addBtn('d_ovl', dx, dy + (ds + 6) * 2, ds, ds, 'F2', 2);
       }
-    } else if (st === 'TITLE') {
+    } else if (st === STATE.TITLE) {
       layoutHome(MIN);
-    } else if (st === 'SELECT') {
+    } else if (st === STATE.SELECT) {
       layoutSelect(MIN);
-    } else if (st === 'ACCOUNT') {
+    } else if (st === STATE.ACCOUNT) {
       layoutAccount(MIN);
-    } else if (st === 'RANKING') {
+    } else if (st === STATE.RANKING) {
       layoutRanking(MIN);
-    } else if (st === 'DAILY') {
+    } else if (st === STATE.DAILY) {
       layoutDaily(MIN);
-    } else if (st === 'GROWTH') {
+    } else if (st === STATE.GROWTH) {
       layoutGrowth(MIN);
-    } else if (st === 'CODEX') {
+    } else if (st === STATE.CODEX) {
       layoutCodex(MIN);
-    } else if (st === 'PAUSED') {
+    } else if (st === STATE.PAUSED) {
       layoutPause(view, s);
-    } else if (st === 'SETTINGS') {
+    } else if (st === STATE.SETTINGS) {
       layoutSettings(MIN);
-    } else if (st === 'RESULT') {
+    } else if (st === STATE.RESULT) {
       layoutResult(MIN);
-    } else if (st === 'CHEST') {
+    } else if (st === STATE.CHEST) {
       addBtn('chest_ok', 0, 0, view.w, view.h, '', 5);
-    } else if (st === 'LEVELUP') {
+    } else if (st === STATE.LEVELUP) {
       const n = LW.levelup.n;
       cardN = n;
       // 다시 뽑기(재주): 횟수가 남았고 카드가 실제 후보일 때만 카드 아래에 버튼을 둔다(높이 48, 카드와 간격 12)
@@ -215,33 +216,33 @@
   // ===== 입력 처리 =====
   function actScreens(id, run) {
     switch (id) {
-      case 'pause': run.setState('PAUSED'); return true;
-      case 'resume': run.setState('PLAYING'); return true;
+      case 'pause': run.setState(STATE.PAUSED); return true;
+      case 'resume': run.setState(STATE.PLAYING); return true;
       case 'retry': retryRun(); return true;
       case 'title':
-        if (run.state === 'PAUSED') {
+        if (run.state === STATE.PAUSED) {
           // 한 번 더 눌러야 나간다. 나가기 전에 진행 중인 기록을 저장한다.
           if (!confirmTitle) { confirmTitle = true; return true; }
           LW.commitProgress(run);
           LW.account.onRunAbort();
           ui.refreshBest();
         }
-        run.setState('TITLE');
+        run.setState(STATE.TITLE);
         return true;
       case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); return true;
-      case 'start': if (run.state === 'TITLE') run.start(); return true;
-      case 'daily': if (run.state === 'TITLE' && LW.daily.available()) run.setState('DAILY'); return true;
-      case 'dstart': if (run.state === 'DAILY') dailyStart(); return true;
-      case 'drank': if (run.state === 'DAILY' && LW.daily.available()) openRanking('today'); return true;
-      case 'dayrank': if (run.state === 'RESULT' && LW.daily.available()) openRanking('today'); return true;
+      case 'start': if (run.state === STATE.TITLE) run.start(); return true;
+      case 'daily': if (run.state === STATE.TITLE && LW.daily.available()) run.setState(STATE.DAILY); return true;
+      case 'dstart': if (run.state === STATE.DAILY) dailyStart(); return true;
+      case 'drank': if (run.state === STATE.DAILY && LW.daily.available()) openRanking('today'); return true;
+      case 'dayrank': if (run.state === STATE.RESULT && LW.daily.available()) openRanking('today'); return true;
       case 'account':
-        if (run.state === 'TITLE' || run.state === 'RANKING') { ui.acctFrom = run.state; run.setState('ACCOUNT'); }
+        if (run.state === STATE.TITLE || run.state === STATE.RANKING) { ui.acctFrom = run.state; run.setState(STATE.ACCOUNT); }
         return true;
-      case 'settings': ui.settingsFrom = run.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; run.setState('SETTINGS'); return true;
+      case 'settings': ui.settingsFrom = run.state === STATE.PAUSED ? STATE.PAUSED : STATE.TITLE; run.setState(STATE.SETTINGS); return true;
       case 'back':
-        if (run.state === 'ACCOUNT') run.setState(ui.acctFrom);
-        else if (run.state === 'CODEX') run.setState(ui.codexFrom);
-        else run.setState(run.state === 'RANKING' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'DAILY' ? 'TITLE' : ui.settingsFrom);
+        if (run.state === STATE.ACCOUNT) run.setState(ui.acctFrom);
+        else if (run.state === STATE.CODEX) run.setState(ui.codexFrom);
+        else run.setState(run.state === STATE.RANKING || run.state === STATE.SELECT || run.state === STATE.GROWTH || run.state === STATE.DAILY ? STATE.TITLE : ui.settingsFrom);
         return true;
     }
     return false;
@@ -250,19 +251,19 @@
   function actTabs(id, run, cfg) {
     switch (id) {
       // 아래 탭 바. 탭 화면(홈, 등불지기, 성장, 순위)끼리 오간다.
-      case 'tab_home': if (run.state === 'SELECT' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('TITLE'); return true;
-      case 'select': case 'pick': if (run.state === 'TITLE' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('SELECT'); return true;
-      case 'growth': if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'RANKING' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('GROWTH'); return true;
+      case 'tab_home': if (run.state === STATE.SELECT || run.state === STATE.RANKING || run.state === STATE.GROWTH || (run.state === STATE.CODEX && ui.codexFrom === STATE.TITLE)) run.setState(STATE.TITLE); return true;
+      case 'select': case 'pick': if (run.state === STATE.TITLE || run.state === STATE.RANKING || run.state === STATE.GROWTH || (run.state === STATE.CODEX && ui.codexFrom === STATE.TITLE)) run.setState(STATE.SELECT); return true;
+      case 'growth': if (run.state === STATE.TITLE || run.state === STATE.SELECT || run.state === STATE.RANKING || (run.state === STATE.CODEX && ui.codexFrom === STATE.TITLE)) run.setState(STATE.GROWTH); return true;
       case 'codex':
-        if (run.state === 'PAUSED') { ui.codexFrom = 'PAUSED'; run.setState('CODEX'); }
-        else if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'RANKING') { ui.codexFrom = 'TITLE'; run.setState('CODEX'); }
+        if (run.state === STATE.PAUSED) { ui.codexFrom = STATE.PAUSED; run.setState(STATE.CODEX); }
+        else if (run.state === STATE.TITLE || run.state === STATE.SELECT || run.state === STATE.GROWTH || run.state === STATE.RANKING) { ui.codexFrom = STATE.TITLE; run.setState(STATE.CODEX); }
         return true;
       case 'g_up': case 'g_tree': case 'g_relic': growAct(id); return true;
-      case 'pure': if (run.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } return true;
+      case 'pure': if (run.state === STATE.GROWTH) { cfg.pure = !cfg.pure; LW.saveSettings(); } return true;
       case 'tree_learn': case 'tree_reset': growAct(id); return true;
       case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); return true;
       case 'ranking':
-        if (run.state !== 'TITLE' && run.state !== 'SELECT' && run.state !== 'GROWTH' && !(run.state === 'CODEX' && ui.codexFrom === 'TITLE')) return true;
+        if (run.state !== STATE.TITLE && run.state !== STATE.SELECT && run.state !== STATE.GROWTH && !(run.state === STATE.CODEX && ui.codexFrom === STATE.TITLE)) return true;
         openRanking('');
         return true;
     }
@@ -278,7 +279,7 @@
         rank.scroll = 0;
         return true;
       case 'rk_today': case 'rk_easy': case 'rk_normal': case 'rk_hard': case 'rk_hell':
-        if (run.state !== 'RANKING') return true;
+        if (run.state !== STATE.RANKING) return true;
         if (id === 'rk_today' && !LW.daily.available()) return true;
         rank.diff = id.slice(3);
         setRankKey();
@@ -358,8 +359,8 @@
     const run = LW.game;
     if (actScreens(id, run) || actTabs(id, run, LW.settings) || actRanking(id, run) || actAccount(id) || actSettings(id, LW.settings) || actPlay(id, run)) return;
     // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc), 도감의 구획(cx_t)과 항목(cx_e)
-    if (run.state === 'GROWTH') growAct(id);
-    else if (run.state === 'CODEX') codexAct(id);
+    if (run.state === STATE.GROWTH) growAct(id);
+    else if (run.state === STATE.CODEX) codexAct(id);
   };
 
   // 천 단위에 쉼표를 넣는다(기록 카드용, 문구를 만들 때만 부른다)
@@ -474,7 +475,7 @@
   }
 
   function keyPlaying(code, run) {
-    if (code === 'Escape' || code === 'KeyP') run.setState('PAUSED');
+    if (code === 'Escape' || code === 'KeyP') run.setState(STATE.PAUSED);
     else if (code === 'Space') LW.skill.request = true;
     else if (LW.params.debug) {
       if (code === 'KeyL') run.addXp(run.xpNeed - run.xp);
@@ -503,32 +504,32 @@
     const run = LW.game, st = run.state;
     kbMode = true;
     if (LW.params.debug && code === 'F2') { ui.dbgOverlay = !ui.dbgOverlay; return; }
-    if (code === 'KeyM' && st !== 'LEVELUP' && st !== 'CHEST') {
+    if (code === 'KeyM' && st !== STATE.LEVELUP && st !== STATE.CHEST) {
       LW.settings.sound = !LW.settings.sound; LW.saveSettings(); LW.audio.applySettings();
       return;
     }
-    if (st === 'TITLE') {
+    if (st === STATE.TITLE) {
       if (code === 'Enter' || code === 'Space') run.start();
-    } else if (st === 'SELECT') {
+    } else if (st === STATE.SELECT) {
       keySelect(code);
-    } else if (st === 'DAILY') {
+    } else if (st === STATE.DAILY) {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
       else if (code === 'Enter') ui.act('dstart');
-    } else if (st === 'SETTINGS' || st === 'ACCOUNT' || st === 'GROWTH') {
+    } else if (st === STATE.SETTINGS || st === STATE.ACCOUNT || st === STATE.GROWTH) {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
-    } else if (st === 'CODEX') {
+    } else if (st === STATE.CODEX) {
       codexKey(code);
-    } else if (st === 'RANKING') {
+    } else if (st === STATE.RANKING) {
       keyRanking(code);
-    } else if (st === 'PLAYING') {
+    } else if (st === STATE.PLAYING) {
       keyPlaying(code, run);
-    } else if (st === 'PAUSED') {
-      if (code === 'Escape' || code === 'KeyP' || code === 'Enter') run.setState('PLAYING');
-    } else if (st === 'LEVELUP') {
+    } else if (st === STATE.PAUSED) {
+      if (code === 'Escape' || code === 'KeyP' || code === 'Enter') run.setState(STATE.PLAYING);
+    } else if (st === STATE.LEVELUP) {
       keyLevelup(code);
-    } else if (st === 'CHEST') {
+    } else if (st === STATE.CHEST) {
       if (code === 'Enter' || code === 'Space') LW.chest.close();
-    } else if (st === 'RESULT') {
+    } else if (st === STATE.RESULT) {
       if (code === 'Enter') ui.act('retry');
     }
   }
@@ -536,14 +537,14 @@
   ui.handleInput = function () {
     const input = LW.input, run = LW.game;
     let i, k;
-    if (run.state === 'RANKING') { rank.scroll -= input.dragDy / LW.view.scale; }
-    else if (run.state === 'CODEX') { cdx.scroll[cdx.sec] -= input.dragDy / LW.view.scale; }
+    if (run.state === STATE.RANKING) { rank.scroll -= input.dragDy / LW.view.scale; }
+    else if (run.state === STATE.CODEX) { cdx.scroll[cdx.sec] -= input.dragDy / LW.view.scale; }
     input.dragDy = 0;
     // 로그인 직후 닉네임을 아직 안 정했으면 한 번 입력을 연다(자동 검사 중에는 열지 않는다)
-    if (LW.account.promptNick && run.state === 'TITLE' && !nickOpen && !LW.autotest.active) {
+    if (LW.account.promptNick && run.state === STATE.TITLE && !nickOpen && !LW.autotest.active) {
       LW.account.promptNick = false;
-      ui.acctFrom = 'TITLE';
-      run.setState('ACCOUNT');
+      ui.acctFrom = STATE.TITLE;
+      run.setState(STATE.ACCOUNT);
       ui.openNick();
     }
     if (nickOpen) { input.evN = 0; input.keyN = 0; nPress = 0; return; }
@@ -556,7 +557,7 @@
           const bi0 = btnAt(x, y);
           let bid0 = bi0 >= 0 ? btns[bi0].id : '';
           // 스킬 버튼은 누르는 순간 발동 요청을 세운다. 뗄 때는 아무 버튼도 아닌 표시('-')로 남겨 다시 발동하지 않게 한다.
-          if (bid0 === 'skill' && run.state === 'PLAYING') { LW.skill.request = true; bid0 = '-'; }
+          if (bid0 === 'skill' && run.state === STATE.PLAYING) { LW.skill.request = true; bid0 = '-'; }
           pressId[nPress] = id; pressBid[nPress] = bid0; nPress++;
         }
       } else {
@@ -725,7 +726,7 @@
     drawSpr(ctx, sprKills, view.w - s.r - 60, s.t + 15, 2);
 
     // 무기와 패시브 칸(표시 전용). 일시정지 중에는 시트 위에서 따로 그린다.
-    if (run.state !== 'PAUSED') drawSlots(ctx, run, s.l + 8, view.portrait ? view.h - s.b - 8 - SLOT_SHORT : s.t + 48);
+    if (run.state !== STATE.PAUSED) drawSlots(ctx, run, s.l + 8, view.portrait ? view.h - s.b - 8 - SLOT_SHORT : s.t + 48);
   }
 
   // 보스 HP 바(경험치 바 아래)와 경고 배너
@@ -765,10 +766,10 @@
       ctx.globalAlpha = 1;
     }
     // 알림은 게임이 진행될 때만 보인다(레벨업, 상자 창 위에 겹치지 않게). 남은 시간은 진행이 다시 시작되면 이어진다
-    if (run.toastT > 0 && run.state === 'PLAYING') {
+    if (run.toastT > 0 && run.state === STATE.PLAYING) {
       kit.drawToast(ctx, run.toastText, view.w / 2, LW.safe.t + 92, view.w - 48, run.toastT > 0.5 ? 1 : run.toastT / 0.5, true);
     }
-    if (run.state === 'PLAYING') drawCodexToast(ctx, run);
+    if (run.state === STATE.PLAYING) drawCodexToast(ctx, run);
   }
 
   // 도감 알림(DESIGN-140-CODEX.md 4.1): 판 상태를 건드리지 않으려고 run.toast를 쓰지 않고 도감 모듈의 대기열에서 꺼낸다.
@@ -1134,11 +1135,11 @@
   // ===== 메뉴 공통: 배경, 아래 탭 바 =====
   // 탭 목록은 배열 하나다. on이 꺼진 탭은 그리지 않고, acct가 참인 탭은 계정 기능이 켜진 환경에서만 보인다.
   const TABS = [
-    { id: 'tab_home', st: 'TITLE', icon: 'home', label: '홈', on: true, acct: false },
-    { id: 'select', st: 'SELECT', icon: 'owl', label: '등불지기', on: true, acct: false },
-    { id: 'growth', st: 'GROWTH', icon: 'growth', label: '성장', on: true, acct: false },
-    { id: 'codex', st: 'CODEX', icon: 'book', label: '도감', on: true, acct: false },
-    { id: 'ranking', st: 'RANKING', icon: 'rank', label: '순위', on: true, acct: true }
+    { id: 'tab_home', st: STATE.TITLE, icon: 'home', label: '홈', on: true, acct: false },
+    { id: 'select', st: STATE.SELECT, icon: 'owl', label: '등불지기', on: true, acct: false },
+    { id: 'growth', st: STATE.GROWTH, icon: 'growth', label: '성장', on: true, acct: false },
+    { id: 'codex', st: STATE.CODEX, icon: 'book', label: '도감', on: true, acct: false },
+    { id: 'ranking', st: STATE.RANKING, icon: 'rank', label: '순위', on: true, acct: true }
   ];
   const tabOn = [null, null, null, null, null];
   let nTab = 0;
@@ -1472,15 +1473,15 @@
     curFont = '';
     ui.layout();
     const st = run.state;
-    if (st === 'TITLE') return titleScene(ctx, run);
-    if (st === 'SELECT') return drawSelect(ctx, run);
-    if (st === 'RANKING') return drawRanking(ctx, run);
-    if (st === 'GROWTH') return drawGrowth(ctx, run);
-    if (st === 'CODEX') return drawCodex(ctx, run);
+    if (st === STATE.TITLE) return titleScene(ctx, run);
+    if (st === STATE.SELECT) return drawSelect(ctx, run);
+    if (st === STATE.RANKING) return drawRanking(ctx, run);
+    if (st === STATE.GROWTH) return drawGrowth(ctx, run);
+    if (st === STATE.CODEX) return drawCodex(ctx, run);
     // 설정과 계정은 탭 바 없이 새 메뉴 배경 위에 그린다(홈에서 연 설정은 올빼미 장면 없이 같은 배경)
     drawMenuBg(ctx);
-    if (st === 'DAILY') return drawDaily(ctx);
-    if (st === 'ACCOUNT') return drawAccount(ctx);
+    if (st === STATE.DAILY) return drawDaily(ctx);
+    if (st === STATE.ACCOUNT) return drawAccount(ctx);
     drawSettings(ctx);
   };
 
@@ -1544,7 +1545,7 @@
       mid = it.y + it.h / 2;
       rowBase(ctx, it.x, it.y, it.w, it.h, it.t === 1 ? it.id : '', !!nx && nx.t !== 0);
       sw = it.segW || SEG_W;
-      if (it.key === 'difficulty' && ui.settingsFrom === 'PAUSED') {
+      if (it.key === 'difficulty' && ui.settingsFrom === STATE.PAUSED) {
         // 판 중에 연 설정: 바꿔도 이번 판은 그대로이고 다음 판부터 적용된다
         text(ctx, it.label, it.x + 20, mid - 7, 16, UC.text, 'left', 'normal', it.w - 40 - sw - 12);
         text(ctx, '다음 판부터 적용', it.x + 20, mid + 12, 11, UC.muted, 'left', 'normal', it.w - 40 - sw - 12);
@@ -1716,8 +1717,8 @@
     const view = LW.view;
     let i;
     const st = run.state;
-    if (st !== 'RESULT' && st !== 'SETTINGS' && st !== 'CODEX') { drawHud(ctx, run); drawBoss(ctx, run); drawToast(ctx, run); }   // 설정과 도감은 HUD 글자가 비치지 않게 월드만 깐다
-    if (st === 'PLAYING') {
+    if (st !== STATE.RESULT && st !== STATE.SETTINGS && st !== STATE.CODEX) { drawHud(ctx, run); drawBoss(ctx, run); drawToast(ctx, run); }   // 설정과 도감은 HUD 글자가 비치지 않게 월드만 깐다
+    if (st === STATE.PLAYING) {
       drawJoystick(ctx);
       for (i = 0; i < nBtn; i++) {
         const bk = btns[i].kind;
@@ -1726,12 +1727,12 @@
         else if (bk === 2) drawDbgBtn(ctx, btns[i], i);
         else drawButton(ctx, btns[i], i);
       }
-    } else if (st === 'LEVELUP') drawCards(ctx);
-    else if (st === 'CHEST') drawChest(ctx);
-    else if (st === 'PAUSED') drawPaused(ctx, run);
-    else if (st === 'SETTINGS') { fillDim(ctx, UF.dimHeavy); drawSettings(ctx); }       // 판 중에 연 설정은 월드 위에 dimHeavy
-    else if (st === 'CODEX') drawCodex(ctx, run);                                       // 일시정지에서 연 도감(월드 위 dimHeavy, 탭 바 없음)
-    else if (st === 'RESULT') drawResult(ctx, run);
+    } else if (st === STATE.LEVELUP) drawCards(ctx);
+    else if (st === STATE.CHEST) drawChest(ctx);
+    else if (st === STATE.PAUSED) drawPaused(ctx, run);
+    else if (st === STATE.SETTINGS) { fillDim(ctx, UF.dimHeavy); drawSettings(ctx); }       // 판 중에 연 설정은 월드 위에 dimHeavy
+    else if (st === STATE.CODEX) drawCodex(ctx, run);                                       // 일시정지에서 연 도감(월드 위 dimHeavy, 탭 바 없음)
+    else if (st === STATE.RESULT) drawResult(ctx, run);
     if (ui.dbgOverlay && LW.params.debug) drawDebug(ctx);
   };
 
@@ -2082,7 +2083,7 @@
   // 도전 시작(DAILY 화면의 버튼): 게스트는 계정 화면으로, 아니면 표를 받고 판을 연다. 실패하면 안내 글을 보인다.
   function dailyStart() {
     const D = LW.daily, run = LW.game;
-    if (!LW.account.loggedIn) { ui.acctFrom = 'DAILY'; run.setState('ACCOUNT'); return; }
+    if (!LW.account.loggedIn) { ui.acctFrom = STATE.DAILY; run.setState(STATE.ACCOUNT); return; }
     if (D.starting()) return;
     D.start().then(function (r) { if (!r.ok) dailyFail(r.why); });
   }
@@ -2091,7 +2092,7 @@
     if (why === 'busy') return;
     if (why === 'changed') {
       D.say('새 도전이 열렸어요');
-      if (run.state === 'RESULT') run.setState('DAILY');       // 결과 화면의 다시 하기가 어제 도전이었다면 오늘 도전 화면으로 보낸다
+      if (run.state === STATE.RESULT) run.setState(STATE.DAILY);       // 결과 화면의 다시 하기가 어제 도전이었다면 오늘 도전 화면으로 보낸다
     } else if (why === 'update') D.say('업데이트가 필요해요');
     else if (why === 'guest') D.say('다시 로그인해 주세요');
     else D.say('연결할 수 없어요');
@@ -2206,7 +2207,7 @@
     rank.board = 'time';
     rank.diff = diff === 'today' ? 'today' : (LW.DIFFICULTY[LW.settings.difficulty] ? LW.settings.difficulty : 'normal');
     setRankKey();
-    LW.game.setState('RANKING');
+    LW.game.setState(STATE.RANKING);
     fetchRank(true);
   }
   const rkFetchAt = Object.create(null);     // 보드 키별로 마지막 조회를 시작한 시각(ms)
@@ -2733,7 +2734,7 @@
     let t;
     relicState();
     if (id === 'rl_eq') { if (rl.sel) LW.relics.toggle(rl.sel); return; }
-    if (id === 'rl_login') { ui.acctFrom = 'TITLE'; LW.game.setState('ACCOUNT'); return; }
+    if (id === 'rl_login') { ui.acctFrom = STATE.TITLE; LW.game.setState(STATE.ACCOUNT); return; }
     if (k.charAt(0) === 's') { t = rl.eq[k.charCodeAt(1) - 48]; if (t) rl.sel = t; return; }
     const n = +k;
     if (n >= 0 && n < RL_N) rl.sel = RLD.LIST[n].id;
@@ -2855,7 +2856,7 @@
   // 구획 6개(조합, 장비, 유물, 그림자, 등불, 수첩)의 목록과 설명 칸(DESIGN-140-CODEX.md 5장). 해제 상태는 LW.codex(js/codex.js)가 들고 있고 여기서는 읽기만 한다.
   // 자동 검사에서는 &codex=1 등(LW.params.codexUi)일 때만 도감을 읽는다. 그 밖의 자동 검사는 도감 저장소를 건드리지 않는다.
   const CXD = LW.CODEX;
-  ui.codexFrom = 'TITLE';                  // 도감을 연 곳(TITLE은 탭, PAUSED는 일시정지 시트)
+  ui.codexFrom = STATE.TITLE;                  // 도감을 연 곳(TITLE은 탭, PAUSED는 일시정지 시트)
   const CX_SEC_IDS = ['cx_t0', 'cx_t1', 'cx_t2', 'cx_t3', 'cx_t4', 'cx_t5'], CX_SEC_NAMES = [], CX_EID = [], CX_NOTE = CXD.SECTIONS.length - 1;     // CX_NOTE: 수첩 구획 번호(마지막)
   const CX_EVO_IDX = Object.create(null), CX_BOSS_IDX = Object.create(null);
   const CX_NAME = [], CX_ITEMS = [[], [], [], [], [], []], CX_PAIR = [];     // 항목 이름, 구획별 목록(음수는 묶음 제목), 패시브의 짝 진화 번호
@@ -2923,7 +2924,7 @@
   function cxFresh(e) { return cxOn() && LW.codex.isFresh(e.id); }
   // 일시정지에서 연 도감이면 지금 가진 무기(진화 전)의 조합 줄에 "보유" 칩을 붙인다
   function cxHeld(weaponId) {
-    if (ui.codexFrom !== 'PAUSED') return false;
+    if (ui.codexFrom !== STATE.PAUSED) return false;
     const ws = LW.game.weapons;
     let i;
     for (i = 0; i < ws.length; i++) if (ws[i].def.id === weaponId && !ws[i].evolved) return true;
@@ -3046,7 +3047,7 @@
   // 자리 잡기. 세로 화면은 구획 선택, 목록, 설명 칸을 위에서 아래로 쌓고, 가로 화면은 왼쪽 56%에 구획 선택과 목록, 오른쪽에 설명 칸을 둔다.
   // 탭으로 열면 아래 탭 바(가로는 왼쪽 세로 줄), 일시정지에서 열면 탭 바 없이 왼쪽 위 뒤로 버튼이다.
   function layoutCodex(MIN) {
-    const view = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', port = view.portrait;
+    const view = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === STATE.PAUSED, port = view.portrait;
     let i, cw, lw;
     if (paused) {
       menuLayout.x0 = s.l; menuLayout.x1 = view.w - s.r; menuLayout.top = s.t + 48; menuLayout.bottom = view.h - s.b; menuLayout.bar = 0;
@@ -3301,7 +3302,7 @@
   }
 
   function drawCodex(ctx, run) {
-    const view = LW.view, s = LW.safe, paused = ui.codexFrom === 'PAUSED';
+    const view = LW.view, s = LW.safe, paused = ui.codexFrom === STATE.PAUSED;
     let i, x, y, cw;
     const on = cxOn();
     if (paused) fillDim(ctx, UF.dimHeavy); else drawMenuBg(ctx);

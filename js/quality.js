@@ -6,6 +6,7 @@
 //  - 평균 간격이 26ms를 넘을 만큼 아주 느리면 3초도 두 번도 기다리지 않는다. 프레임이 10장 이상 모인 1초 창에서 바로 한 단계 내린다.
 //  - 같은 창의 render 평균이 5ms를 넘으면 이펙트 단계를 한 단계 내린다(캐시를 다시 만들지 않아 끊김이 없다).
 (function () {
+  const STATE = LW.STATE;
   const WINDOW = 3;          // 판정 창(초). 단계를 바꾸면 창을 비우므로 직후 3초도 판정하지 않는다
   const LIMIT = 0.020;       // 평균 프레임 간격 한계(초)
   const SEVERE = 0.026;      // 이보다 느리면 짧은 창(FAST)으로 판정한다
@@ -66,7 +67,7 @@
     },
     // 프레임마다 호출. frameDt는 직전 프레임과의 간격(초), renderMs는 직전 프레임의 render 시간(ms). PLAYING에서만 판정한다.
     sample: function (frameDt, renderMs) {
-      if (!quality.auto || LW.game.state !== 'PLAYING') return;
+      if (!quality.auto || LW.game.state !== STATE.PLAYING) return;
       if (LW.render.building) return;      // 그림 캐시를 만든 프레임은 한 번뿐인 비용이라 판정에서 뺀다(시작과 해상도 변경 직후)
       winT += frameDt; winN++; winR += renderMs;
       if (winT < WINDOW && !(winT >= FAST && winN >= 10 && winT / winN > SEVERE)) return;

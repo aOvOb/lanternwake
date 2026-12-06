@@ -3,6 +3,7 @@
 // 피해는 run.dmgBySlot 의 마지막 칸(LW.SKILL_SLOT)에 모인다. 갱신 중에는 객체, 배열, 클로저를 만들지 않는다.
 // dealDamage, killEnemy 안에서는 qbuf 질의를 부르지 않는다(여기서는 질의 결과를 도는 중에 dealDamage 만 부른다).
 (function () {
+  const STATE = LW.STATE;
   const SN = 24, FN = 10;           // 눈송이 수, 질주 잔상 깃털 수(그리기 전용 상태)
   const skill = LW.skill = {
     def: null,                    // 이번 판의 스킬 수치(noskill=1이면 null)
@@ -199,7 +200,7 @@
   // 지금 쓸 수 있으면 쓰고 true. 쿨다운 중이거나 스킬이 없으면 false.
   skill.use = function () {
     const d = skill.def;
-    if (!d || skill.cdLeft > 0 || LW.game.state !== 'PLAYING') return false;
+    if (!d || skill.cdLeft > 0 || LW.game.state !== STATE.PLAYING) return false;
     let ok = false;
     switch (d.id) {
       case 'dawnflash': ok = dawn(d); break;

@@ -1,5 +1,6 @@
 // 뷰포트, DPR, safe-area, 제스처 차단, 백그라운드 처리, Wake Lock
 (function () {
+  const STATE = LW.STATE;
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d', { alpha: false });
   const safeEl = document.getElementById('safe');
@@ -199,7 +200,7 @@
     sw.addEventListener('controllerchange', function () {
       if (!hadController) { hadController = true; return; }
       const st = LW.game && LW.game.state;
-      if (st === 'TITLE' || st === 'SELECT' || st === 'RANKING') location.reload();
+      if (st === STATE.TITLE || st === STATE.SELECT || st === STATE.RANKING) location.reload();
       else pwa.reloadPending = true;
     });
     window.addEventListener('load', function () {

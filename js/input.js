@@ -1,5 +1,6 @@
 // 키보드, 플로팅 조이스틱, UI 탭용 포인터 이벤트 큐
 (function () {
+  const STATE = LW.STATE;
   const canvas = LW.canvas;
   const J = LW.JOY;
 
@@ -86,8 +87,8 @@
     nHeld = addId(held, nHeld, e.pointerId);
     if (performance.now() < input.lockUntil) { nIgn = addId(ign, nIgn, e.pointerId); return; }
     const x = toLx(e.clientX), y = toLy(e.clientY);
-    if (LW.game.state === 'RANKING' || LW.game.state === 'CODEX') { drag.id = e.pointerId; drag.y = e.clientY; drag.total = 0; }
-    if (LW.game.state === 'PLAYING' && !joy.active && !LW.ui.hit(x, y)) {
+    if (LW.game.state === STATE.RANKING || LW.game.state === STATE.CODEX) { drag.id = e.pointerId; drag.y = e.clientY; drag.total = 0; }
+    if (LW.game.state === STATE.PLAYING && !joy.active && !LW.ui.hit(x, y)) {
       joy.active = true; joy.id = e.pointerId;
       joy.cx = joy.x = e.clientX; joy.cy = joy.y = e.clientY;
       joy.sx = 0; joy.sy = 0;

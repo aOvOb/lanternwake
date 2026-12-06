@@ -1,9 +1,10 @@
 // 상태 기계와 루프
 // 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING, DAILY, SELECT, GROWTH, CODEX(탭 화면과 계정은 TITLE 에서 들어가고 "뒤로"나 탭으로 TITLE 에 돌아온다)
 (function () {
+  const STATE = LW.STATE;
   const DT = LW.DT;
   const run = LW.game = {
-    state: 'TITLE',
+    state: STATE.TITLE,
     time: 0, kills: 0, level: 1, xp: 0, xpNeed: LW.xpReq(1), pending: 0,
     weapons: [], passives: [], chestsNormal: 0, chestsBoss: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
     god: false, won: false, unlockMask: 0,
@@ -66,19 +67,19 @@
     const prev = run.state;
     if (prev === s) return;
     run.state = s;
-    if (prev === 'GROWTH') LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
-    if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); LW.codex.flush(); }
+    if (prev === STATE.GROWTH) LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
+    if (prev === STATE.PLAYING) { LW.input.releaseJoy(); LW.effects.flashOff(); LW.codex.flush(); }
     // 도전 판이 끝나고 홈, 순위 같은 화면으로 나가면 도전 상태를 지운다(정해진 등불지기 날의 고정 캐릭터가 홈에 남지 않게)
-    if (run.daily && (s === 'TITLE' || (prev === 'RESULT' && s !== 'PLAYING'))) run.clearDaily();
+    if (run.daily && (s === STATE.TITLE || (prev === STATE.RESULT && s !== STATE.PLAYING))) run.clearDaily();
     // 새 버전이 대기 중이었다면 판 밖의 메뉴 탭(홈, 등불지기, 순위, 도감)으로 옮길 때 새로고침한다.
     // 홈에만 걸면 다른 탭만 오가는 동안 옛 버전이 계속 떠 있었다(1.6.1 아이폰). 성장 화면을 막 나갈 때는 구매를 올리는 중이라 건너뛴다.
-    if (prev !== 'GROWTH' && (s === 'TITLE' || s === 'SELECT' || s === 'RANKING' || (s === 'CODEX' && LW.ui.codexFrom === 'TITLE')) && LW.pwa.reloadIfPending()) return;
-    if (s === 'TITLE') LW.platform.setMenu(true);
+    if (prev !== STATE.GROWTH && (s === STATE.TITLE || s === STATE.SELECT || s === STATE.RANKING || (s === STATE.CODEX && LW.ui.codexFrom === STATE.TITLE)) && LW.pwa.reloadIfPending()) return;
+    if (s === STATE.TITLE) LW.platform.setMenu(true);
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
-    LW.platform.wakeLock(s === 'PLAYING' || s === 'LEVELUP' || s === 'CHEST');
-    if (s === 'PAUSED' || s === 'RESULT' || s === 'TITLE' || s === 'SETTINGS' || s === 'ACCOUNT' || s === 'RANKING' || s === 'DAILY' || s === 'SELECT' || s === 'GROWTH' || s === 'CODEX') LW.input.onOverlayOpen();
+    LW.platform.wakeLock(s === STATE.PLAYING || s === STATE.LEVELUP || s === STATE.CHEST);
+    if (s === STATE.PAUSED || s === STATE.RESULT || s === STATE.TITLE || s === STATE.SETTINGS || s === STATE.ACCOUNT || s === STATE.RANKING || s === STATE.DAILY || s === STATE.SELECT || s === STATE.GROWTH || s === STATE.CODEX) LW.input.onOverlayOpen();
     LW.ui.onState(s);
-    if (s === 'PLAYING') LW.audio.resume();       // 일시정지를 풀면 오디오도 다시 연다
+    if (s === STATE.PLAYING) LW.audio.resume();       // 일시정지를 풀면 오디오도 다시 연다
   };
 
   // 새 판 시작: 모든 풀과 상태를 처음으로 돌린다
@@ -169,7 +170,7 @@
 
   run.start = function (daily) {
     run.newRun(daily);
-    run.setState('PLAYING');
+    run.setState(STATE.PLAYING);
     LW.audio.start();
   };
 
@@ -233,11 +234,11 @@
     LW.ui.buildResult(run);
     if (run.won) LW.ui.winFlash();
     LW.audio[won ? 'win' : 'lose']();
-    run.setState('RESULT');
+    run.setState(STATE.RESULT);
   };
 
   run.onHidden = function () {
-    if (run.state === 'PLAYING') run.setState('PAUSED');
+    if (run.state === STATE.PLAYING) run.setState(STATE.PAUSED);
     LW.audio.suspend();
     LW.commitProgress(run);
     LW.codex.flush();
@@ -308,11 +309,11 @@
     const t0 = performance.now();
     LW.effects.beginFrame();
     while (acc >= DT && steps < maxSteps) {
-      if (run.state === 'PLAYING') update(DT);
+      if (run.state === STATE.PLAYING) update(DT);
       acc -= DT; steps++;
     }
     if (steps === maxSteps) acc = 0;
-    if (run.state === 'PLAYING' && ++pollN >= 30) { pollN = 0; LW.codexWatch.poll(run); }
+    if (run.state === STATE.PLAYING && ++pollN >= 30) { pollN = 0; LW.codexWatch.poll(run); }
     const t1 = performance.now();
     LW.quality.sample(frameDt, perf.rndLast);
     LW.render.frame(run);
@@ -320,7 +321,7 @@
     LW.input.endFrame();
 
     if (BURN > 0) { const tb = performance.now(); while (performance.now() - tb < BURN) { /* 측정용 부하 */ } }
-    if (run.state === 'PLAYING') {
+    if (run.state === STATE.PLAYING) {
       if (benchDt && benchN < benchDt.length && run.time > LW.params.start + 2) { benchRn[benchN] = t2 - t1; benchDt[benchN++] = frameDt * 1000; }   // 시작 직후 2초는 예열이라 뺀다
       perf.updLast = t1 - t0; perf.rndLast = t2 - t1;
       perf.updSum += perf.updLast; perf.updN++;

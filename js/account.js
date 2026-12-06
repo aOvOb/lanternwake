@@ -2,6 +2,7 @@
 // 서버가 없거나 /api/health 가 실패하면 status 가 'offline' 이 되고, 게임은 그대로 돈다.
 // 구글 클라이언트 ID 는 이 코드에 없다(서버가 /api/auth/start 에서 처리한다).
 (function () {
+  const STATE = LW.STATE;
   const net = LW.net;
   const account = LW.account = {
     enabled: LW.ACCOUNT,
@@ -167,7 +168,7 @@
 
   // 구글 로그인: 같은 출처의 /api/auth/start 로 이동한다(서버가 구글로 보낸다). TITLE 에서만, 서버가 살아 있을 때만.
   account.login = function () {
-    if (!account.enabled || !net.up || LW.game.state !== 'ACCOUNT' && LW.game.state !== 'TITLE') return false;
+    if (!account.enabled || !net.up || LW.game.state !== STATE.ACCOUNT && LW.game.state !== STATE.TITLE) return false;
     location.href = LW.API + 'auth/start';
     return true;
   };
@@ -275,7 +276,7 @@
 
   // 미리 받은 표를 LW.TICKET_POOL 장까지 채운다(로그인, 온라인, TITLE 일 때). 만료된 표는 버린다.
   function refillTickets() {
-    if (refilling || !account.loggedIn || !net.up || LW.game.state !== 'TITLE') return Promise.resolve();
+    if (refilling || !account.loggedIn || !net.up || LW.game.state !== STATE.TITLE) return Promise.resolve();
     const n = nowSec();
     tickets = tickets.filter(function (t) { return t.expiresAt > n; });
     const need = LW.TICKET_POOL - validTickets().length;
@@ -478,7 +479,7 @@
     if (mg.coins === res.coins && mg.lux === res.lux) return;
     mg.coins = res.coins; mg.lux = res.lux;
     mg.lvAfter = RULES.levelOf((mg.xpBefore | 0) + res.lux);
-    if (run.state === 'RESULT' && LW.ui && LW.ui.buildResult) LW.ui.buildResult(run);
+    if (run.state === STATE.RESULT && LW.ui && LW.ui.buildResult) LW.ui.buildResult(run);
   }
 
   // 서버 결과의 relic(그 판으로 얻은 유물)을 처리한다(DESIGN-160-RELICS.md 5.4). 방금 끝난 판이고 결과 화면이 열려 있으면 relicNew 를 세우고
@@ -490,7 +491,7 @@
     for (k = 0; k < results.length; k++) {
       res = results[k];
       if (typeof res.relic !== 'string' || !LW.RELICS.BY_ID[res.relic]) continue;
-      if (res.clientRunId === account.lastRunId && run && run.state === 'RESULT') {
+      if (res.clientRunId === account.lastRunId && run && run.state === STATE.RESULT) {
         account.relicNew = res.relic;
         if (LW.ui && LW.ui.buildResult) LW.ui.buildResult(run);
       } else if (before.indexOf(res.relic) < 0 && late.indexOf(res.relic) < 0) late.push(res.relic);

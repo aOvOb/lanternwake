@@ -2,6 +2,7 @@
 // 켜진 봉화는 곁에 선 플레이어에게 불을 나눠 준다. 풀(LW.pickups)을 쓰지 않는 고정 4칸 배열이라 갱신 중 할당이 없다.
 // LW.LANTERN.on이 false(&nolantern=1)이면 아무것도 하지 않고 난수도 쓰지 않는다.
 (function () {
+  const STATE = LW.STATE;
   const LANTERN = LW.LANTERN, BRAZIER = LANTERN.brazier, TAU = Math.PI * 2;
   const N = 4;
   const items = [];
@@ -34,7 +35,7 @@
     br.nUnlit++;
     LW.game.lanternStats.brazierSpawned++;
     // 첫 봉화 안내(판 수가 3 미만이면 방법도 함께)
-    if (LW.game.lanternStats.brazierSpawned === 1 && LW.game.state === 'PLAYING') LW.game.toast(LW.records.runs < 3 ? '꺼진 봉화가 나타났다  곁에 머물러 불을 밝히세요' : '꺼진 봉화가 나타났다');
+    if (LW.game.lanternStats.brazierSpawned === 1 && LW.game.state === STATE.PLAYING) LW.game.toast(LW.records.runs < 3 ? '꺼진 봉화가 나타났다  곁에 머물러 불을 밝히세요' : '꺼진 봉화가 나타났다');
     return b;
   };
 

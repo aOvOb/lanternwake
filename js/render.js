@@ -1,5 +1,6 @@
 // 카메라, 배경, 스프라이트 캐시, 월드 그리기, 올빼미(LW.drawOwl)
 (function () {
+  const STATE = LW.STATE;
   const renderState = LW.render = { ppu: 1, bgTile: null, cam: { x: 0, y: 0 }, bgPat: null, vig: null, glow: null, owl: [], time: 0,
     regenMs: 0, building: false, fxFrameMs: 0, fxMs: 0, fxMaxMs: 0, regenLog: [], fxMaxAllMs: 0 };
   // 캐시 재생성 시간(ms): onResize 전체, 한 프레임에 새로 만든 그림(이펙트, 적), 그 최댓값(마지막 resize 이후, 전체 기간)
@@ -1762,7 +1763,7 @@
     const l = cam.x - view.w / 2 - 32, r = cam.x + view.w / 2 + 32;
     const t = cam.y - view.h / 2 - 32, b = cam.y + view.h / 2 + 32;
     // 화면 흔들림은 월드에만 적용한다(UI는 흔들지 않는다). 플레이 중에만 흔든다.
-    if (run.state === 'PLAYING') fx.shakeCalc(renderState.time); else { fx.shX = 0; fx.shY = 0; }
+    if (run.state === STATE.PLAYING) fx.shakeCalc(renderState.time); else { fx.shX = 0; fx.shY = 0; }
     const tx = view.w / 2 - cam.x + fx.shX, ty = view.h / 2 - cam.y + fx.shY;
     const k = view.scale * view.dprUsed;
     wmK = k; wmX = k * tx + view.offX * view.dprUsed; wmY = k * ty + view.offY * view.dprUsed;
@@ -1808,7 +1809,7 @@
     ctx.setTransform(k, 0, 0, k, view.offX * view.dprUsed, view.offY * view.dprUsed);
     if (view.letterbox) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, view.w, view.h); ctx.clip(); }
 
-    if (run.state === 'TITLE' || run.state === 'ACCOUNT' || run.state === 'RANKING' || run.state === 'DAILY' || run.state === 'SELECT' || run.state === 'GROWTH' || (run.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED') || (run.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
+    if (run.state === STATE.TITLE || run.state === STATE.ACCOUNT || run.state === STATE.RANKING || run.state === STATE.DAILY || run.state === STATE.SELECT || run.state === STATE.GROWTH || (run.state === STATE.CODEX && LW.ui.codexFrom !== STATE.PAUSED) || (run.state === STATE.SETTINGS && LW.ui.settingsFrom === STATE.TITLE)) {
       renderState.cam.x = 0; renderState.cam.y = 0;
       LW.ui.drawTitleScene(ctx, run);
       pageBg('#120c0d');
@@ -1820,7 +1821,7 @@
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (!NF.vig) ctx.drawImage(renderState.vig, 0, 0);
-      if (run.state === 'PLAYING' && !NF.vig) {
+      if (run.state === STATE.PLAYING && !NF.vig) {
         const rfx = LW.settings.reduceFx;
         if (player.hurtFx > 0) {
           ctx.globalAlpha = (rfx ? 0.14 : 0.45) * Math.min(1, player.hurtFx / 0.3);
@@ -1834,7 +1835,7 @@
         ctx.globalAlpha = 1;
       }
       ctx.restore();
-      if (run.state === 'PLAYING') drawBrazierArrows(ctx);
+      if (run.state === STATE.PLAYING) drawBrazierArrows(ctx);
       LW.ui.draw(ctx, run);
     }
     if (view.letterbox) ctx.restore();

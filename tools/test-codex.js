@@ -798,15 +798,15 @@ test('book 아이콘이 있고 도감 탭이 순위 탭 앞에 있다', () => {
   const env = makeEnv(['js/config.js', 'js/ui-icons.js']);
   assert.ok(env.LW.UI_ICONS.book && env.LW.UI_ICONS.book.d.length > 20);
   const ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
-  const a = ui.indexOf("id: 'codex', st: 'CODEX', icon: 'book'"), b = ui.indexOf("id: 'ranking', st: 'RANKING'");
+  const a = ui.indexOf("id: 'codex', st: STATE.CODEX, icon: 'book'"), b = ui.indexOf("id: 'ranking', st: STATE.RANKING");
   assert.ok(a > 0 && b > a);
   assert.ok(/(var|let|const) tabOn = \[null, null, null, null, null\]/.test(ui));
 });
 test('CODEX 상태가 상태 목록(오버레이 열림, 메뉴 배경, 세로 끌기)에 들어 있다', () => {
   const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
-  assert.ok(/s === 'GROWTH' \|\| s === 'CODEX'\) LW\.input\.onOverlayOpen/.test(game));
-  assert.ok(fs.readFileSync(path.join(ROOT, 'js/render.js'), 'utf8').includes("run.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED'"));
-  assert.ok(fs.readFileSync(path.join(ROOT, 'js/input.js'), 'utf8').includes("LW.game.state === 'CODEX'"));
+  assert.ok(/s === STATE\.GROWTH \|\| s === STATE\.CODEX\) LW\.input\.onOverlayOpen/.test(game));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/render.js'), 'utf8').includes("run.state === STATE.CODEX && LW.ui.codexFrom !== STATE.PAUSED"));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/input.js'), 'utf8').includes("LW.game.state === STATE.CODEX"));
 });
 test('도감 화면 코드는 난수를 쓰지 않는다', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
