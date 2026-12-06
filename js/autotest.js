@@ -336,17 +336,17 @@
     return p ? 20 : 30;
   }
   function botLevelup(run) {
-    var lu = LW.levelup, best = -1, bs = 0, i;
-    for (i = 0; i < lu.n; i++) {
-      var s = botCardScore(lu.cands[i]);
+    var levelup = LW.levelup, best = -1, bs = 0, i;
+    for (i = 0; i < levelup.n; i++) {
+      var s = botCardScore(levelup.cands[i]);
       if (s > bs) { bs = s; best = i; }
     }
     // 다시 뽑기(재주): 가장 좋은 카드 점수가 60 미만(보유 무기 레벨업도 새 무기도 없음)이면 쓴다. naive 봇은 쓰지 않는다.
-    if (!NAIVE && bs < 60 && lu.rerollsLeft > 0 && lu.reroll()) return;
-    if (best >= 0) { lu.choose(best); return; }
+    if (!NAIVE && bs < 60 && levelup.rerollsLeft > 0 && levelup.reroll()) return;
+    if (best >= 0) { levelup.choose(best); return; }
     // 거절: 카드를 고르지 않고 레벨업 창만 닫는다(choose의 끝부분과 같은 경로)
     run.pending--;
-    if (run.pending > 0) lu.open();
+    if (run.pending > 0) levelup.open();
     else run.setState('PLAYING');
   }
 

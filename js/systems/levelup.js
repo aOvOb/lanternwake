@@ -1,7 +1,7 @@
 // 레벨업 후보 생성과 선택. 후보 버퍼와 카드 객체 3개는 미리 만들어 재사용한다(열 때 배열, 객체를 새로 만들지 않는다).
 (function () {
   function mkCard() { return { type: '', id: '', name: '', color: '', tag: '', desc: '' }; }
-  var lu = LW.levelup = {
+  var levelup = LW.levelup = {
     cands: [mkCard(), mkCard(), mkCard()],   // 화면에 보이는 카드 {type, id, name, color, tag, desc}
     n: 0,                                    // 카드 수(1~3)
     focus: 0,
@@ -79,29 +79,29 @@
     var i;
     buildPool();
     if (pn === 0) {
-      var h = lu.cands[0];
+      var h = levelup.cands[0];
       h.type = 'heal'; h.id = 'oil'; h.name = '등잔 기름'; h.color = '#ffd34d'; h.tag = '회복'; h.desc = '불 ' + LW.meta.snap.oilHeal + ' 회복';
-      lu.n = 1;
+      levelup.n = 1;
     } else {
       // 중복 없이 최대 3개. 뽑은 항목은 맨 뒤 항목으로 덮어 뺀다.
-      lu.n = 0;
-      while (lu.n < 3 && pn > 0) {
+      levelup.n = 0;
+      while (levelup.n < 3 && pn > 0) {
         var total = 0;
         for (i = 0; i < pn; i++) total += pW[i];
         var r = LW.randCard() * total, pick = pn - 1;
         for (i = 0; i < pn; i++) { r -= pW[i]; if (r < 0) { pick = i; break; } }
-        fillCard(lu.cands[lu.n++], pick);
+        fillCard(levelup.cands[levelup.n++], pick);
         var last = --pn;
         pType[pick] = pType[last]; pDef[pick] = pDef[last]; pLv[pick] = pLv[last]; pW[pick] = pW[last];
       }
     }
   }
 
-  lu.open = function () {
+  levelup.open = function () {
     var run = LW.game;
     rollCards();
-    lu.focus = 0;
-    lu.openedAt = performance.now();
+    levelup.focus = 0;
+    levelup.openedAt = performance.now();
     run.setState('LEVELUP');
     LW.input.onOverlayOpen();
     LW.audio.levelup();
@@ -109,20 +109,20 @@
 
   // 다시 뽑기(재주 c6): 같은 후보 풀에서 카드를 다시 뽑는다. 카드 난수(LW.randCard)를 쓴다.
   // 레벨업 창에서만, 횟수가 남았고 카드가 실제 후보일 때만 된다(후보가 없어 회복 카드만 있으면 안 된다). 성공하면 true.
-  lu.reroll = function () {
-    if (LW.game.state !== 'LEVELUP' || lu.rerollsLeft <= 0 || lu.cands[0].type === 'heal') return false;
-    lu.rerollsLeft--; lu.rerollsUsed++;
+  levelup.reroll = function () {
+    if (LW.game.state !== 'LEVELUP' || levelup.rerollsLeft <= 0 || levelup.cands[0].type === 'heal') return false;
+    levelup.rerollsLeft--; levelup.rerollsUsed++;
     rollCards();
-    lu.focus = 0;
-    lu.openedAt = performance.now();
+    levelup.focus = 0;
+    levelup.openedAt = performance.now();
     LW.input.onOverlayOpen();             // 새 카드가 뜬 뒤에도 입력 잠금 시간을 다시 둔다(버튼, R 키 어느 경로든 걸린다)
     return true;
   };
 
-  lu.choose = function (i) {
+  levelup.choose = function (i) {
     var run = LW.game;
-    if (run.state !== 'LEVELUP' || i < 0 || i >= lu.n) return;
-    var c = lu.cands[i];
+    if (run.state !== 'LEVELUP' || i < 0 || i >= levelup.n) return;
+    var c = levelup.cands[i];
     if (c.type === 'weapon') {
       var list = run.weapons, found = null;
       for (var k = 0; k < list.length; k++) if (list[k].def.id === c.id) found = list[k];
@@ -139,7 +139,7 @@
     }
     LW.player.recomputeStats();
     run.pending--;
-    if (run.pending > 0) lu.open();      // 여러 레벨을 넘었으면 창이 연속으로 뜬다
+    if (run.pending > 0) levelup.open();      // 여러 레벨을 넘었으면 창이 연속으로 뜬다
     else {
       run.setState('PLAYING');
       // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별

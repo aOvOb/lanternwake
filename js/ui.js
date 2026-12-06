@@ -127,8 +127,8 @@
   ui.pausedAt = 0;                        // 일시정지 시트가 열린 시각(올라오는 움직임에 쓴다)
   // 다시 뽑기 버튼을 보일 때: 이번 판에 재주가 있고 횟수가 남았으며 카드가 실제 후보일 때
   function canReroll() {
-    var lu = LW.levelup;
-    return LW.meta.snap.rerolls > 0 && lu.rerollsLeft > 0 && lu.cands[0].type !== 'heal';
+    var levelup = LW.levelup;
+    return LW.meta.snap.rerolls > 0 && levelup.rerollsLeft > 0 && levelup.cands[0].type !== 'heal';
   }
   ui.layout = function () {
     var run = LW.game, view = LW.view, s = LW.safe;
@@ -408,7 +408,7 @@
   }
 
   function handleKey(code) {
-    var run = LW.game, st = run.state, lu = LW.levelup;
+    var run = LW.game, st = run.state, levelup = LW.levelup;
     kbMode = true;
     if (LW.params.debug && code === 'F2') { ui.dbgOverlay = !ui.dbgOverlay; return; }
     if (code === 'KeyM' && st !== 'LEVELUP' && st !== 'CHEST') {
@@ -459,14 +459,14 @@
     } else if (st === 'PAUSED') {
       if (code === 'Escape' || code === 'KeyP' || code === 'Enter') run.setState('PLAYING');
     } else if (st === 'LEVELUP') {
-      var n = lu.n;
-      if (code === 'Digit1') lu.choose(0);
-      else if (code === 'Digit2') lu.choose(1);
-      else if (code === 'Digit3') lu.choose(2);
+      var n = levelup.n;
+      if (code === 'Digit1') levelup.choose(0);
+      else if (code === 'Digit2') levelup.choose(1);
+      else if (code === 'Digit3') levelup.choose(2);
       else if (code === 'KeyR') ui.act('reroll');
-      else if (code === 'ArrowUp' || code === 'ArrowLeft') lu.focus = (lu.focus + n - 1) % n;
-      else if (code === 'ArrowDown' || code === 'ArrowRight') lu.focus = (lu.focus + 1) % n;
-      else if (code === 'Enter') lu.choose(lu.focus);
+      else if (code === 'ArrowUp' || code === 'ArrowLeft') levelup.focus = (levelup.focus + n - 1) % n;
+      else if (code === 'ArrowDown' || code === 'ArrowRight') levelup.focus = (levelup.focus + 1) % n;
+      else if (code === 'Enter') levelup.choose(levelup.focus);
     } else if (st === 'CHEST') {
       if (code === 'Enter' || code === 'Space') LW.chest.close();
     } else if (st === 'RESULT') {
@@ -954,7 +954,7 @@
   function cardDesc(c) { return c.type === 'weapon' && c.tag === '새로 얻음' && WEAPON_DESC[c.id] ? WEAPON_DESC[c.id] : c.desc; }
 
   function drawCard(ctx, b, c, i, csc) {
-    var lu = LW.levelup, port = LW.view.portrait, label = cardTag(c), plain = c.tag.indexOf('Lv') === 0, desc = cardDesc(c);
+    var levelup = LW.levelup, port = LW.view.portrait, label = cardTag(c), plain = c.tag.indexOf('Lv') === 0, desc = cardDesc(c);
     var kind = c.type === 'weapon' ? 'weapon' : 'passive', mate = cardEvoMate(c);
     if (csc < 1) {
       var mx = b.x + b.w / 2, my = b.y + b.h / 2;
@@ -962,7 +962,7 @@
       ctx.translate(mx, my); ctx.scale(csc, csc); ctx.translate(-mx, -my);
     }
     kit.drawSurface(ctx, 'card', b.x, b.y, b.w, b.h, kit.R.md, nPress > 0 && isPressed(b.id), false);
-    if (kbMode && i === lu.focus) kit.drawFocus(ctx, b.x, b.y, b.w, b.h, kit.R.md);
+    if (kbMode && i === levelup.focus) kit.drawFocus(ctx, b.x, b.y, b.w, b.h, kit.R.md);
     if (port) {
       var tx = b.x + 84;
       kit.itemIcon(ctx, c.id, kind, b.x + 42, b.y + b.h / 2, 56);
@@ -981,7 +981,7 @@
   }
 
   function drawCards(ctx) {
-    var lu = LW.levelup, n = lu.n, view = LW.view, now = performance.now(), rfx = LW.settings.reduceFx;
+    var levelup = LW.levelup, n = levelup.n, view = LW.view, now = performance.now(), rfx = LW.settings.reduceFx;
     fillDim(ctx, K_DIM70);
     var titleY = btns[0] ? btns[0].y - 44 : view.h * 0.2;
     if (titleY < LW.safe.t + 30) titleY = LW.safe.t + 30;
@@ -992,11 +992,11 @@
     ctx.globalCompositeOperation = 'source-over';
     text(ctx, '레벨 업!', view.w / 2, titleY, 30, UC.gold, 'center', '800');
     // 카드는 0.12초 동안 0.9배에서 1배로 커진다(강한 효과 줄이기에서는 바로 1배)
-    var csc = rfx ? 1 : 0.9 + 0.1 * Math.min(1, (now - lu.openedAt) / 120);
-    for (var i = 0; i < n && i < nBtn; i++) drawCard(ctx, btns[i], lu.cands[i], i, csc);
+    var csc = rfx ? 1 : 0.9 + 0.1 * Math.min(1, (now - levelup.openedAt) / 120);
+    for (var i = 0; i < n && i < nBtn; i++) drawCard(ctx, btns[i], levelup.cands[i], i, csc);
     if (nBtn > n && btns[n].id === 'reroll') {
       var rb = btns[n], rh = Math.min(48, rb.h);
-      if (lu.rerollsLeft !== rrN) { rrN = lu.rerollsLeft; rrLabel = '다시 뽑기 (' + rrN + ')'; }
+      if (levelup.rerollsLeft !== rrN) { rrN = levelup.rerollsLeft; rrLabel = '다시 뽑기 (' + rrN + ')'; }
       kit.button(ctx, 'glass', rb.x, rb.y + (rb.h - rh) / 2, rb.w, rh, rrLabel, { icon: 'restart', pressed: nPress > 0 && isPressed('reroll') });
       curFont = '';
     }
