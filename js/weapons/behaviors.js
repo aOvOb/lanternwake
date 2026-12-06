@@ -17,7 +17,7 @@
     else if (id === 'scythe') { a = FX_ID.HIT_SLASH_FROST; s = 1; }
     else if (id === 'disc') a = evo ? FX_ID.HIT_SPARK2 : FX_ID.HIT_PETAL_THORN;
     hitFx[weapon.slot] = a; hitFx2[weapon.slot] = b; hitSgn[weapon.slot] = s;
-    weapon.hfx = evo ? 2 : 1;
+    weapon.hitFxTier = evo ? 2 : 1;
   }
   // 일반 적 처치 조각의 계열: 그림자 계열 shard v3, 재와 금속 shard v1, 늪과 포자 mote v4. 적 정의에 처음 한 번만 정수 id를 붙인다.
   var KILL_FAMILY = { mite: 0, moth: 0, eye: 0, crow: 0, queen: 0, last: 0, rusthelm: 1, boar: 1, colossus: 1, mudling: 2, spore: 2 };
@@ -71,7 +71,7 @@
       def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdLeft: 0.2, burstLeft: 0, burstT: 0,
       evolved: false, evo: null, sig: sigFor(id), sigSrc: null, sigL: null,
       ang: 0, on: false, phaseLeft: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
-      px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0,
+      px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hitFxTier: 0,
       swOn: false, swT: 0, swD: 1, swC: 0, swN: 1, swR: 0, swSpan: 0, swCirc: false, swFlip: false
     };
   };
@@ -482,7 +482,7 @@
       var list = LW.game.weapons;
       for (var i = 0; i < list.length; i++) {
         var weapon = list[i];
-        if (weapon.hfx !== (weapon.evolved ? 2 : 1)) setHitFx(weapon);
+        if (weapon.hitFxTier !== (weapon.evolved ? 2 : 1)) setHitFx(weapon);
         BEHAVIORS[weapon.def.behavior].update(weapon, dt);
       }
     }
