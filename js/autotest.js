@@ -144,18 +144,11 @@
     };
   }
 
-  // 30Hz로 이동 방향을 새로 고른다. 16방향마다 점수를 매겨 가장 높은 방향의 단위 벡터를 input.auto로 넘긴다.
-  function botMove(dt) {
-    botT -= dt;
-    if (botT > 0) return;
-    botT = 1 / 30;
-    const player = LW.player, sp = player.speed * player.moveMul;
-    let items, n, i, k, j, dx, dy, d, dot, enemy;
-    for (k = 0; k < NDIR; k++) score[k] = 0;
-
-    // 1) 주변 적 밀도 그리드(접촉 피해가 클수록, 엘리트와 보스일수록 가중치가 큼)를 3x3으로 흐려 방향별 광선 위를 읽는다
+  // 1) 주변 적 밀도 그리드(접촉 피해가 클수록, 엘리트와 보스일수록 가중치가 큼)를 3x3으로 흐려 방향별 광선 위를 읽는다
+  function botCrowd(player) {
+    let i, k, j, dx, dy, d, dot, enemy;
     dens.fill(0);
-    items = LW.enemies.items; n = LW.enemies.count; nearN = 0;
+    const items = LW.enemies.items, n = LW.enemies.count; nearN = 0;
     for (i = 0; i < n; i++) {
       enemy = items[i];
       if (!enemy.active) continue;
@@ -195,9 +188,12 @@
         if (dot > 0) score[k] -= 5 * dot * (1 + enemy.dmg * 0.05);
       }
     }
+  }
 
-    // 2) 보석 쪽으로
-    items = LW.gems.items; n = LW.gems.count;
+  // 2) 보석 쪽으로
+  function botGems(player) {
+    let i, k, dx, dy, d, dot;
+    const items = LW.gems.items, n = LW.gems.count;
     for (i = 0; i < n; i++) {
       const gm = items[i];
       if (!gm.active) continue;
@@ -209,9 +205,13 @@
         if (dot > 0) score[k] += dot * f;
       }
     }
-    // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석종과 정화의 빛은 조금.
-    // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
-    items = LW.pickups.items; n = LW.pickups.count;
+  }
+
+  // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석종과 정화의 빛은 조금.
+  // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
+  function botItems(player) {
+    let i, k, dx, dy, d, dot;
+    const items = LW.pickups.items, n = LW.pickups.count;
     const PICKUP = LW.PK, low = player.hp < player.maxHp * 0.7;
     for (i = 0; i < n; i++) {
       const pickup = items[i];
@@ -225,42 +225,46 @@
         if (dot > 0) score[k] += kw * dot;
       }
     }
+  }
 
-    // 2.5) 등불 규칙(DESIGN-130-LANTERN.md 5장): 꺼진 봉화 1.5(불 70% 미만이거나 100 안의 적이 12 이상이면 3, 거리 700 안), 밝히는 중 중심에서 40 밖이면 4,
-    // 켜진 봉화 3(불이 모자라고 봉화에 불이 남았을 때), 불을 든 도둑 2(200 안). 불꽃 아이템은 위 아이템 점수에서 센다. 위험 감점이 더 크다.
-    if (LW.LANTERN.on) {
-      const bzs = LW.braziers.items, hurt = player.hp < player.maxHp * 0.7;
-      for (i = 0; i < bzs.length; i++) {
-        const bz = bzs[i];
-        if (!bz.on) continue;
-        dx = bz.x - player.x; dy = bz.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
-        if (d > 700 || d < 1) continue;
-        let bw2;
-        if (!bz.lit) bw2 = (bz.prog > 0 && d > 40) ? 4 : ((hurt || nearN >= 12) ? 3 : 1.5);
-        else if (player.hp < player.maxHp - 5 && bz.fire > 0) bw2 = d > 40 ? 3 : 0;
-        else continue;
-        if (!bw2) continue;
-        bw2 *= BZ_K;
-        for (k = 0; k < NDIR; k++) {
-          dot = (dx * COS[k] + dy * SIN[k]) / d;
-          if (dot > 0) score[k] += bw2 * dot;
-        }
-      }
-      items = LW.enemies.items; n = LW.enemies.count;
-      for (i = 0; i < n; i++) {
-        enemy = items[i];
-        if (!enemy.active || enemy.carry <= 0) continue;
-        dx = enemy.x - player.x; dy = enemy.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
-        if (d > 200 || d < 1) continue;
-        for (k = 0; k < NDIR; k++) {
-          dot = (dx * COS[k] + dy * SIN[k]) / d;
-          if (dot > 0) score[k] += 2 * BZ_K * dot;
-        }
+  // 2.5) 등불 규칙(DESIGN-130-LANTERN.md 5장): 꺼진 봉화 1.5(불 70% 미만이거나 100 안의 적이 12 이상이면 3, 거리 700 안), 밝히는 중 중심에서 40 밖이면 4,
+  // 켜진 봉화 3(불이 모자라고 봉화에 불이 남았을 때), 불을 든 도둑 2(200 안). 불꽃 아이템은 위 아이템 점수에서 센다. 위험 감점이 더 크다.
+  function botLantern(player) {
+    let i, k, dx, dy, d, dot, enemy;
+    const bzs = LW.braziers.items, hurt = player.hp < player.maxHp * 0.7;
+    for (i = 0; i < bzs.length; i++) {
+      const bz = bzs[i];
+      if (!bz.on) continue;
+      dx = bz.x - player.x; dy = bz.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 700 || d < 1) continue;
+      let bw2;
+      if (!bz.lit) bw2 = (bz.prog > 0 && d > 40) ? 4 : ((hurt || nearN >= 12) ? 3 : 1.5);
+      else if (player.hp < player.maxHp - 5 && bz.fire > 0) bw2 = d > 40 ? 3 : 0;
+      else continue;
+      if (!bw2) continue;
+      bw2 *= BZ_K;
+      for (k = 0; k < NDIR; k++) {
+        dot = (dx * COS[k] + dy * SIN[k]) / d;
+        if (dot > 0) score[k] += bw2 * dot;
       }
     }
+    const items = LW.enemies.items, n = LW.enemies.count;
+    for (i = 0; i < n; i++) {
+      enemy = items[i];
+      if (!enemy.active || enemy.carry <= 0) continue;
+      dx = enemy.x - player.x; dy = enemy.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 200 || d < 1) continue;
+      for (k = 0; k < NDIR; k++) {
+        dot = (dx * COS[k] + dy * SIN[k]) / d;
+        if (dot > 0) score[k] += 2 * BZ_K * dot;
+      }
+    }
+  }
 
-    // 3) 적 탄: 방향 k로 가면 탄과 닿는지 0.1~1.2초 앞까지 본다(확실한 피해라 군중 감점보다 크게. 탄은 속도 170이라 플레이어보다 빨라 일찍 옆으로 비켜야 한다)
-    items = LW.ebullets.items; n = LW.ebullets.count;
+  // 3) 적 탄: 방향 k로 가면 탄과 닿는지 0.1~1.2초 앞까지 본다(확실한 피해라 군중 감점보다 크게. 탄은 속도 170이라 플레이어보다 빨라 일찍 옆으로 비켜야 한다)
+  function botBullets(player, sp) {
+    let i, k, dx, dy;
+    const items = LW.ebullets.items, n = LW.ebullets.count;
     for (i = 0; i < n; i++) {
       const b = items[i];
       dx = b.x - player.x; dy = b.y - player.y;
@@ -273,9 +277,12 @@
         }
       }
     }
+  }
 
-    // 4) 예고 원: 터지는 시각의 위치가 원 안이면 크게 감점(군중을 뚫고 나가는 접촉 피해보다 확실한 큰 피해이므로 밀도 감점보다 훨씬 크게)
-    items = LW.areas.items; n = LW.areas.count;
+  // 4) 예고 원: 터지는 시각의 위치가 원 안이면 크게 감점(군중을 뚫고 나가는 접촉 피해보다 확실한 큰 피해이므로 밀도 감점보다 훨씬 크게)
+  function botTele(player, sp) {
+    let i, k;
+    const items = LW.areas.items, n = LW.areas.count;
     let teleBig = false;
     for (i = 0; i < n; i++) {
       const a = items[i];
@@ -287,9 +294,13 @@
         if (tx * tx + ty * ty < rr * rr) score[k] -= 60;
       }
     }
+    return teleBig;
+  }
 
-    // 5) 예고선과 돌진: 멧돼지(340/s, 0.6초)와 마지막 그림자(400/s, 0.5초)의 돌진 경로와 겹치는 방향은 감점
-    items = LW.enemies.items; n = LW.enemies.count;
+  // 5) 예고선과 돌진: 멧돼지(340/s, 0.6초)와 마지막 그림자(400/s, 0.5초)의 돌진 경로와 겹치는 방향은 감점
+  function botCharge(player, sp) {
+    let i, k, enemy;
+    const items = LW.enemies.items, n = LW.enemies.count;
     for (i = 0; i < n; i++) {
       enemy = items[i];
       if (!enemy.active || enemy.aiState === 0 || (enemy.def.ai !== 'charge' && enemy.def.ai !== 'last')) continue;
@@ -305,9 +316,12 @@
         }
       }
     }
+  }
 
-    // 6) 흔들림을 줄이려고 직전 방향을 조금 선호. 큰 예고 원(잿더미 거인, 반경 110)은 빠져나갈 거리 여유가 4 단위뿐이라
-    //    방향을 바꾸면 못 나가므로, 예고 중에는 직전 방향을 강하게 유지한다.
+  // 6) 흔들림을 줄이려고 직전 방향을 조금 선호. 큰 예고 원(잿더미 거인, 반경 110)은 빠져나갈 거리 여유가 4 단위뿐이라
+  //    방향을 바꾸면 못 나가므로, 예고 중에는 직전 방향을 강하게 유지한다.
+  function botSteer(teleBig) {
+    let k;
     const keep = teleBig ? 30 : 0.4;
     score[botPrev] += keep;
     score[(botPrev + 1) % NDIR] += keep / 2; score[(botPrev + NDIR - 1) % NDIR] += keep / 2;
@@ -315,6 +329,24 @@
     for (k = 0; k < NDIR; k++) if (score[k] > score[best]) best = k;
     botPrev = best;
     dir.x = COS[best]; dir.y = SIN[best];
+  }
+
+  // 30Hz로 이동 방향을 새로 고른다. 16방향마다 점수를 매겨 가장 높은 방향의 단위 벡터를 input.auto로 넘긴다.
+  // 점수는 항목별 함수가 같은 score 배열에 차례로 더하고 뺀다(부동소수 합산 순서가 결과를 정하므로 순서를 바꾸지 않는다).
+  function botMove(dt) {
+    botT -= dt;
+    if (botT > 0) return;
+    botT = 1 / 30;
+    const player = LW.player, sp = player.speed * player.moveMul;
+    for (let k = 0; k < NDIR; k++) score[k] = 0;
+    botCrowd(player);
+    botGems(player);
+    botItems(player);
+    if (LW.LANTERN.on) botLantern(player);
+    botBullets(player, sp);
+    const teleBig = botTele(player, sp);
+    botCharge(player, sp);
+    botSteer(teleBig);
   }
 
   // 레벨업 카드 점수. 높은 쪽을 고르고, 0 이하는 거절한다(무강화 봇만 거절이 나온다).
