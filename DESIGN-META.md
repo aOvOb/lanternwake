@@ -266,6 +266,7 @@ timeSec = floor(timeMs / 1000)
 - `minRankedVersion`은 1.1.0 그대로 둔다. `rebuild-best`도 필요 없다.
 - 성장 보드를 나중에 더할 길은 열려 있다. `best.board`가 TEXT라서 `gtime`, `gkills` 값을 더하면 되고 스키마 이전이 필요 없다.
 - 남는 허점: 고친 클라이언트가 성장을 적용하고 `grow: 0`으로 보낼 수 있다. 서버는 구분하지 못한다. 지금도 있는 허점(고친 클라이언트로 실제 시간을 들여 플레이)과 같은 종류이고, 기존 `suspects`, `hide`, `ban`으로 다룬다.
+- 유물(DESIGN-160-RELICS.md)을 낀 판도 같은 이유로 순위에 올리지 않는다. 서버는 `unranked`(사유 `relic`)로 처리하고 `grow > 0`이면 `grown`이 먼저다. "맨몸 도전"은 성장과 유물을 같이 끈다.
 
 ### 6.2 `check_run` 검사별 영향 (`server/game_api.py` 1150~1184행)
 

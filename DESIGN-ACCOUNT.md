@@ -158,14 +158,14 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 | `GET /api/auth/start` | X | 없음 | 302, 구글 인증 주소. 로그인 상태 쿠키 발급 |
 | `POST /api/auth/callback` | X | form: `id_token`, `state` (또는 `error`) | 303, `/?login=ok` 또는 `/?login=fail&r=<state, token, aud, exp, nonce, google, rate>`. 세션 쿠키 발급 |
 | `POST /api/auth/logout` | O | `{}` | `{ "ok": true }`, 세션 쿠키 삭제 |
-| `GET /api/me` | O | 없음 | `{ "user": { "id": 12, "nickname": "오렌", "nicknameSet": true, "createdAt": 1764100000 }, "records": { "bestTimeMs": 512300, "bestKills": 1500, "bestLevel": 33, "wins": 0, "runs": 14, "fullDawns": 0 }, "settings": { "sound": true, "vibrate": true, "dmgNumbers": true }, "settingsRev": 1764100123456, "imported": false, "meta": { "coins": 1240, "coinsTotal": 3100, "xp": 2500, "up": {"hp":3}, "tree": ["a1","a2"], "treeRev": 1764100123456, "guestLeft": 50 } }`. `meta`는 성장 요소(DESIGN-META.md)가 켜진 서버에서만 온다 |
+| `GET /api/me` | O | 없음 | `{ "user": { "id": 12, "nickname": "오렌", "nicknameSet": true, "createdAt": 1764100000 }, "records": { "bestTimeMs": 512300, "bestKills": 1500, "bestLevel": 33, "wins": 0, "runs": 14, "fullDawns": 0 }, "settings": { "sound": true, "vibrate": true, "dmgNumbers": true }, "settingsRev": 1764100123456, "imported": false, "meta": { "coins": 1240, "coinsTotal": 3100, "xp": 2500, "up": {"hp":3}, "tree": ["a1","a2"], "treeRev": 1764100123456, "guestLeft": 50 } }`. `meta`는 성장 요소(DESIGN-META.md)가 켜진 서버에서만 온다. 유물(DESIGN-160-RELICS.md)이 켜진 서버는 `"relics": { "have": ["ashwick", "flint"], "dailyLeft": 2 }`도 낸다. `have`는 가진 유물 id(`bounds.relics.ids` 순서), `dailyLeft`는 다음 오늘의 도전 보상까지 남은 날 수(1~3)이고 오늘의 도전이 꺼져 있으면 뺀다. 유물이 꺼진 서버는 `relics` 키가 없다 |
 | `PUT /api/me/nickname` | O | `{ "nickname": "오렌" }` | `{ "nickname": "오렌" }` 또는 `invalid_nickname`, `nickname_taken`, `too_soon`(24시간에 1회. 첫 설정은 예외) |
 | `PUT /api/me/settings` | O | `{ "settings": {...}, "rev": 1764100123456 }` | `{ "settings": {...}, "rev": <저장된 rev> }`. 받은 rev가 저장된 rev보다 클 때만 덮어쓴다 |
 | `PUT /api/me/meta` | O | `{ "up": { "hp": 3 }, "tree": ["a1","a2"], "treeRev": 1764100123456 }` | `{ "meta": {...서버의 최종 상태...} }`. 성장 요소가 꺼진 서버는 404 `not_found`. 서버는 클라이언트의 재화 값을 받지 않는다. 강화는 id마다 `max(서버 단계, 요청 단계)`로 서버가 살 수 있는 만큼만 사고(비용은 정해진 id 순서로 빼고 모자라면 거기서 멈춘다), 재주는 `treeRev`가 저장된 값보다 크고 검사(표에 있는 id, 앞 칸, 중복 없음, 칸 수가 밝기 이하)를 통과할 때만 바꾼다. 같은 요청을 되풀이해도 결과가 같다 |
 | `POST /api/me/import` | O | `{ "records": { "bestTime": 412.5, "bestKills": 980, "bestLevel": 31, "wins": 0, "runs": 14, "fullDawns": 0 } }` | `{ "records": {...합친 결과...} }`. 계정당 1회(`imported` 표시). 두 번째부터 409 `already_imported` |
 | `DELETE /api/me` | O | `{ "confirm": "DELETE" }` | `{ "ok": true }`. 사용자와 관련 행 전부 삭제, 쿠키 삭제 |
 | `POST /api/runs/tickets` | O | `{ "count": 1 }` (1~5) | `{ "tickets": [ { "id": "b64url 22자", "issuedAt": 1764100000, "expiresAt": 1765309600 } ] }`. 미사용 표가 6장을 넘으면 넘는 만큼 가장 오래된 미사용 표를 지우고 준다 |
-| `POST /api/runs` | O | `{ "runs": [ RunSummary, ... ] }` (최대 20개) | `{ "results": [ { "clientRunId": "...", "status": "ranked", "rank": { "time": 14, "kills": 3 } } ], "records": {...} }` 항목마다 `coins`, `lux`(성장 요소가 켜져 있고 `ver >= meta.minVersion`인 `rejected` 아닌 판), 응답에 `meta`(`GET /api/me`의 `meta`와 같은 모양) |
+| `POST /api/runs` | O | `{ "runs": [ RunSummary, ... ] }` (최대 20개) | `{ "results": [ { "clientRunId": "...", "status": "ranked", "rank": { "time": 14, "kills": 3 } } ], "records": {...} }` 항목마다 `coins`, `lux`(성장 요소가 켜져 있고 `ver >= meta.minVersion`인 `rejected` 아닌 판), 응답에 `meta`(`GET /api/me`의 `meta`와 같은 모양). 유물이 켜진 서버는 판 결과에 `relic`(그 판으로 얻은 유물 id, 얻었을 때만, `duplicate`도 처음과 같은 값을 다시 싣는다)과 응답 최상위에 `relics`(`GET /api/me`의 `relics`와 같은 모양)도 낸다 |
 | `GET /api/leaderboard?board=time\|kills&limit=50` | X | 없음 | `{ "board": "time", "updatedAt": 1764100000, "entries": [ { "rank": 1, "nickname": "오렌", "timeMs": 900000, "kills": 4120, "level": 52, "fullDawn": true, "at": 1764000000 } ], "me": { "rank": 37, "timeMs": 512300, "kills": 1500 } }`. `me`는 로그인했고 기록이 있을 때만. 서버가 보드별로 30초 캐시 |
 | `GET /api/leaderboard?board=time&day=YYYY-MM-DD&limit=50` | X | 없음 | 하루 순위(오늘의 도전). `time` 보드만 되고 `diff`와 같이 오면 400 `bad_request`다. `day`는 서버의 오늘(한국 시각 날짜)부터 `daily.keepDays`(7)일 전까지만 되고, 밖이면 400이다. 응답은 위와 같은 모양에 `day`, `mod`(그날 변형자 id, 서버가 그날 규칙을 만든 적 없으면 `null`), `total`(그날 오른 사람 수)이 붙는다. `me`는 그날 기록이 있을 때만 온다. 기능이 꺼진 서버는 404 `not_found` |
 | `GET /api/daily` | 선택 | 없음 | `{ "day": "2026-12-07", "mod": "swift", "char": "", "endsAt": 1764255600, "now": 1764200000, "bonus": 60, "total": 12, "me": { "rank": 3, "timeMs": 412000, "kills": 980, "bonusPaid": true } }`. 오늘(한국 시각 0시에 바뀐다)의 규칙이다. `char`는 변형자가 `fixedchar`일 때만 값이 있다. 시드는 주지 않는다(표를 받을 때만 준다). `me`는 로그인했고 오늘 순위가 있을 때만 온다. 요청 제한은 `board` 버킷을 같이 쓴다. 기능이 꺼진 서버는 404 `not_found` |
@@ -192,7 +192,7 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 - `kpm[i]`: i분째(i*60초 이상 (i+1)*60초 미만) 처치 수. 길이는 `ceil(timeMs / 60000)`이고 최대 15다.
 - `lvm[i]`: i분째가 끝났을 때(또는 판이 끝났을 때)의 레벨.
 - `endedAt`: 기기 시각(초). 표시용이고 검증에 쓰지 않는다.
-- 결과 `status`: `ranked`(순위 반영), `unranked`(개인 기록만 반영, `reason`: `no_ticket`, `ticket_expired`, `old_version`, `too_short`, `grown`, `guest`, `guest_limit`), `duplicate`(이미 받은 `clientRunId`, 처음 결과를 다시 돌려줌), `rejected`(값이 말이 안 됨, 개인 기록에도 넣지 않음, `reason`에 검사 이름).
+- 결과 `status`: `ranked`(순위 반영), `unranked`(개인 기록만 반영, `reason`: `no_ticket`, `ticket_expired`, `old_version`, `too_short`, `grown`, `relic`, `guest`, `guest_limit`), `duplicate`(이미 받은 `clientRunId`, 처음 결과를 다시 돌려줌), `rejected`(값이 말이 안 됨, 개인 기록에도 넣지 않음, `reason`에 검사 이름).
 - 성장 요소(DESIGN-META.md)를 위해 판 요약에 선택 항목 둘을 더한다. 둘 다 `check_run`에는 쓰지 않는다.
   - `grow`: 그 판에 적용된 강화 단계 수와 재주 칸 수의 합(0~70 정수, 없으면 0). 0이 아니면 `unranked`(`grown`)이고 표를 쓰지 않는다. 0~70 정수가 아니면 `rejected`(`range`)다.
   - `guest`: `true`이면 게스트로 한 판을 로그인 뒤 올리는 것이다. `unranked`(`guest`)로 저장하고 표와 `records`를 쓰지 않는다. 불씨와 빛은 준다. 계정당 평생 `meta.guestRunCap`(50)판까지 받고, 넘는 판은 `unranked`(`guest_limit`)로 저장만 하고 주지 않는다.
@@ -206,6 +206,13 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 - 불씨 보상 `daily.bonus`(60)는 그날 `ranked`이면서 생존 시간이 `daily.bonusMinMs`(60000) 이상인 첫 판에만 한 번 준다. 위의 24시간 한도(`dailyCoinCap`)는 이 보상에도 적용한다.
 - 저장하는 것: `runs.daily`(그 판의 도전 날짜, 순위 밖이어도 저장), `tickets.daily`, `daily_days`(날짜, 시드, 변형자, 캐릭터, 만든 시각). `runs`와 `daily_days`는 `rebuild-best`, `rebuild-meta`의 원본이라 지우지 않는다. 계정을 삭제하면 그 사용자의 `runs`는 함께 지워진다.
 - 보이는 것: 하루 순위(`GET /api/leaderboard?day=`)는 닉네임, 생존 시간, 처치 수, 레벨, 완전한 새벽 표시, 캐릭터, 달성 시각만 낸다. 보드 행(`best`)은 날짜가 `keepDays + 1`일 지나면 `cleanup`이 지우고, 조회는 `keepDays`(7)일 전 날짜까지만 된다. 그러니 닉네임과 기록은 오늘을 포함해 최근 8개 날짜분이 보이고, 그 뒤로는 화면에서 사라진다.
+
+유물(DESIGN-160-RELICS.md)이 `RunSummary`, 결과, 서버 저장에 더하는 것:
+- 요약의 선택 항목 `relics: ["ashwick", "flint"]`(낀 유물 id, 없으면 빈 목록). 목록이 아니거나 4개를 넘거나 id 형식이 틀리거나 겹치면 `rejected`(`range`)다. 형식이 맞아도 게스트 판이거나, 개수가 `bounds.relics.equipMax`(2)를 넘거나, 장부에 없는 유물이면 `rejected`(`relic`)이다. 유물 기능이 꺼진 서버는 빈 목록으로 읽는다.
+- 낀 유물이 1개 이상인 판은 `unranked`(`relic`)이고 표를 쓰지 않는다. `grow > 0`이면 `grown`이 먼저다. 개인 기록, 불씨, 빛은 그대로 준다.
+- 결과의 `relic`: 그 판으로 얻은 유물 id. 상자 드롭(어려움, 지옥 난이도의 정예, 보스 처치 수로 굴림, 하루 상한 `dailyDropCap`)이나 오늘의 도전 보상(`dailyEvery`일마다)으로 얻을 때만 붙고, 판마다 최대 1개이다. 서버가 판 요약으로 정하며 클라이언트가 고를 수 없다. 장부 `relics.src`는 `chest`, `daily`, `admin`이다.
+- 장착 상태를 저장하는 API는 없다(장착은 기기 설정이다). 목록 조회 전용 경로도 없고 `GET /api/me`의 `relics`를 쓴다.
+- 서버 CLI: `relics <userId>`(목록), `grant-relic <userId> <유물id>`(운영자 지급, `src = admin`).
 
 ---
 
@@ -385,6 +392,24 @@ CREATE TABLE meta (
 );
 -- runs에 열 추가: grow(성장 칸 수), coins(준 불씨), lux(준 빛). 모두 기본값 0
 ```
+
+유물 장부(`SCHEMA_V7`, DESIGN-160-RELICS.md 3.2):
+
+```sql
+CREATE TABLE relics (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  relic   TEXT    NOT NULL,                      -- 유물 id
+  src     TEXT    NOT NULL,                      -- chest | daily | admin
+  run_id  INTEGER REFERENCES runs(id) ON DELETE SET NULL,   -- 얻은 판(운영자 지급은 NULL)
+  got_at  INTEGER NOT NULL,
+  PRIMARY KEY (user_id, relic)
+);
+ALTER TABLE runs ADD COLUMN relics TEXT NOT NULL DEFAULT '';   -- 낀 유물 id, 쉼표로 이음
+CREATE INDEX relics_run ON relics(run_id) WHERE run_id IS NOT NULL;
+```
+
+- 장부는 원본이라 `rebuild-meta`, `rebuild-best`가 건드리지 않는다. 순위표에는 나오지 않는다.
+- 계정을 삭제하면 `ON DELETE CASCADE`로 장부 행도 함께 지워진다.
 
 - `v2`에 `-time_ms`를 넣어 두 보드 모두 "v1 내림차순, v2 내림차순, 달성 시각 오름차순" 하나의 규칙으로 정렬한다.
 - 정리 작업(서버 시작 시와 6시간마다): 만료된 세션과 표 삭제, `rejected` 판은 30일 뒤 삭제.

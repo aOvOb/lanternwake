@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """계정 종단 검사: 개발 서버(tools/devserver.py)와 실시간 헤드리스 Chrome으로
 가짜 로그인 -> 판 제출 -> 닉네임 -> 순위표 -> 로그아웃 화면까지 돌리고 스냅샷을 저장한다.
-시나리오는 맨몸 판, 성장 판(&meta=mid), 오늘의 도전 한 판(&dailyrun=1)이다.
+시나리오는 맨몸 판, 성장 판(&meta=mid), 오늘의 도전 한 판(&dailyrun=1), 유물 판 둘(&relics=id)이다.
+유물 판은 서버 CLI grant-relic으로 개발 계정에 유물을 준 판(unranked, 사유 relic)과 주지 않은 판(rejected, 사유 relic)이다.
 
 사용법: python tools/e2e-account.py [스냅샷 폴더] [--port 8090] [--seconds 40]
 - 서버의 경과 시간 검사(elapsed) 때문에 가상 시간이 아니라 실제 시간으로 돈다(약 1분).
@@ -82,8 +83,8 @@ def parse():
     ap.add_argument("--seed", type=int, default=0, help="먼저 가짜 플레이어 N명의 판을 서버에 올려 순위표를 채운다(약 35초 더 걸림)")
     ap.add_argument("--offline", action="store_true", help="계정 서버 없이 띄운다(오프라인 표시와 게임 정상 동작 검사)")
     ap.add_argument("--query", default="", help="주소 매개변수를 더한다(예: &debug=1)")
-    ap.add_argument("--only", choices=["both", "bare", "grown", "daily"], default="both",
-                    help="맨몸 판(순위 반영), 성장 판(&meta=mid, 순위 제외), 오늘의 도전 판(&dailyrun=1) 시나리오 중 무엇을 돌릴지. 기본은 모두(차례로, Chrome 1개씩)")
+    ap.add_argument("--only", choices=["both", "bare", "grown", "daily", "relic", "relicbad"], default="both",
+                    help="맨몸 판(순위 반영), 성장 판(&meta=mid, 순위 제외), 오늘의 도전 판(&dailyrun=1), 유물 판(relic: 가진 유물, relicbad: 안 가진 유물) 시나리오 중 무엇을 돌릴지. 기본은 모두(차례로, Chrome 1개씩)")
     return ap.parse_args()
 
 
@@ -99,11 +100,38 @@ def daily_bounds(work):
     return path
 
 
+RELIC_ID = "ashwick"
+
+
+def relic_setup(port):
+    """유물 판 시나리오의 준비: 개발 로그인으로 계정(e2e)을 먼저 만들어 id를 알아내고, 서버 CLI(grant-relic)로 유물을 준다.
+    페이지의 devlogin=e2e는 같은 이름이라 같은 계정으로 로그인한다. 계정 id를 돌려준다."""
+    import http.client
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+    c.request("GET", "/api/dev/login?name=e2e", headers={"Origin": "http://localhost:%d" % port, "X-Real-IP": "10.7.9.1"})
+    r = c.getresponse()
+    r.read()
+    cookie = r.getheader("Set-Cookie").split(";")[0]
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+    c.request("GET", "/api/me", headers={"Origin": "http://localhost:%d" % port, "Cookie": cookie, "X-Real-IP": "10.7.9.1"})
+    uid = json.loads(c.getresponse().read())["user"]["id"]
+    return uid
+
+
+def grant_relic(data, uid):
+    env = dict(os.environ, DATA=data)
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "server", "game_api.py"), "grant-relic", str(uid), RELIC_ID],
+                         env=env, capture_output=True, text=True, encoding="utf-8")
+    print("grant-relic:", (out.stdout + out.stderr).strip())
+    return out.returncode == 0
+
+
 def scenario(a, mode):
     """판 하나를 끝까지 돌리고 검사한다. mode: bare(맨몸 판), grown(성장 프리셋 &meta=mid로 grown 판이 순위에서 빠지는지), daily(서버가 정한 오늘의 도전 한 판)."""
     grown = mode == "grown"
     daily = mode == "daily"
-    query = a.query + ("&meta=mid" if grown else "") + ("&dailyrun=1" if daily else "")
+    relic = mode in ("relic", "relicbad")
+    query = a.query + ("&meta=mid" if grown else "") + ("&dailyrun=1" if daily else "") + ("&relics=" + RELIC_ID if relic else "")
     out = os.path.join(a.out, mode) if mode != "bare" else a.out
     seconds = max(a.seconds, 70) if daily else a.seconds         # 보상(불씨 +60)은 60초 이상 판에만 붙는다
     os.makedirs(out, exist_ok=True)
@@ -126,6 +154,12 @@ def scenario(a, mode):
             return 1
         if a.seed:
             seed(a.port, a.seed)
+        uid = None
+        if relic:
+            uid = relic_setup(a.port)
+            if mode == "relic" and not grant_relic(data, uid):
+                print("grant-relic 실패")
+                return 1
         url = ("http://localhost:%d/index.html?autotest=%d&rt=1&acct=1&sink=1&devlogin=e2e&god=1&dieat=%d&flow=acct&guestrec=1&nosw=1%s"
                % (a.port, seconds + 30, seconds, query))
         if a.offline:
@@ -200,6 +234,31 @@ def scenario(a, mode):
                 board_chars.append(sorted({e.get("char") for e in ents if e.get("nickname") == "AutoOwl"}))
             except Exception as e:
                 board_chars.append(["오류: %r" % (e,)])
+        if relic:
+            con = sqlite3.connect("file:%s?mode=ro" % os.path.join(data, "game.db").replace("\\", "/"), uri=True)
+            rruns = con.execute("SELECT status, reason, relics, time_ms FROM runs WHERE user_id = ?", (uid,)).fetchall()
+            rbest = con.execute("SELECT board FROM best WHERE user_id = ?", (uid,)).fetchall()
+            ledger = con.execute("SELECT relic, src FROM relics WHERE user_id = ?", (uid,)).fetchall()
+            con.close()
+            print("오류:", d.get("errors"))
+            print("계정:", json.dumps(acc, ensure_ascii=False))
+            print("서버 runs(status, reason, relics, time_ms):", rruns, "best:", rbest, "장부:", ledger)
+            want = ("unranked", "relic") if mode == "relic" else ("rejected", "relic")
+            checks = [
+                ("자동 검사 오류 없음", d.get("ok")),
+                ("서버가 확인됨", acc.get("status") == "online" and acc.get("netUp") is True),
+                ("장부: " + ("CLI로 준 유물만 있음(src=admin)" if mode == "relic" else "비어 있음"),
+                 ledger == ([(RELIC_ID, "admin")] if mode == "relic" else [])),
+                ("판 1개가 %s(%s)로 저장" % want, len(rruns) == 1 and (rruns[0][0], rruns[0][1]) == want),
+                ("저장된 판이 낀 유물 %s를 기록" % RELIC_ID, len(rruns) == 1 and rruns[0][2] == RELIC_ID),
+                ("순위표(best)에 안 오름", rbest == []),
+                ("제출 뒤 대기열이 비었음", any("queue=0" in x for x in acc.get("flow", []))),
+            ]
+            ok = True
+            for name, passed in checks:
+                print(("통과  " if passed else "실패  ") + name)
+                ok = ok and bool(passed)
+            return 0 if ok else 1
         if daily:
             print("오류:", d.get("errors"))
             print("계정:", json.dumps(acc, ensure_ascii=False))
@@ -286,8 +345,9 @@ def main():
     if a.offline:
         return scenario(a, "bare")
     code = 0
-    names = {"bare": "맨몸 판", "grown": "성장 판(&meta=mid)", "daily": "오늘의 도전 한 판(&dailyrun=1)"}
-    for mode in (["bare", "grown", "daily"] if a.only == "both" else [a.only]):
+    names = {"bare": "맨몸 판", "grown": "성장 판(&meta=mid)", "daily": "오늘의 도전 한 판(&dailyrun=1)",
+             "relic": "유물 판(가진 유물, unranked relic)", "relicbad": "유물 판(안 가진 유물, rejected relic)"}
+    for mode in (["bare", "grown", "daily", "relic", "relicbad"] if a.only == "both" else [a.only]):
         print("== 시나리오: %s" % names[mode], flush=True)
         code |= scenario(a, mode)
     return code
