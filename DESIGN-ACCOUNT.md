@@ -167,6 +167,9 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
 | `POST /api/runs/tickets` | O | `{ "count": 1 }` (1~5) | `{ "tickets": [ { "id": "b64url 22자", "issuedAt": 1764100000, "expiresAt": 1765309600 } ] }`. 미사용 표가 6장을 넘으면 넘는 만큼 가장 오래된 미사용 표를 지우고 준다 |
 | `POST /api/runs` | O | `{ "runs": [ RunSummary, ... ] }` (최대 20개) | `{ "results": [ { "clientRunId": "...", "status": "ranked", "rank": { "time": 14, "kills": 3 } } ], "records": {...} }` 항목마다 `coins`, `lux`(성장 요소가 켜져 있고 `ver >= meta.minVersion`인 `rejected` 아닌 판), 응답에 `meta`(`GET /api/me`의 `meta`와 같은 모양) |
 | `GET /api/leaderboard?board=time\|kills&limit=50` | X | 없음 | `{ "board": "time", "updatedAt": 1764100000, "entries": [ { "rank": 1, "nickname": "오렌", "timeMs": 900000, "kills": 4120, "level": 52, "fullDawn": true, "at": 1764000000 } ], "me": { "rank": 37, "timeMs": 512300, "kills": 1500 } }`. `me`는 로그인했고 기록이 있을 때만. 서버가 보드별로 30초 캐시 |
+| `GET /api/leaderboard?board=time&day=YYYY-MM-DD&limit=50` | X | 없음 | 하루 순위(오늘의 도전). `time` 보드만 되고 `diff`와 같이 오면 400 `bad_request`다. `day`는 서버의 오늘(한국 시각 날짜)부터 `daily.keepDays`(7)일 전까지만 되고, 밖이면 400이다. 응답은 위와 같은 모양에 `day`, `mod`(그날 변형자 id, 서버가 그날 규칙을 만든 적 없으면 `null`), `total`(그날 오른 사람 수)이 붙는다. `me`는 그날 기록이 있을 때만 온다. 기능이 꺼진 서버는 404 `not_found` |
+| `GET /api/daily` | 선택 | 없음 | `{ "day": "2026-12-07", "mod": "swift", "char": "", "endsAt": 1764255600, "now": 1764200000, "bonus": 60, "total": 12, "me": { "rank": 3, "timeMs": 412000, "kills": 980, "bonusPaid": true } }`. 오늘(한국 시각 0시에 바뀐다)의 규칙이다. `char`는 변형자가 `fixedchar`일 때만 값이 있다. 시드는 주지 않는다(표를 받을 때만 준다). `me`는 로그인했고 오늘 순위가 있을 때만 온다. 요청 제한은 `board` 버킷을 같이 쓴다. 기능이 꺼진 서버는 404 `not_found` |
+| `POST /api/runs/tickets` (도전) | O | `{ "count": 1, "daily": "2026-12-07" }` | `{ "tickets": [ {...} ], "daily": { "day": "2026-12-07", "seed": 123456, "mod": "swift", "char": "" } }`. `daily`가 서버의 오늘이 아니면 409 `daily_changed`다. 표는 한 장씩만 받고(`count`는 1), 만료는 그날 끝 + `daily.graceSec`(21600초, 6시간)이다. 도전 표는 미사용 2장까지 두고 넘으면 가장 오래된 도전 표를 지운다. 일반 표 상한 6장은 도전 표를 세지 않는다 |
 
 `RunSummary` 형식:
 ```json
@@ -195,6 +198,14 @@ RS256 서명 검증은 RFC 8017 8.2.2의 "인코딩해서 통째로 비교" 방�
   - `guest`: `true`이면 게스트로 한 판을 로그인 뒤 올리는 것이다. `unranked`(`guest`)로 저장하고 표와 `records`를 쓰지 않는다. 불씨와 빛은 준다. 계정당 평생 `meta.guestRunCap`(50)판까지 받고, 넘는 판은 `unranked`(`guest_limit`)로 저장만 하고 주지 않는다.
 - 불씨와 빛(`coins`, `lux`)은 서버가 판 요약으로 계산한다(식은 DESIGN-META.md 1.2, 3장, 값은 `bounds.json`의 `meta`). 최근 24시간의 `runs.coins` 합이 `dailyCoinCap`(10000)을 넘으면 넘는 만큼 깎는다(게스트 판은 합에서 뺀다). "알뜰한 손" 배율은 제출 시점의 서버 재주 상태로 정하고, 맨몸 도전 판(`grow == 0`)은 배율 1이다. `rejected`, `duplicate`, `guest_limit`과 `ver < meta.minVersion` 판에는 주지 않는다.
 - 같은 `clientRunId`를 다시 보내도 결과가 같다(멱등). 대기열이 같은 판을 두 번 올려도 안전하다.
+
+오늘의 도전(DESIGN-132-BOARDS.md 3.5)이 `RunSummary`와 서버 저장에 더하는 것:
+- 요약의 선택 항목 `daily: { "day": "2026-12-07", "seed": 123456, "mod": "swift" }`. 형식이 틀리거나 `diff`가 `normal`이 아니면 `rejected`(`range`)다. 서버가 그날 정한 `seed`, `mod`(`fixedchar`이면 `char`도)와 다르면 `rejected`(`daily`)다. 처치 속도 상한(`kpm`)은 중간 난이도 상한에 변형자의 `kpmMul`(`bounds.daily.kpmMul`, 없으면 1)을 곱해 본다. 다른 검사는 일반 판과 같다.
+- `ranked`가 되면 하루 보드(`best.board = time.dYYYYMMDD`)에만 오르고 난이도 보드와 `records`의 난이도 기록에는 오르지 않는다. 표는 `tickets.daily`가 그 날짜와 같아야 한다(`no_ticket`, 만료는 `ticket_expired`). 요약에 `daily`가 없는데 표가 도전 표이면 `no_ticket`이다. 게스트, `daily.minVersion`(1.5.0) 미만 버전, 30초 미만, `grow > 0`인 판은 `unranked`다(사유는 일반 판과 같다).
+- 하루 한 판 제한은 없다. 같은 날 여러 판을 올릴 수 있고, 하루 보드에는 그 사람의 가장 좋은 판 하나만 남는다.
+- 불씨 보상 `daily.bonus`(60)는 그날 `ranked`이면서 생존 시간이 `daily.bonusMinMs`(60000) 이상인 첫 판에만 한 번 준다. 위의 24시간 한도(`dailyCoinCap`)는 이 보상에도 적용한다.
+- 저장하는 것: `runs.daily`(그 판의 도전 날짜, 순위 밖이어도 저장), `tickets.daily`, `daily_days`(날짜, 시드, 변형자, 캐릭터, 만든 시각). `runs`와 `daily_days`는 `rebuild-best`, `rebuild-meta`의 원본이라 지우지 않는다. 계정을 삭제하면 그 사용자의 `runs`는 함께 지워진다.
+- 보이는 것: 하루 순위(`GET /api/leaderboard?day=`)는 닉네임, 생존 시간, 처치 수, 레벨, 완전한 새벽 표시, 캐릭터, 달성 시각만 낸다. 보드 행(`best`)은 날짜가 `keepDays + 1`일 지나면 `cleanup`이 지우고, 조회는 `keepDays`(7)일 전 날짜까지만 된다. 그러니 닉네임과 기록은 오늘을 포함해 최근 8개 날짜분이 보이고, 그 뒤로는 화면에서 사라진다.
 
 ---
 
