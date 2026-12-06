@@ -1,8 +1,9 @@
-// 진화 8종. 조건: 기반 무기 Lv8 + 짝 패시브 1레벨 이상 + 상자. L은 진화 후 최종 수치(레벨 표와 같은 키).
+// 진화 8종. 조건: 기반 무기 Lv6(LW.EVO_LV) + 짝 패시브 1레벨 이상 + 상자. L은 진화 후 최종 수치(레벨 표와 같은 키).
 // 특수 효과 필드: ring 연사 N번째마다 8방향 탄, always 항상 켜짐, orbitR 궤도 반경, hitGap 재타격 간격,
 // slow 감속 비율, regen 재생, circle 360도, freeze 빙결 초, chain 연쇄 수, chainR 연쇄 거리, chainMul 연쇄 피해 배율,
 // turn 초당 회전각, pull 끌어당김, mini 작은 폭발 수, miniR 작은 폭발 반경, miniMul 작은 폭발 피해 배율
 (function () {
+  LW.EVO_LV = 6;   // 진화에 필요한 기반 무기 레벨(1.4.1, 무기 최대 레벨 8보다 낮다. 진화 뒤 수치는 L 고정이라 레벨과 무관하다)
   LW.EVOLUTIONS = [
     { id: 'sunlance', weapon: 'ember', passive: 'P2', name: '햇살 화살비', color: '#ffb347',
       L: { dmg: 22, cd: 0.9, n: 6, pierce: 5, interval: 0.05, r: 8, speed: 520, ring: 3 } },
