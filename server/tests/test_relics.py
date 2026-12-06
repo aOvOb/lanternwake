@@ -1,6 +1,7 @@
 """유물 서버(DESIGN-160-RELICS.md 8.1): V7 이전, 장부 조회, 운영자 지급, 계정 삭제.
 
 테스트는 자기 고정본(fixtures/bounds-relics-design.json)을 쓴다. 유물 영역이 없는 고정본은 기능이 꺼진 서버로 쓴다."""
+import json
 import os
 import sqlite3
 import tempfile
@@ -9,6 +10,7 @@ import uuid
 
 from support import FIXTURES, TestServer
 from support_runs import Player, make_run
+from test_daily import DailyRunBase, T1
 import game_api
 
 RELIC_BOUNDS = os.path.join(FIXTURES, "bounds-relics-design.json")
@@ -131,7 +133,7 @@ class OffTest(RelicsBase):
 class LedgerTest(RelicsBase):
     def test_new_account_has_empty_list(self):                   # 8.1의 5
         p = Player(self.srv, "a", "Alpha")
-        self.assertEqual(p.c.get("/api/me").json["relics"], {"have": []})
+        self.assertEqual(p.c.get("/api/me").json["relics"], {"have": [], "dailyLeft": 3})
 
     def test_have_follows_bounds_order(self):
         p = Player(self.srv, "a", "Alpha")
@@ -152,7 +154,7 @@ class LedgerTest(RelicsBase):
         t = p.tickets(1)[0]
         self.srv.clock.advance(301)
         r = p.submit(make_run(300000, 200, ticket=t["id"]))
-        self.assertEqual(r.json["relics"], {"have": ["flint"]})
+        self.assertEqual(r.json["relics"], {"have": ["flint"], "dailyLeft": 3})
 
     def test_grant_adds_and_is_idempotent(self):                 # 8.1의 6
         p = Player(self.srv, "a", "Alpha")
@@ -354,7 +356,7 @@ class DropTest(DropBase):
         cid = self.find_cid(True)
         r = self.p.submit(self.run_of(cid))
         got = r.json["results"][0]["relic"]
-        self.assertEqual(r.json["relics"], {"have": [got]})
+        self.assertEqual(r.json["relics"], {"have": [got], "dailyLeft": 3})
 
     def test_miss_gives_nothing(self):
         res = self.submit_one(self.run_of(self.find_cid(False)))
@@ -499,6 +501,157 @@ class DropTest(DropBase):
             after = [[tuple(r) for r in c.execute(sql)] for sql in q]
         self.assertEqual(before, after)
         self.assertEqual(len(before[0]), 3)
+
+
+# ---------------------------------------------------------------- 오늘의 도전 보상(U5)
+
+class DailyRewardTest(DailyRunBase):
+    """조건(ranked, 60초 이상, 그날 첫 판)을 채운 날이 3의 배수가 되는 판에 유물을 준다(8.1의 23~26)."""
+    bounds = RELIC_BOUNDS
+
+    def day(self, i):
+        self.set_now(T1 + i * 86400)
+
+    def play_day(self, i, **kw):
+        self.day(i)
+        return self.play(**kw)[0]
+
+    def left(self):
+        return self.c.get("/api/me").json["relics"]["dailyLeft"]
+
+    def ledger(self):
+        return self.db("SELECT relic, src FROM relics ORDER BY got_at, relic")
+
+    def test_third_and_sixth_day_give_a_relic(self):             # 8.1의 23
+        res = [self.play_day(i) for i in range(7)]
+        self.assertEqual([("relic" in r) for r in res], [False, False, True, False, False, True, False])
+        self.assertEqual([src for _, src in self.ledger()], ["daily", "daily"])
+        got = [r["relic"] for r in res if "relic" in r]
+        self.assertEqual(len(set(got)), 2)
+        self.assertEqual(sorted(r for r, _ in self.ledger()), sorted(got))
+        run_ids = {r[0] for r in self.db("SELECT run_id FROM relics")}
+        self.assertEqual(len(run_ids), 2)
+        self.assertIn(self.db("SELECT id FROM runs WHERE daily='2026-12-03'")[0][0], run_ids)
+
+    def test_days_need_not_be_consecutive(self):
+        res = [self.play_day(i) for i in (0, 2, 5)]
+        self.assertEqual([("relic" in r) for r in res], [False, False, True])
+
+    def test_second_run_of_the_same_day_gets_none(self):
+        self.play_day(0)
+        self.play_day(1)
+        first = self.play_day(2)
+        self.assertIn("relic", first)
+        second, _ = self.play()
+        self.assertEqual(second["status"], "ranked")
+        self.assertNotIn("relic", second)
+        self.assertEqual(len(self.ledger()), 1)
+
+    def test_short_run_does_not_count_and_does_not_use_up_the_day(self):
+        self.play_day(0)
+        self.play_day(1)
+        short = self.play_day(2, time_ms=59000, kills=20)
+        self.assertEqual(short["status"], "ranked")
+        self.assertNotIn("relic", short)
+        self.assertEqual(self.left(), 1)                         # 3일째가 아직 채워지지 않았다
+        full, _ = self.play(60000, 20)
+        self.assertIn("relic", full)
+
+    def test_unranked_run_does_not_count(self):
+        self.play_day(0)
+        self.play_day(1)
+        self.day(2)
+        for over in (dict(grow=2), dict(guest=True)):
+            res, _ = self.play(300000, 200, **over)
+            self.assertEqual(res["status"], "unranked")
+            self.assertNotIn("relic", res)
+        self.assertEqual(self.left(), 1)
+        res, _ = self.play()
+        self.assertIn("relic", res)
+
+    def test_run_with_relics_equipped_is_unranked_and_does_not_count(self):
+        game_api.grant_relic(self.app, self.p.id, "flint")
+        self.play_day(0)
+        self.play_day(1)
+        self.day(2)
+        res, _ = self.play(300000, 200, relics=["flint"])
+        self.assertEqual((res["status"], res["reason"]), ("unranked", "relic"))
+        self.assertNotIn("relic", res)
+        self.assertEqual(self.left(), 1)
+
+    def test_daily_reward_does_not_count_toward_the_chest_cap(self):    # 8.1의 24
+        for i in range(3):
+            res = self.play_day(i)
+        self.assertIn("relic", res)
+        with self.app.db.tx() as c:                             # 상자 드롭 상한을 이미 채운 사용자
+            for rid in ("flint", "ashwick"):
+                c.execute("INSERT INTO relics(user_id, relic, src, got_at) VALUES(?,?,'chest',?)",
+                          (self.p.id, rid, int(self.app.now())))
+        for i in range(3, 6):
+            res = self.play_day(i)
+        self.assertIn("relic", res)
+        self.assertEqual(len(self.ledger()), 4)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM relics WHERE src='daily'"), [(2,)])
+
+    def test_nothing_when_all_relics_are_owned(self):
+        for rid in IDS:
+            game_api.grant_relic(self.app, self.p.id, rid)
+        for i in range(3):
+            res = self.play_day(i)
+        self.assertNotIn("relic", res)
+        self.assertEqual(len(self.ledger()), 18)
+
+    def test_daily_left_cycles_3_2_1_3(self):                    # 8.1의 25
+        seen = [self.left()]
+        for i in range(4):
+            self.play_day(i)
+            seen.append(self.left())
+        self.assertEqual(seen, [3, 2, 1, 3, 2])
+
+    def test_daily_left_comes_with_runs_response(self):
+        self.day(0)
+        tid, info = self.ticket()
+        self.srv.clock.advance(301)
+        r = self.p.submit(self.run_for(tid, info))
+        self.assertEqual(r.json["relics"], {"have": [], "dailyLeft": 2})
+
+    def test_second_submission_of_the_same_run_is_a_duplicate_with_the_relic(self):
+        self.play_day(0)
+        self.play_day(1)
+        self.day(2)
+        res, run = self.play()
+        again = self.p.submit_ok(run)[0]
+        self.assertEqual((again["status"], again["relic"]), ("duplicate", res["relic"]))
+        self.assertEqual(len(self.ledger()), 1)
+
+    def test_rebuild_meta_keeps_the_ledger(self):
+        for i in range(3):
+            self.play_day(i)
+        before = self.ledger()
+        game_api.rebuild_meta(self.app)
+        self.assertEqual(self.ledger(), before)
+
+    def test_bonus_coin_is_unchanged_by_the_relic(self):
+        res = [self.play_day(i) for i in range(3)]
+        self.assertEqual([r["bonus"] for r in res], [60, 60, 60])
+        self.assertEqual(res[2]["coins"], 35 + 60)
+
+    def test_off_without_daily_bounds(self):                     # 8.1의 26
+        with open(RELIC_BOUNDS, encoding="utf-8") as f:
+            d = json.load(f)
+        del d["daily"]
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, "bounds.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        self.srv.close()
+        self.srv = TestServer(bounds_path=path)
+        self.app = self.srv.app
+        p = Player(self.srv, "no-daily")
+        self.assertEqual(p.c.get("/api/me").json["relics"], {"have": []})
+        self.assertNotIn("dailyLeft", p.c.post("/api/runs", {"runs": [make_run(300000, 200)]}).json["relics"])
+        self.assertEqual(p.c.get("/api/daily").status, 404)
 
 
 if __name__ == "__main__":

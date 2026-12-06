@@ -1147,7 +1147,7 @@ def h_me(app, req):
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (u["id"],)).fetchone()
         st = c.execute("SELECT json, rev FROM settings WHERE user_id=?", (u["id"],)).fetchone()
         mrow = c.execute("SELECT * FROM meta WHERE user_id=?", (u["id"],)).fetchone() if m is not None else None
-        rl = relics_json(c, app.bounds.relics, u["id"]) if app.bounds.relics is not None else None
+        rl = relics_json(c, app.bounds.relics, u["id"], app.bounds.daily) if app.bounds.relics is not None else None
     out = {
         "user": {"id": u["id"], "nickname": u["nickname"], "nicknameSet": bool(u["nickname_set"]),
                  "createdAt": u["created_at"]},
@@ -1381,9 +1381,19 @@ def relics_have(c, rules, user_id):
     return [i for i in rules.ids if i in got]
 
 
-def relics_json(c, rules, user_id):
-    """GET /api/me와 POST /api/runs 응답의 relics(DESIGN-160-RELICS.md 3.4)."""
-    return {"have": relics_have(c, rules, user_id)}
+def daily_days_done(c, daily_rules, user_id):
+    """오늘의 도전 보상 조건(ranked, bonusMinMs 이상)을 채운 날의 수(DESIGN-160-RELICS.md 2.3). 표나 열을 더하지 않고 runs에서 센다."""
+    return c.execute("SELECT COUNT(DISTINCT daily) FROM runs WHERE user_id=? AND daily<>'' AND status='ranked'"
+                     " AND time_ms>=?", (user_id, daily_rules.bonus_min_ms)).fetchone()[0]
+
+
+def relics_json(c, rules, user_id, daily_rules=None):
+    """GET /api/me와 POST /api/runs 응답의 relics(DESIGN-160-RELICS.md 3.4).
+    dailyLeft는 다음 도전 보상까지 남은 날 수(1~dailyEvery)이고, 오늘의 도전이 꺼져 있으면(daily_rules가 None) 뺀다."""
+    out = {"have": relics_have(c, rules, user_id)}
+    if daily_rules is not None:
+        out["dailyLeft"] = rules.daily_every - daily_days_done(c, daily_rules, user_id) % rules.daily_every
+    return out
 
 
 def load_bounds(path):
@@ -1772,6 +1782,32 @@ def relic_roll(app, user_id, cid, permille, n, pool):
     return pool[int.from_bytes(h[4:8], "big") % len(pool)]
 
 
+def relic_pick(app, user_id, cid, pool):
+    """오늘의 도전 보상으로 줄 유물. 굴림과 같은 HMAC의 h[4:8]로 가지지 않은 것 중에서 고른다(DESIGN-160-RELICS.md 2.3)."""
+    if not pool:
+        return None
+    key = hmac.new(app.pepper, b"lw-relic-v1", hashlib.sha256).digest()
+    h = hmac.new(key, ("%d:%s" % (user_id, cid)).encode("ascii"), hashlib.sha256).digest()
+    return pool[int.from_bytes(h[4:8], "big") % len(pool)]
+
+
+def relic_daily_reward(app, c, user_id, run_id, r, now):
+    """오늘의 도전 보상 조건을 채운 날의 수가 dailyEvery의 배수가 되는 판에 유물 1개를 준다. 하루 상자 드롭 상한에 세지 않는다.
+    호출하는 쪽이 그 판이 그날 보상 조건을 처음 채운 판인지 미리 확인해야 한다(DESIGN-160-RELICS.md 2.3)."""
+    rules = app.bounds.relics
+    if rules is None or app.bounds.daily is None:
+        return None
+    if daily_days_done(c, app.bounds.daily, user_id) % rules.daily_every != 0:
+        return None
+    have = set(relics_have(c, rules, user_id))
+    pick = relic_pick(app, user_id, r["cid"], [i for i in rules.ids if i not in have])
+    if pick is None:
+        return None
+    c.execute("INSERT OR IGNORE INTO relics(user_id, relic, src, run_id, got_at) VALUES(?,?,'daily',?,?)",
+              (user_id, pick, run_id, now))
+    return pick
+
+
 def relic_of_run(c, user_id, run_id):
     """그 판으로 얻은 유물 id(없으면 None). duplicate 결과가 처음과 같은 relic을 다시 싣는 데 쓴다."""
     row = c.execute("SELECT relic FROM relics WHERE user_id=? AND run_id=?", (user_id, run_id)).fetchone()
@@ -1932,8 +1968,10 @@ def process_run(app, c, user_id, raw, now):
     # 불씨와 빛은 rejected가 아니고 meta.minVersion 이상인 판에만, 서버가 식으로 계산해 준다. duplicate는 위에서 이미 돌아갔다.
     paid = None
     bonus = 0
-    if status == "ranked" and dl is not None and b.daily.bonus > 0 and r["time_ms"] >= b.daily.bonus_min_ms \
-            and not daily_bonus_taken(c, b.daily, user_id, run_daily, run_id):
+    # 그날 처음 보상 조건(ranked, bonusMinMs 이상)을 채운 판이다. 불씨 보상과 유물 보상이 같은 조건을 쓴다.
+    first_today = status == "ranked" and dl is not None and r["time_ms"] >= b.daily.bonus_min_ms \
+        and not daily_bonus_taken(c, b.daily, user_id, run_daily, run_id)
+    if first_today and b.daily.bonus > 0:
         bonus = b.daily.bonus            # 그날 처음 보상 조건을 채운 판(3.5의 보상)
     if m is not None and reason != "guest_limit" and parse_version(r["ver"]) >= m.min_version:
         paid = pay_run(c, m, user_id, run_id, r, now, bonus)
@@ -1955,6 +1993,11 @@ def process_run(app, c, user_id, raw, now):
     # 상자 드롭. rejected는 위에서 돌아갔고, guest_limit 판은 받지 않는다. 게스트 판은 하루 상한 안에서 받는다.
     if reason != "guest_limit":
         got = relic_drop(app, c, user_id, run_id, r, now)
+        if got is not None:
+            out["relic"] = got
+    # 오늘의 도전 보상. 도전 판은 중간 난이도 고정이라 상자 드롭과 한 판에서 겹치지 않는다.
+    if first_today and "relic" not in out:
+        got = relic_daily_reward(app, c, user_id, run_id, r, now)
         if got is not None:
             out["relic"] = got
     return out
@@ -1999,7 +2042,7 @@ def h_runs_submit(app, req):
         rec = c.execute("SELECT * FROM records WHERE user_id=?", (uid,)).fetchone()
         m = app.bounds.meta
         mj = meta_json(m, read_meta(c, m, uid, now)) if m is not None else None
-        rl = relics_json(c, app.bounds.relics, uid) if app.bounds.relics is not None else None
+        rl = relics_json(c, app.bounds.relics, uid, app.bounds.daily) if app.bounds.relics is not None else None
     out = {"results": results, "records": records_json(rec)}
     if mj is not None:
         out["meta"] = mj
