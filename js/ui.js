@@ -449,8 +449,58 @@
     LW.spawner.spawnBossAt(ids[dbgB++ % 3]);
   }
 
+  // 화면별 키 처리. 각 함수는 handleKey가 부른다.
+  function keySelect(code) {
+    const nc = LW.CHARACTERS.length, step = LW.view.portrait ? 2 : 1;
+    if (code === 'Escape' || code === 'Backspace') ui.act('back');
+    else if (code === 'ArrowLeft') sel.focus = (sel.focus + nc - 1) % nc;
+    else if (code === 'ArrowRight') sel.focus = (sel.focus + 1) % nc;
+    else if (code === 'ArrowUp') sel.focus = (sel.focus + nc - step) % nc;
+    else if (code === 'ArrowDown') sel.focus = (sel.focus + step) % nc;
+    else if (code === 'Enter') pickChar(sel.focus);
+  }
+
+  function keyRanking(code) {
+    if (code === 'Escape' || code === 'Backspace') ui.act('back');
+    else if (code === 'ArrowDown') rank.scroll += ROW_H * 3;
+    else if (code === 'ArrowUp') rank.scroll -= ROW_H * 3;
+    else if (code === 'ArrowLeft') ui.act('tab_time');
+    else if (code === 'ArrowRight') ui.act('tab_kills');
+    else if (code >= 'Digit1' && code <= 'Digit5' && code.length === 6) {
+      // 오늘 칸이 있으면 1이 오늘, 2~5가 난이도 4개. 없으면 1~4가 난이도다.
+      const dk = code.charCodeAt(5) - 49 - (rank.hasToday ? 1 : 0);
+      if (dk === -1) ui.act('rk_today'); else if (dk >= 0 && dk < LW.DIFFICULTY.order.length) ui.act('rk_' + LW.DIFFICULTY.order[dk]);
+    }
+  }
+
+  function keyPlaying(code, run) {
+    if (code === 'Escape' || code === 'KeyP') run.setState('PAUSED');
+    else if (code === 'Space') LW.skill.request = true;
+    else if (LW.params.debug) {
+      if (code === 'KeyL') run.addXp(run.xpNeed - run.xp);
+      else if (code === 'KeyT') run.time += 60;
+      else if (code === 'KeyI') run.god = !run.god;
+      else if (code === 'KeyW') dbgCycleWeapon();
+      else if (code === 'KeyE') dbgElite();
+      else if (code === 'KeyB') dbgBoss();
+      else if (code === 'KeyC') run.giveChest(false);
+      else if (code === 'KeyK') LW.spawnCandle(true);
+    }
+  }
+
+  function keyLevelup(code) {
+    const levelup = LW.levelup, n = levelup.n;
+    if (code === 'Digit1') levelup.choose(0);
+    else if (code === 'Digit2') levelup.choose(1);
+    else if (code === 'Digit3') levelup.choose(2);
+    else if (code === 'KeyR') ui.act('reroll');
+    else if (code === 'ArrowUp' || code === 'ArrowLeft') levelup.focus = (levelup.focus + n - 1) % n;
+    else if (code === 'ArrowDown' || code === 'ArrowRight') levelup.focus = (levelup.focus + 1) % n;
+    else if (code === 'Enter') levelup.choose(levelup.focus);
+  }
+
   function handleKey(code) {
-    const run = LW.game, st = run.state, levelup = LW.levelup;
+    const run = LW.game, st = run.state;
     kbMode = true;
     if (LW.params.debug && code === 'F2') { ui.dbgOverlay = !ui.dbgOverlay; return; }
     if (code === 'KeyM' && st !== 'LEVELUP' && st !== 'CHEST') {
@@ -460,13 +510,7 @@
     if (st === 'TITLE') {
       if (code === 'Enter' || code === 'Space') run.start();
     } else if (st === 'SELECT') {
-      const nc = LW.CHARACTERS.length, step = LW.view.portrait ? 2 : 1;
-      if (code === 'Escape' || code === 'Backspace') ui.act('back');
-      else if (code === 'ArrowLeft') sel.focus = (sel.focus + nc - 1) % nc;
-      else if (code === 'ArrowRight') sel.focus = (sel.focus + 1) % nc;
-      else if (code === 'ArrowUp') sel.focus = (sel.focus + nc - step) % nc;
-      else if (code === 'ArrowDown') sel.focus = (sel.focus + step) % nc;
-      else if (code === 'Enter') pickChar(sel.focus);
+      keySelect(code);
     } else if (st === 'DAILY') {
       if (code === 'Escape' || code === 'Backspace') ui.act('back');
       else if (code === 'Enter') ui.act('dstart');
@@ -475,40 +519,13 @@
     } else if (st === 'CODEX') {
       codexKey(code);
     } else if (st === 'RANKING') {
-      if (code === 'Escape' || code === 'Backspace') ui.act('back');
-      else if (code === 'ArrowDown') rank.scroll += ROW_H * 3;
-      else if (code === 'ArrowUp') rank.scroll -= ROW_H * 3;
-      else if (code === 'ArrowLeft') ui.act('tab_time');
-      else if (code === 'ArrowRight') ui.act('tab_kills');
-      else if (code >= 'Digit1' && code <= 'Digit5' && code.length === 6) {
-        // 오늘 칸이 있으면 1이 오늘, 2~5가 난이도 4개. 없으면 1~4가 난이도다.
-        const dk = code.charCodeAt(5) - 49 - (rank.hasToday ? 1 : 0);
-        if (dk === -1) ui.act('rk_today'); else if (dk >= 0 && dk < LW.DIFFICULTY.order.length) ui.act('rk_' + LW.DIFFICULTY.order[dk]);
-      }
+      keyRanking(code);
     } else if (st === 'PLAYING') {
-      if (code === 'Escape' || code === 'KeyP') run.setState('PAUSED');
-      else if (code === 'Space') LW.skill.request = true;
-      else if (LW.params.debug) {
-        if (code === 'KeyL') run.addXp(run.xpNeed - run.xp);
-        else if (code === 'KeyT') run.time += 60;
-        else if (code === 'KeyI') run.god = !run.god;
-        else if (code === 'KeyW') dbgCycleWeapon();
-        else if (code === 'KeyE') dbgElite();
-        else if (code === 'KeyB') dbgBoss();
-        else if (code === 'KeyC') run.giveChest(false);
-        else if (code === 'KeyK') LW.spawnCandle(true);
-      }
+      keyPlaying(code, run);
     } else if (st === 'PAUSED') {
       if (code === 'Escape' || code === 'KeyP' || code === 'Enter') run.setState('PLAYING');
     } else if (st === 'LEVELUP') {
-      const n = levelup.n;
-      if (code === 'Digit1') levelup.choose(0);
-      else if (code === 'Digit2') levelup.choose(1);
-      else if (code === 'Digit3') levelup.choose(2);
-      else if (code === 'KeyR') ui.act('reroll');
-      else if (code === 'ArrowUp' || code === 'ArrowLeft') levelup.focus = (levelup.focus + n - 1) % n;
-      else if (code === 'ArrowDown' || code === 'ArrowRight') levelup.focus = (levelup.focus + 1) % n;
-      else if (code === 'Enter') levelup.choose(levelup.focus);
+      keyLevelup(code);
     } else if (st === 'CHEST') {
       if (code === 'Enter' || code === 'Space') LW.chest.close();
     } else if (st === 'RESULT') {
