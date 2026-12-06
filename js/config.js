@@ -170,6 +170,11 @@ window.LW = window.LW || {};
     KILL_BURST_PIECES: [6, 4, 2],   // 처치 때 튀는 조각 수, 화질 단계(HIGH, MID, LOW) 순
     MIN_DIR_LEN: 0.01           // 방향 벡터 길이가 이보다 짧으면 정규화하지 않는다(0으로 나누기를 피한다)
   };
+  // 게임 상태 이름(run.state, LW.game.state). 값은 문자열 그대로라 저장 데이터와 자동 검사 출력에 영향이 없다.
+  LW.STATE = Object.freeze({
+    TITLE: 'TITLE', PLAYING: 'PLAYING', PAUSED: 'PAUSED', LEVELUP: 'LEVELUP', CHEST: 'CHEST', RESULT: 'RESULT',
+    SELECT: 'SELECT', SETTINGS: 'SETTINGS', ACCOUNT: 'ACCOUNT', RANKING: 'RANKING', GROWTH: 'GROWTH', CODEX: 'CODEX', DAILY: 'DAILY'
+  });
   LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 
   // 질의 결과 공용 버퍼
