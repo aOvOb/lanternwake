@@ -7,11 +7,11 @@
       hitGap: 0, turn: 0, speed: 0, maxLife: 0, hitT: new Float32Array(16)
     };
   }
-  var pool = LW.projectiles = LW.makePool(LW.POOL.projectiles, make);
+  const pool = LW.projectiles = LW.makePool(LW.POOL.projectiles, make);
 
   // 방향 (dx, dy)는 단위 벡터. extra에는 넉백 값을 넣는다.
   pool.fire = function (slot, x, y, dx, dy, speed, r, dmg, pierce, life, kb) {
-    var p = pool.spawn();
+    const p = pool.spawn();
     if (!p) return null;
     p.kind = 0; p.slot = slot; p.x = x; p.y = y;
     p.dx = dx; p.dy = dy; p.vx = dx * speed; p.vy = dy * speed; p.speed = speed;
@@ -22,7 +22,7 @@
 
   // 가시 원반: 관통 무한, 같은 적은 hitGap초에 한 번만 맞는다. turn은 초당 회전각(칼날 폭풍)
   pool.fireDisc = function (slot, x, y, dx, dy, speed, r, dmg, life, kb, hitGap, turn) {
-    var p = pool.fire(slot, x, y, dx, dy, speed, r, dmg, 1, life, kb);
+    const p = pool.fire(slot, x, y, dx, dy, speed, r, dmg, 1, life, kb);
     if (!p) return null;
     p.kind = 1; p.hitGap = hitGap; p.turn = turn;
     return p;
@@ -30,30 +30,30 @@
 
   // 원반 방향을 가장 가까운 적 쪽으로 turn 만큼 튼다
   function steer(p, dt) {
-    var idx = LW.grid.nearest(p.x, p.y);
+    const idx = LW.grid.nearest(p.x, p.y);
     if (idx < 0) return;
-    var enemy = LW.enemies.items[idx];
-    var tx = enemy.x - p.x, ty = enemy.y - p.y, d = Math.sqrt(tx * tx + ty * ty);
+    const enemy = LW.enemies.items[idx];
+    let tx = enemy.x - p.x, ty = enemy.y - p.y, d = Math.sqrt(tx * tx + ty * ty);
     if (d < 0.01) return;
     tx /= d; ty /= d;
-    var cross = p.dx * ty - p.dy * tx, dot = p.dx * tx + p.dy * ty;
-    var ang = Math.atan2(cross, dot), maxA = p.turn * dt;
+    const cross = p.dx * ty - p.dy * tx, dot = p.dx * tx + p.dy * ty;
+    let ang = Math.atan2(cross, dot), maxA = p.turn * dt;
     if (ang > maxA) ang = maxA; else if (ang < -maxA) ang = -maxA;
-    var c = Math.cos(ang), s = Math.sin(ang);
-    var nx = p.dx * c - p.dy * s, ny = p.dx * s + p.dy * c;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const nx = p.dx * c - p.dy * s, ny = p.dx * s + p.dy * c;
     p.dx = nx; p.dy = ny; p.vx = nx * p.speed; p.vy = ny * p.speed;
   }
 
   pool.update = function (dt) {
-    var items = pool.items, grid = LW.grid, buf = LW.qbuf, enemies = LW.enemies.items;
-    var maxR = LW.MAX_ENEMY_R, time = LW.game.time, view = LW.view, cam = LW.render.cam;
-    for (var i = pool.count - 1; i >= 0; i--) {
-      var p = items[i];
+    const items = pool.items, grid = LW.grid, buf = LW.qbuf, enemies = LW.enemies.items;
+    const maxR = LW.MAX_ENEMY_R, time = LW.game.time, view = LW.view, cam = LW.render.cam;
+    for (let i = pool.count - 1; i >= 0; i--) {
+      const p = items[i];
       if (p.kind === 1) {
         if (p.turn > 0) steer(p, dt);
         // 시야 가장자리에서 튕긴다
-        var lx = cam.x - view.w / 2 + p.r, rx = cam.x + view.w / 2 - p.r;
-        var ty2 = cam.y - view.h / 2 + p.r, by = cam.y + view.h / 2 - p.r;
+        const lx = cam.x - view.w / 2 + p.r, rx = cam.x + view.w / 2 - p.r;
+        const ty2 = cam.y - view.h / 2 + p.r, by = cam.y + view.h / 2 - p.r;
         if (p.x < lx && p.vx < 0 || p.x > rx && p.vx > 0) { p.vx = -p.vx; p.dx = -p.dx; }
         if (p.y < ty2 && p.vy < 0 || p.y > by && p.vy > 0) { p.vy = -p.vy; p.dy = -p.dy; }
       }
@@ -62,11 +62,11 @@
       if (p.life <= 0) { pool.remove(i); continue; }
       LW.hitCandles(p.x, p.y, p.r);
 
-      var m = grid.queryRadius(p.x, p.y, p.r + maxR, buf);
-      for (var k = 0; k < m; k++) {
-        var enemy = enemies[buf[k]];
+      const m = grid.queryRadius(p.x, p.y, p.r + maxR, buf);
+      for (let k = 0; k < m; k++) {
+        const enemy = enemies[buf[k]];
         if (!enemy.active) continue;
-        var dx = enemy.x - p.x, dy = enemy.y - p.y, rr = p.r + enemy.r;
+        const dx = enemy.x - p.x, dy = enemy.y - p.y, rr = p.r + enemy.r;
         if (dx * dx + dy * dy > rr * rr) continue;
         if (p.kind === 1) {
           // 원반마다 자기 재타격 쿨다운을 가진다(hitIds와 hitT가 짝). 같은 무기의 다른 원반은 막지 않는다.
@@ -86,8 +86,8 @@
           LW.dealDamage(enemy, p.dmg, p.slot, p.dx, p.dy, p.extra);
           continue;
         }
-        var seen = false;
-        for (var h = 0; h < p.hitN; h++) if (p.hitIds[h] === enemy.uid) { seen = true; break; }
+        let seen = false;
+        for (let h = 0; h < p.hitN; h++) if (p.hitIds[h] === enemy.uid) { seen = true; break; }
         if (seen) continue;
         if (p.hitN < 16) p.hitIds[p.hitN++] = enemy.uid;
         LW.dealDamage(enemy, p.dmg, p.slot, p.dx, p.dy, p.extra);

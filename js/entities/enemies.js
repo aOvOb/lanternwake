@@ -1,6 +1,6 @@
 // 적 풀과 갱신(AI, 넉백, 밀어내기, 재배치)
 (function () {
-  var uidSeq = 0;
+  let uidSeq = 0;
 
   function make() {
     return {
@@ -11,9 +11,9 @@
       carry: 0, carryFrom: 0, targetBrazier: -1       // 심지 도둑: 훔쳐 든 불의 양, 어디서 훔쳤나(0 플레이어, 1 봉화), 노리는 봉화 칸(-1이면 플레이어)
     };
   }
-  var pool = LW.enemies = LW.makePool(LW.POOL.enemies, make);
+  const pool = LW.enemies = LW.makePool(LW.POOL.enemies, make);
 
-  var TAU = Math.PI * 2;
+  const TAU = Math.PI * 2;
 
   // 추적: 플레이어 쪽으로 속도 sp
   function chase(enemy, dx, dy, d, sp) {
@@ -44,18 +44,18 @@
   // 봉화에 닿으면 봉화의 불을 가져가 1 달아남으로 넘어간다. 1 달아남: 플레이어 반대쪽으로 fleeMul배 속도로 fleeTime초.
   // 시간이 다하거나 화면에서 멀어지면 처치 처리 없이 사라지고 든 불은 잃는다. 달아나는 동안은 접촉 피해가 없다(dmg 0).
   function thief(enemy, dt, dx, dy, d, sp, ux, uy) {
-    var T = LW.LANTERN.thief;
+    const T = LW.LANTERN.thief;
     if (enemy.aiState === 1) {
       enemy.vx = -ux * sp * T.fleeMul; enemy.vy = -uy * sp * T.fleeMul;
       enemy.aiT -= dt;
-      var view = LW.view, far = Math.max(view.w, view.h) / 2 + 400;
+      const view = LW.view, far = Math.max(view.w, view.h) / 2 + 400;
       if (enemy.aiT <= 0 || d > far) { enemy.active = false; LW.game.lanternStats.thiefEscaped++; }
       return;
     }
-    var tb = enemy.targetBrazier >= 0 ? LW.braziers.items[enemy.targetBrazier] : null;
+    let tb = enemy.targetBrazier >= 0 ? LW.braziers.items[enemy.targetBrazier] : null;
     if (tb && (!tb.on || !tb.lit || tb.fire <= 0)) { tb = null; enemy.targetBrazier = -1; }      // 봉화가 꺼졌다: 플레이어로 바꾼다
     if (tb) {
-      var bx = tb.x - enemy.x, by = tb.y - enemy.y, bd = Math.sqrt(bx * bx + by * by);
+      const bx = tb.x - enemy.x, by = tb.y - enemy.y, bd = Math.sqrt(bx * bx + by * by);
       chase(enemy, bx, by, bd, sp);
       tb.hunted = 0.3;
       if (bd <= enemy.r + LW.LANTERN.brazier.r) {
@@ -66,14 +66,14 @@
     } else {
       chase(enemy, dx, dy, d, sp);
       // 플레이어를 못 따라잡아 멀어지면 다른 적처럼 앞쪽 테두리로 옮긴다(noReloc은 달아나는 도둑이 사라지게 하려는 표시다)
-      var v2 = LW.view, far2 = Math.max(v2.w, v2.h) / 2 + 400;
+      const v2 = LW.view, far2 = Math.max(v2.w, v2.h) / 2 + 400;
       if (d > far2) LW.spawner.relocate(enemy);
     }
   }
 
   // 적 종류별 행동. enemy.vx, enemy.vy를 정한다.
   function ai(enemy, dt, dx, dy, d) {
-    var sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0, k;
+    let sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0, k;
     switch (enemy.def.ai) {
       case 'flutter':
         // 진행 방향의 수직으로 3Hz로 흔들며 추적(가로 속도 진폭 120)
@@ -120,10 +120,10 @@
         if (enemy.aiT2 <= 0) {
           enemy.aiT2 += 8;
           // 살아 있는 소환 나방이 상한(24)이면 더 부르지 않는다
-          var alive = 0, list = LW.enemies.items, cnt = LW.enemies.count;
+          let alive = 0, list = LW.enemies.items, cnt = LW.enemies.count;
           for (k = 0; k < cnt; k++) if (list[k].active && list[k].summoned) alive++;
           for (k = 0; k < 8 && alive < LW.SUMMON_CAP; k++, alive++) {
-            var a = k * TAU / 8, m = LW.enemies.spawnEnemy('moth', enemy.x + Math.cos(a) * 50, enemy.y + Math.sin(a) * 50, LW.game.time / 60);
+            const a = k * TAU / 8, m = LW.enemies.spawnEnemy('moth', enemy.x + Math.cos(a) * 50, enemy.y + Math.sin(a) * 50, LW.game.time / 60);
             if (m) { m.special = true; m.summoned = true; }
           }
         }
@@ -148,10 +148,10 @@
   // minutes: 경과 분. 시간 보정은 스폰할 때 한 번만 적용한다
   // 보스가 아닌 적은 풀 끝 BOSS_RESERVE칸을 쓰지 않는다. 보스 칸이 찰 일이 없게 하기 위해서다.
   pool.spawnEnemy = function (defId, x, y, minutes, isBoss) {
-    var enemy = pool.spawn(isBoss ? undefined : pool.capacity - LW.BOSS_RESERVE);
+    const enemy = pool.spawn(isBoss ? undefined : pool.capacity - LW.BOSS_RESERVE);
     if (!enemy) return null;
     enemy.summoned = false;
-    var d = LW.ENEMIES[defId];
+    const d = LW.ENEMIES[defId];
     enemy.def = d; enemy.uid = ++uidSeq;
     enemy.x = x; enemy.y = y; enemy.vx = 0; enemy.vy = 0; enemy.r = d.r;
     enemy.maxHp = d.hp * (1 + LW.PACE.hpPerMin * minutes);
@@ -173,7 +173,7 @@
     else if (d.ai === 'queen') { enemy.aiT = 3; enemy.aiT2 = 6; }
     else if (d.ai === 'last') { enemy.aiT = 4; enemy.aiT2 = 3; }
     else if (d.ai === 'fly') enemy.aiT = 6;
-    var sc = LW.spawner.spawned;
+    const sc = LW.spawner.spawned;
     sc[defId] = (sc[defId] || 0) + 1;
     enemy.hitCd.fill(0);
     return enemy;
@@ -192,11 +192,11 @@
 
   // 풀이 가득 찼을 때 보스 자리를 만든다. 일반 적을 먼저, 없으면 보스가 아닌 아무 적을 고른다.
   function freeFarthest() {
-    var player = LW.player, items = pool.items, n = pool.count, best = -1, bd = -1, bs = false, i;
+    let player = LW.player, items = pool.items, n = pool.count, best = -1, bd = -1, bs = false, i;
     for (i = 0; i < n; i++) {
-      var enemy = items[i];
+      const enemy = items[i];
       if (!enemy.active || enemy.boss) continue;
-      var dx = enemy.x - player.x, dy = enemy.y - player.y, d2 = dx * dx + dy * dy;
+      const dx = enemy.x - player.x, dy = enemy.y - player.y, d2 = dx * dx + dy * dy;
       // 일반 적(special 아님)이 항상 먼저다
       if (best < 0 || (bs && !enemy.special) || (bs === enemy.special && d2 > bd)) { best = i; bd = d2; bs = enemy.special; }
     }
@@ -208,7 +208,7 @@
 
   // 보스: 시간 보정 없이 표의 값 그대로. 넉백, 빙결, 끌어당김이 통하지 않고 상한과 무관하다.
   pool.spawnBoss = function (defId, x, y) {
-    var enemy = pool.spawnEnemy(defId, x, y, 0, true);
+    let enemy = pool.spawnEnemy(defId, x, y, 0, true);
     if (!enemy) {
       // 예약 칸까지 찼다면 플레이어에서 가장 먼 적 하나를 처치 처리 없이 지우고 그 칸을 쓴다
       if (!freeFarthest()) return null;
@@ -229,21 +229,21 @@
   };
 
   pool.update = function (dt) {
-    var items = pool.items, n = pool.count, player = LW.player, view = LW.view, grid = LW.grid;
-    var KB = LW.KB_SCALE;
-    var kbDecay = Math.max(0, 1 - 10 * dt);
-    var far = Math.max(view.w, view.h) / 2 + 400, far2 = far * far;
-    var i;
+    const items = pool.items, n = pool.count, player = LW.player, view = LW.view, grid = LW.grid;
+    const KB = LW.KB_SCALE;
+    const kbDecay = Math.max(0, 1 - 10 * dt);
+    const far = Math.max(view.w, view.h) / 2 + 400, far2 = far * far;
+    let i;
 
     // 1) 이동, 넉백, 타이머. 심지 도둑이 들고 있는 불의 합은 player.stolen(그리기용)에 둔다.
-    var stolen = 0;
+    let stolen = 0;
     for (i = 0; i < n; i++) {
-      var enemy = items[i];
+      const enemy = items[i];
       if (!enemy.active) continue;
       if (enemy.flashT > 0) enemy.flashT -= dt;
       if (enemy.slowT > 0) { enemy.slowT -= dt; if (enemy.slowT <= 0) enemy.slowMul = 1; }
-      var dx = player.x - enemy.x, dy = player.y - enemy.y;
-      var d = Math.sqrt(dx * dx + dy * dy);
+      const dx = player.x - enemy.x, dy = player.y - enemy.y;
+      const d = Math.sqrt(dx * dx + dy * dy);
       if (enemy.freezeT > 0) {
         enemy.freezeT -= dt;
         enemy.vx = 0; enemy.vy = 0;
@@ -260,33 +260,33 @@
     player.stolen = stolen;
 
     // 2) 밀어내기: 시야 안의 적만, 이웃 최대 8
-    var left = player.x - view.w / 2 - 32, right = player.x + view.w / 2 + 32;
-    var top = player.y - view.h / 2 - 32, bottom = player.y + view.h / 2 + 32;
-    var cols = grid.cols, rows = grid.rows, start = grid.start, order = grid.order;
+    const left = player.x - view.w / 2 - 32, right = player.x + view.w / 2 + 32;
+    const top = player.y - view.h / 2 - 32, bottom = player.y + view.h / 2 + 32;
+    const cols = grid.cols, rows = grid.rows, start = grid.start, order = grid.order;
     for (i = 0; i < n; i++) {
-      var a = items[i];
+      const a = items[i];
       if (!a.active || a.boss) continue;
       if (a.x < left || a.x > right || a.y < top || a.y > bottom) continue;
-      var fx = Math.floor((a.x - grid.ox) / LW.CELL), fy = Math.floor((a.y - grid.oy) / LW.CELL);
+      const fx = Math.floor((a.x - grid.ox) / LW.CELL), fy = Math.floor((a.y - grid.oy) / LW.CELL);
       if (fx < 0 || fy < 0 || fx >= cols || fy >= rows) continue;
-      var cnt = 0;
-      for (var cy = fy - 1; cy <= fy + 1 && cnt < 8; cy++) {
+      let cnt = 0;
+      for (let cy = fy - 1; cy <= fy + 1 && cnt < 8; cy++) {
         if (cy < 0 || cy >= rows) continue;
-        for (var cx = fx - 1; cx <= fx + 1 && cnt < 8; cx++) {
+        for (let cx = fx - 1; cx <= fx + 1 && cnt < 8; cx++) {
           if (cx < 0 || cx >= cols) continue;
-          var c = cy * cols + cx;
-          for (var k = start[c], end = start[c + 1]; k < end && cnt < 8; k++) {
-            var j = order[k];
+          const c = cy * cols + cx;
+          for (let k = start[c], end = start[c + 1]; k < end && cnt < 8; k++) {
+            const j = order[k];
             if (j === i) continue;
-            var o = items[j];
+            const o = items[j];
             if (!o.active) continue;
-            var ex = a.x - o.x, ey = a.y - o.y, rr = a.r + o.r;
-            var d2 = ex * ex + ey * ey;
+            let ex = a.x - o.x, ey = a.y - o.y, rr = a.r + o.r;
+            const d2 = ex * ex + ey * ey;
             if (d2 >= rr * rr) continue;
             cnt++;
-            var dd = Math.sqrt(d2);
+            let dd = Math.sqrt(d2);
             if (dd < 0.001) { ex = i < j ? 0.01 : -0.01; ey = 0; dd = 0.01; }
-            var push = (rr - dd) * 0.35 / dd;
+            const push = (rr - dd) * 0.35 / dd;
             a.x += ex * push; a.y += ey * push;
           }
         }
@@ -295,9 +295,9 @@
 
     // 3) 재배치: 너무 멀어지면 처치 처리 없이 플레이어 이동 방향 쪽 테두리로 옮긴다
     for (i = 0; i < n; i++) {
-      var f = items[i];
+      const f = items[i];
       if (!f.active || f.boss || f.def.noReloc) continue;
-      var rx = f.x - player.x, ry = f.y - player.y;
+      const rx = f.x - player.x, ry = f.y - player.y;
       if (rx * rx + ry * ry > far2) LW.spawner.relocate(f);
     }
   };

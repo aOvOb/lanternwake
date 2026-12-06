@@ -2,7 +2,7 @@
 (function () {
   // 종류: 독 장판, 폭발 연출, 낫 휘두름 연출, 낙뢰 연출, 날아가는 항아리, 씨앗, 적 예고 원, 연쇄 번개 선, 심은 등불(미루 스킬)
   // BEACON은 피해와 감속을 주는 판정용 장판이라 연출용 예약 칸(FX_RESERVE)의 목록에 넣지 않는다.
-  var AREA = LW.AREA = { POISON: 1, BLAST: 2, SWING: 3, BOLT: 4, FLASK: 5, SEED: 6, TELE: 7, CHAIN: 8, BEACON: 9 };
+  const AREA = LW.AREA = { POISON: 1, BLAST: 2, SWING: 3, BOLT: 4, FLASK: 5, SEED: 6, TELE: 7, CHAIN: 8, BEACON: 9 };
 
   function make() {
     return {
@@ -10,14 +10,14 @@
       sx: 0, sy: 0, ang: 0, flag: 0
     };
   }
-  var pool = LW.areas = LW.makePool(LW.POOL.areas, make);
+  const pool = LW.areas = LW.makePool(LW.POOL.areas, make);
 
   // 새 장판. 나머지 필드는 호출한 쪽에서 채운다.
   // 연출용(폭발, 낙뢰, 연쇄, 낫)은 풀 끝 FX_RESERVE칸을 쓰지 않는다. 판정용(독, 항아리, 씨앗, 예고)이 자리를 못 얻는 일을 막는다.
-  var FX_RESERVE = 24;
+  const FX_RESERVE = 24;
   pool.add = function (kind, slot, x, y, r, dmg, life) {
-    var fx = kind === AREA.BLAST || kind === AREA.BOLT || kind === AREA.CHAIN || kind === AREA.SWING;
-    var a = pool.spawn(fx ? pool.capacity - FX_RESERVE : undefined);
+    const fx = kind === AREA.BLAST || kind === AREA.BOLT || kind === AREA.CHAIN || kind === AREA.SWING;
+    const a = pool.spawn(fx ? pool.capacity - FX_RESERVE : undefined);
     if (!a) return null;
     a.kind = kind; a.slot = slot; a.x = x; a.y = y; a.r = r; a.dmg = dmg;
     a.life = a.maxLife = life;
@@ -27,13 +27,13 @@
 
   // 폭발 연출. theme: 0 주황, 1 연두, 2 빨강
   pool.blast = function (x, y, r, theme) {
-    var a = pool.add(AREA.BLAST, 0, x, y, r, 0, 0.25);
+    const a = pool.add(AREA.BLAST, 0, x, y, r, 0, 0.25);
     if (a) a.flag = theme;
     return a;
   };
 
   function explodeSeed(a) {
-    var effects = LW.effects, FX_ID = LW.FX.ID;
+    const effects = LW.effects, FX_ID = LW.FX.ID;
     // 폭발 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
     effects.emit(FX_ID.FLARE_SEED, a.x, a.y, 0, 0);
     effects.ring(a.x, a.y, a.r * 0.2, a.r * 1.1, 0.3, 0);
@@ -46,9 +46,9 @@
     pool.blast(a.x, a.y, a.r, 1);
     LW.effects.burst(a.x, a.y, 4, 1);
     // 불꽃 정원: 폭발마다 주변 3곳에 작은 폭발(tick 개수, sx 반경, sy 피해 배율)
-    for (var i = 0; i < a.tick; i++) {
-      var ang = LW.rand() * 6.2832, d = a.r * (0.5 + LW.rand() * 0.6);
-      var mx = a.x + Math.cos(ang) * d, my = a.y + Math.sin(ang) * d;
+    for (let i = 0; i < a.tick; i++) {
+      const ang = LW.rand() * 6.2832, d = a.r * (0.5 + LW.rand() * 0.6);
+      const mx = a.x + Math.cos(ang) * d, my = a.y + Math.sin(ang) * d;
       effects.emit(FX_ID.PETAL_LEAF4, mx, my, 0, 0);               // 작은 폭발마다 꽃잎(흔들림 없음)
       LW.damageCircle(mx, my, a.sx, a.dmg * a.sy, a.slot, a.extra * 0.5);
       pool.blast(mx, my, a.sx, 1);
@@ -57,24 +57,24 @@
 
   // 독 장판 안의 적을 중심으로 끌어당긴다(삼키는 늪). 보스는 제외
   function pull(a, dt) {
-    var buf = LW.qbuf, items = LW.enemies.items;
-    var m = LW.grid.queryRadius(a.x, a.y, a.r, buf);
-    var step = 60 * dt;
-    for (var k = 0; k < m; k++) {
-      var enemy = items[buf[k]];
+    const buf = LW.qbuf, items = LW.enemies.items;
+    const m = LW.grid.queryRadius(a.x, a.y, a.r, buf);
+    const step = 60 * dt;
+    for (let k = 0; k < m; k++) {
+      const enemy = items[buf[k]];
       if (!enemy.active || enemy.boss) continue;
-      var dx = a.x - enemy.x, dy = a.y - enemy.y, d = Math.sqrt(dx * dx + dy * dy);
+      const dx = a.x - enemy.x, dy = a.y - enemy.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < 0.5) continue;
-      var s = step < d ? step : d;
+      const s = step < d ? step : d;
       enemy.x += dx / d * s; enemy.y += dy / d * s;
     }
   }
 
   pool.update = function (dt) {
-    var items = pool.items, player = LW.player;
-    var effects = LW.effects, FX_ID = LW.FX.ID;
-    for (var i = pool.count - 1; i >= 0; i--) {
-      var a = items[i];
+    const items = pool.items, player = LW.player;
+    const effects = LW.effects, FX_ID = LW.FX.ID;
+    for (let i = pool.count - 1; i >= 0; i--) {
+      const a = items[i];
       a.life -= dt;
       switch (a.kind) {
         case AREA.FLASK:
@@ -82,7 +82,7 @@
           a.tickT += 1;
           if (a.tickT >= 2 && a.life > 0) {
             a.tickT = 0;
-            var fp = 1 - a.life / a.maxLife;
+            const fp = 1 - a.life / a.maxLife;
             effects.emit(FX_ID.MOTE_FLASK, a.sx + (a.x - a.sx) * fp, a.sy + (a.y - a.sy) * fp - Math.sin(fp * Math.PI) * 50, 0, 0);
           }
           break;
@@ -98,12 +98,12 @@
             a.sx += dt * (a.flag === 1 ? 6 : 3);
             if (a.sx >= 1) {
               a.sx -= 1;
-              var pa = LW.fxRand() * 6.2832;
+              const pa = LW.fxRand() * 6.2832;
               if (a.flag === 1) {
-                var ta = pa + 3.1416 - 0.5;
+                const ta = pa + 3.1416 - 0.5;
                 effects.emit(FX_ID.MOTE_SWAMP_IN, a.x + Math.cos(pa) * a.r, a.y + Math.sin(pa) * a.r, Math.cos(ta), Math.sin(ta));
               } else {
-                var pr = a.r * 0.8 * Math.sqrt(LW.fxRand());
+                const pr = a.r * 0.8 * Math.sqrt(LW.fxRand());
                 effects.emit(FX_ID.MOTE_POOL, a.x + Math.cos(pa) * pr, a.y + Math.sin(pa) * pr, 0, 0);
               }
             }
@@ -121,7 +121,7 @@
             a.sx += dt * 6;
             if (a.sx >= 1) {
               a.sx -= 1;
-              var ba = LW.fxRand() * 6.2832, br = a.r * 0.9 * Math.sqrt(LW.fxRand());
+              const ba = LW.fxRand() * 6.2832, br = a.r * 0.9 * Math.sqrt(LW.fxRand());
               effects.emit(FX_ID.MOTE_BEACON, a.x + Math.cos(ba) * br, a.y + Math.sin(ba) * br, 0, 0);
             }
           }
@@ -138,7 +138,7 @@
         effects.ring(a.x, a.y, 6, a.r * 0.9, 0.3, 2);
         effects.emit(FX_ID.FLASK_DROP, a.x, a.y, 0, 0);
         effects.emit(FX_ID.PUFF_MIRE, a.x, a.y, 0, 0);
-        var p = pool.add(AREA.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
+        const p = pool.add(AREA.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
         if (p) { p.flag = a.flag; p.tickT = 0.1; }
       } else if (a.kind === AREA.BEACON) {
         effects.emit(FX_ID.PUFF_BEACON, a.x, a.y, 0, 0);               // 등불이 꺼질 때 연기 한 덩이
@@ -146,7 +146,7 @@
         explodeSeed(a);
       } else if (a.kind === AREA.TELE) {
         // 예고가 끝나면 터진다. 플레이어가 원 안에 있으면 피해
-        var dx = player.x - a.x, dy = player.y - a.y, rr = a.r + player.r * 0.5;
+        const dx = player.x - a.x, dy = player.y - a.y, rr = a.r + player.r * 0.5;
         if (dx * dx + dy * dy <= rr * rr && player.invuln <= 0 && !LW.game.god) player.hurt(a.dmg);
         pool.blast(a.x, a.y, a.r, 2);
         // 폭발 연출: 어두운 붉은 충격파, 연기와 바위 조각. 거인 내려찍기(반경 100 이상)는 먼지와 흔들림이 더 크다

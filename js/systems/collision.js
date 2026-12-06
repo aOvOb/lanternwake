@@ -2,21 +2,21 @@
 (function () {
   LW.collision = {
     update: function (dt) {
-      var player = LW.player, run = LW.game, buf = LW.qbuf, items = LW.enemies.items;
-      var m = LW.grid.queryRadius(player.x, player.y, player.r + LW.MAX_ENEMY_R, buf);
-      var best = 0, bestE = null;
-      for (var k = 0; k < m; k++) {
-        var enemy = items[buf[k]];
+      const player = LW.player, run = LW.game, buf = LW.qbuf, items = LW.enemies.items;
+      const m = LW.grid.queryRadius(player.x, player.y, player.r + LW.MAX_ENEMY_R, buf);
+      let best = 0, bestE = null;
+      for (let k = 0; k < m; k++) {
+        const enemy = items[buf[k]];
         if (!enemy.active) continue;
         var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = player.r + enemy.r;
         if (dx * dx + dy * dy <= rr * rr && enemy.dmg > best) { best = enemy.dmg; bestE = enemy; }
       }
       if (best > 0 && player.invuln <= 0 && !run.god) {
-        var before = player.hp;
+        const before = player.hp;
         player.hurt(best);
         // 심지 도둑의 접촉: 실제로 줄어든 불을 들고 달아난다(DESIGN-130-LANTERN.md 3.3)
         if (bestE.def.ai === 'thief' && bestE.aiState === 0) {
-          var lost = before - player.hp;
+          const lost = before - player.hp;
           if (lost > 0) {
             bestE.carry = lost; bestE.carryFrom = 0; bestE.aiState = 1; bestE.aiT = LW.LANTERN.thief.fleeTime; bestE.dmg = 0;
             if (LW.relics.snap.thiefHold > 0 && bestE.freezeT < LW.relics.snap.thiefHold) bestE.freezeT = LW.relics.snap.thiefHold;     // 유물 도둑 방울: 잠깐 멈춘 뒤 달아난다(이미 더 길게 얼었으면 줄이지 않는다)
@@ -27,9 +27,9 @@
       }
 
       // 적 탄: 이동, 수명, 플레이어 피격
-      var bp = LW.ebullets, bi = bp.items;
-      for (var i = bp.count - 1; i >= 0; i--) {
-        var b = bi[i];
+      const bp = LW.ebullets, bi = bp.items;
+      for (let i = bp.count - 1; i >= 0; i--) {
+        const b = bi[i];
         b.x += b.vx * dt; b.y += b.vy * dt;
         b.life -= dt;
         if (b.life <= 0) { bp.remove(i); continue; }

@@ -2,20 +2,20 @@
 // 켜진 봉화는 곁에 선 플레이어에게 불을 나눠 준다. 풀(LW.pickups)을 쓰지 않는 고정 4칸 배열이라 갱신 중 할당이 없다.
 // LW.LANTERN.on이 false(&nolantern=1)이면 아무것도 하지 않고 난수도 쓰지 않는다.
 (function () {
-  var LANTERN = LW.LANTERN, BRAZIER = LANTERN.brazier, TAU = Math.PI * 2;
-  var N = 4;
-  var items = [];
-  for (var i = 0; i < N; i++) {
+  const LANTERN = LW.LANTERN, BRAZIER = LANTERN.brazier, TAU = Math.PI * 2;
+  const N = 4;
+  const items = [];
+  for (let i = 0; i < N; i++) {
     // on: 칸이 쓰이는가, lit: 켜졌는가, prog: 밝히기 진행 0~1, fire: 봉화가 가진 불, life: 켜진 뒤 남은 시간(초),
     // hunted: 도둑이 노리는 중이면 남은 표시 시간(그리기 전용), healT: 회복 이펙트 남은 시간(그리기 전용), seen: 진행이 한 번이라도 찼는가(실패 집계용), age: 그리기 애니메이션 시계
     items.push({ on: false, lit: false, x: 0, y: 0, prog: 0, fire: 0, life: 0, hunted: 0, seen: false, age: 0, burstT: 0, healT: 0 });
   }
-  var br = LW.braziers = { items: items, n: N, nUnlit: 0, nLit: 0 };
-  var spawnT = BRAZIER.first;
+  const br = LW.braziers = { items: items, n: N, nUnlit: 0, nLit: 0 };
+  let spawnT = BRAZIER.first;
 
   function count() {
-    var u = 0, l = 0;
-    for (var k = 0; k < N; k++) { if (!items[k].on) continue; if (items[k].lit) l++; else u++; }
+    let u = 0, l = 0;
+    for (let k = 0; k < N; k++) { if (!items[k].on) continue; if (items[k].lit) l++; else u++; }
     br.nUnlit = u; br.nLit = l;
   }
 
@@ -24,11 +24,11 @@
     if (!LANTERN.on) return null;
     count();
     if (br.nUnlit >= BRAZIER.maxUnlit) return null;
-    var b = null, k;
+    let b = null, k;
     for (k = 0; k < N; k++) if (!items[k].on) { b = items[k]; break; }
     if (!b) return null;
-    var player = LW.player, a = LW.rand() * TAU;
-    var d = near ? 150 + LW.rand() * 100 : BRAZIER.distMin + LW.rand() * (BRAZIER.distMax - BRAZIER.distMin);
+    const player = LW.player, a = LW.rand() * TAU;
+    const d = near ? 150 + LW.rand() * 100 : BRAZIER.distMin + LW.rand() * (BRAZIER.distMax - BRAZIER.distMin);
     b.on = true; b.lit = false; b.x = player.x + Math.cos(a) * d; b.y = player.y + Math.sin(a) * d;
     b.prog = 0; b.fire = 0; b.life = 0; b.hunted = 0; b.seen = false; b.age = 0; b.burstT = 0; b.healT = 0;
     br.nUnlit++;
@@ -40,7 +40,7 @@
 
   // 켜진 봉화의 불을 도둑이 훔친다. 실제로 가져간 양을 돌려준다.
   br.steal = function (b, amt) {
-    var t = b.fire < amt ? b.fire : amt;
+    let t = b.fire < amt ? b.fire : amt;
     if (t < 0) t = 0;
     b.fire -= t;
     LW.game.lanternStats.brazierFireStolen += t;
@@ -54,8 +54,8 @@
 
   // 빛 터짐: 반경 안 일반 적 처치, 엘리트 기절, 보스 감속, 적 탄 삭제. 처치가 있었으면 true(호출한 쪽이 풀을 정리한다).
   function burst(b) {
-    var effects = LW.effects, FX_ID = LW.FX.ID, st = LW.game.lanternStats;
-    var items = LW.enemies.items, n = LW.enemies.count, r2 = BRAZIER.burstR * BRAZIER.burstR, kills = 0, i;
+    const effects = LW.effects, FX_ID = LW.FX.ID, st = LW.game.lanternStats;
+    let items = LW.enemies.items, n = LW.enemies.count, r2 = BRAZIER.burstR * BRAZIER.burstR, kills = 0, i;
     // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
     effects.flash(0, 0.4, 0.45);
     effects.ring(b.x, b.y, 14, BRAZIER.burstR, 0.5, 0);
@@ -66,17 +66,17 @@
     effects.shake(4, 0.3);
     b.burstT = 0.5;
     for (i = 0; i < n; i++) {
-      var enemy = items[i];
+      const enemy = items[i];
       if (!enemy.active) continue;
-      var dx = enemy.x - b.x, dy = enemy.y - b.y;
+      const dx = enemy.x - b.x, dy = enemy.y - b.y;
       if (dx * dx + dy * dy > r2) continue;
       if (enemy.boss) { LW.slowEnemy(enemy, BRAZIER.bossSlow, BRAZIER.bossSlowDur); st.burstStuns++; }
       else if (enemy.elite) { if (enemy.freezeT < BRAZIER.eliteFreeze) enemy.freezeT = BRAZIER.eliteFreeze; st.burstStuns++; }
       else { enemy.hp = 0; LW.killEnemy(enemy); kills++; }
     }
-    var bp = LW.ebullets, bi = bp.items;
+    const bp = LW.ebullets, bi = bp.items;
     for (i = bp.count - 1; i >= 0; i--) {
-      var bu = bi[i], bx = bu.x - b.x, by = bu.y - b.y, rr = BRAZIER.burstR + bu.r;
+      const bu = bi[i], bx = bu.x - b.x, by = bu.y - b.y, rr = BRAZIER.burstR + bu.r;
       if (bx * bx + by * by <= rr * rr) bp.remove(i);
     }
     st.burstKills += kills;
@@ -87,21 +87,21 @@
 
   // 밝히기가 끝난 봉화를 켠다. 켜진 봉화가 이미 maxLit이면 남은 시간이 가장 짧은 것을 꺼서 자리를 낸다.
   function light(b) {
-    var k, c = 0, old = null;
+    let k, c = 0, old = null;
     for (k = 0; k < N; k++) {
-      var o = items[k];
+      const o = items[k];
       if (!o.on || !o.lit) continue;
       c++;
       if (!old || o.life < old.life) old = o;
     }
     if (c >= BRAZIER.maxLit && old) expire(old);
-    var rs = LW.relics.snap;
+    const rs = LW.relics.snap;
     b.lit = true; b.fire = BRAZIER.fire + rs.brazierFire; b.life = BRAZIER.life + rs.brazierLife; b.prog = 1;
     LW.game.lanternStats.brazierLit++;
   }
 
   br.reset = function () {
-    for (var k = 0; k < N; k++) items[k].on = false;
+    for (let k = 0; k < N; k++) items[k].on = false;
     br.nUnlit = 0; br.nLit = 0;
     spawnT = BRAZIER.first;
   };
@@ -109,18 +109,18 @@
   // 갱신 한 스텝. 처치가 있었으면 true를 돌려준다(game.js가 LW.enemies.compact()를 한 번 더 부른다).
   br.update = function (dt) {
     if (!LANTERN.on) return false;
-    var player = LW.player, st = LW.game.lanternStats, killed = false, k;
+    let player = LW.player, st = LW.game.lanternStats, killed = false, k;
     spawnT -= dt;
     if (spawnT <= 0) { spawnT += BRAZIER.every; br.spawn(false); }
-    var rs = LW.relics.snap, lr2 = BRAZIER.lightR * BRAZIER.lightR, dr2 = BRAZIER.drawR * BRAZIER.drawR, far2 = BRAZIER.far * BRAZIER.far;
+    const rs = LW.relics.snap, lr2 = BRAZIER.lightR * BRAZIER.lightR, dr2 = BRAZIER.drawR * BRAZIER.drawR, far2 = BRAZIER.far * BRAZIER.far;
     for (k = 0; k < N; k++) {
-      var b = items[k];
+      const b = items[k];
       if (!b.on) continue;
       b.age += dt;
       if (b.burstT > 0) b.burstT -= dt;
       if (b.healT > 0) b.healT -= dt;
       if (b.hunted > 0) b.hunted -= dt;
-      var dx = player.x - b.x, dy = player.y - b.y, d2 = dx * dx + dy * dy;
+      const dx = player.x - b.x, dy = player.y - b.y, d2 = dx * dx + dy * dy;
       if (!b.lit) {
         if (d2 > far2) { b.on = false; continue; }
         if (d2 <= lr2) {
@@ -136,7 +136,7 @@
       // 켜진 봉화: 곁에 서면 불을 받는다
       b.life -= dt;
       if (d2 <= dr2 && player.hp < player.maxHp && b.fire > 0) {
-        var amt = BRAZIER.drawRate * dt;
+        let amt = BRAZIER.drawRate * dt;
         if (amt > b.fire) amt = b.fire;
         if (amt > player.maxHp - player.hp) amt = player.maxHp - player.hp;
         player.hp += amt; b.fire -= amt; st.fireDrawn += amt;

@@ -1,7 +1,7 @@
 // 레벨업 후보 생성과 선택. 후보 버퍼와 카드 객체 3개는 미리 만들어 재사용한다(열 때 배열, 객체를 새로 만들지 않는다).
 (function () {
   function mkCard() { return { type: '', id: '', name: '', color: '', tag: '', desc: '' }; }
-  var levelup = LW.levelup = {
+  const levelup = LW.levelup = {
     cands: [mkCard(), mkCard(), mkCard()],   // 화면에 보이는 카드 {type, id, name, color, tag, desc}
     n: 0,                                    // 카드 수(1~3)
     focus: 0,
@@ -14,17 +14,17 @@
 
   // 다음 레벨에서 바뀌는 수치 한 줄(주무기 보너스를 곱한 값)
   function weaponDiff(def, lv) {
-    var a = LW.weaponRow(def, lv), b = LW.weaponRow(def, lv + 1), out = '', keys = def.keys;
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
+    let a = LW.weaponRow(def, lv), b = LW.weaponRow(def, lv + 1), out = '', keys = def.keys;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
       if (a[k] !== b[k]) out += (out ? ', ' : '') + def.labels[k] + ' ' + fmt(a[k]) + '→' + fmt(b[k]);
     }
     return out;
   }
 
   // 후보 풀 버퍼: 종류(0 무기, 1 패시브), 정의, 현재 레벨(0이면 새 항목), 가중치
-  var MAXP = 32;
-  var pType = new Int8Array(MAXP), pLv = new Int8Array(MAXP), pW = new Float32Array(MAXP), pDef = new Array(MAXP), pn = 0;
+  const MAXP = 32;
+  let pType = new Int8Array(MAXP), pLv = new Int8Array(MAXP), pW = new Float32Array(MAXP), pDef = new Array(MAXP), pn = 0;
   function addCand(type, def, lv, w) {
     if (pn >= MAXP) return;
     pType[pn] = type; pDef[pn] = def; pLv[pn] = lv; pW[pn] = w; pn++;
@@ -32,28 +32,28 @@
 
   // 보유 무기 중 최대 레벨 미만, 슬롯이 남았으면 아직 없는 무기. 보유 1.5, 새 항목 1.0
   function buildPool() {
-    var run = LW.game, list = run.weapons, i, j;
+    let run = LW.game, list = run.weapons, i, j;
     pn = 0;
     for (i = 0; i < list.length; i++) {
-      var weapon = list[i];
+      const weapon = list[i];
       if (weapon.lv >= weapon.def.maxLv || weapon.evolved) continue;
       addCand(0, weapon.def, weapon.lv, 1.5);
     }
     if (list.length < run.mod.slots) {     // 오늘의 도전 한 자루는 slots가 1이다
       for (i = 0; i < LW.WEAPONS.length; i++) {
-        var def = LW.WEAPONS[i], owned = false;
+        let def = LW.WEAPONS[i], owned = false;
         for (j = 0; j < list.length; j++) if (list[j].def === def) owned = true;
         if (!owned) addCand(0, def, 0, 1.0);
       }
     }
-    var pl = run.passives;
+    const pl = run.passives;
     for (i = 0; i < pl.length; i++) {
       if (pl[i].lv >= pl[i].def.maxLv) continue;
       addCand(1, pl[i].def, pl[i].lv, 1.5);
     }
     if (pl.length < LW.PASSIVE_SLOTS) {
       for (i = 0; i < LW.PASSIVES.length; i++) {
-        var pd = LW.PASSIVES[i], own = false;
+        let pd = LW.PASSIVES[i], own = false;
         for (j = 0; j < pl.length; j++) if (pl[j].def === pd) own = true;
         if (!own) addCand(1, pd, 0, 1.0);
       }
@@ -62,7 +62,7 @@
 
   // 후보 i를 카드 c에 채운다
   function fillCard(c, i) {
-    var def = pDef[i], lv = pLv[i];
+    const def = pDef[i], lv = pLv[i];
     c.type = pType[i] === 0 ? 'weapon' : 'passive';
     c.id = def.id; c.name = def.name; c.color = def.color;
     if (lv > 0) {
@@ -76,29 +76,29 @@
 
   // 후보 풀을 다시 만들어 카드를 채운다(열 때와 다시 뽑을 때 같은 경로)
   function rollCards() {
-    var i;
+    let i;
     buildPool();
     if (pn === 0) {
-      var h = levelup.cands[0];
+      const h = levelup.cands[0];
       h.type = 'heal'; h.id = 'oil'; h.name = '등잔 기름'; h.color = '#ffd34d'; h.tag = '회복'; h.desc = '불 ' + LW.meta.snap.oilHeal + ' 회복';
       levelup.n = 1;
     } else {
       // 중복 없이 최대 3개. 뽑은 항목은 맨 뒤 항목으로 덮어 뺀다.
       levelup.n = 0;
       while (levelup.n < 3 && pn > 0) {
-        var total = 0;
+        let total = 0;
         for (i = 0; i < pn; i++) total += pW[i];
-        var r = LW.randCard() * total, pick = pn - 1;
+        let r = LW.randCard() * total, pick = pn - 1;
         for (i = 0; i < pn; i++) { r -= pW[i]; if (r < 0) { pick = i; break; } }
         fillCard(levelup.cands[levelup.n++], pick);
-        var last = --pn;
+        const last = --pn;
         pType[pick] = pType[last]; pDef[pick] = pDef[last]; pLv[pick] = pLv[last]; pW[pick] = pW[last];
       }
     }
   }
 
   levelup.open = function () {
-    var run = LW.game;
+    const run = LW.game;
     rollCards();
     levelup.focus = 0;
     levelup.openedAt = performance.now();
@@ -120,17 +120,17 @@
   };
 
   levelup.choose = function (i) {
-    var run = LW.game;
+    const run = LW.game;
     if (run.state !== 'LEVELUP' || i < 0 || i >= levelup.n) return;
-    var c = levelup.cands[i];
+    const c = levelup.cands[i];
     if (c.type === 'weapon') {
-      var list = run.weapons, found = null;
-      for (var k = 0; k < list.length; k++) if (list[k].def.id === c.id) found = list[k];
+      let list = run.weapons, found = null;
+      for (let k = 0; k < list.length; k++) if (list[k].def.id === c.id) found = list[k];
       if (found) found.lv++;
       else list.push(LW.makeWeapon(c.id, list.length));
     } else if (c.type === 'passive') {
-      var pl = run.passives, pf = null;
-      for (var q = 0; q < pl.length; q++) if (pl[q].def.id === c.id) pf = pl[q];
+      let pl = run.passives, pf = null;
+      for (let q = 0; q < pl.length; q++) if (pl[q].def.id === c.id) pf = pl[q];
       if (pf) pf.lv++;
       else pl.push({ def: LW.PASSIVE_BY_ID[c.id], lv: 1 });
     } else if (c.type === 'heal') {
@@ -154,16 +154,16 @@
   // 일반 상자: 진화 가능한 무기가 있으면 그중 하나를 진화, 없으면 보유 항목 하나를 레벨업, 그것도 없으면 HP 30 회복.
   // 보스 상자는 이 판정을 3회 반복한다. 결과는 CHEST 창에 목록으로 보여준다.
   // 결과 칸 3개(보스 상자의 최대 굴림 수)를 미리 만들어 재사용한다. 열 때 객체를 만들지 않는다.
-  var chest = LW.chest = { results: [{ text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }], n: 0, boss: false, openedAt: 0, evoGot: false };
-  var evoBuf = [], itemBuf = [];
+  const chest = LW.chest = { results: [{ text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }, { text: '', color: '', evo: false, id: '' }], n: 0, boss: false, openedAt: 0, evoGot: false };
+  const evoBuf = [], itemBuf = [];
 
   function findEvolvable(out) {
-    var run = LW.game, list = run.weapons, i, j;
+    let run = LW.game, list = run.weapons, i, j;
     out.length = 0;
     for (i = 0; i < list.length; i++) {
-      var weapon = list[i];
+      const weapon = list[i];
       if (weapon.evolved || weapon.lv < LW.EVO_LV) continue;
-      var evo = LW.EVO_BY_WEAPON[weapon.def.id];
+      const evo = LW.EVO_BY_WEAPON[weapon.def.id];
       if (!evo) continue;
       for (j = 0; j < run.passives.length; j++) {
         if (run.passives[j].def.id === evo.passive && run.passives[j].lv >= 1) { out.push(weapon); break; }
@@ -174,16 +174,16 @@
   chest.hasEvolvable = function () { return findEvolvable(evoBuf).length > 0; };
 
   function addResult(text, color, evo, id) {
-    var r = chest.results[chest.n++];
+    const r = chest.results[chest.n++];
     r.text = text; r.color = color; r.evo = evo; r.id = id;
   }
 
   function rollOne() {
-    var run = LW.game, player = LW.player, i;
-    var evs = findEvolvable(evoBuf);
+    let run = LW.game, player = LW.player, i;
+    const evs = findEvolvable(evoBuf);
     if (evs.length > 0) {
-      var weapon = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[weapon.def.id];
-      var from = weapon.def.name;
+      const weapon = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[weapon.def.id];
+      const from = weapon.def.name;
       weapon.evolved = true; weapon.evo = evo; weapon.cdLeft = 0.2; weapon.phaseLeft = 0.2; weapon.on = false; weapon.burstLeft = 0; weapon.volley = 0;
       addResult('진화! ' + from + ' → ' + evo.name, evo.color, true, evo.id);
       chest.evoGot = true;
@@ -197,8 +197,8 @@
       if (run.passives[i].lv < run.passives[i].def.maxLv) itemBuf.push(run.passives[i]);
     }
     if (itemBuf.length > 0) {
-      var it = itemBuf[(LW.randCard() * itemBuf.length) | 0];
-      var nm = it.evo ? it.evo.name : it.def.name;
+      const it = itemBuf[(LW.randCard() * itemBuf.length) | 0];
+      const nm = it.evo ? it.evo.name : it.def.name;
       addResult(nm + ' Lv ' + it.lv + ' → ' + (it.lv + 1), it.def.color, false, it.evo ? it.evo.id : it.def.id);
       it.lv++;
       return;
@@ -208,11 +208,11 @@
   }
 
   chest.open = function (boss) {
-    var run = LW.game, rolls = boss ? 3 : 1;
+    const run = LW.game, rolls = boss ? 3 : 1;
     chest.n = 0;
     chest.boss = !!boss;
     chest.evoGot = false;
-    for (var i = 0; i < rolls; i++) {
+    for (let i = 0; i < rolls; i++) {
       rollOne();
       LW.player.recomputeStats();
     }
@@ -224,13 +224,13 @@
   };
 
   chest.close = function () {
-    var run = LW.game;
+    const run = LW.game;
     if (run.state !== 'CHEST') return;
     run.setState('PLAYING');
     // 진화를 얻었으면 PLAYING으로 돌아올 때 빛 기둥, 번쩍임, 충격파 두 겹, 흔들림
     if (chest.evoGot) {
       chest.evoGot = false;
-      var player = LW.player, effects = LW.effects, FX_ID = LW.FX.ID;
+      const player = LW.player, effects = LW.effects, FX_ID = LW.FX.ID;
       effects.emit(FX_ID.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
       effects.emit(FX_ID.FLARE_GOLD, player.x, player.y, 0, 0);
       effects.ring(player.x, player.y, 10, 120, 0.5, 0);
