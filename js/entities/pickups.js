@@ -102,16 +102,16 @@
   // 정화의 빛: 시야 안의 일반 적(엘리트와 보스 제외)을 모두 처치한다
   function purify() {
     var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, hw = view.w / 2, hh = view.h / 2, c = 0;
-    var fxe = LW.effects;
+    var effects = LW.effects;
     // 이펙트를 먼저 낸다: 플래시(제한기 경유)와 화면 끝까지 번지는 충격파
-    fxe.flash(0, 0.5, 0.45);
-    fxe.ring(player.x, player.y, 12, Math.max(view.w, view.h) * 0.62, 0.6, 0);
+    effects.flash(0, 0.5, 0.45);
+    effects.ring(player.x, player.y, 12, Math.max(view.w, view.h) * 0.62, 0.6, 0);
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
       if (!enemy.active || enemy.elite || enemy.boss) continue;
       var dx = enemy.x - player.x, dy = enemy.y - player.y;
       if (dx < hw && dx > -hw && dy < hh && dy > -hh) {
-        fxe.emit(LW.FX.ID.MOTE2, enemy.x, enemy.y, 0, 0);       // 사라지는 적마다 빛 알갱이(한도 안에서)
+        effects.emit(LW.FX.ID.MOTE2, enemy.x, enemy.y, 0, 0);       // 사라지는 적마다 빛 알갱이(한도 안에서)
         enemy.hp = 0; LW.killEnemy(enemy); c++;
       }
     }

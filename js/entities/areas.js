@@ -33,15 +33,15 @@
   };
 
   function explodeSeed(a) {
-    var fxe = LW.effects, FX_ID = LW.FX.ID;
+    var effects = LW.effects, FX_ID = LW.FX.ID;
     // 폭발 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
-    fxe.emit(FX_ID.FLARE_SEED, a.x, a.y, 0, 0);
-    fxe.ring(a.x, a.y, a.r * 0.2, a.r * 1.1, 0.3, 0);
-    fxe.emit(FX_ID.PETAL_LEAF6, a.x, a.y, 0, 0);
-    fxe.emit(FX_ID.PETAL_FIRE4, a.x, a.y, 0, 0);
-    fxe.emit(FX_ID.PUFF_ASH2, a.x, a.y, 0, 0);
-    if (a.tick > 0) fxe.emit(FX_ID.GLOW_BIG, a.x, a.y, 0, 0);       // 불꽃 정원의 큰 폭발
-    fxe.shake(2, 0.2);
+    effects.emit(FX_ID.FLARE_SEED, a.x, a.y, 0, 0);
+    effects.ring(a.x, a.y, a.r * 0.2, a.r * 1.1, 0.3, 0);
+    effects.emit(FX_ID.PETAL_LEAF6, a.x, a.y, 0, 0);
+    effects.emit(FX_ID.PETAL_FIRE4, a.x, a.y, 0, 0);
+    effects.emit(FX_ID.PUFF_ASH2, a.x, a.y, 0, 0);
+    if (a.tick > 0) effects.emit(FX_ID.GLOW_BIG, a.x, a.y, 0, 0);       // 불꽃 정원의 큰 폭발
+    effects.shake(2, 0.2);
     LW.damageCircle(a.x, a.y, a.r, a.dmg, a.slot, a.extra);
     pool.blast(a.x, a.y, a.r, 1);
     LW.effects.burst(a.x, a.y, 4, 1);
@@ -49,7 +49,7 @@
     for (var i = 0; i < a.tick; i++) {
       var ang = LW.rand() * 6.2832, d = a.r * (0.5 + LW.rand() * 0.6);
       var mx = a.x + Math.cos(ang) * d, my = a.y + Math.sin(ang) * d;
-      fxe.emit(FX_ID.PETAL_LEAF4, mx, my, 0, 0);               // 작은 폭발마다 꽃잎(흔들림 없음)
+      effects.emit(FX_ID.PETAL_LEAF4, mx, my, 0, 0);               // 작은 폭발마다 꽃잎(흔들림 없음)
       LW.damageCircle(mx, my, a.sx, a.dmg * a.sy, a.slot, a.extra * 0.5);
       pool.blast(mx, my, a.sx, 1);
     }
@@ -72,7 +72,7 @@
 
   pool.update = function (dt) {
     var items = pool.items, player = LW.player;
-    var fxe = LW.effects, FX_ID = LW.FX.ID;
+    var effects = LW.effects, FX_ID = LW.FX.ID;
     for (var i = pool.n - 1; i >= 0; i--) {
       var a = items[i];
       a.life -= dt;
@@ -83,7 +83,7 @@
           if (a.tickT >= 2 && a.life > 0) {
             a.tickT = 0;
             var fp = 1 - a.life / a.maxLife;
-            fxe.emit(FX_ID.MOTE_FLASK, a.sx + (a.x - a.sx) * fp, a.sy + (a.y - a.sy) * fp - Math.sin(fp * Math.PI) * 50, 0, 0);
+            effects.emit(FX_ID.MOTE_FLASK, a.sx + (a.x - a.sx) * fp, a.sy + (a.y - a.sy) * fp - Math.sin(fp * Math.PI) * 50, 0, 0);
           }
           break;
         case K.POISON:
@@ -101,10 +101,10 @@
               var pa = LW.fxRand() * 6.2832;
               if (a.flag === 1) {
                 var ta = pa + 3.1416 - 0.5;
-                fxe.emit(FX_ID.MOTE_SWAMP_IN, a.x + Math.cos(pa) * a.r, a.y + Math.sin(pa) * a.r, Math.cos(ta), Math.sin(ta));
+                effects.emit(FX_ID.MOTE_SWAMP_IN, a.x + Math.cos(pa) * a.r, a.y + Math.sin(pa) * a.r, Math.cos(ta), Math.sin(ta));
               } else {
                 var pr = a.r * 0.8 * Math.sqrt(LW.fxRand());
-                fxe.emit(FX_ID.MOTE_POOL, a.x + Math.cos(pa) * pr, a.y + Math.sin(pa) * pr, 0, 0);
+                effects.emit(FX_ID.MOTE_POOL, a.x + Math.cos(pa) * pr, a.y + Math.sin(pa) * pr, 0, 0);
               }
             }
           }
@@ -122,7 +122,7 @@
             if (a.sx >= 1) {
               a.sx -= 1;
               var ba = LW.fxRand() * 6.2832, br = a.r * 0.9 * Math.sqrt(LW.fxRand());
-              fxe.emit(FX_ID.MOTE_BEACON, a.x + Math.cos(ba) * br, a.y + Math.sin(ba) * br, 0, 0);
+              effects.emit(FX_ID.MOTE_BEACON, a.x + Math.cos(ba) * br, a.y + Math.sin(ba) * br, 0, 0);
             }
           }
           break;
@@ -135,13 +135,13 @@
       // 끝날 때의 처리
       if (a.kind === K.FLASK) {
         // 깨질 때: 충격파, 물방울 8개(중력), 늪 안개 2덩이
-        fxe.ring(a.x, a.y, 6, a.r * 0.9, 0.3, 2);
-        fxe.emit(FX_ID.FLASK_DROP, a.x, a.y, 0, 0);
-        fxe.emit(FX_ID.PUFF_MIRE, a.x, a.y, 0, 0);
+        effects.ring(a.x, a.y, 6, a.r * 0.9, 0.3, 2);
+        effects.emit(FX_ID.FLASK_DROP, a.x, a.y, 0, 0);
+        effects.emit(FX_ID.PUFF_MIRE, a.x, a.y, 0, 0);
         var p = pool.add(K.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
         if (p) { p.flag = a.flag; p.tickT = 0.1; }
       } else if (a.kind === K.BEACON) {
-        fxe.emit(FX_ID.PUFF_BEACON, a.x, a.y, 0, 0);               // 등불이 꺼질 때 연기 한 덩이
+        effects.emit(FX_ID.PUFF_BEACON, a.x, a.y, 0, 0);               // 등불이 꺼질 때 연기 한 덩이
       } else if (a.kind === K.SEED) {
         explodeSeed(a);
       } else if (a.kind === K.TELE) {
@@ -150,11 +150,11 @@
         if (dx * dx + dy * dy <= rr * rr && player.invuln <= 0 && !LW.game.god) player.hurt(a.dmg);
         pool.blast(a.x, a.y, a.r, 2);
         // 폭발 연출: 어두운 붉은 충격파, 연기와 바위 조각. 거인 내려찍기(반경 100 이상)는 먼지와 흔들림이 더 크다
-        fxe.ring(a.x, a.y, a.r * 0.3, a.r * 1.15, 0.35, 3);
-        fxe.emit(a.r >= 100 ? FX_ID.GLOW_BLAST_BIG : FX_ID.GLOW_BLAST, a.x, a.y, 0, 0);
-        fxe.emit(FX_ID.PUFF_ASH3, a.x, a.y, 0, 0);
-        fxe.emit(FX_ID.SHARD_ROCK6, a.x, a.y, 0, 0);
-        if (a.r >= 100) { fxe.emit(FX_ID.PUFF_DUST6, a.x, a.y, 0, 0); fxe.shake(4, 0.3); }
+        effects.ring(a.x, a.y, a.r * 0.3, a.r * 1.15, 0.35, 3);
+        effects.emit(a.r >= 100 ? FX_ID.GLOW_BLAST_BIG : FX_ID.GLOW_BLAST, a.x, a.y, 0, 0);
+        effects.emit(FX_ID.PUFF_ASH3, a.x, a.y, 0, 0);
+        effects.emit(FX_ID.SHARD_ROCK6, a.x, a.y, 0, 0);
+        if (a.r >= 100) { effects.emit(FX_ID.PUFF_DUST6, a.x, a.y, 0, 0); effects.shake(4, 0.3); }
       }
       pool.remove(i);
     }

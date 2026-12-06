@@ -54,16 +54,16 @@
 
   // 빛 터짐: 반경 안 일반 적 처치, 엘리트 기절, 보스 감속, 적 탄 삭제. 처치가 있었으면 true(호출한 쪽이 풀을 정리한다).
   function burst(b) {
-    var fxe = LW.effects, FX_ID = LW.FX.ID, st = LW.game.lanternStats;
+    var effects = LW.effects, FX_ID = LW.FX.ID, st = LW.game.lanternStats;
     var items = LW.enemies.items, n = LW.enemies.n, r2 = B.burstR * B.burstR, kills = 0, i;
     // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
-    fxe.flash(0, 0.4, 0.45);
-    fxe.ring(b.x, b.y, 14, B.burstR, 0.5, 0);
+    effects.flash(0, 0.4, 0.45);
+    effects.ring(b.x, b.y, 14, B.burstR, 0.5, 0);
     LW.ringLater(0.12, b.x, b.y, 14, B.burstR * 0.8, 0.5, LW.FX.SOFT);
-    fxe.emit(FX_ID.PILLAR_GOLD, b.x, b.y - 40, 0, 0);
-    fxe.emit(FX_ID.FLARE_GOLD, b.x, b.y - 8, 0, 0);
-    fxe.emit(FX_ID.STAR_GOLD8, b.x, b.y - 8, 0, 0);
-    fxe.shake(4, 0.3);
+    effects.emit(FX_ID.PILLAR_GOLD, b.x, b.y - 40, 0, 0);
+    effects.emit(FX_ID.FLARE_GOLD, b.x, b.y - 8, 0, 0);
+    effects.emit(FX_ID.STAR_GOLD8, b.x, b.y - 8, 0, 0);
+    effects.shake(4, 0.3);
     b.burstT = 0.5;
     for (i = 0; i < n; i++) {
       var enemy = items[i];
