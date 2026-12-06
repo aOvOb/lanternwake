@@ -5,7 +5,7 @@
   var run = LW.game = {
     state: 'TITLE',
     time: 0, kills: 0, level: 1, xp: 0, xpNeed: LW.xpReq(1), pending: 0,
-    weapons: [], passives: [], chestN: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
+    weapons: [], passives: [], chestsNormal: 0, chestB: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
     god: false, won: false, unlockMask: 0,
     mapStats: { candleSpawned: 0, candleBroken: 0, candleMax: 0, oil: 0, bell: 0, light: 0, purified: 0 },
     // 등불 규칙 집계(DESIGN-130-LANTERN.md 5장). 자동 검사 결과 JSON의 lantern 항목이 된다. 판 요약과 서버 기록에는 넣지 않는다.
@@ -134,7 +134,7 @@
     run.dmgBySlot.fill(0);
     run.unlockMask = LW.charUnlockMask();
     run.passives = [];
-    run.chestN = 0; run.chestB = 0; run.chestsOpened = 0;
+    run.chestsNormal = 0; run.chestB = 0; run.chestsOpened = 0;
     run.bossesSeen = []; run.bannerT = 0; run.bossKilled = 0;
     var rn = run.runStat;
     rn.kpm.fill(0); rn.lvm.fill(0); rn.minute = 0; rn.elites = 0; rn.bosses = 0;
@@ -186,7 +186,7 @@
   run.toast = function (t) { run.toastText = t; run.toastT = 2; };
 
   // 상자를 받는다. 실제로 여는 것은 갱신 11단계다.
-  run.giveChest = function (boss) { if (boss) run.chestB++; else run.chestN++; };
+  run.giveChest = function (boss) { if (boss) run.chestB++; else run.chestsNormal++; };
 
   // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
@@ -280,7 +280,7 @@
     if (player.hp <= 0) { run.end(false); return; }
     if (run.pending > 0) LW.levelup.open();  // 11
     else if (run.chestB > 0) { run.chestB--; LW.chest.open(true); }
-    else if (run.chestN > 0) { run.chestN--; LW.chest.open(false); }
+    else if (run.chestsNormal > 0) { run.chestsNormal--; LW.chest.open(false); }
   }
 
   // 헤드리스의 가상 시간에서는 rAF가 거의 돌지 않으므로, 자동 검사 때만 타이머로 돌린다
