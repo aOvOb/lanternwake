@@ -11,7 +11,8 @@
   const hitFx2 = LW.hitFx2 = new Int8Array(LW.WEAPON_SLOTS + 1);
   const hitSgn = LW.hitSgn = new Int8Array(LW.WEAPON_SLOTS + 1);
   function setHitFx(weapon) {
-    let id = weapon.def.id, evo = weapon.evolved, a = 0, b = 0, s = -1;
+    const id = weapon.def.id, evo = weapon.evolved;
+    let a = 0, b = 0, s = -1;
     if (id === 'ember') { if (evo) { a = FX_ID.HIT_STAR2; b = FX_ID.HIT_SPARK4; } else { a = FX_ID.HIT_SPARK; b = FX_ID.FLARE_WARM; } }
     else if (id === 'orbit') a = FX_ID.HIT_MOTE_LANTERN;
     else if (id === 'scythe') { a = FX_ID.HIT_SLASH_FROST; s = 1; }
@@ -38,7 +39,8 @@
   }
   // 보너스를 곱한 레벨 표 값을 새로 만든다. 레벨이나 진화가 바뀔 때만 부른다.
   function applySig(weapon, row) {
-    let s = weapon.sig, o = {}, k, i;
+    const s = weapon.sig, o = {};
+    let k, i;
     for (k in row) o[k] = row[k];
     if (o[s.stat] !== undefined) o[s.stat] = row[s.stat] * s.mul;
     if (s.also) {
@@ -87,7 +89,8 @@
 
   // 반경 r 안의 모든 적에게 피해. 중심에서 바깥 방향으로 넉백. 맞힌 수를 돌려준다.
   LW.damageCircle = function (x, y, r, dmg, slot, kb) {
-    let buf = LW.qbuf, items = LW.enemies.items, hit = 0;
+    const buf = LW.qbuf, items = LW.enemies.items;
+    let hit = 0;
     LW.hitCandles(x, y, r);      // 촛대도 같은 범위에 닿으면 부서진다(qbuf를 쓰지 않는다)
     const m = LW.grid.queryRadius(x, y, r + LW.MAX_ENEMY_R, buf);
     for (let k = 0; k < m; k++) {
@@ -232,7 +235,9 @@
         weapon.pulse = 0.3;                                   // 틱마다 번지는 선 고리를 그리는 시간(render가 읽는다)
         if (weapon.evolved) effects.emit(FX_ID.FLARE_SANCT, player.x, player.y, 0, 0);
         LW.hitCandles(player.x, player.y, radius);
-        let buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = row.dmg * stats.might;
+        const buf = LW.qbuf, items = LW.enemies.items;
+        let cnt = 0;
+        const dmg = row.dmg * stats.might;
         const m = LW.grid.queryRadius(player.x, player.y, radius + LW.MAX_ENEMY_R, buf);
         for (let k = 0; k < m; k++) {
           const enemy = items[buf[k]];
@@ -268,7 +273,8 @@
 
   BEHAVIORS.scythe = {
     update: function (weapon, dt) {
-      let row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base, i;
+      const row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
+      let i;
       weapon.cdLeft -= dt;
       if (!weapon.swOn && weapon.cdLeft <= 0) {
         weapon.cdLeft += cdOf(row);
@@ -348,7 +354,8 @@
       weapon.cdLeft -= dt;
       if (weapon.cdLeft > 0) return;
       weapon.cdLeft += cdOf(row);
-      let items = LW.enemies.items, n = LW.enemies.count, c = 0, i;
+      const items = LW.enemies.items, n = LW.enemies.count;
+      let c = 0, i;
       const hw = view.w / 2, hh = view.h / 2;
       for (i = 0; i < n; i++) {
         const enemy = items[i];
@@ -357,7 +364,8 @@
         if (dx < hw && dx > -hw && dy < hh && dy > -hh) cand[c++] = i;
       }
       // 앞선 낙뢰가 후보를 죽였다면 그 후보는 건너뛰고 남은 후보에서 계속 뽑는다(낙뢰 수 유지)
-      let strikes = Math.min(c, row.n + stats.amount), done = 0;
+      const strikes = Math.min(c, row.n + stats.amount);
+      let done = 0;
       const r = row.r * stats.area, dmg = row.dmg * stats.might, kb = weapon.def.base.kb;
       for (i = 0; i < c && done < strikes; i++) {
         const j = i + ((LW.rand() * (c - i)) | 0);

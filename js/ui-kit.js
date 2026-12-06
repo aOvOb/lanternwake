@@ -108,7 +108,8 @@
 
   function buildSurface(kind, w, h, r, k) {
     const def = KINDS[kind];
-    let c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), cx = c.getContext('2d'), g;
+    const c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), cx = c.getContext('2d');
+    let g;
     cx.scale(k, k);
     const x = PAD, y = PAD;
     if (def.fill) {
@@ -171,7 +172,8 @@
 
   // ===== 선 아이콘 =====
   // LW.UI_ICONS(js/ui-icons.js)가 없거나 id가 없으면 조용히 아무것도 그리지 않는다.
-  let paths = {}, iconCache = {}, nIcon = 0, iconK = 0;
+  const paths = {};
+  let iconCache = {}, nIcon = 0, iconK = 0;
   function pathOf(id) {
     const p = paths[id];
     if (p) return p;
@@ -266,7 +268,8 @@
         UI.text(cx, locked ? '?' : (rd ? rd.name.charAt(0) : '?'), mid, mid + 1, size * 0.34, locked ? C.faint : '#2a1c10', UI.WT.b, 'center');
       }
       if (art) {
-        let s = kind === 'bare' ? size : size * 0.78, tc = null, tx = cx;
+        const s = kind === 'bare' ? size : size * 0.78;
+        let tc = null, tx = cx;
         if (locked) { tc = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k); tx = tc.getContext('2d'); tx.scale(k, k); }
         tx.save();
         tx.translate(mid - s / 2, mid - s / 2);
@@ -291,10 +294,12 @@
     const k = ppu();
     if (entK !== k || nEnt > 80) { entCache = {}; nEnt = 0; entK = k; }
     const key = id + '|' + kind + '|' + size + '|' + (locked ? 1 : 0);
-    let c = entCache[key], pad = 4;
+    let c = entCache[key];
+    const pad = 4;
     if (!c) {
       c = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k);
-      let cx = c.getContext('2d'), mid = size / 2 + pad, ok = false;
+      const cx = c.getContext('2d'), mid = size / 2 + pad;
+      let ok = false;
       cx.scale(k, k);
       cx.translate(mid, mid);
       if (kind === 'enemy') {
@@ -350,7 +355,8 @@
     const cy = y + h / 2, isz = h >= 56 ? 24 : 22;
     if (label) {
       const tw = UI.measure(label, UI.WT.m, UI.T.btn);
-      let total = tw + (opt.icon ? isz + 8 : 0), sx = x + w / 2 - total / 2;
+      const total = tw + (opt.icon ? isz + 8 : 0);
+      let sx = x + w / 2 - total / 2;
       if (opt.icon) { UI.icon(ctx, opt.icon, sx + isz / 2, cy, isz, color); sx += isz + 8; }
       UI.text(ctx, label, sx, cy + 1, UI.T.btn, color, UI.WT.m, 'left');
     } else if (opt.icon) {
@@ -372,7 +378,8 @@
   // ===== 구획 선택 =====
   // 높이 36, 바탕 elev2 반경 9, 안쪽 여백 2. 고른 칸은 segOn 반경 7. 칸 폭은 모두 같다.
   UI.drawSegmented = function (ctx, x, y, w, labels, sel, disabled) {
-    let n = labels.length, cw = Math.floor((w - 4) / n), i;
+    const n = labels.length, cw = Math.floor((w - 4) / n);
+    let i;
     UI.drawSurface(ctx, 'seg', x, y, cw * n + 4, H.seg, 9, false, disabled);
     if (disabled) ctx.globalAlpha = UI.A.disabled;
     UI.drawSurface(ctx, 'segOn', x + 2 + sel * cw, y + 2, cw, H.seg - 4, 7, false, false);
@@ -400,7 +407,8 @@
     return UI.SHEET_HEAD + n * H.sheetItem + (spec.close ? 8 + H.sheetItem : 0);
   };
   UI.drawSheet = function (ctx, x, y, w, spec) {
-    let items = spec.items || [], n = items.length, i, iy;
+    const items = spec.items || [], n = items.length;
+    let i, iy;
     const gh = UI.SHEET_HEAD + n * H.sheetItem;
     UI.drawSurface(ctx, 'sheet', x, y, w, gh, UI.R.md);
     UI.text(ctx, spec.title || '', x + w / 2, y + 22, 14, C.text, UI.WT.m, 'center');
@@ -434,7 +442,8 @@
   let toastCache = {}, nToast = 0, toastK = 0, lastStr = null, lastReward = false, lastMaxW = 0, lastK = 0, lastT = null;
   UI.drawToast = function (ctx, str, cx, y, maxW, alpha, reward) {
     if (!str || alpha <= 0) return;
-    let k = ppu(), rw = !!reward, t;
+    const k = ppu(), rw = !!reward;
+    let t;
     if (lastT && str === lastStr && rw === lastReward && maxW === lastMaxW && k === lastK) t = lastT;
     else {
     if (toastK !== k || nToast > 8) { toastCache = {}; nToast = 0; toastK = k; }

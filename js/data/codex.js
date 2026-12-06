@@ -211,7 +211,8 @@
 
   // 유물(18). 비트 72~89(예비 영역의 앞 18개)는 새 표시와 seen에만 쓴다. 열림은 비트가 아니라 LW.relics.have()(서버 장부 사본)가 정한다.
   // 이름, 효과 줄(effect), 이야기(text), 잠긴 조건(cond)은 LW.RELICS(js/data/relics.js)에서 읽는다. 목록 순서가 비트 순서다.
-  let RL = LW.RELICS ? LW.RELICS.LIST : [], i;
+  const RL = LW.RELICS ? LW.RELICS.LIST : [];
+  let i;
   for (i = 0; i < RL.length; i++) {
     ENTRIES.push(E('relic_' + RL[i].id, 2, 'relic', RL[i].id, 72 + i, { name: RL[i].name, effect: RL[i].desc, text: RL[i].lore, cond: LW.RELICS.LOCKED_HINT }));
   }

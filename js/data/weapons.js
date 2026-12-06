@@ -2,7 +2,8 @@
 // 레벨 객체의 키: dmg 피해, cd 쿨다운, n 개수, pierce 관통, dur 지속, r 반경, tick 틱, range 사거리, speed 속도
 (function () {
   function build(keys, rows) {
-    let out = [], cur = [], i, j;
+    const out = [], cur = [];
+    let i, j;
     for (j = 0; j < keys.length; j++) cur.push(0);
     for (i = 0; i < rows.length; i++) {
       const L = {};

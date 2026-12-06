@@ -56,7 +56,8 @@
   const BURN = LW.params.burn;
   // bench: 프레임 간격(ms)을 미리 잡아 둔 배열에 기록한다(측정 중 할당 없음). 최대 240fps로 계산.
   // render 시간(ms)도 같은 방식으로 기록해 p95를 낸다
-  let benchDt = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null, benchN = 0;
+  const benchDt = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null;
+  let benchN = 0;
   const benchRn = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null;
   perf.benchFrames = function () { return benchDt ? benchDt.subarray(0, benchN) : null; };
   perf.benchRender = function () { return benchRn ? benchRn.subarray(0, benchN) : null; };
@@ -302,7 +303,8 @@
     if (LW.autotest.active) LW.autotest.frame();
 
     acc += frameDt;
-    let steps = 0, maxSteps = LW.MAX_STEPS;
+    let steps = 0;
+    const maxSteps = LW.MAX_STEPS;
     const t0 = performance.now();
     LW.effects.beginFrame();
     while (acc >= DT && steps < maxSteps) {

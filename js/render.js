@@ -60,7 +60,8 @@
       return;
     }
     if (iconK !== renderState.ppu) { iconCache = {}; iconK = renderState.ppu; }
-    let list = iconCache[id] || (iconCache[id] = []), c = null, i;
+    const list = iconCache[id] || (iconCache[id] = []);
+    let c = null, i;
     for (i = 0; i < list.length; i++) if (list[i].sz === size) { c = list[i]; break; }
     if (!c) {
       c = makeCanvas(size * iconK, size * iconK);
@@ -398,7 +399,8 @@
   }
   function stepFxBuild() {
     if (!fxList) return;
-    let t0 = performance.now(), t = t0, e, f, it;
+    const t0 = performance.now();
+    let t = t0, e, f, it;
     if (vigStale) {
       const cv = LW.canvas, rr = Math.sqrt(cv.width * cv.width + cv.height * cv.height) / 2;
       renderState.vigHurt = edgeVig(renderState.vigHurt, cv.width, cv.height, rr, '210,24,34');
@@ -485,7 +487,8 @@
   function stepEnemyBuild() {
     if (!enemyIds || enemyQ >= enemyIds.length) return;
     renderState.building = true;
-    let t0 = performance.now(), t;
+    const t0 = performance.now();
+    let t;
     do { buildEnemySprite(enemyIds[enemyQ++]); t = performance.now(); } while (enemyQ < enemyIds.length && t - t0 < 2);
     renderState.fxFrameMs += t - t0;
   }
@@ -562,7 +565,8 @@
     const bw = LW.canvas.width + w, bh = LW.canvas.height + w;
     const big = renderState.bgBig || document.createElement('canvas');
     big.width = bw; big.height = bh;
-    let bx = big.getContext('2d'), ix, iy;
+    const bx = big.getContext('2d');
+    let ix, iy;
     for (iy = 0; iy < bh; iy += w) for (ix = 0; ix < bw; ix += w) bx.drawImage(c, ix, iy);
     renderState.bgBig = big;
     renderState.bgTile = c;
@@ -750,7 +754,8 @@
 
   // 정화의 빛: 하얀 별 모양 빛덩이
   function drawLight(ctx, it, bob) {
-    let x = it.x, y = it.y + bob, pul = 1 + 0.12 * Math.sin(renderState.time * 8), i;
+    const x = it.x, y = it.y + bob, pul = 1 + 0.12 * Math.sin(renderState.time * 8);
+    let i;
     glowAt(ctx, x, y, 56 * pul, 0.8);
     const ls = fxSprite('light', 0);
     if (ls) { drawFx(ctx, ls, x, y, pul); return; }
@@ -843,7 +848,8 @@
   // 봉화 회복: 그릇에서 플레이어로 불씨가 휘어 흘러들고, 플레이어 둘레에 따뜻한 빛과 오르는 + 표시. 난수 없이 R.time으로 움직인다.
   function drawBrazierHeal(ctx, br) {
     const player = LW.player, a = Math.min(1, br.healT / 0.3), sx = br.x, sy = br.y - 12, ex = player.x, ey = player.y - 4;
-    let dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len, i, u, w, px, py, bend;
+    const dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len;
+    let i, u, w, px, py, bend;
     ctx.globalCompositeOperation = 'lighter';
     for (i = 0; i < 6; i++) {
       u = (renderState.time * 1.6 + i / 6) % 1;
@@ -870,7 +876,9 @@
   }
 
   // 화면 밖 봉화 화살표: 가장자리에 최대 2개. 색 3(꺼짐 호박, 켜짐 노랑, 도둑이 노리면 붉은 주황) x 16방향을 미리 그려 둔다.
-  let ARW = 28, arrowC = null, ARW_COL = ['#ffb347', '#ffe36a', '#ff6a3c'];
+  const ARW = 28;
+  let arrowC = null;
+  const ARW_COL = ['#ffb347', '#ffe36a', '#ff6a3c'];
   function buildArrows() {
     arrowC = [];
     for (let c = 0; c < 3; c++) {
@@ -890,7 +898,8 @@
   const arwI = [-1, -1], arwD = [0, 0];
   function drawBrazierArrows(ctx) {
     if (!LW.LANTERN.on) return;
-    let view = LW.view, player = LW.player, items = LW.braziers.items, hw = view.w / 2, hh = view.h / 2, i;
+    const view = LW.view, player = LW.player, items = LW.braziers.items, hw = view.w / 2, hh = view.h / 2;
+    let i;
     arwI[0] = -1; arwI[1] = -1; arwD[0] = 1e12; arwD[1] = 1e12;
     for (i = 0; i < items.length; i++) {
       const br = items[i];
@@ -904,7 +913,8 @@
     for (let k = 0; k < 2; k++) {
       if (arwI[k] < 0) continue;
       const b = items[arwI[k]], ex = b.x - player.x, ey = b.y - player.y;
-      let sx = (hw - 30) / (Math.abs(ex) || 0.001), sy = (hh - 30) / (Math.abs(ey) || 0.001), s = sx < sy ? sx : sy;
+      const sx = (hw - 30) / (Math.abs(ex) || 0.001), sy = (hh - 30) / (Math.abs(ey) || 0.001);
+      let s = sx < sy ? sx : sy;
       if (s > 1) s = 1;
       const ang = Math.atan2(ey, ex), di = Math.round(ang / (TAU / 16)) & 15;
       const ci = b.hunted > 0 ? 2 : (b.lit ? 1 : 0);
@@ -954,7 +964,8 @@
 
   // 깃털 질주의 올빼미 잔상: 위치 버퍼의 최근 몇 개를 가산으로 옅게(플레이어 밑에 깔린다)
   function drawOwlGhosts(ctx) {
-    let skill = LW.skill, i, on = false;
+    const skill = LW.skill;
+    let i, on = false;
     if (skill.dashOn) {
       // 질주 중에는 몸 둘레에 서리빛 번짐이 붙는다
       ctx.globalCompositeOperation = 'lighter'; on = true;
@@ -1037,10 +1048,12 @@
 
   // 가시 원반: 회전하는 가시 원
   function drawDisc(ctx, p) {
-    let rot = (p.maxLife - p.life) * 9, r = p.r, i;
+    const rot = (p.maxLife - p.life) * 9, r = p.r;
+    let i;
     const ds = fxSprite('disc', p.turn > 0 ? 1 : 0);       // turn이 있으면 칼날 폭풍
     if (ds) {
-      let c0 = Math.cos(rot), s0 = Math.sin(rot), dk = r * 1.15 / 14.7, tc, ts;
+      const c0 = Math.cos(rot), s0 = Math.sin(rot), dk = r * 1.15 / 14.7;
+      let tc, ts;
       // 같은 그림을 겹쳐 찍는 잔상은 쓰지 않는다(폰에서 이상한 잔상처럼 보였다). 빛 줄기는 drawBlooms가 그린다
       projPlace(ctx, p.x, p.y, c0, s0);
       drawFx(ctx, ds, 0, 0, dk);              // 그림의 가시 끝 반경 14.7을 기존 가시 끝 1.15r에 맞춘다
@@ -1135,7 +1148,8 @@
   const SW_LAYER_A2 = [0.34, 0.3, 0.3];          // 진화형(더 밝게)
   // 초승달 한 겹: 꼬리 비율 f0부터 날 끝(1)까지. 두께는 날 쪽이 가장 두껍고 꼬리로 갈수록 가늘다.
   function swCrescent(ctx, x, y, r, tail, head, ccw, f0, thick) {
-    let span = head - tail, k, f, ang, rr;
+    const span = head - tail;
+    let k, f, ang, rr;
     ctx.beginPath();
     ctx.arc(x, y, r, tail + span * f0, head, ccw);
     for (k = SW_STEP; k >= 0; k--) {
@@ -1160,7 +1174,8 @@
     const player = LW.player, el = a.maxLife - a.life, anim = a.sy, d = a.extra, span = a.sx, n = a.tick || 1, circle = a.flag === 1;
     const t = el >= anim ? 1 : el / anim, u = LW.swingU(t), fade = el > anim ? 1 - (el - anim) / (a.maxLife - anim) : 1;
     if (fade <= 0) return;
-    let r = a.r, arm = TAU / n, uTail = Math.max(0, u - 0.6), x = player.x, y = player.y, ccw = d < 0, i, k;
+    const r = a.r, arm = TAU / n, uTail = Math.max(0, u - 0.6), x = player.x, y = player.y, ccw = d < 0;
+    let i, k;
     const fl = LW.quality.fxLevel, layers = fl === 0 ? 3 : fl === 1 ? 2 : 1, la = circle ? SW_LAYER_A2 : SW_LAYER_A;
     const thick = r * (circle ? 0.5 : 0.4), ba = circle ? 0.42 : 0.38, old = ctx.globalAlpha;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -1195,7 +1210,8 @@
 
   // danger가 false면 예고 원을 뺀 장판 전부(1번 층), true면 예고 원만(5번 층, 모든 아군 이펙트 위)
   function drawAreas(ctx, l, r, t, b, danger) {
-    let items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA, i;
+    const items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA;
+    let i;
     for (i = 0; i < n; i++) {
       const a = items[i];
       if ((a.kind === AREA.TELE) !== danger) continue;
@@ -1297,7 +1313,8 @@
 
   // 스킬 연출: 새벽 섬광 고리, 눈보라 눈송이, 질주 잔상 깃털. 상태는 LW.skill에 있고 여기서는 읽기만 한다.
   function drawSkillFx(ctx) {
-    let skill = LW.skill, i;
+    const skill = LW.skill;
+    let i;
     if (skill.fxT > 0) {
       const p = 1 - skill.fxT / skill.fxMax;
       if (skill.fxKind === 1) {
@@ -1412,7 +1429,8 @@
   // ===== 가산 빛 번짐(DESIGN-110-TIME-FX.md F.1 층 2, 4) =====
   // 바닥 빛(적 밑): 무장한 씨앗, 삼키는 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
   function drawGround(ctx, run, l, r, t, b) {
-    let items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA, on = false, i;
+    const items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA;
+    let on = false, i;
     fxCount = true;
     for (i = 0; i < n; i++) {
       const a = items[i];
@@ -1442,7 +1460,8 @@
 
   // 투사체와 무기 밑 빛(투사체 밑 빛 번짐, 속도 방향 줄기, 등롱 빛과 잔상, 궤도 고리, 성역 고리). 화질 단계가 겹 수를 정한다.
   function drawBlooms(ctx, run, l, r, t, b) {
-    let quality = LW.quality, items = LW.projectiles.items, n = LW.projectiles.count, list = run.weapons, player = LW.player, i, j, k;
+    const quality = LW.quality, items = LW.projectiles.items, n = LW.projectiles.count, list = run.weapons, player = LW.player;
+    let i, j, k;
     const capB = fxBudget * CAP_BLOOM, capO = fxBudget * CAP_ORBIT;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
@@ -1510,9 +1529,11 @@
 
   // 4번 층 가산 묶음 안에서 그리는 월드 빛: 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
   function drawAddWorld(ctx, run, l, r, t, b) {
-    let items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA, i;
+    const items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA;
+    let i;
     for (i = 0; i < n; i++) {
-      let a = items[i], p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
+      const a = items[i];
+      let p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
       if (p < 0) p = 0;
       if (a.kind === AREA.BOLT) {
         if (a.x + 60 < l || a.x - 60 > r || a.y + 20 < t || a.y - 170 > b) continue;
@@ -1557,7 +1578,9 @@
       }
     }
     // 빙결된 적 위 반짝임(프레임당 6개까지, 눈보라 날갯짓 직후에는 24개까지)
-    let lim = skill.fxKind === 2 && skill.fxT > 0 ? 24 : 6, c = 0, en = LW.enemies.items, m = LW.enemies.count;
+    const lim = skill.fxKind === 2 && skill.fxT > 0 ? 24 : 6;
+    let c = 0;
+    const en = LW.enemies.items, m = LW.enemies.count;
     for (i = 0; i < m && c < lim; i++) {
       const enemy = en[i];
       if (!enemy.active || enemy.freezeT <= 0 || enemy.x < l || enemy.x > r || enemy.y < t || enemy.y > b) continue;
@@ -1585,7 +1608,8 @@
   // 파티클 한 풀을 그린다. add면 가산 합성이 이미 켜져 있고 면적 예산을 센다.
   // 그림이 없으면 col 색의 사각형으로 대신한다. mode 0은 회전 없음, 1은 분출 방향 고정(저장한 cos, sin), 2는 도는 파티클.
   function drawParts(ctx, pool, l, r, t, b, add, budget) {
-    let items = pool.items, n = pool.count, rot = false, i;
+    const items = pool.items, n = pool.count;
+    let rot = false, i;
     for (i = 0; i < n; i++) {
       const p = items[i];
       if (p.x < l || p.x > r || p.y < t || p.y > b) continue;
@@ -1621,7 +1645,8 @@
   // 4번 층: 가산 묶음(충격파 고리, 가산 파티클). 합성 모드는 한 번만 바꾼다.
   function drawAdditive(ctx, l, r, t, b) {
     const rg = LW.rings, gp = LW.glowParts;
-    let view = LW.view, area = view.w * view.h, capR = fxBudget * CAP_RING, i;
+    const view = LW.view, area = view.w * view.h, capR = fxBudget * CAP_RING;
+    let i;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
     if (!NF.addworld) drawAddWorld(ctx, LW.game, l, r, t, b);
@@ -1654,7 +1679,8 @@
   const DMG_FONT = 'bold 11px ' + LW.FONT;
   // 6번 층: 데미지 숫자
   function drawDmgNums(ctx, l, r, t, b) {
-    let dn = LW.dmgNums.items, m = LW.dmgNums.count, i;
+    const dn = LW.dmgNums.items, m = LW.dmgNums.count;
+    let i;
     if (m > 0) {
       ctx.font = DMG_FONT;
       ctx.textAlign = 'center';

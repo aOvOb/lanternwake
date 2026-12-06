@@ -33,11 +33,13 @@
     const idx = LW.grid.nearest(p.x, p.y);
     if (idx < 0) return;
     const enemy = LW.enemies.items[idx];
-    let tx = enemy.x - p.x, ty = enemy.y - p.y, d = Math.sqrt(tx * tx + ty * ty);
+    let tx = enemy.x - p.x, ty = enemy.y - p.y;
+    const d = Math.sqrt(tx * tx + ty * ty);
     if (d < 0.01) return;
     tx /= d; ty /= d;
     const cross = p.dx * ty - p.dy * tx, dot = p.dx * tx + p.dy * ty;
-    let ang = Math.atan2(cross, dot), maxA = p.turn * dt;
+    let ang = Math.atan2(cross, dot);
+    const maxA = p.turn * dt;
     if (ang > maxA) ang = maxA; else if (ang < -maxA) ang = -maxA;
     const c = Math.cos(ang), s = Math.sin(ang);
     const nx = p.dx * c - p.dy * s, ny = p.dx * s + p.dy * c;

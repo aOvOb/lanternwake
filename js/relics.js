@@ -30,7 +30,8 @@
 
   // 쉼표로 이은 id 문자열에서 아는 id만, 겹침 없이, 최대 max개 남긴다. 문자열이 아니면 빈 목록이다.
   function parseIds(s, max) {
-    let out = [], parts, i, id;
+    const out = [];
+    let parts, i, id;
     if (typeof s !== 'string' || !s) return out;
     parts = s.split(',');
     for (i = 0; i < parts.length && out.length < max; i++) {
@@ -56,7 +57,8 @@
 
     // 저장된 장착 목록에서 지금 가진 것만 남긴 새 배열(최대 equipMax개). 화면과 판 시작 때만 부른다.
     equipped: function () {
-      let saved = parseIds(LW.settings && LW.settings.relicEq, R.LIST.length), have = LW.relics.have(), out = [], i;
+      const saved = parseIds(LW.settings && LW.settings.relicEq, R.LIST.length), have = LW.relics.have(), out = [];
+      let i;
       for (i = 0; i < saved.length && out.length < R.equipMax; i++) if (have.indexOf(saved[i]) >= 0) out.push(saved[i]);
       return out;
     },
@@ -77,7 +79,8 @@
     begin: function (pure, metaSnap, forced) {
       clear();
       if (pure) return snap;
-      let ids = typeof forced === 'string' ? parseIds(forced, R.equipMax) : LW.relics.equipped(), i, fx;
+      const ids = typeof forced === 'string' ? parseIds(forced, R.equipMax) : LW.relics.equipped();
+      let i, fx;
       if (!ids.length) return snap;
       snap.on = true; snap.n = ids.length; snap.id0 = ids[0]; snap.id1 = ids.length > 1 ? ids[1] : '';
       for (i = 0; i < ids.length; i++) {

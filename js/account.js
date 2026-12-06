@@ -65,7 +65,8 @@
   }
   // 서버의 유물 장부 사본 { have, dailyLeft }. 문자열 id 가운데 LW.RELICS 에 있는 것만, 겹침 없이 받는다(서버 순서 그대로).
   function relicsOf(r) {
-    let have = [], src = r && Array.isArray(r.have) ? r.have : [], i, id;
+    const have = [], src = r && Array.isArray(r.have) ? r.have : [];
+    let i, id;
     for (i = 0; i < src.length; i++) {
       id = src[i];
       if (typeof id === 'string' && LW.RELICS.BY_ID[id] && have.indexOf(id) < 0) have.push(id);
@@ -354,7 +355,8 @@
 
   // ===== 판 요약과 제출 =====
   function uuid() {
-    let b = new Uint8Array(16), i;
+    const b = new Uint8Array(16);
+    let i;
     try { crypto.getRandomValues(b); } catch (e) { for (i = 0; i < 16; i++) b[i] = Math.random() * 256; }
     b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
     let h = '';
@@ -377,7 +379,8 @@
     // 승리 판의 timeMs 는 정확히 승리 시각(LW.WIN_TIME * 1000)이어야 한다(승리 프레임의 run.time 은 승리 시각을 조금 넘을 수 있다, 리뷰 B6)
     const timeMs = won ? LW.WIN_TIME * 1000 : Math.max(1, Math.min(LW.WIN_TIME * 1000 - 1, Math.round(g.time * 1000)));
     const len = Math.max(1, Math.min(15, Math.ceil(timeMs / 60000)));
-    let kpm = [], lvm = [], i;
+    const kpm = [], lvm = [];
+    let i;
     for (i = 0; i < len; i++) { kpm.push(run.kpm[i]); lvm.push(i < run.minute ? run.lvm[i] : g.level); }
     for (i = len; i < 15; i++) kpm[len - 1] += run.kpm[i];      // 분 경계에 딱 걸린 처치는 마지막 칸에 합친다
     lvm[len - 1] = g.level;
@@ -482,7 +485,8 @@
   // 화면을 다시 만든다. 그 밖에는 안내 글로 알린다(여러 판이 한꺼번에 오르면 개수로). 이미 가진 유물은 다시 알리지 않는다.
   // 최상위 relics(가진 목록)가 먼저 들어와 있어도 되도록, 알릴지는 호출한 쪽이 넘긴 이전 목록(before)으로 정한다.
   function takeRelicResults(results, before) {
-    let run = LW.game, late = [], k, res;
+    const run = LW.game, late = [];
+    let k, res;
     for (k = 0; k < results.length; k++) {
       res = results[k];
       if (typeof res.relic !== 'string' || !LW.RELICS.BY_ID[res.relic]) continue;
@@ -505,7 +509,8 @@
   function flushQueue() {
     if (flushing || !account.enabled || !account.loggedIn || !net.up) return Promise.resolve();
     dropBadRuns();
-    let items = [], uid = account.uid, dailyRan = false;
+    const items = [], uid = account.uid;
+    let dailyRan = false;
     for (let i = 0; i < queue.length && items.length < 20; i++) if (queue[i].uid === uid) items.push(queue[i]);
     if (!items.length) return Promise.resolve();
     flushing = true;
@@ -577,7 +582,8 @@
 
   // 대기열에 남은 내 판의 예상 불씨와 빛(서버와 같은 식). 맨몸 판(grow 0)은 배율 1, 성장 판은 서버 재주에 알뜰한 손(c2)이 있을 때만 배율이 붙는다.
   function pendingGain() {
-    let RULES = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0, i, s;
+    const RULES = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0;
+    let i, s;
     for (i = 0; i < queue.length; i++) {
       if (queue[i].uid !== account.uid) continue;
       s = queue[i].run;
@@ -588,7 +594,8 @@
   }
   // 서버 단계보다 올린 단계의 비용 합
   function wantCost(wantUp, srvUp) {
-    let RULES = LW.META, sum = 0, k, lv;
+    const RULES = LW.META;
+    let sum = 0, k, lv;
     for (k = 0; k < RULES.UP.length; k++)
       for (lv = srvUp[RULES.UP[k].id] || 0; lv < (wantUp[RULES.UP[k].id] || 0); lv++) sum += RULES.upCost(RULES.UP[k].id, lv);
     return sum;
@@ -596,7 +603,8 @@
   // 화면과 판 시작이 쓰는 성장 상태. 바뀐 것이 없으면 같은 객체를 돌려준다(화면이 객체가 바뀐 때만 문구를 다시 만든다).
   account.metaView = function () {
     if (view && !viewDirty) return view;
-    let RULES = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {}, k;
+    const RULES = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {};
+    let k;
     for (k in m.up) up[k] = m.up[k];
     if (w) for (k in w.up) if (w.up[k] > (up[k] || 0)) up[k] = w.up[k];
     view = RULES.clean({
@@ -611,7 +619,8 @@
   account.setMetaWant = function (st) {
     const c = LW.META.clean(st), old = acc.metaWant;
     // 재주를 바꿨으면 treeRev 는 서버 값보다 반드시 커야 서버가 받는다(기기 시계가 느려도 된다)
-    let rev = c.treeRev, was = old ? old.treeRev : acc.meta ? acc.meta.treeRev : 0;
+    let rev = c.treeRev;
+    const was = old ? old.treeRev : acc.meta ? acc.meta.treeRev : 0;
     if (rev !== was && acc.meta) rev = Math.max(rev, acc.meta.treeRev + 1);
     acc.metaWant = { up: c.up, tree: c.tree, treeRev: rev, guest: !!(old && old.guest), uid: account.uid };
     viewDirty = true;
@@ -627,7 +636,8 @@
 
   // 서버가 일부만 받아들였는가: 요청한 단계보다 낮거나, 요청한 재주 칸이 빠졌다
   function shortfall(w, m) {
-    let RULES = LW.META, k, i;
+    const RULES = LW.META;
+    let k, i;
     for (k = 0; k < RULES.UP.length; k++) if ((w.up[RULES.UP[k].id] || 0) > (m.up[RULES.UP[k].id] || 0)) return true;
     for (i = 0; i < w.tree.length; i++) if (m.tree.indexOf(w.tree[i]) < 0) return true;
     return false;
@@ -684,7 +694,8 @@
     return net.post('runs', { runs: items }, 10000).then(function (r) {
       guestFlushing = false;
       if (account.uid !== uid) return;
-      let k, drop = {};
+      let k;
+      const drop = {};
       if (r.ok && r.data && r.data.results) {
         const relicsBefore = account.relicsHave();
         for (k = 0; k < r.data.results.length; k++) drop[r.data.results[k].clientRunId] = true;
@@ -711,7 +722,10 @@
   // 합칠 것이 없으면 게스트 성장만 비운다. 구매 요청이 서버에 받아들여지면 게스트 성장을 비운다(flushMeta).
   function prepareTransfer() {
     if (!account.metaActive() || guestRuns.length || guestFlushing || metaFlushing || (acc.metaWant && acc.metaWant.guest)) return;
-    let RULES = LW.META, g = LW.meta.guestState(), v, up = {}, k, useG;
+    const RULES = LW.META, g = LW.meta.guestState();
+    let v;
+    const up = {};
+    let k, useG;
     if (!(g.coins > 0 || g.xp > 0 || RULES.growOf(g) > 0)) return;
     if (RULES.growOf(g) === 0) { LW.meta.clearGuest(); say('게스트 성장을 계정에 합쳤어요'); return; }
     v = account.metaView();
@@ -755,7 +769,8 @@
 
   // 화면에 그릴 문자열을 받을 때 한 번 만든다(그리는 중에는 문자열을 만들지 않는다)
   function prepare(board, data, fetchedAt) {
-    let rows = [], i, e;
+    const rows = [];
+    let i, e;
     const entries = data.entries || [];
     for (i = 0; i < entries.length; i++) {
       e = entries[i];
@@ -765,7 +780,8 @@
         char: typeof e.char === 'string' ? e.char : '', dawn: !!e.fullDawn, mine: account.loggedIn && e.nickname === account.nickname
       });
     }
-    let me = data.me, meStr = '';
+    const me = data.me;
+    let meStr = '';
     if (me) meStr = '내 순위 ' + me.rank + '위   ' + (board === 'time' ? '생존 ' + LW.fmtTime(me.timeMs / 1000) : '처치 ' + me.kills);
     return { rows: rows, meStr: meStr, hasMe: !!me, updatedAt: data.updatedAt | 0, fetchedAt: fetchedAt, stale: false, loading: false, error: false, raw: data };
   }

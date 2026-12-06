@@ -73,7 +73,8 @@
 
   // 적 종류별 행동. enemy.vx, enemy.vy를 정한다.
   function ai(enemy, dt, dx, dy, d) {
-    let sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0, k;
+    const sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0;
+    let k;
     switch (enemy.def.ai) {
       case 'flutter':
         // 진행 방향의 수직으로 3Hz로 흔들며 추적(가로 속도 진폭 120)
@@ -120,7 +121,8 @@
         if (enemy.aiT2 <= 0) {
           enemy.aiT2 += 8;
           // 살아 있는 소환 나방이 상한(24)이면 더 부르지 않는다
-          let alive = 0, list = LW.enemies.items, cnt = LW.enemies.count;
+          let alive = 0;
+          const list = LW.enemies.items, cnt = LW.enemies.count;
           for (k = 0; k < cnt; k++) if (list[k].active && list[k].summoned) alive++;
           for (k = 0; k < 8 && alive < LW.SUMMON_CAP; k++, alive++) {
             const a = k * TAU / 8, m = LW.enemies.spawnEnemy('moth', enemy.x + Math.cos(a) * 50, enemy.y + Math.sin(a) * 50, LW.game.time / 60);
@@ -192,7 +194,8 @@
 
   // 풀이 가득 찼을 때 보스 자리를 만든다. 일반 적을 먼저, 없으면 보스가 아닌 아무 적을 고른다.
   function freeFarthest() {
-    let player = LW.player, items = pool.items, n = pool.count, best = -1, bd = -1, bs = false, i;
+    const player = LW.player, items = pool.items, n = pool.count;
+    let best = -1, bd = -1, bs = false, i;
     for (i = 0; i < n; i++) {
       const enemy = items[i];
       if (!enemy.active || enemy.boss) continue;
@@ -280,7 +283,8 @@
             if (j === i) continue;
             const o = items[j];
             if (!o.active) continue;
-            let ex = a.x - o.x, ey = a.y - o.y, rr = a.r + o.r;
+            let ex = a.x - o.x, ey = a.y - o.y;
+            const rr = a.r + o.r;
             const d2 = ex * ex + ey * ey;
             if (d2 >= rr * rr) continue;
             cnt++;

@@ -93,7 +93,8 @@
       if (it.kind !== PICKUP.CANDLE) continue;
       const dx = it.x - x, dy = it.y - y, rr = range + CANDLE_HIT_R, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
-      let d = Math.sqrt(d2), vx = d > 0.01 ? dx / d : 0, vy = d > 0.01 ? dy / d : 0, inside = circle || d <= CANDLE_HIT_R;
+      const d = Math.sqrt(d2), vx = d > 0.01 ? dx / d : 0, vy = d > 0.01 ? dy / d : 0;
+      let inside = circle || d <= CANDLE_HIT_R;
       for (let k = 0; k < n && !inside; k++) if (vx * ux[k] + vy * uy[k] >= cosHalf) inside = true;
       if (inside) breakCandle(it);
     }
@@ -101,7 +102,8 @@
 
   // 정화의 빛: 시야 안의 일반 적(엘리트와 보스 제외)을 모두 처치한다
   function purify() {
-    let view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count, hw = view.w / 2, hh = view.h / 2, c = 0;
+    const view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count, hw = view.w / 2, hh = view.h / 2;
+    let c = 0;
     const effects = LW.effects;
     // 이펙트를 먼저 낸다: 플래시(제한기 경유)와 화면 끝까지 번지는 충격파
     effects.flash(0, 0.5, 0.45);
@@ -148,7 +150,8 @@
   LW.spawnGem = function (x, y, value) {
     const gm = gems.spawn();
     if (!gm) {
-      let items = gems.items, oldest = items[0];
+      const items = gems.items;
+      let oldest = items[0];
       for (let i = 1; i < gems.count; i++) if (items[i].seq < oldest.seq) oldest = items[i];
       oldest.value += value;
       oldest.merged = true;
@@ -183,7 +186,8 @@
         continue;
       }
       gm.spd += 600 * dt;
-      let d = Math.sqrt(d2), step = gm.spd * dt;
+      const d = Math.sqrt(d2);
+      let step = gm.spd * dt;
       if (step > d) step = d;
       gm.x += dx / d * step; gm.y += dy / d * step;
     }

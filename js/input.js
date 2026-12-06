@@ -16,8 +16,10 @@
   const joy = input.joy;
   let keys = {};
 
-  let held = new Int32Array(8), nHeld = 0;   // 현재 눌려 있는 포인터
-  let ign = new Int32Array(8), nIgn = 0;     // 무시 목록
+  const held = new Int32Array(8);
+  let nHeld = 0;   // 현재 눌려 있는 포인터
+  const ign = new Int32Array(8);
+  let nIgn = 0;     // 무시 목록
 
   function has(arr, n, id) { for (let i = 0; i < n; i++) if (arr[i] === id) return i; return -1; }
   function addId(arr, n, id) { if (n < arr.length && has(arr, n, id) < 0) arr[n++] = id; return n; }

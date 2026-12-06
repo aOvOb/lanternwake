@@ -138,15 +138,18 @@
 
   // 적용된 강화 단계 수와 재주 칸 수의 합(판 요약의 grow, 0이면 맨몸)
   RULES.growOf = function (st) {
-    let c = RULES.clean(st), sum = c.tree.length, k;
+    const c = RULES.clean(st);
+    let sum = c.tree.length, k;
     for (k in c.up) sum += c.up[k];
     return sum;
   };
 
   // 밸런스 측정용 프리셋(9.1). mid의 캐릭터 가지는 charId의 3칸만 넣고, max와 max-tree는 30칸 전부다. 알 수 없는 이름이면 null(성장 없음)
-  function allUp(n) { let o = {}, k; for (k = 0; k < RULES.UP.length; k++) o[RULES.UP[k].id] = n; return o; }
+  function allUp(n) { const o = {};
+  let k; for (k = 0; k < RULES.UP.length; k++) o[RULES.UP[k].id] = n; return o; }
   function treeOf(pred) {
-    let o = [], k;
+    const o = [];
+    let k;
     for (k = 0; k < RULES.TREE.length; k++) if (pred(RULES.TREE[k])) o.push(RULES.TREE[k].id);
     return o;
   }

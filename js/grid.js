@@ -20,7 +20,8 @@
     rebuild: function (pool) {
       const view = LW.view, cam = LW.render.cam;
       const cols = grid.cols, rows = grid.rows, cells = cols * rows;
-      let items = pool.items, n = pool.count, i, c;
+      const items = pool.items, n = pool.count;
+      let i, c;
       const ox = grid.ox = cam.x - view.w / 2 - LW.GRID_MARGIN;
       const oy = grid.oy = cam.y - view.h / 2 - LW.GRID_MARGIN;
       grid.src = pool;
@@ -47,7 +48,9 @@
       let cy0 = Math.floor((y - r - grid.oy) * INV), cy1 = Math.floor((y + r - grid.oy) * INV);
       if (cx0 < 0) cx0 = 0; if (cy0 < 0) cy0 = 0;
       if (cx1 >= cols) cx1 = cols - 1; if (cy1 >= rows) cy1 = rows - 1;
-      let r2 = r * r, m = 0, cap = out.length;
+      const r2 = r * r;
+      let m = 0;
+      const cap = out.length;
       for (let cy = cy0; cy <= cy1; cy++) {
         for (let cx = cx0; cx <= cx1; cx++) {
           const c = cy * cols + cx;

@@ -60,7 +60,8 @@
     // pure가 참(맨몸 도전)이거나 성장이 0이면 on은 거짓이고 값은 성장 0과 같다. st를 안 주면 cur()를 쓴다.
     begin: function (st, pure) {
       clear();
-      let c = RULES.clean(st || LW.meta.cur()), k, t, fx, i;
+      const c = RULES.clean(st || LW.meta.cur());
+      let k, t, fx, i;
       const grow = RULES.growOf(c);
       if (pure || grow === 0) return snap;
       snap.on = true; snap.grow = grow;
@@ -84,7 +85,8 @@
     // recomputeStats가 캐릭터 기본값을 넣은 직후, 패시브 앞에서 부른다. 피해, 쿨다운, 범위는 패시브처럼 더한다(곱하지 않는다).
     applyStats: function (player) {
       if (!snap.on) return;
-      let s = player.stats, up = snap.up, id, t, fx;
+      const s = player.stats, up = snap.up;
+      let id, t, fx;
       player.maxHp += 4 * (up.hp || 0);
       s.might += 0.02 * (up.might || 0);
       s.cooldown -= 0.01 * (up.cool || 0);

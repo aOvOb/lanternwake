@@ -9,7 +9,8 @@
   const btns = [];
   for (let bi = 0; bi < 40; bi++) btns.push({ id: '', x: 0, y: 0, w: 0, h: 0, label: '', kind: 0 });
   let nBtn = 0;
-  let pressId = new Int32Array(8), pressBid = ['', '', '', '', '', '', '', ''], nPress = 0;   // 누른 포인터와 누른 버튼 id
+  const pressId = new Int32Array(8), pressBid = ['', '', '', '', '', '', '', ''];
+  let nPress = 0;   // 누른 포인터와 누른 버튼 id
   const CARD_IDS = ['c0', 'c1', 'c2'];
 
   function addBtn(id, x, y, w, h, label, kind) {
@@ -63,7 +64,8 @@
   // ===== 글자 도우미(오버레이와 타이틀용) =====
   // 폰트 문자열은 (굵기, 크기)마다 한 번만 만들고, 같은 폰트면 ctx.font를 다시 지정하지 않는다
   // 굵기는 'normal', 'bold'(기본), '400', '600', '800' 중 하나다
-  let FONTS = {}, curFont = '';
+  const FONTS = {};
+  let curFont = '';
   function fontOf(size, weight) {
     const w = weight || 'bold', t = FONTS[w] || (FONTS[w] = {});
     return t[size] || (t[size] = w + ' ' + size + 'px ' + FONT);
@@ -72,7 +74,8 @@
   const josaCache = { src: '', out: '' };
   function josa(s) {
     if (s === josaCache.src) return josaCache.out;
-    let i = s.indexOf('이(가)'), out = s;
+    const i = s.indexOf('이(가)');
+    let out = s;
     if (i > 0) {
       const c = s.charCodeAt(i - 1);
       const batchim = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
@@ -143,7 +146,8 @@
       // 왼쪽이면 세로 화면은 왼쪽 아래 무기와 패시브 칸 묶음(위쪽 끝이 아래에서 72) 바로 위에서 12 띄운다.
       // 가로 화면은 그 칸들이 왼쪽 위에 세로로 서 있어 왼쪽 아래 구석에 둔다.
       if (LW.skill.def) {
-        let ks = Math.max(MIN, 60), kx, ky = view.h - s.b - 12 - ks;
+        const ks = Math.max(MIN, 60);
+        let kx, ky = view.h - s.b - 12 - ks;
         if (LW.settings.skillSide === 'left') {
           kx = s.l + 12;
           if (view.portrait) ky = view.h - s.b - 72 - 12 - ks;
@@ -198,7 +202,9 @@
         const gap2 = 14;
         const cw2 = Math.min(240, (view.w - s.l - s.r - 32 - gap2 * (n - 1)) / n);
         const ch2 = Math.min(150, view.h - s.t - s.b - 100);
-        let x0 = view.w / 2 - (cw2 * n + gap2 * (n - 1)) / 2, cy2 = view.h / 2 - ch2 / 2 + 22, lim = view.h - s.b - 8 - rrH;
+        const x0 = view.w / 2 - (cw2 * n + gap2 * (n - 1)) / 2;
+        let cy2 = view.h / 2 - ch2 / 2 + 22;
+        const lim = view.h - s.b - 8 - rrH;
         if (cy2 + ch2 > lim) cy2 = lim - ch2;
         for (let j = 0; j < n; j++) addBtn(CARD_IDS[j], x0 + j * (cw2 + gap2), cy2, cw2, ch2, '', 4);
         if (rr) addBtn('reroll', view.w / 2 - 100, cy2 + ch2 + 12, 200, rb, '', 4);
@@ -344,7 +350,8 @@
     const nb = run.newBest;
     res.best[0] = !!nb.time; res.best[1] = !!nb.level; res.best[2] = !!nb.kills;
     // 이번 판으로 새로 열린 캐릭터
-    let nm = LW.charUnlockMask() & ~run.unlockMask, names = '';
+    const nm = LW.charUnlockMask() & ~run.unlockMask;
+    let names = '';
     for (let ci = 0; ci < LW.CHARACTERS.length; ci++) if (nm & (1 << ci)) names += (names ? ', ' : '') + LW.CHARACTERS[ci].name;
     res.unlock = names ? '새 등불지기: ' + names : '';
     res.codex = cxResultLine();
@@ -393,7 +400,8 @@
   // 디버그 E키: 엘리트를 하나 만든다(있는 일반 적 종류를 차례로)
   let dbgE = 0;
   function dbgElite() {
-    let ids = ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar'], k = 0, id;
+    const ids = ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar'], k = 0;
+    let id;
     for (let tries = 0; tries < ids.length; tries++) {
       id = ids[dbgE++ % ids.length];
       if (LW.ENEMIES[id]) { LW.spawner.spawnElite(id); return; }
@@ -475,7 +483,8 @@
   }
 
   ui.handleInput = function () {
-    let input = LW.input, run = LW.game, i, k;
+    const input = LW.input, run = LW.game;
+    let i, k;
     if (run.state === 'RANKING') { rank.scroll -= input.dragDy / LW.view.scale; }
     else if (run.state === 'CODEX') { cdx.scroll[cdx.sec] -= input.dragDy / LW.view.scale; }
     input.dragDy = 0;
@@ -493,7 +502,8 @@
       if (type === 0) {
         kbMode = false;
         if (nPress < 8) {
-          let bi0 = btnAt(x, y), bid0 = bi0 >= 0 ? btns[bi0].id : '';
+          const bi0 = btnAt(x, y);
+          let bid0 = bi0 >= 0 ? btns[bi0].id : '';
           // 스킬 버튼은 누르는 순간 발동 요청을 세운다. 뗄 때는 아무 버튼도 아닌 표시('-')로 남겨 다시 발동하지 않게 한다.
           if (bid0 === 'skill' && run.state === 'PLAYING') { LW.skill.request = true; bid0 = '-'; }
           pressId[nPress] = id; pressBid[nPress] = bid0; nPress++;
@@ -546,7 +556,8 @@
   // 레벨 알약: 칩과 글자를 한 장으로 그린다. 레벨이 바뀔 때만 다시 만든다.
   const lvChip = { val: -1, k: 0, cv: document.createElement('canvas'), w: 0 };
   function buildLvChip(level, k) {
-    let str = 'Lv ' + level, w = Math.ceil(kit.measure(str, kit.WT.m, 13)) + 20, c = lvChip.cv, x;
+    const str = 'Lv ' + level, w = Math.ceil(kit.measure(str, kit.WT.m, 13)) + 20, c = lvChip.cv;
+    let x;
     c.width = Math.ceil(w * k); c.height = Math.ceil(24 * k);
     x = c.getContext('2d');
     x.scale(k, k);
@@ -559,7 +570,8 @@
   // 일시정지 버튼: 둥근 칸과 아이콘을 한 장으로 그린다(40x40)
   const pauseBtn = { cv: document.createElement('canvas'), k: 0 };
   function buildPauseBtn(k) {
-    let c = pauseBtn.cv, x;
+    const c = pauseBtn.cv;
+    let x;
     kit.markBuild();
     c.width = c.height = Math.ceil(40 * k);
     x = c.getContext('2d');
@@ -594,7 +606,9 @@
     x.fillText(t, px + SLOT_SZ - 3, py + SLOT_SZ - 3);
   }
   function buildSlots(run, portrait, k) {
-    let c = slotC.cv, x, i, step = SLOT_SZ + SLOT_GAP;
+    const c = slotC.cv;
+    let x, i;
+    const step = SLOT_SZ + SLOT_GAP;
     kit.markBuild();
     c.width = Math.ceil((portrait ? SLOT_LONG : SLOT_SHORT) * k); c.height = Math.ceil((portrait ? SLOT_SHORT : SLOT_LONG) * k);
     x = c.getContext('2d');
@@ -617,7 +631,8 @@
   // 보스 HP 바 바탕(둥근 막대)
   const bossBg = { cv: document.createElement('canvas'), w: 0, k: 0 };
   function buildBossBg(bw, k) {
-    let c = bossBg.cv, x;
+    const c = bossBg.cv;
+    let x;
     c.width = Math.ceil(bw * k); c.height = Math.ceil(6 * k);
     x = c.getContext('2d');
     x.scale(k, k);
@@ -714,7 +729,8 @@
   ui.codexToastLog = [];                       // 자동 검사(&codex=1)에서 보인 도감 알림의 [게임 초, 문구]
   function drawCodexToast(ctx, run) {
     if (run.toastT > 0) return;
-    let now = performance.now(), left;
+    const now = performance.now();
+    let left;
     if (cxToast.str !== '' && now >= cxToast.until) cxToast.str = '';
     if (cxToast.str === '') {
       cxToast.str = LW.codex.toastNext();
@@ -758,7 +774,8 @@
   const skillC = { id: '', size: 0, k: 0, ready: document.createElement('canvas'), cd: document.createElement('canvas'), pulse: document.createElement('canvas') };
   const PULSE_PAD = 5;      // 숨 쉬는 바깥 고리(반지름 r + 4, 선 두께 2)가 들어갈 여백
   function skillFace(c, id, size, k, ring, rw) {
-    let x, r = size / 2;
+    let x;
+    const r = size / 2;
     c.width = c.height = Math.ceil(size * k);
     x = c.getContext('2d');
     x.scale(k, k);
@@ -771,7 +788,9 @@
   function buildSkillBtn(id, size, k) {
     skillFace(skillC.ready, id, size, k, UC.gold, 3);
     skillFace(skillC.cd, id, size, k, UC.lineStrong, 2);
-    let pc = skillC.pulse, px, pr = size / 2 + 4, pd = size + PULSE_PAD * 2;
+    const pc = skillC.pulse;
+    let px;
+    const pr = size / 2 + 4, pd = size + PULSE_PAD * 2;
     pc.width = pc.height = Math.ceil(pd * k);
     px = pc.getContext('2d');
     px.scale(k, k);
@@ -843,15 +862,18 @@
       '화질 ' + LW.quality.name + '  이펙트 ' + LW.quality.fxName + '  DPR ' + view.dprUsed.toFixed(2) + '/' + view.dpr.toFixed(2) + '  시야 ' + view.w.toFixed(0) + 'x' + view.h.toFixed(0),
       '캐시 재생성 ' + LW.render.regenMs.toFixed(2) + 'ms  그림 생성 한 프레임 ' + LW.render.fxMs.toFixed(2) + 'ms (최대 ' + LW.render.fxMaxMs.toFixed(2) + ')'
     ];
-    let run = LW.game, i;
+    const run = LW.game;
+    let i;
     for (i = 0; i < run.weapons.length; i++) {
       const weapon = run.weapons[i];
-      let row = LW.weaponLevel(weapon), txt = '';
+      const row = LW.weaponLevel(weapon);
+      let txt = '';
       for (const key in row) txt += ' ' + key + ' ' + (Math.round(row[key] * 100) / 100);
       lines.push('슬롯' + i + ' ' + LW.weaponName(weapon) + ' Lv' + weapon.lv + ' 누적 ' + Math.round(run.dmgBySlot[i]));
       lines.push('  ' + txt);
     }
-    let passives = run.passives, ps = '';
+    const passives = run.passives;
+    let ps = '';
     for (i = 0; i < passives.length; i++) ps += ' ' + passives[i].def.code + ':' + passives[i].lv;
     lines.push('패시브' + (ps || ' 없음'));
     const st = LW.player.stats;
@@ -894,7 +916,9 @@
     addBtn('resume', pauseLayout.x, pauseLayout.y + head + hi * 3 + 8, pauseLayout.w, hi, '계속', 3);
   }
   function drawPaused(ctx, run) {
-    let view = LW.view, off = 0, sec = Math.floor(run.time);
+    const view = LW.view;
+    let off = 0;
+    const sec = Math.floor(run.time);
     fillDim(ctx, UF.dim);
     if (view.portrait) off = kit.sheetSlide((performance.now() - ui.pausedAt) / 1000) * (view.h - pauseLayout.y);
     if (pauseSub.sec !== sec || pauseSub.lv !== run.level || pauseSub.kills !== run.kills) {
@@ -1015,9 +1039,11 @@
     const ch = LW.chest, view = LW.view, s = LW.safe, res = ch.results, n = ch.n;
     fillDim(ctx, K_DIM70);
     const rowH = 52, head = 56, cw = Math.min(view.w - 32, 400), bh = 48;
-    let h = head + n * rowH + 12 + bh + 16, x = (view.w - cw) / 2, y = view.h / 2 - h / 2;
+    const h = head + n * rowH + 12 + bh + 16, x = (view.w - cw) / 2;
+    let y = view.h / 2 - h / 2;
     if (y < s.t + 64) y = s.t + 64;
-    let now = performance.now(), et = (now - ch.openedAt) / 1000, renderState = LW.render, ccy = y - 22, i;
+    const now = performance.now(), et = (now - ch.openedAt) / 1000, renderState = LW.render, ccy = y - 22;
+    let i;
     // 창 위쪽 상자 그림 뒤에서 도는 빛살(일반 금색, 보스 보라). 창이 위에 그려져 아래쪽 절반은 가려진다
     ctx.globalCompositeOperation = 'lighter';
     const fan = Math.min(view.w + 60, 340);
@@ -1069,14 +1095,16 @@
     { id: 'codex', st: 'CODEX', icon: 'book', label: '도감', on: true, acct: false },
     { id: 'ranking', st: 'RANKING', icon: 'rank', label: '순위', on: true, acct: true }
   ];
-  let tabOn = [null, null, null, null, null], nTab = 0;
+  const tabOn = [null, null, null, null, null];
+  let nTab = 0;
   const tabCell = [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }];
   // 탭 화면이 쓸 수 있는 영역: x0, x1은 좌우, top, bottom은 위(안전 영역 아래)와 탭 바 위. bar는 탭 바의 두께.
   const menuLayout = { x0: 0, x1: 0, top: 0, bottom: 0, w: 0, cx: 0, bar: 0 };
 
   // 세로 화면은 아래 탭 바(56 + 안전 영역), 가로 화면은 왼쪽 세로 줄(폭 72 + 안전 영역)이다
   function layoutMenu() {
-    let view = LW.view, s = LW.safe, i, t, c, bh, cw, th, y0;
+    const view = LW.view, s = LW.safe;
+    let i, t, c, bh, cw, th, y0;
     nTab = 0;
     for (i = 0; i < TABS.length; i++) {
       t = TABS[i];
@@ -1098,7 +1126,8 @@
   }
 
   function drawTabBar(ctx, run) {
-    let view = LW.view, s = LW.safe, i, c, t, col, cx, cy;
+    const view = LW.view, s = LW.safe;
+    let i, c, t, col, cx, cy;
     refreshGrow();
     ctx.fillStyle = UF.tabbar;
     if (view.portrait) {
@@ -1142,7 +1171,8 @@
 
   // 기록 카드(홈과 결과가 같이 쓴다): 폭을 3칸으로 나누고 값 20, 이름 12. best[i]가 참이면 값이 금색이고 이름 옆에 "최고" 칩이 붙는다.
   function drawStatCard(ctx, x, y, w, vals, names, best) {
-    let cw = w / 3, i, cx, tw, sx;
+    const cw = w / 3;
+    let i, cx, tw, sx;
     kit.drawSurface(ctx, 'surface', x, y, w, 68, kit.R.md, false, false);
     ctx.fillStyle = UC.line;
     ctx.fillRect(x + cw, y + 14, 1, 40);
@@ -1212,7 +1242,8 @@
   }
 
   function layoutHome(MIN) {
-    let view = LW.view, s = LW.safe, account = LW.account, portrait = view.portrait, h44 = Math.max(MIN, 44), yb, startY;
+    const view = LW.view, s = LW.safe, account = LW.account, portrait = view.portrait, h44 = Math.max(MIN, 44);
+    let yb, startY;
     layoutMenu();
     // 위 줄: 왼쪽 계정(서버 기능이 켜진 환경에서만), 오른쪽 설정. 그림은 40, 터치 영역은 44 이상.
     // 다이나믹 아일랜드, 상태 표시줄과 붙어 보이지 않게 안전 영역 아래로 20 띄운다
@@ -1322,7 +1353,8 @@
   }
 
   function titleScene(ctx, run) {
-    let view = LW.view, s = LW.safe, renderState = LW.render, account = LW.account, i;
+    const view = LW.view, s = LW.safe, renderState = LW.render, account = LW.account;
+    let i;
     const t = performance.now() / 1000;
     refreshGrow();
     let dt = t - titleFlame.lastT; titleFlame.lastT = t;
@@ -1429,10 +1461,15 @@
   ];
   for (let si = 0; si < SET_ITEMS.length; si++) { SET_ITEMS[si].x = SET_ITEMS[si].y = SET_ITEMS[si].w = SET_ITEMS[si].h = 0; }
   function layoutSettings(MIN) {
-    let view = LW.view, s = LW.safe, avail = view.w - s.l - s.r, top = s.t + 48, i, it, c, n, j, cw, bs = Math.max(MIN, 44);
-    let compact = view.h < 620, rowH = compact ? 44 : 52, secH = compact ? 28 : 36, rh = Math.max(MIN, rowH);
+    const view = LW.view, s = LW.safe, avail = view.w - s.l - s.r, top = s.t + 48;
+    let i, it, c, n, j, cw;
+    const bs = Math.max(MIN, 44);
+    const compact = view.h < 620;
+    let rowH = compact ? 44 : 52;
+    const secH = compact ? 28 : 36, rh = Math.max(MIN, rowH);
     rowH = rh;      // 폭 360px 기기(scale 0.8)에서도 터치 영역이 이웃 행을 넘지 않게 행 높이를 최소 터치 높이 이상으로 둔다
-    let colW, colX = [0, 0], colY = [top, top];
+    let colW;
+    const colX = [0, 0], colY = [top, top];
     addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
     if (view.portrait) { colW = Math.min(avail, 520); colX[0] = s.l + (avail - colW) / 2; }
     else {
@@ -1451,7 +1488,8 @@
     }
   }
   function drawSettings(ctx) {
-    let view = LW.view, s = LW.safe, cfg = LW.settings, i, it, nx, mid, val, sel, j, sw;
+    const view = LW.view, s = LW.safe, cfg = LW.settings;
+    let i, it, nx, mid, val, sel, j, sw;
     mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
     text(ctx, '설정', view.w / 2, s.t + 25, 17, UC.text, 'center', '600');
     for (i = 0; i < SET_ITEMS.length; i++) {
@@ -1490,8 +1528,11 @@
     { sc: 0.25, tight: true, noCodex: true, noDiff: true }
   ];
   function layoutResult(MIN) {
-    let view = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
-    let line = LW.account.resultLine, L = 0, R = 0, leftW = 0, si, over, st, sc, tight, noCodex, noDiff, k1, k2;
+    const view = LW.view, s = LW.safe, n = res.rows.length;
+    let y, bottom, retryY;
+    const hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
+    const line = LW.account.resultLine;
+    let L = 0, R = 0, leftW = 0, si, over, st, sc, tight, noCodex, noDiff, k1, k2;
     resultLayout.dayH = Math.max(MIN, 44);
     if (view.portrait) {
       resultLayout.cx = view.w / 2;
@@ -1555,7 +1596,10 @@
     winAt = performance.now(); winAl = LW.settings.reduceFx ? 0.12 : 0.5;
   };
   function drawResult(ctx, run) {
-    let view = LW.view, i, n = res.rows.length, won = run.won, rowH = resultLayout.rowH, r, ry, by;
+    const view = LW.view;
+    let i;
+    const n = res.rows.length, won = run.won, rowH = resultLayout.rowH;
+    let r, ry, by;
     fillDim(ctx, UF.dimHeavy);
     // 승리하면 올빼미 뒤에서 빛살이 천천히 돈다
     if (won) {
@@ -1624,7 +1668,9 @@
   ui.draw = function (ctx, run) {
     curFont = '';
     ui.layout();
-    let view = LW.view, i, st = run.state;
+    const view = LW.view;
+    let i;
+    const st = run.state;
     if (st !== 'RESULT' && st !== 'SETTINGS' && st !== 'CODEX') { drawHud(ctx, run); drawBoss(ctx, run); drawToast(ctx, run); }   // 설정과 도감은 HUD 글자가 비치지 않게 월드만 깐다
     if (st === 'PLAYING') {
       drawJoystick(ctx);
@@ -1673,7 +1719,8 @@
   }
   function layoutSelect(MIN) {
     const view = LW.view, n = LW.CHARACTERS.length;
-    let gap = 12, i, cw, ch, x0, top, bottom;
+    const gap = 12;
+    let i, cw, ch, x0, top, bottom;
     layoutMenu();
     sel.b0 = nBtn;
     top = menuLayout.top + 62; bottom = menuLayout.bottom - 12;
@@ -1694,7 +1741,8 @@
   // 250 미만(낮은 화면)이면 올빼미를 작게 그려 이름과 무기, 스킬 줄만 남긴다.
   const SEL_OWL = [80, 74, 66, 44], SEL_SC = [2.6, 2.4, 2.2, 1.5], SEL_NAME = [158, 148, 134, 96], SEL_ROW = [212, 186, 162, 124], SEL_GAP = [36, 36, 34, 30];
   function drawSelect(ctx, run) {
-    let i, cur = LW.curChar().id, t = performance.now() / 1000, lock = kit.A.locked;
+    let i;
+    const cur = LW.curChar().id, t = performance.now() / 1000, lock = kit.A.locked;
     drawMenuBg(ctx);
     text(ctx, '등불지기', sel.tx, sel.cy, 30, UC.bone, 'left', '800');
     for (i = 0; i < LW.CHARACTERS.length; i++) {
@@ -1752,7 +1800,8 @@
     const c = wraps[id];
     if (c && c.w === maxW) return c.lines;
     mctx.font = fontOf(size, 'normal');
-    let words = str.split(' '), lines = [], cur = '', i, j;
+    const words = str.split(' '), lines = [];
+    let cur = '', i, j;
     for (i = 0; i < words.length; i++) {
       let t = cur ? cur + ' ' + words[i] : words[i];
       if (mctx.measureText(t).width <= maxW) { cur = t; continue; }
@@ -1775,7 +1824,11 @@
   // 세로 화면은 머리(원, 닉네임)와 목록을 위아래로, 가로 화면은 왼쪽에 머리, 오른쪽에 목록과 안내문을 둔다
   function layoutAccount(MIN) {
     const view = LW.view, s = LW.safe, account = LW.account, avail = view.w - s.l - s.r, top = s.t + 48;
-    let low = view.h < 620, rowH = low ? 44 : 52, rh = Math.max(MIN, rowH), bs = Math.max(MIN, 44), hy, hEnd, hcx, y, x, w, gh = Math.max(MIN, 50);
+    const low = view.h < 620;
+    let rowH = low ? 44 : 52;
+    const rh = Math.max(MIN, rowH), bs = Math.max(MIN, 44);
+    let hy, hEnd, hcx, y, x, w;
+    const gh = Math.max(MIN, 50);
     rowH = rh;      // 행 높이를 최소 터치 높이 이상으로 둬 이웃 행과 터치 영역이 겹치지 않게 한다
     const cs = low ? 48 : 64, gap = low ? 16 : 20;      // 낮은 화면은 머리 원을 줄이고 간격을 좁힌다
     accountLayout.rowH = rowH; accountLayout.cs = cs;
@@ -1837,7 +1890,8 @@
       : (st === 'offline' ? (account.loggedIn ? statusStrs.offlineIn : statusStrs.offlineGuest) : (account.loggedIn ? statusStrs.onlineIn : '')));
     if (account.loggedIn) text(ctx, account.nickname, accountLayout.cx, accountLayout.nameY, 22, UC.text, 'center', '800', accountLayout.hw);
     if (str) text(ctx, str, accountLayout.cx, accountLayout.statusY, 12, st === 'offline' ? UC.danger : UC.muted, 'center', 'normal', accountLayout.hw);
-    let y, k, lines, maxY = view.h - s.b - 12;
+    let y, k, lines;
+    const maxY = view.h - s.b - 12;
     if (account.loggedIn) {
       const r = account.records(), q = account.queueCount();
       if (accInfo.t !== r.bestTimeMs || accInfo.k !== r.bestKills || accInfo.l !== r.bestLevel || accInfo.q !== q) {
@@ -1939,7 +1993,8 @@
   }
 
   function drawDaily(ctx) {
-    let view = LW.view, s = LW.safe, D = LW.daily, i;
+    const view = LW.view, s = LW.safe, D = LW.daily;
+    let i;
     mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
     text(ctx, '오늘의 도전', view.w / 2, s.t + 25, 17, UC.text, 'center', '600');
     if (!dl.ok) {
@@ -1957,7 +2012,8 @@
     }
     text(ctx, DAILY_RULE, dl.x + 20, dl.fixY, 12, UC.faint, 'left', 'normal', dl.w - 40);
     // 남은 시간, 참가자, 오늘 내 최고
-    let rows = 3, y;
+    const rows = 3;
+    let y;
     for (i = 0; i < rows; i++) {
       y = dl.infoY + i * 30 + 14;
       text(ctx, i === 0 ? '남은 시간' : (i === 1 ? '참가자' : '오늘 내 최고'), dl.rx + 4, y, 13, UC.muted, 'left', 'normal');
@@ -2055,7 +2111,9 @@
     ROW_H = view.h < 620 ? 44 : 48;
     // 난이도 4칸과 생존 시간, 처치 수 2칸: 그림 높이는 36, 터치 영역은 44 이상.
     // 폭이 500 이상이면 한 줄에 나란히(난이도 62%, 사이 8), 아니면 두 줄로 쌓고 둘째 줄을 h44 + 4 내려 터치 영역이 겹치지 않게 한다.
-    let wide = cw >= 500, dn = LW.DIFFICULTY.order, i, hasToday = !!(LW.daily && LW.daily.available()), off = hasToday ? 1 : 0, nSeg = dn.length + off;
+    const wide = cw >= 500, dn = LW.DIFFICULTY.order;
+    let i;
+    const hasToday = !!(LW.daily && LW.daily.available()), off = hasToday ? 1 : 0, nSeg = dn.length + off;
     rank.hasToday = hasToday;
     // 오늘 칸이 사라졌으면(오프라인 등) 중간 난이도로 돌아가고, 날짜가 바뀌었으면 새 날짜의 보드를 받는다
     if (rank.diff === 'today') {
@@ -2109,7 +2167,8 @@
   const rkFetchAt = Object.create(null);     // 보드 키별로 마지막 조회를 시작한 시각(ms)
   // 고른 난이도의 두 보드만 받는다. force 가 아니면 30초 안에 받은 보드는 건너뛴다.
   function fetchRank(force) {
-    let account = LW.account, now = Date.now(), bs = ['time', 'kills'], i, k;
+    const account = LW.account, now = Date.now(), bs = ['time', 'kills'];
+    let i, k;
     if (rank.diff === 'today') {
       k = account.dayKey(rank.day);
       if (force || now - (rkFetchAt[k] || 0) >= 30000) { rkFetchAt[k] = now; account.fetchDayBoard(rank.day); }
@@ -2149,7 +2208,9 @@
   const K_ROWHI = 'rgba(224,65,74,0.10)';
   const rkMe = { raw: null, board: '', rank: '', val: '', rankW: 0 };
   function drawRanking(ctx, run) {
-    let account = LW.account, i, b = account.boards[rank.key], rows = b.rows, n = rows.length;
+    const account = LW.account;
+    let i;
+    const b = account.boards[rank.key], rows = b.rows, n = rows.length;
     const cx = rank.left, cw = rank.w, top = rank.top, h = rank.bottom - rank.top;
     drawMenuBg(ctx);
     text(ctx, '순위', cx, rank.titleY, 30, UC.bone, 'left', '800');
@@ -2179,7 +2240,8 @@
       }
       // 칸(열)마다 모아서 그려 글꼴 전환을 줄인다
       for (i = first; i <= last; i++) text(ctx, rows[i].rank, cx + 28, top + i * ROW_H - rank.scroll + ROW_H / 2, 15, UC.text, 'right', '800');
-      let ico, isz = account.charIconSize;
+      let ico;
+      const isz = account.charIconSize;
       for (i = first; i <= last; i++) {
         ico = account.charIcon(rows[i].char);
         if (ico) ctx.drawImage(ico, cx + 38, top + i * ROW_H - rank.scroll + (ROW_H - isz) / 2, isz, isz);
@@ -2217,7 +2279,8 @@
       rkMe.rankW = Math.ceil(kit.measure(rkMe.rank, '800', 17));
     }
     text(ctx, rkMe.rank, x + 16, cy, 17, UC.text, 'left', '800');
-    let ix = x + 16 + rkMe.rankW + 10, ico = account.charIcon(LW.curChar().id);
+    let ix = x + 16 + rkMe.rankW + 10;
+    const ico = account.charIcon(LW.curChar().id);
     if (ico) { ctx.drawImage(ico, ix, cy - account.charIconSize / 2, account.charIconSize, account.charIconSize); ix += account.charIconSize + 8; }
     text(ctx, account.nickname, ix, cy, 15, UC.accent, 'left', '600', x + w - 16 - 80 - ix);
     text(ctx, rkMe.val, x + w - 16, cy, 17, UC.text, 'right', '600');
@@ -2266,7 +2329,8 @@
     return !growthInfo.learned[t.id] && (!t.char || LW.charUnlocked(t.char)) && (t.prev === '' || growthInfo.learned[t.prev] === true);
   }
   function refreshGrow() {
-    let st = LW.meta.cur(), runs = LW.records.runs, i, u, inf, lv, any = false, k, t;
+    const st = LW.meta.cur(), runs = LW.records.runs;
+    let i, u, inf, lv, any = false, k, t;
     if (growthInfo.st === st && growthInfo.runs === runs) return;
     growthInfo.st = st; growthInfo.runs = runs;
     growthInfo.coins = fmtNum(st.coins);
@@ -2305,7 +2369,8 @@
     refreshGrow();
   }
   function buyUp(id) {
-    let st = LW.meta.cur(), lv = st.up[id] || 0, cost = MT.upCost(id, lv), up = {}, k;
+    const st = LW.meta.cur(), lv = st.up[id] || 0, cost = MT.upCost(id, lv), up = {};
+    let k;
     if (cost <= 0 || st.coins < cost) return;
     for (k in st.up) up[k] = st.up[k];
     up[id] = lv + 1;
@@ -2323,7 +2388,8 @@
   const LEARN_LABEL = ['배우기 (깃털 1)', '배웠어요', '앞 칸 먼저', '깃털이 없어요', '잠긴 등불지기', '칸을 골라요'];
   const LEARN_NOTE = ['', '이미 배운 칸이에요', '앞 칸을 먼저 배워야 해요', '남은 깃털이 없어요', '', ''];
   function growAct(id) {
-    let st = LW.meta.cur(), t, tree;
+    const st = LW.meta.cur();
+    let t, tree;
     refreshGrow();
     if (id === 'g_up' || id === 'g_tree' || id === 'g_relic') { ui.growTab = id === 'g_up' ? 'up' : (id === 'g_tree' ? 'tree' : 'relic'); confirmTree = false; return; }
     if (id.indexOf('rl_') === 0) { relicAct(id); return; }
@@ -2355,7 +2421,8 @@
   // 자리 잡기. 세로 화면은 공통 갈래 3열 아래에 캐릭터 가지와 설명 칸을 두고,
   // 가로 화면은 왼쪽에 공통 3열, 오른쪽에 캐릭터 가지와 설명 칸을 둔다. 강화는 세로 1열, 가로 2열이다.
   function layoutGrowth(MIN) {
-    let view = LW.view, h44 = Math.max(MIN, 44), i, j, t, ct, half;
+    const view = LW.view, h44 = Math.max(MIN, 44);
+    let i, j, t, ct, half;
     layoutMenu();
     refreshGrow();
     growthLayout.w = view.portrait ? Math.min(menuLayout.w - 40, 520) : menuLayout.w - 40;
@@ -2390,7 +2457,10 @@
     }
     if (ui.growTab === 'relic') { layoutRelics(MIN, ct, h44); return; }
     // 재주 탭
-    let gridTop = ct + 20, P, charTop, n2, ci, c = LW.CHARACTERS[growthLayout.ch] || LW.CHARACTERS[0], cs, ts, cwSeg, rx, rw;
+    const gridTop = ct + 20;
+    let P, charTop, n2, ci;
+    const c = LW.CHARACTERS[growthLayout.ch] || LW.CHARACTERS[0];
+    let cs, ts, cwSeg, rx, rw;
     if (view.portrait) {
       growthLayout.colPitch = Math.min(140, growthLayout.w / 3); growthLayout.cx = menuLayout.cx;
       P = Math.max(48, Math.min(72, Math.floor((menuLayout.bottom - gridTop - (8 + 44 + 4 + 60 + 4 + 140 + 8)) / 6)));
@@ -2458,7 +2528,11 @@
   }
 
   function drawGrowUp(ctx) {
-    let i, u, inf, x, y, w = growthLayout.colW, h = growthLayout.rowH, mid, cx, tr, j, last = growthLayout.cols === 1 ? 7 : 3, ico, bx;
+    let i, u, inf, x, y;
+    const w = growthLayout.colW, h = growthLayout.rowH;
+    let mid, cx, tr, j;
+    const last = growthLayout.cols === 1 ? 7 : 3;
+    let ico, bx;
     for (i = 0; i < UPK.length; i++) {
       u = UPK[i]; inf = growthInfo.up[i]; x = growthLayout.ux[i]; y = growthLayout.uy[i]; mid = y + h / 2;
       if (i !== last && i !== 7) { ctx.fillStyle = UC.line; ctx.fillRect(x + 20, y + h - 1, w - 20, 1); }
@@ -2514,7 +2588,9 @@
   }
 
   function drawGrowTree(ctx) {
-    let i, t, c = LW.CHARACTERS[growthLayout.ch] || LW.CHARACTERS[0], cok = LW.charUnlocked(c.id), nc = 0;
+    let i, t;
+    const c = LW.CHARACTERS[growthLayout.ch] || LW.CHARACTERS[0], cok = LW.charUnlocked(c.id);
+    let nc = 0;
     text(ctx, growthInfo.br.a, growthLayout.cx - growthLayout.colPitch, growthLayout.labelY, 13, UC.muted, 'center', '600');
     text(ctx, growthInfo.br.b, growthLayout.cx, growthLayout.labelY, 13, UC.muted, 'center', '600');
     text(ctx, growthInfo.br.c, growthLayout.cx + growthLayout.colPitch, growthLayout.labelY, 13, UC.muted, 'center', '600');
@@ -2542,7 +2618,9 @@
 
   // 설명 칸: 이름, 효과(줄바꿈), 상태, 배우기와 모두 되돌리기
   function drawGrowDesc(ctx, c) {
-    let t = MT.TREE_BY_ID[growthLayout.sel], x = growthLayout.dx, y = growthLayout.dy, w = growthLayout.dw, why = learnWhy(t), lines, k, ly, by = growthLayout.bty + (growthLayout.bth - 44) / 2;
+    const t = MT.TREE_BY_ID[growthLayout.sel], x = growthLayout.dx, y = growthLayout.dy, w = growthLayout.dw, why = learnWhy(t);
+    let lines, k, ly;
+    const by = growthLayout.bty + (growthLayout.bth - 44) / 2;
     kit.drawSurface(ctx, 'surface', x, y, w, growthLayout.dh, kit.R.md, false, false);
     ly = y + 48;
     if (!t) text(ctx, '칸을 눌러 효과를 확인해요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32);
@@ -2575,7 +2653,10 @@
     return !!(account.enabled && (!account.loggedIn || account.relicsActive()));
   }
   function relicState() {
-    let have = LW.relics.have(), i, seen = LW.settings.relicSeen || '', nw = false;
+    const have = LW.relics.have();
+    let i;
+    const seen = LW.settings.relicSeen || '';
+    let nw = false;
     if (rl.have === have && rl.haveN === have.length && rl.eqSrc === LW.settings.relicEq && rl.seenSrc === seen) return;
     rl.have = have; rl.haveN = have.length; rl.eqSrc = LW.settings.relicEq; rl.seenSrc = seen;
     rl.eq = LW.relics.equipped();
@@ -2603,7 +2684,8 @@
     LW.saveSettings();
   }
   function relicAct(id) {
-    let k = id.slice(3), n, t;
+    const k = id.slice(3);
+    let n, t;
     relicState();
     if (id === 'rl_eq') { if (rl.sel) LW.relics.toggle(rl.sel); return; }
     if (id === 'rl_login') { ui.acctFrom = 'TITLE'; LW.game.setState('ACCOUNT'); return; }
@@ -2615,7 +2697,10 @@
   // 자리 잡기. 세로: 장착 칸 줄, 6열 3줄 격자, 설명 칸을 위에서 아래로. 가로: 왼쪽에 장착 칸 줄과 격자, 오른쪽에 설명 칸.
   // 터치 영역은 칸 그대로이고(칸 68x76 단위, 폭 360px 기기에서 54x61 CSS px) 서로 겹치지 않는다.
   function layoutRelics(MIN, ct, h44) {
-    let view = LW.view, i, ss = Math.max(MIN, 56), noteH = LW.settings.pure ? 22 : 0, y0, avail, rx;
+    const view = LW.view;
+    let i;
+    const ss = Math.max(MIN, 56), noteH = LW.settings.pure ? 22 : 0;
+    let y0, avail, rx;
     relicState();
     rl.ss = ss; rl.sy = ct + 4 + ss / 2; rl.bh = h44;
     for (i = 0; i < 2; i++) {
@@ -2647,7 +2732,8 @@
   }
 
   function drawRelics(ctx) {
-    let out = !LW.account.relicsActive(), i, s, id, d, x, y, has, on, sel, lines, ly, k, eqAt, full, label, pid;
+    const out = !LW.account.relicsActive();
+    let i, s, id, d, x, y, has, on, sel, lines, ly, k, eqAt, full, label, pid;
     relicState();
     if (rl.dot) markRelicsSeen();
     // 장착 칸 2개와 개수
@@ -2793,7 +2879,8 @@
   // 일시정지에서 연 도감이면 지금 가진 무기(진화 전)의 조합 줄에 "보유" 칩을 붙인다
   function cxHeld(weaponId) {
     if (ui.codexFrom !== 'PAUSED') return false;
-    let ws = LW.game.weapons, i;
+    const ws = LW.game.weapons;
+    let i;
     for (i = 0; i < ws.length; i++) if (ws[i].def.id === weaponId && !ws[i].evolved) return true;
     return false;
   }
@@ -2802,7 +2889,8 @@
   // 그 조합이 도감에서 단계 2 이상일 때. 그리기에서만 부르고 판 상태는 읽기만 한다(levelup.js를 고치지 않는다).
   function cardEvoMate(c) {
     if (!cxOn()) return false;
-    let run = LW.game, i, k, evo;
+    const run = LW.game;
+    let i, k, evo;
     if (c.type === 'passive') {
       for (k = 0; k < LW.EVOLUTIONS.length; k++) {
         evo = LW.EVOLUTIONS[k];
@@ -2820,7 +2908,8 @@
   // 등불지기는 열림을 저장하지 않으므로 세지 않는다. 판이 끝날 때 한 번만 만든다.
   const CX_ORDER = [];
   (function () {
-    let pri = ['evo', 'note', 'boss'], i, p;
+    const pri = ['evo', 'note', 'boss'];
+    let i, p;
     for (p = 0; p < pri.length; p++) for (i = 0; i < CXD.ENTRIES.length; i++) if (CXD.ENTRIES[i].group === pri[p]) CX_ORDER.push(i);
     for (i = 0; i < CXD.ENTRIES.length; i++) if (pri.indexOf(CXD.ENTRIES[i].group) < 0) CX_ORDER.push(i);
   })();
@@ -2832,7 +2921,9 @@
   }
   function cxResultLine() {
     if (!cxOn()) return '';
-    let rb = LW.codex.runBits(), k, i, e, a, b, n = 0, names = [];
+    const rb = LW.codex.runBits();
+    let k, i, e, a, b, n = 0;
+    const names = [];
     for (k = 0; k < CX_ORDER.length; k++) {
       i = CX_ORDER[k]; e = CXD.ENTRIES[i];
       if (e.group === 'char') continue;
@@ -2854,7 +2945,9 @@
 
   // 자동 검사용: 지금 화면의 메뉴 버튼 중 높이가 44 CSS px 미만이거나 서로 겹치는 것의 설명 목록(탭 바 칸과 큰 터치 영역은 제외)
   ui.btnProblems = function () {
-    let out = [], i, j, a, b, sc = LW.view.scale;
+    const out = [];
+    let i, j, a, b;
+    const sc = LW.view.scale;
     for (i = 0; i < nBtn; i++) {
       a = btns[i];
       if (a.kind === 4 || a.kind === 5 || a.kind === 1 || a.kind === 2 || a.kind === 8) continue;     // 카드, 판 안 버튼, 전체 화면 영역
@@ -2908,7 +3001,8 @@
   // 자리 잡기. 세로 화면은 구획 선택, 목록, 설명 칸을 위에서 아래로 쌓고, 가로 화면은 왼쪽 56%에 구획 선택과 목록, 오른쪽에 설명 칸을 둔다.
   // 탭으로 열면 아래 탭 바(가로는 왼쪽 세로 줄), 일시정지에서 열면 탭 바 없이 왼쪽 위 뒤로 버튼이다.
   function layoutCodex(MIN) {
-    let view = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', port = view.portrait, i, cw, lw, ruleH;
+    const view = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', port = view.portrait;
+    let i, cw, lw, ruleH;
     if (paused) {
       menuLayout.x0 = s.l; menuLayout.x1 = view.w - s.r; menuLayout.top = s.t + 48; menuLayout.bottom = view.h - s.b; menuLayout.bar = 0;
       menuLayout.w = menuLayout.x1 - menuLayout.x0; menuLayout.cx = (menuLayout.x0 + menuLayout.x1) / 2;
@@ -2944,7 +3038,10 @@
 
   // 목록 칸의 내용 좌표와 끌기 범위, 보이는 칸의 버튼. 터치 높이는 44 CSS px 이상이 되게 칸 높이를 MIN까지 올린다(이웃과 겹치지 않는다).
   function layoutCodexList(MIN, port) {
-    let sec = cdx.sec, items = CX_ITEMS[sec], n = 0, y = 0, c = 0, k, it, rowH, cols, listH = cdx.listBot - cdx.listTop, lines, sy, y0, y1, b;
+    const sec = cdx.sec, items = CX_ITEMS[sec];
+    let n = 0, y = 0, c = 0, k, it, rowH, cols;
+    const listH = cdx.listBot - cdx.listTop;
+    let lines, sy, y0, y1, b;
     if (sec === 0 || sec === CX_NOTE) {
       rowH = Math.max(sec === 0 ? (port ? 60 : 52) : 52, MIN);
       cl.rowH = rowH;
@@ -3058,14 +3155,18 @@
   }
   const cxBox = { x: 0, y: 0, w: 0, h: 0 };      // 칸 하나의 자리를 그리기 함수에 넘기는 재사용 객체
   function drawCxList(ctx) {
-    let sec = cdx.sec, sc = cdx.scroll[sec], top = cdx.listTop, h = cdx.listBot - top, k, ei, e, st, sy, bx = cxBox, sel;
+    const sec = cdx.sec, sc = cdx.scroll[sec], top = cdx.listTop, h = cdx.listBot - top;
+    let k, ei, e, st, sy;
+    const bx = cxBox;
+    let sel;
     ctx.save();
     ctx.beginPath(); ctx.rect(cdx.left - 4, top, cdx.listW + 8, h); ctx.clip();
     if (sec === CX_NOTE) {
       sy = top - sc;
       if (sy + cl.worldH > top) {
         kit.drawSurface(ctx, 'surface', cdx.left, sy, cdx.listW, cl.worldH, kit.R.md, false, false);
-        let l0 = wrap('cxw0', CXD.WORLD[0], 13, cdx.listW - 32), l1 = wrap('cxw1', CXD.WORLD[1], 13, cdx.listW - 32), ty = sy + 24;
+        const l0 = wrap('cxw0', CXD.WORLD[0], 13, cdx.listW - 32), l1 = wrap('cxw1', CXD.WORLD[1], 13, cdx.listW - 32);
+        let ty = sy + 24;
         for (k = 0; k < l0.length; k++, ty += 18) text(ctx, l0[k], cdx.left + 16, ty, 13, UC.bone, 'left', 'normal');
         ty += 8;
         for (k = 0; k < l1.length; k++, ty += 18) text(ctx, l1[k], cdx.left + 16, ty, 13, UC.muted, 'left', 'normal');
@@ -3090,9 +3191,11 @@
   // 항목, 단계, 짝 줄 여부마다 문구를 한 번만 만든다(그리는 중에 문자열을 만들지 않는다).
   const cxMemo = Object.create(null);
   function cxDesc(ei, st, pair) {
-    let key = ei * 16 + st * 2 + (pair ? 1 : 0), d = cxMemo[key];
+    const key = ei * 16 + st * 2 + (pair ? 1 : 0);
+    let d = cxMemo[key];
     if (d) return d;
-    let e = CXD.ENTRIES[ei], g = e.group, idx;
+    const e = CXD.ENTRIES[ei], g = e.group;
+    let idx;
     d = { id: 'cd' + key, title: CX_NAME[ei], sub: '', body: '', body2: '', faint2: false, note: '', gold: '' };
     if (g === 'evo') {
       idx = CX_EVO_IDX[e.ref];
@@ -3120,7 +3223,11 @@
     return d;
   }
   function drawCxDesc(ctx) {
-    let x = cdx.dx, y = cdx.dy, w = cdx.dw, h = cdx.dh, e = cdx.sel ? CXD.BY_ID[cdx.sel] : null, ei, st, d, tx, ly, k, lines, lim, pair, isz = 56, hasIcon, bottom = y + h - 12;
+    const x = cdx.dx, y = cdx.dy, w = cdx.dw, h = cdx.dh, e = cdx.sel ? CXD.BY_ID[cdx.sel] : null;
+    let ei, st, d, tx, ly, k, lines, lim, pair;
+    const isz = 56;
+    let hasIcon;
+    const bottom = y + h - 12;
     kit.drawSurface(ctx, 'surface', x, y, w, h, kit.R.md, false, false);
     if (!e) { text(ctx, '항목을 눌러 이야기를 읽어요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32); return; }
     ei = CXD.ENTRIES.indexOf(e); st = cxStage(e);
@@ -3150,7 +3257,9 @@
   }
 
   function drawCodex(ctx, run) {
-    let view = LW.view, s = LW.safe, paused = ui.codexFrom === 'PAUSED', i, n, x, y, cw, on = cxOn();
+    const view = LW.view, s = LW.safe, paused = ui.codexFrom === 'PAUSED';
+    let i, n, x, y, cw;
+    const on = cxOn();
     if (paused) fillDim(ctx, UF.dimHeavy); else drawMenuBg(ctx);
     n = on ? cxCount() : 0;
     if (cdx.cnt !== n) { cdx.cnt = n; cdx.countStr = n + ' / ' + CXD.ENTRIES.length; }

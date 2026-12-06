@@ -60,7 +60,8 @@
     }
   ];
 
-  let byId = LW.CHAR_BY_ID = Object.create(null), i;
+  const byId = LW.CHAR_BY_ID = Object.create(null);
+  let i;
   for (i = 0; i < LW.CHARACTERS.length; i++) byId[LW.CHARACTERS[i].id] = LW.CHARACTERS[i];
 
   // 자동 검사(autotest)에서만 char=id 매개변수를 듣는다. 그 캐릭터는 해금을 건너뛴다.

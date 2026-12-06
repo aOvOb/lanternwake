@@ -149,7 +149,8 @@
 
   // ===== 갱신 =====
   function stepParts(pool, dt) {
-    let items = pool.items, it;
+    const items = pool.items;
+    let it;
     for (let i = pool.count - 1; i >= 0; i--) {
       it = items[i];
       it.life -= dt;
@@ -165,7 +166,8 @@
   fx.beginFrame = function () { frameNew = 0; };
 
   fx.update = function (dt) {
-    let i, it, st = fx.stats;
+    let i, it;
+    const st = fx.stats;
     fx.t += dt;
     stepParts(particles, dt);
     stepParts(glowParts, dt);

@@ -55,7 +55,8 @@
   // 빛 터짐: 반경 안 일반 적 처치, 엘리트 기절, 보스 감속, 적 탄 삭제. 처치가 있었으면 true(호출한 쪽이 풀을 정리한다).
   function burst(b) {
     const effects = LW.effects, FX_ID = LW.FX.ID, st = LW.game.lanternStats;
-    let items = LW.enemies.items, n = LW.enemies.count, r2 = BRAZIER.burstR * BRAZIER.burstR, kills = 0, i;
+    const items = LW.enemies.items, n = LW.enemies.count, r2 = BRAZIER.burstR * BRAZIER.burstR;
+    let kills = 0, i;
     // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
     effects.flash(0, 0.4, 0.45);
     effects.ring(b.x, b.y, 14, BRAZIER.burstR, 0.5, 0);
@@ -109,7 +110,8 @@
   // 갱신 한 스텝. 처치가 있었으면 true를 돌려준다(game.js가 LW.enemies.compact()를 한 번 더 부른다).
   br.update = function (dt) {
     if (!LANTERN.on) return false;
-    let player = LW.player, st = LW.game.lanternStats, killed = false, k;
+    const player = LW.player, st = LW.game.lanternStats;
+    let killed = false, k;
     spawnT -= dt;
     if (spawnT <= 0) { spawnT += BRAZIER.every; br.spawn(false); }
     const rs = LW.relics.snap, lr2 = BRAZIER.lightR * BRAZIER.lightR, dr2 = BRAZIER.drawR * BRAZIER.drawR, far2 = BRAZIER.far * BRAZIER.far;

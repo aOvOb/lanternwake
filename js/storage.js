@@ -31,7 +31,8 @@
   };
 
   function load(key, def) {
-    let out = {}, k;
+    const out = {};
+    let k;
     for (k in def) out[k] = def[k];
     try {
       const raw = localStorage.getItem(key);
@@ -86,7 +87,9 @@
   const DIFFS = ['easy', 'normal', 'hard', 'hell'];
   function num(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
   function cleanByDiff(raw, top) {
-    let out = {}, i, d, e, src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    const out = {};
+    let i, d, e;
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
     for (i = 0; i < DIFFS.length; i++) {
       d = DIFFS[i];
       e = src && src[d] && typeof src[d] === 'object' ? src[d] : null;
@@ -96,7 +99,8 @@
     return out;
   }
   function loadRecords() {
-    let r = migrateRecords(load(KEY_REC, DEF_REC)), raw = null;
+    const r = migrateRecords(load(KEY_REC, DEF_REC));
+    let raw = null;
     try { const t = localStorage.getItem(KEY_REC); if (t) raw = JSON.parse(t).byDiff; } catch (e) { /* 무시 */ }
     r.byDiff = cleanByDiff(raw, r);
     return r;
@@ -135,7 +139,8 @@
   };
   // 저장된 객체의 숫자 필드만 기본값 위에 얹는다
   function load2(o, def) {
-    let out = {}, k;
+    const out = {};
+    let k;
     for (k in def) out[k] = o && typeof o[k] === typeof def[k] ? o[k] : def[k];
     return out;
   }
@@ -174,7 +179,9 @@
   // 진행 중인 판의 최고 기록(시간, 처치, 레벨)만 갱신해 저장한다. 백그라운드 전환 때 부른다(강제 종료 대비).
   // 판 수, 승리 수는 올리지 않는다. 바뀐 것이 있으면 true.
   LW.commitProgress = function (run) {
-    let r = LW.records, t = Math.floor(run.time), ch = false, bd = r.byDiff && !run.daily && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
+    const r = LW.records, t = Math.floor(run.time);
+    let ch = false;
+    const bd = r.byDiff && !run.daily && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
     if (t > r.bestTime) { r.bestTime = t; ch = true; }
     if (run.kills > r.bestKills) { r.bestKills = run.kills; ch = true; }
     if (run.level > r.bestLevel) { r.bestLevel = run.level; ch = true; }

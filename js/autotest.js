@@ -57,9 +57,11 @@
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
   const QS = new URLSearchParams(location.search);
   // snaprelics=1: 가진 유물 7개와 장착 2개를 심는다(화면 확인 전용, 서버를 쓰지 않는다). &noacct=1이면 계정 기능을 켜지 않아 구획이 2칸이다.
-  let SNAP_RELICS = QS.get('snaprelics') === '1', SEED_RELICS = SNAP_RELICS || (LW.params.codexAll && N > 0), relicsSeeded = false;
+  const SNAP_RELICS = QS.get('snaprelics') === '1', SEED_RELICS = SNAP_RELICS || (LW.params.codexAll && N > 0);
+  let relicsSeeded = false;
   function seedRelics() {
-    let account = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
+    const account = LW.account;
+    let have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
     // codexall=1만 쓰면 도감의 유물 칸(비트 72~89)이 모두 열리도록 18개 전부를 가진 것으로 심는다(snaprelics=1이면 위의 7개를 쓴다)
     if (LW.params.codexAll && !SNAP_RELICS) have = LW.RELICS.LIST.map(function (r) { return r.id; });
     if (!LW.params.noacct) account.enabled = true;
@@ -69,10 +71,12 @@
     if (SNAP_RELICS) LW.settings.relicEq = 'hearthember,flint';     // codexall만 쓸 때는 장착하지 않아 판이 달라지지 않는다
     LW.settings.relicSeen = '';
   }
-  let SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
+  const SNAP_META = QS.get('snapmeta') === '1';
+  let metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
   // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 서버 없이 오늘 정보를 심는다(화면 확인 전용). 오늘 날짜는 가짜 값이다.
   function seedDailyFake() {
-    let parts = LW.params.dailyFake.split(','), mod = parts[0], login = false, me = false, ch = '', i;
+    const parts = LW.params.dailyFake.split(','), mod = parts[0];
+    let login = false, me = false, ch = '', i;
     for (i = 1; i < parts.length; i++) { if (parts[i] === 'in') login = true; else if (parts[i] === 'me') me = true; else ch = parts[i]; }
     if (LW.DAILY.mods[mod] && LW.DAILY.mods[mod].fixedChar && !ch) ch = 'miru';
     LW.daily.inject({ day: '2026-12-06', mod: mod, char: ch, endsAt: Date.now() / 1000 + 3 * 3600 + 12 * 60 + 45, bonus: 60, total: 128,
@@ -81,7 +85,8 @@
   // 지금 화면의 메뉴 버튼이 44 CSS px 이상이고 겹치지 않는지 본다(문제는 오류로 모은다)
   function checkBtns(tag) {
     LW.ui.layout();
-    let p = LW.ui.btnProblems(), i;
+    const p = LW.ui.btnProblems();
+    let i;
     for (i = 0; i < p.length; i++) push(tag + ': ' + p[i]);
   }
   const dir = { x: 0, y: 0 };
@@ -121,7 +126,8 @@
   const dens = new Float32Array(GN * GN), blur = new Float32Array(GN * GN);
   const NDIR = 16, COS = [], SIN = [], score = new Float64Array(NDIR);
   const RAY_D = [30, 70, 110, 150], RAY_W = [1, 0.9, 0.7, 0.5];
-  let nearBuf = [], nearN = 0;
+  const nearBuf = [];
+  let nearN = 0;
   const BZ_K = 3;      // 봉화와 도둑 점수 배율(DESIGN-130-LANTERN.md 5장의 값은 보석 점수에 묻혀 봇이 봉화에 거의 가지 않아 3배로 둔다)
   for (let bk = 0; bk < NDIR; bk++) { COS.push(Math.cos(bk * Math.PI * 2 / NDIR)); SIN.push(Math.sin(bk * Math.PI * 2 / NDIR)); }
 
@@ -314,13 +320,15 @@
   // 레벨업 카드 점수. 높은 쪽을 고르고, 0 이하는 거절한다(무강화 봇만 거절이 나온다).
   // 보유 무기 레벨업 > 진화 짝 패시브(새로 얻기) > 새 무기(슬롯 채우기) > 진화 짝 패시브 레벨업 > 빛나는 심장 > 그 밖의 새 패시브 > 그 밖의 패시브 레벨업
   function botCardScore(c) {
-    let run = LW.game, i, weapon = null, p = null;
+    const run = LW.game;
+    let i, weapon = null, p = null;
     if (c.type === 'heal') return 1;
     if (c.type === 'weapon') {
       for (i = 0; i < run.weapons.length; i++) if (run.weapons[i].def.id === c.id) weapon = run.weapons[i];
       if (NAIVE) return c.id === LW.curChar().weapon ? 100 : 0;
       if (!weapon) return 60;
-      let evo = LW.EVO_BY_WEAPON[c.id], partner = false;
+      const evo = LW.EVO_BY_WEAPON[c.id];
+      let partner = false;
       for (i = 0; evo && i < run.passives.length; i++) if (run.passives[i].def.id === evo.passive) partner = true;
       return 100 + weapon.lv * 2 + (partner ? 6 : 0);
     }
@@ -336,7 +344,8 @@
     return p ? 20 : 30;
   }
   function botLevelup(run) {
-    let levelup = LW.levelup, best = -1, bs = 0, i;
+    const levelup = LW.levelup;
+    let best = -1, bs = 0, i;
     for (i = 0; i < levelup.n; i++) {
       const s = botCardScore(levelup.cands[i]);
       if (s > bs) { bs = s; best = i; }
@@ -356,14 +365,16 @@
     autotest.angle += dt * 0.5;
     dir.x = Math.cos(autotest.angle); dir.y = Math.sin(autotest.angle);
     // 상자와 아이템이 떨어져 있으면 가장 가까운 것 쪽으로 간다(획득 경로 검사). 촛대는 부서져야 해서 목표로 삼지 않는다.
-    let pickups = LW.pickups, player = LW.player, best = 1e12;
+    const pickups = LW.pickups, player = LW.player;
+    let best = 1e12;
     for (let i = 0; i < pickups.count; i++) {
       if (pickups.items[i].kind === LW.PK.CANDLE) continue;
       const dx = pickups.items[i].x - player.x, dy = pickups.items[i].y - player.y, d2 = dx * dx + dy * dy;
       if (d2 < best && d2 < 640000) { best = d2; const d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
     }
     // 봉화: 꺼진 봉화는 곁에 머물러 밝히고, 켜진 봉화는 불이 모자랄 때 곁에 선다(진행 원 안에서는 멈춘다)
-    let bl = LW.braziers.items, bb = null, bbd = 640000;
+    const bl = LW.braziers.items;
+    let bb = null, bbd = 640000;
     for (let bi2 = 0; bi2 < bl.length; bi2++) {
       const br = bl[bi2];
       if (!br.on || (br.lit && !(player.hp < player.maxHp * 0.8 && br.fire > 0))) continue;
@@ -386,7 +397,8 @@
   let stepT = 0, stepRR = 0;
 
   // 연속 판 검사: 판이 시작된 직후의 풀 활성 수와 상태를 기록해 초기화가 됐는지 본다
-  let ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
+  const ROUNDS = LW.params.rounds;
+  let roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
   let toastSeen = 0;
   const cxPause = { stage: 0, time: 0, kills: 0 };      // codexpause=1: 일시정지 시트, 도감 열기, 닫기 뒤 판 시간과 처치 수 비교
   autotest.roundStarts = [];
@@ -508,7 +520,8 @@
     eliteT += dt;
     if (eliteT < 15) return;
     eliteT -= 15;
-    let ids = ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar'], tries = 0, id;
+    const ids = ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar'];
+    let tries = 0, id;
     while (tries++ < ids.length) {
       id = ids[eliteRR++ % ids.length];
       if (LW.ENEMIES[id]) { LW.spawner.spawnElite(id); return; }
@@ -521,7 +534,8 @@
     stepT += dt;
     if (stepT < 2) return;
     stepT -= 2;
-    let list = run.weapons, n = list.length, k;
+    const list = run.weapons, n = list.length;
+    let k;
     for (k = 0; k < n; k++) {
       const weapon = list[(stepRR + k) % n];
       if (weapon.lv < weapon.def.maxLv && !weapon.evolved) { weapon.lv++; stepRR = (stepRR + k + 1) % n; break; }
@@ -733,7 +747,8 @@
       if (!sceneAt) sceneAt = now;
       if (!rankFaked && now - sceneAt >= 1000) {
         rankFaked = true;
-        let fe = [], fi;
+        const fe = [];
+        let fi;
         for (fi = 1; fi <= 20; fi++) fe.push({ rank: fi, nickname: '등불지기' + fi, timeMs: 900000 - fi * 30000, kills: 4000 - fi * 100, fullDawn: fi === 1, char: ['oren', 'hanui', 'sol', 'miru'][fi % 4] });
         LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
       }
@@ -835,7 +850,8 @@
     // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
     if (LW.params.skillForce && LW.skill.def && LW.skill.cdLeft <= 0) LW.skill.request = true;
     if (BOT) {
-      let evN = 0, wl = LW.game.weapons;
+      let evN = 0;
+      const wl = LW.game.weapons;
       for (let wi = 0; wi < wl.length; wi++) if (wl[wi].evolved) evN++;
       while (botEvoAt.length < evN) botEvoAt.push(r2(LW.game.time));
     }
@@ -843,7 +859,8 @@
     roundT += dt;
     // crowd=1: 적 풀을 매 스텝 가득 채운다(special 표시, 상한 무시). 풀이 찬 상태에서 보스가 나오는지 검사한다.
     if (LW.params.crowd) {
-      let cp = LW.enemies, Pl = LW.player, guard = 0;
+      const cp = LW.enemies, Pl = LW.player;
+      let guard = 0;
       while (cp.count < cp.capacity && guard++ < 400) {
         const ce = cp.spawnEnemy('mite', Pl.x + 380 + (guard % 40) * 5, Pl.y + ((guard * 37) % 300) - 150, 0, true);
         if (!ce) break;
@@ -897,7 +914,8 @@
     function mixU(u) { h = Math.imul(h ^ (u >>> 0), 0x01000193) >>> 0; }
     function mixF(v) { hashF[0] = v; mixU(hashU[0]); mixU(hashU[1]); }
     try {
-      let player = LW.player, en = LW.enemies, it = en.items, n = en.count, i;
+      const player = LW.player, en = LW.enemies, it = en.items, n = en.count;
+      let i;
       mixF(run.time || 0); mixF(player.x); mixF(player.y); mixF(player.hp); mixF(player.maxHp); mixF(run.xp || 0);
       mixU(n);
       for (i = 0; i < n; i++) {
@@ -971,7 +989,8 @@
         dmgTotal: Math.round(Array.prototype.reduce.call(botDmg, function (a, v) { return a + v; }, 0))
       };
       // 성장 주입 결과(DESIGN-META.md 9.1): 프리셋 이름, 적용된 성장 칸 수, 분당 처치 최댓값, 판 끝 불씨와 빛, 제출용 요약(grow 포함)
-      let kp = run.runStat ? run.runStat.kpm : [], kpk = 0, sm = null;
+      const kp = run.runStat ? run.runStat.kpm : [];
+      let kpk = 0, sm = null;
       for (q = 0; q < kp.length; q++) if (kp[q] > kpk) kpk = kp[q];
       try { sm = LW.account.buildSummary(run); sm.grow = LW.meta.snap.grow; } catch (e3) { push('summary: ' + str(e3)); }
       res.bot.meta = LW.params.meta || '0'; res.bot.grow = LW.meta.snap.grow; res.bot.kpmPeak = kpk;

@@ -26,7 +26,10 @@
 
   // 원본 수치를 사본에 복사하고 캐릭터 가지 재주(DESIGN-META.md 4.3)를 반영한다. 성장 0이면 값은 원본과 같다(dmgMul 1).
   function makeDef(ch) {
-    let src = ch.skill, k, sn = LW.meta.snap, id, fx;
+    const src = ch.skill;
+    let k;
+    const sn = LW.meta.snap;
+    let id, fx;
     for (k in copy) delete copy[k];
     for (k in src) copy[k] = src[k];
     copy.dmgMul = 1;
@@ -80,7 +83,8 @@
 
   // ===== 새벽 섬광(오렌) =====
   function dawn(d) {
-    let player = LW.player, bp = LW.ebullets, bi = bp.items, i;
+    const player = LW.player, bp = LW.ebullets, bi = bp.items;
+    let i;
     // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
     player.lantern();
     effects.flash(0, 0.35, 0.5);                                   // 따뜻한 플래시(제한기를 거친다)
@@ -109,7 +113,8 @@
   // ===== 눈보라 날갯짓(하늬) =====
   // 시야 안의 적 전부에게 피해. 보스가 아닌 적은 빙결(엘리트는 짧게), 보스는 bossSlowDur 초 동안 속도 x bossSlow.
   function snow(d) {
-    let player = LW.player, view = LW.view, items = LW.enemies.items, n = LW.enemies.count, i;
+    const player = LW.player, view = LW.view, items = LW.enemies.items, n = LW.enemies.count;
+    let i;
     const hw = view.w / 2, hh = view.h / 2, dmg = dmgOf(d);
     // 이펙트를 먼저 낸다: 서리색 플래시, 충격파, 눈송이 40개(날개는 render가 fxT로 그린다)
     effects.flash(1, 0.2, 0.5);
@@ -220,7 +225,8 @@
 
   // 고정 스텝마다. grid.rebuild 뒤, weapons.update 앞에서 부른다.
   skill.update = function (dt) {
-    let player = LW.player, d = skill.def, i;
+    const player = LW.player, d = skill.def;
+    let i;
     // 연출 타이머
     if (skill.fxT > 0) skill.fxT -= dt;
     for (i = 0; i < FN; i++) if (skill.fL[i] > 0) skill.fL[i] -= dt;

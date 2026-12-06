@@ -14,7 +14,9 @@
 
   // 다음 레벨에서 바뀌는 수치 한 줄(주무기 보너스를 곱한 값)
   function weaponDiff(def, lv) {
-    let a = LW.weaponRow(def, lv), b = LW.weaponRow(def, lv + 1), out = '', keys = def.keys;
+    const a = LW.weaponRow(def, lv), b = LW.weaponRow(def, lv + 1);
+    let out = '';
+    const keys = def.keys;
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i];
       if (a[k] !== b[k]) out += (out ? ', ' : '') + def.labels[k] + ' ' + fmt(a[k]) + '→' + fmt(b[k]);
@@ -24,7 +26,8 @@
 
   // 후보 풀 버퍼: 종류(0 무기, 1 패시브), 정의, 현재 레벨(0이면 새 항목), 가중치
   const MAXP = 32;
-  let pType = new Int8Array(MAXP), pLv = new Int8Array(MAXP), pW = new Float32Array(MAXP), pDef = new Array(MAXP), pn = 0;
+  const pType = new Int8Array(MAXP), pLv = new Int8Array(MAXP), pW = new Float32Array(MAXP), pDef = new Array(MAXP);
+  let pn = 0;
   function addCand(type, def, lv, w) {
     if (pn >= MAXP) return;
     pType[pn] = type; pDef[pn] = def; pLv[pn] = lv; pW[pn] = w; pn++;
@@ -32,7 +35,8 @@
 
   // 보유 무기 중 최대 레벨 미만, 슬롯이 남았으면 아직 없는 무기. 보유 1.5, 새 항목 1.0
   function buildPool() {
-    let run = LW.game, list = run.weapons, i, j;
+    const run = LW.game, list = run.weapons;
+    let i, j;
     pn = 0;
     for (i = 0; i < list.length; i++) {
       const weapon = list[i];
@@ -41,7 +45,8 @@
     }
     if (list.length < run.mod.slots) {     // 오늘의 도전 한 자루는 slots가 1이다
       for (i = 0; i < LW.WEAPONS.length; i++) {
-        let def = LW.WEAPONS[i], owned = false;
+        const def = LW.WEAPONS[i];
+        let owned = false;
         for (j = 0; j < list.length; j++) if (list[j].def === def) owned = true;
         if (!owned) addCand(0, def, 0, 1.0);
       }
@@ -53,7 +58,8 @@
     }
     if (pl.length < LW.PASSIVE_SLOTS) {
       for (i = 0; i < LW.PASSIVES.length; i++) {
-        let pd = LW.PASSIVES[i], own = false;
+        const pd = LW.PASSIVES[i];
+        let own = false;
         for (j = 0; j < pl.length; j++) if (pl[j].def === pd) own = true;
         if (!own) addCand(1, pd, 0, 1.0);
       }
@@ -124,12 +130,14 @@
     if (run.state !== 'LEVELUP' || i < 0 || i >= levelup.n) return;
     const c = levelup.cands[i];
     if (c.type === 'weapon') {
-      let list = run.weapons, found = null;
+      const list = run.weapons;
+      let found = null;
       for (let k = 0; k < list.length; k++) if (list[k].def.id === c.id) found = list[k];
       if (found) found.lv++;
       else list.push(LW.makeWeapon(c.id, list.length));
     } else if (c.type === 'passive') {
-      let pl = run.passives, pf = null;
+      const pl = run.passives;
+      let pf = null;
       for (let q = 0; q < pl.length; q++) if (pl[q].def.id === c.id) pf = pl[q];
       if (pf) pf.lv++;
       else pl.push({ def: LW.PASSIVE_BY_ID[c.id], lv: 1 });
@@ -158,7 +166,8 @@
   const evoBuf = [], itemBuf = [];
 
   function findEvolvable(out) {
-    let run = LW.game, list = run.weapons, i, j;
+    const run = LW.game, list = run.weapons;
+    let i, j;
     out.length = 0;
     for (i = 0; i < list.length; i++) {
       const weapon = list[i];
@@ -179,7 +188,8 @@
   }
 
   function rollOne() {
-    let run = LW.game, player = LW.player, i;
+    const run = LW.game, player = LW.player;
+    let i;
     const evs = findEvolvable(evoBuf);
     if (evs.length > 0) {
       const weapon = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[weapon.def.id];
