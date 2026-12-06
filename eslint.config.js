@@ -31,6 +31,10 @@ module.exports = [
       'no-undef': 'error',
       'no-var': 'error',
       'prefer-const': 'error',
+      // 드문 분기에서만 터지는 런타임 오류를 미리 막는다(R1-R3 리뷰 권장)
+      'no-const-assign': 'error',
+      'no-case-declarations': 'error',
+      'no-use-before-define': ['error', { functions: false, variables: false }],
       'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }]
     }
   },

@@ -77,11 +77,12 @@
     const sp = enemy.speed * enemy.slowMul, ux = d > MIN_DIR_LEN ? dx / d : 0, uy = d > MIN_DIR_LEN ? dy / d : 0;
     let k;
     switch (enemy.def.ai) {
-      case 'flutter':
+      case 'flutter': {
         // 진행 방향의 수직으로 3Hz로 흔들며 추적(가로 속도 진폭 120)
         const sw = Math.sin(LW.game.time * TAU * 3 + enemy.uid) * 120;
         enemy.vx = ux * sp - uy * sw; enemy.vy = uy * sp + ux * sw;
         break;
+      }
       case 'shoot':
         // 160~220 거리를 유지하고, 2.8초마다 탄 발사
         if (d > 220) { enemy.vx = ux * sp; enemy.vy = uy * sp; }

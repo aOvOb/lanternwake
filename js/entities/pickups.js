@@ -135,13 +135,14 @@
         LW.effects.ring(LW.player.x, LW.player.y, 10, 300, 0.5, 0);
         LW.effects.emit(LW.FX.ID.STAR_GOLD8, LW.player.x, LW.player.y, 0, 0);
         break;
-      case PICKUP.FLAME:
+      case PICKUP.FLAME: {
         const fv = it.val + LW.relics.snap.flameBonus;      // 유물 마른 불쏘시개: 주운 불꽃의 회복량에 더한다
         LW.player.heal(fv); if (it.src === 0) run.lanternStats.fireRecovered += it.val;
         run.toast('불꽃  불 +' + Math.round(fv));
         LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
         LW.effects.ring(LW.player.x, LW.player.y, 8, 50, 0.45, LW.FX.SOFT);
         break;
+      }
       case PICKUP.LIGHT: ms.purified += purify(); ms.light++; run.toast('정화의 빛'); break;
     }
     LW.audio.pickup();
