@@ -114,7 +114,7 @@
     if (cdx.open && s !== 'CODEX') { cdx.open = false; if (cxOn()) LW.codex.clearFresh(cdx.sec); }
     if (s === 'CODEX') { cdx.open = true; cdx.sec = 0; cdx.sel = ''; cdx.scroll.fill(0); }
     if (s === 'SELECT') sel.focus = charIndex(LW.curChar().id);
-    if (s === 'GROWTH') { gr.sel = ''; rl.sel = ''; gr.ch = charIndex(LW.curChar().id); }
+    if (s === 'GROWTH') { growthLayout.sel = ''; rl.sel = ''; growthLayout.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
     if (s === 'TITLE') { LW.account.refillTickets(); LW.account.flushAll(); }
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
@@ -881,22 +881,22 @@
     items: [{ label: '도감', tone: 'accent', pressed: false }, { label: '설정', tone: 'accent', pressed: false }, { label: L_TITLE, tone: 'danger', pressed: false }],
     close: { label: '계속', primary: true, pressed: false }
   };
-  var pz = { x: 0, y: 0, w: 0, h: 0 };
+  var pauseLayout = { x: 0, y: 0, w: 0, h: 0 };
   var pauseSub = { sec: -1, lv: -1, kills: -1, str: '' };
   function layoutPause(view, s) {
     var total = kit.sheetHeight(pauseSpec), hi = kit.H.sheetItem, head = kit.SHEET_HEAD;
-    if (view.portrait) { pz.w = Math.min(view.w - 16, 520); pz.y = view.h - s.b - 8 - total; }
-    else { pz.w = 420; pz.y = Math.max(s.t + 8, (view.h - total) / 2); }
-    pz.x = (view.w - pz.w) / 2; pz.h = total;
-    addBtn('codex', pz.x, pz.y + head, pz.w, hi, '도감', 3);
-    addBtn('settings', pz.x, pz.y + head + hi, pz.w, hi, '설정', 3);
-    addBtn('title', pz.x, pz.y + head + hi * 2, pz.w, hi, confirmTitle ? L_TITLE2 : L_TITLE, 3);
-    addBtn('resume', pz.x, pz.y + head + hi * 3 + 8, pz.w, hi, '계속', 3);
+    if (view.portrait) { pauseLayout.w = Math.min(view.w - 16, 520); pauseLayout.y = view.h - s.b - 8 - total; }
+    else { pauseLayout.w = 420; pauseLayout.y = Math.max(s.t + 8, (view.h - total) / 2); }
+    pauseLayout.x = (view.w - pauseLayout.w) / 2; pauseLayout.h = total;
+    addBtn('codex', pauseLayout.x, pauseLayout.y + head, pauseLayout.w, hi, '도감', 3);
+    addBtn('settings', pauseLayout.x, pauseLayout.y + head + hi, pauseLayout.w, hi, '설정', 3);
+    addBtn('title', pauseLayout.x, pauseLayout.y + head + hi * 2, pauseLayout.w, hi, confirmTitle ? L_TITLE2 : L_TITLE, 3);
+    addBtn('resume', pauseLayout.x, pauseLayout.y + head + hi * 3 + 8, pauseLayout.w, hi, '계속', 3);
   }
   function drawPaused(ctx, run) {
     var view = LW.view, off = 0, sec = Math.floor(run.time);
     fillDim(ctx, UF.dim);
-    if (view.portrait) off = kit.sheetSlide((performance.now() - ui.pausedAt) / 1000) * (view.h - pz.y);
+    if (view.portrait) off = kit.sheetSlide((performance.now() - ui.pausedAt) / 1000) * (view.h - pauseLayout.y);
     if (pauseSub.sec !== sec || pauseSub.lv !== run.level || pauseSub.kills !== run.kills) {
       pauseSub.sec = sec; pauseSub.lv = run.level; pauseSub.kills = run.kills;
       pauseSub.str = LW.fmtTime(sec) + '   Lv ' + run.level + '   처치 ' + run.kills;
@@ -908,12 +908,12 @@
     pauseSpec.items[2].pressed = nPress > 0 && isPressed('title');
     pauseSpec.close.pressed = nPress > 0 && isPressed('resume');
     // 시트가 아래를 덮는 세로 화면에서는 무기 칸을 시트 머리 바로 위로 옮겨 그린다
-    drawSlots(ctx, run, LW.safe.l + 8, view.portrait ? pz.y + off - 8 - SLOT_SHORT : LW.safe.t + 48);
-    kit.drawSheet(ctx, pz.x, pz.y + off, pz.w, pauseSpec);
+    drawSlots(ctx, run, LW.safe.l + 8, view.portrait ? pauseLayout.y + off - 8 - SLOT_SHORT : LW.safe.t + 48);
+    kit.drawSheet(ctx, pauseLayout.x, pauseLayout.y + off, pauseLayout.w, pauseSpec);
     // 낀 유물 한 줄: 세로 화면은 무기 칸 위(아래는 시트가 덮는다), 가로 화면은 무기 칸 아래, 시트 왼쪽 빈 곳에 그린다
     if (run.relicLine) {
-      if (view.portrait) text(ctx, run.relicLine, LW.safe.l + 8, pz.y + off - 8 - SLOT_SHORT - 12, 13, UC.muted, 'left', 'normal', view.w - LW.safe.l - LW.safe.r - 16);
-      else text(ctx, run.relicLine, LW.safe.l + 8, LW.safe.t + 48 + SLOT_LONG + 14, 13, UC.muted, 'left', 'normal', Math.max(120, pz.x - LW.safe.l - 24));
+      if (view.portrait) text(ctx, run.relicLine, LW.safe.l + 8, pauseLayout.y + off - 8 - SLOT_SHORT - 12, 13, UC.muted, 'left', 'normal', view.w - LW.safe.l - LW.safe.r - 16);
+      else text(ctx, run.relicLine, LW.safe.l + 8, LW.safe.t + 48 + SLOT_LONG + 14, 13, UC.muted, 'left', 'normal', Math.max(120, pauseLayout.x - LW.safe.l - 24));
     }
     curFont = '';
   }
@@ -1072,7 +1072,7 @@
   var tabOn = [null, null, null, null, null], nTab = 0;
   var tabCell = [{ x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }, { x: 0, y: 0, w: 0, h: 0 }];
   // 탭 화면이 쓸 수 있는 영역: x0, x1은 좌우, top, bottom은 위(안전 영역 아래)와 탭 바 위. bar는 탭 바의 두께.
-  var mn = { x0: 0, x1: 0, top: 0, bottom: 0, w: 0, cx: 0, bar: 0 };
+  var menuLayout = { x0: 0, x1: 0, top: 0, bottom: 0, w: 0, cx: 0, bar: 0 };
 
   // 세로 화면은 아래 탭 바(56 + 안전 영역), 가로 화면은 왼쪽 세로 줄(폭 72 + 안전 영역)이다
   function layoutMenu() {
@@ -1084,16 +1084,16 @@
     }
     if (view.portrait) {
       bh = 56 + s.b;
-      mn.x0 = s.l; mn.x1 = view.w - s.r; mn.top = s.t; mn.bottom = view.h - bh; mn.bar = bh;
+      menuLayout.x0 = s.l; menuLayout.x1 = view.w - s.r; menuLayout.top = s.t; menuLayout.bottom = view.h - bh; menuLayout.bar = bh;
       for (i = 0; i < nTab; i++) { c = tabCell[i]; c.x = view.w * i / nTab; c.w = view.w / nTab; c.y = view.h - bh; c.h = bh; }
     } else {
       cw = 72 + s.l;
-      mn.x0 = cw; mn.x1 = view.w - s.r; mn.top = s.t; mn.bottom = view.h - s.b; mn.bar = cw;
+      menuLayout.x0 = cw; menuLayout.x1 = view.w - s.r; menuLayout.top = s.t; menuLayout.bottom = view.h - s.b; menuLayout.bar = cw;
       th = Math.min(72, (view.h - s.t - s.b) / nTab);
       y0 = s.t + (view.h - s.t - s.b - th * nTab) / 2;
       for (i = 0; i < nTab; i++) { c = tabCell[i]; c.x = 0; c.w = cw; c.y = y0 + th * i; c.h = th; }
     }
-    mn.w = mn.x1 - mn.x0; mn.cx = (mn.x0 + mn.x1) / 2;
+    menuLayout.w = menuLayout.x1 - menuLayout.x0; menuLayout.cx = (menuLayout.x0 + menuLayout.x1) / 2;
     for (i = 0; i < nTab; i++) { c = tabCell[i]; addBtn(tabOn[i].id, c.x, c.y, c.w, c.h, '', 10); }
   }
 
@@ -1102,11 +1102,11 @@
     refreshGrow();
     ctx.fillStyle = UF.tabbar;
     if (view.portrait) {
-      ctx.fillRect(0, view.h - mn.bar, view.w, mn.bar);
-      ctx.fillStyle = UC.line; ctx.fillRect(0, view.h - mn.bar, view.w, 1);
+      ctx.fillRect(0, view.h - menuLayout.bar, view.w, menuLayout.bar);
+      ctx.fillStyle = UC.line; ctx.fillRect(0, view.h - menuLayout.bar, view.w, 1);
     } else {
-      ctx.fillRect(0, 0, mn.bar, view.h);
-      ctx.fillStyle = UC.line; ctx.fillRect(mn.bar - 1, 0, 1, view.h);
+      ctx.fillRect(0, 0, menuLayout.bar, view.h);
+      ctx.fillStyle = UC.line; ctx.fillRect(menuLayout.bar - 1, 0, 1, view.h);
     }
     for (i = 0; i < nTab; i++) {
       c = tabCell[i]; t = tabOn[i];
@@ -1116,7 +1116,7 @@
       cy = view.portrait ? c.y + 20 : c.y + c.h / 2 - 9;
       kit.icon(ctx, t.icon, cx, cy, 24, col);
       // 성장 탭의 점: 살 수 있는 강화나 남은 깃털이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
-      if (t.id === 'growth' && (gi.dot || relicDot()) && t.st !== run.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
+      if (t.id === 'growth' && (growthInfo.dot || relicDot()) && t.st !== run.state) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       // 도감 탭의 점: 새로 열렸고 아직 안 본 항목이 있을 때(첫 판을 마치기 전에는 켜지 않는다)
       if (t.id === 'codex' && t.st !== run.state && cxDot()) { ctx.beginPath(); ctx.arc(cx + 13, cy - 11, 4, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill(); }
       text(ctx, t.label, cx, cy + 22, 12, col, 'center', '600');
@@ -1168,12 +1168,12 @@
 
   // ===== 홈(TITLE) =====
   // 불꽃 크기는 0.1초마다 목표값(+-6%)을 새로 고르고 보간한다. 눈은 3~5초마다 0.12초 감는다.
-  var tl = { flame: 1, target: 1, nextT: 0, lastT: 0, blinkAt: -1 };
+  var titleFlame = { flame: 1, target: 1, nextT: 0, lastT: 0, blinkAt: -1 };
   var VERSION_STR = 'v' + LW.VERSION;
   var COARSE = false;                      // 터치 기기면 키보드 안내를 숨긴다(기기 구분이 맞는지는 실기기 확인 필요)
   try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
   var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
-  var hm = { startH: 56, cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
+  var homeLayout = { startH: 56, cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
     rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, row: false, relEq: null, relStr: '', pureY: 0, diff: '', diffY: 0, chipX: 0,
     daily: false, dailyY: 0, dsFor: null, dsName: '', dsNameW: 0, dsChip: false, dsChipStr: '' };
 
@@ -1216,107 +1216,107 @@
     layoutMenu();
     // 위 줄: 왼쪽 계정(서버 기능이 켜진 환경에서만), 오른쪽 설정. 그림은 40, 터치 영역은 44 이상.
     // 다이나믹 아일랜드, 상태 표시줄과 붙어 보이지 않게 안전 영역 아래로 20 띄운다
-    hm.topY = s.t + 20;
+    homeLayout.topY = s.t + 20;
     if (account.enabled) {
       var nk = account.nickname;
       if (nk !== lastNick) { lastNick = nk; acctLabel = nk.length > 7 ? nk.slice(0, 7) + '…' : nk; }
       var lbl = account.loggedIn && acctLabel ? acctLabel : '로그인';
-      if (hm.lbl !== lbl) { hm.lbl = lbl; hm.lblW = Math.ceil(kit.measure(lbl, '600', 13)); }
-      addBtn('account', mn.x0 + 14, hm.topY + 22 - h44 / 2, 40 + 8 + hm.lblW + 12, h44, lbl, 11);
+      if (homeLayout.lbl !== lbl) { homeLayout.lbl = lbl; homeLayout.lblW = Math.ceil(kit.measure(lbl, '600', 13)); }
+      addBtn('account', menuLayout.x0 + 14, homeLayout.topY + 22 - h44 / 2, 40 + 8 + homeLayout.lblW + 12, h44, lbl, 11);
     }
-    addBtn('settings', mn.x1 - 16 - 20 - h44 / 2, hm.topY + 22 - h44 / 2, h44, h44, '', 11);
+    addBtn('settings', menuLayout.x1 - 16 - 20 - h44 / 2, homeLayout.topY + 22 - h44 / 2, h44, h44, '', 11);
     // 재화 칩(폭 96)은 설정 버튼 왼쪽, 두 터치 영역 사이는 8 이상 띄운다. 누르면 성장 화면으로 간다.
-    hm.chipX = mn.x1 - 16 - 20 - h44 / 2 - 8 - 96;
-    addBtn('growth', hm.chipX, hm.topY + 22 - h44 / 2, 96, h44, '', 11);
+    homeLayout.chipX = menuLayout.x1 - 16 - 20 - h44 / 2 - 8 - 96;
+    addBtn('growth', homeLayout.chipX, homeLayout.topY + 22 - h44 / 2, 96, h44, '', 11);
 
     var canInst = LW.pwa.canInstall(), inst = canInst || LW.pwa.showIosHint();
-    var colW = Math.min(portrait ? mn.w - 40 : mn.w * 0.46, 400);
-    hm.cx = portrait ? mn.cx : mn.x0 + mn.w * 0.7;
-    hm.cardW = colW; hm.cardX = hm.cx - colW / 2;
-    hm.pure = !!LW.settings.pure;
+    var colW = Math.min(portrait ? menuLayout.w - 40 : menuLayout.w * 0.46, 400);
+    homeLayout.cx = portrait ? menuLayout.cx : menuLayout.x0 + menuLayout.w * 0.7;
+    homeLayout.cardW = colW; homeLayout.cardX = homeLayout.cx - colW / 2;
+    homeLayout.pure = !!LW.settings.pure;
     // 맨몸 줄 자리를 같이 쓴다: 맨몸이면 맨몸 문구, 아니고 낀 유물이 있으면 유물 문구(둘은 함께 나오지 않아 높이가 늘지 않는다)
     relicState();
-    if (hm.relEq !== rl.eq) { hm.relEq = rl.eq; hm.relStr = rl.eq.length ? '유물: ' + RLD.BY_ID[rl.eq[0]].name + (rl.eq.length > 1 ? ', ' + RLD.BY_ID[rl.eq[1]].name : '') : ''; }
-    hm.row = hm.pure || hm.relStr !== '';
-    hm.diff = LW.settings.difficulty !== 'normal' && LW.DIFFICULTY.names[LW.settings.difficulty] ? LW.settings.difficulty : '';
-    hm.hasRow = false; hm.canInst = canInst; hm.inst = inst; hm.size = Math.min(view.w, view.h) * 0.32;
+    if (homeLayout.relEq !== rl.eq) { homeLayout.relEq = rl.eq; homeLayout.relStr = rl.eq.length ? '유물: ' + RLD.BY_ID[rl.eq[0]].name + (rl.eq.length > 1 ? ', ' + RLD.BY_ID[rl.eq[1]].name : '') : ''; }
+    homeLayout.row = homeLayout.pure || homeLayout.relStr !== '';
+    homeLayout.diff = LW.settings.difficulty !== 'normal' && LW.DIFFICULTY.names[LW.settings.difficulty] ? LW.settings.difficulty : '';
+    homeLayout.hasRow = false; homeLayout.canInst = canInst; homeLayout.inst = inst; homeLayout.size = Math.min(view.w, view.h) * 0.32;
     // 오늘의 도전 카드: 계정 기능이 켜져 있고 서버가 살아 있어 오늘 정보를 받았을 때만 보인다(오프라인, noacct는 없음)
-    hm.daily = !!(LW.daily && LW.daily.available());
-    hm.startH = Math.max(56, MIN);      // 시작 버튼 높이: 화면이 작아 56이 44 CSS px 미만이면 키운다
+    homeLayout.daily = !!(LW.daily && LW.daily.available());
+    homeLayout.startH = Math.max(56, MIN);      // 시작 버튼 높이: 화면이 작아 56이 44 CSS px 미만이면 키운다
     if (portrait) {
-      hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
-      yb = hm.hintY - 18;
-      if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
-      if (view.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
+      homeLayout.hintX = menuLayout.x0 + 20; homeLayout.hintY = menuLayout.bottom - 20; homeLayout.verX = menuLayout.x1 - 20; homeLayout.verY = homeLayout.hintY;
+      yb = homeLayout.hintY - 18;
+      if (inst) { homeLayout.instY = yb - 36; yb = homeLayout.instY - 12; }
+      if (view.h >= 800) { homeLayout.hasRow = true; homeLayout.rowY = yb - 52; yb = homeLayout.rowY - 12; }
       // 오늘의 도전 카드(높이 52): 맨몸, 난이도 줄 아래에 둔다. 대표 그림이 줄어 자리를 낸다(최소 120).
-      if (hm.daily) { hm.dailyY = yb - 52; yb = hm.dailyY - 12; }
+      if (homeLayout.daily) { homeLayout.dailyY = yb - 52; yb = homeLayout.dailyY - 12; }
       // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
-      if (hm.row) { hm.pureY = yb - 10; yb -= 24; }
-      if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
-      startY = yb - hm.startH;
-      hm.cardY = startY - 16 - 68;
+      if (homeLayout.row) { homeLayout.pureY = yb - 10; yb -= 24; }
+      if (homeLayout.diff) { homeLayout.diffY = yb - 10; yb -= 24; }
+      startY = yb - homeLayout.startH;
+      homeLayout.cardY = startY - 16 - 68;
       // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
       // 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다.
-      hm.ox = mn.cx;
+      homeLayout.ox = menuLayout.cx;
       if (hero.ok) {
         // 대표 그림: 짧은 변의 75%를 쓰되 위쪽 줄과 기록 카드 사이(글자 두 줄 자리 제외)에 들어가게 줄인다. 남는 높이는 위아래로 나눈다.
-        var avail = hm.cardY - 10 - 12 - 30 - 28 - hm.topY;
-        hm.size = Math.max(120, Math.min(Math.min(view.w, view.h) * 0.75, avail / HERO_SPAN));
-        var spare = Math.max(0, avail - hm.size * HERO_SPAN);
-        hm.oy = hm.topY + spare * 0.6 + hm.size * HERO_SPAN / 2;   // oy 는 보이는 부분의 세로 중심
-        hm.titleY = hm.oy + hm.size * HERO_SPAN / 2 + 28; hm.subY = hm.titleY + 30;
+        var avail = homeLayout.cardY - 10 - 12 - 30 - 28 - homeLayout.topY;
+        homeLayout.size = Math.max(120, Math.min(Math.min(view.w, view.h) * 0.75, avail / HERO_SPAN));
+        var spare = Math.max(0, avail - homeLayout.size * HERO_SPAN);
+        homeLayout.oy = homeLayout.topY + spare * 0.6 + homeLayout.size * HERO_SPAN / 2;   // oy 는 보이는 부분의 세로 중심
+        homeLayout.titleY = homeLayout.oy + homeLayout.size * HERO_SPAN / 2 + 28; homeLayout.subY = homeLayout.titleY + 30;
       } else {
-        var fit = (hm.cardY - 10 - 12 - 30 - 28 - (s.t + 12)) / 1.58;
-        if (hm.size > fit) hm.size = Math.max(60, fit);
-        var oyMin = s.t + 12 + hm.size * 0.85, oyMax = hm.cardY - 10 - 12 - 30 - 28 - hm.size * 0.73;
-        hm.oy = Math.max(oyMin, Math.min(view.h * 0.24, oyMax));
-        hm.titleY = hm.oy + hm.size * 0.73 + 28; hm.subY = hm.titleY + 30;
+        var fit = (homeLayout.cardY - 10 - 12 - 30 - 28 - (s.t + 12)) / 1.58;
+        if (homeLayout.size > fit) homeLayout.size = Math.max(60, fit);
+        var oyMin = s.t + 12 + homeLayout.size * 0.85, oyMax = homeLayout.cardY - 10 - 12 - 30 - 28 - homeLayout.size * 0.73;
+        homeLayout.oy = Math.max(oyMin, Math.min(view.h * 0.24, oyMax));
+        homeLayout.titleY = homeLayout.oy + homeLayout.size * 0.73 + 28; homeLayout.subY = homeLayout.titleY + 30;
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      var blockH = hm.startH + 68 + 16 + hm.startH + (inst ? 12 + 36 : 0) + 28 + (hm.row ? 22 : 0) + (hm.diff ? 22 : 0) + (hm.daily ? 64 : 0);
-      var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
-      hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
-      startY = hm.cardY + 68 + 16;
-      yb = startY + hm.startH + 12;
-      var ly = startY + hm.startH + 16;
-      if (hm.diff) { hm.diffY = ly; ly += 22; yb += 22; }
-      if (hm.row) { hm.pureY = ly; yb += 22; }
-      if (hm.daily) { hm.dailyY = yb; yb += Math.max(52, MIN) + 12; }     // 터치 영역(최소 44 CSS px)이 아래 버튼과 겹치지 않게 간격을 둔다
-      if (inst) { hm.instY = yb; yb += 36 + 12; }
-      hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
-      hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
+      var blockH = homeLayout.startH + 68 + 16 + homeLayout.startH + (inst ? 12 + 36 : 0) + 28 + (homeLayout.row ? 22 : 0) + (homeLayout.diff ? 22 : 0) + (homeLayout.daily ? 64 : 0);
+      var ty0 = Math.max(s.t + 66, menuLayout.top + (menuLayout.bottom - menuLayout.top - blockH) / 2);
+      homeLayout.titleY = ty0 + 15; homeLayout.subY = ty0 + 45; homeLayout.cardY = ty0 + 66;
+      startY = homeLayout.cardY + 68 + 16;
+      yb = startY + homeLayout.startH + 12;
+      var ly = startY + homeLayout.startH + 16;
+      if (homeLayout.diff) { homeLayout.diffY = ly; ly += 22; yb += 22; }
+      if (homeLayout.row) { homeLayout.pureY = ly; yb += 22; }
+      if (homeLayout.daily) { homeLayout.dailyY = yb; yb += Math.max(52, MIN) + 12; }     // 터치 영역(최소 44 CSS px)이 아래 버튼과 겹치지 않게 간격을 둔다
+      if (inst) { homeLayout.instY = yb; yb += 36 + 12; }
+      homeLayout.hintX = homeLayout.cx; homeLayout.hintY = yb + 8; homeLayout.verX = menuLayout.x1 - 12; homeLayout.verY = menuLayout.bottom - 12;
+      homeLayout.ox = menuLayout.x0 + menuLayout.w * 0.25; homeLayout.oy = (menuLayout.top + menuLayout.bottom) / 2 - 8;
       if (hero.ok) {
         // 대표 그림: 짧은 변의 72%, 왼쪽 칸 폭과 위아래 여백 안에 들어가게 줄인다
-        var colL = hm.cx - colW / 2 - 16 - mn.x0;
-        hm.size = Math.max(120, Math.min(Math.min(view.w, view.h) * 0.72, colL / 0.97, (mn.bottom - mn.top - 24) / HERO_SPAN));
-        hm.ox = mn.x0 + colL / 2;
+        var colL = homeLayout.cx - colW / 2 - 16 - menuLayout.x0;
+        homeLayout.size = Math.max(120, Math.min(Math.min(view.w, view.h) * 0.72, colL / 0.97, (menuLayout.bottom - menuLayout.top - 24) / HERO_SPAN));
+        homeLayout.ox = menuLayout.x0 + colL / 2;
       }
     }
-    addBtn('start', hm.cx - 120, startY, 240, hm.startH, '시작', 11);
-    if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
-    if (hm.daily) { var dh = Math.max(MIN, 52); addBtn('daily', hm.cardX, hm.dailyY + 26 - dh / 2, colW, dh, '', 11); }
-    if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), hm.canInst ? '앱 설치' : '앱 설치 방법', 11);
-    hm.startY = startY;
+    addBtn('start', homeLayout.cx - 120, startY, 240, homeLayout.startH, '시작', 11);
+    if (homeLayout.hasRow) addBtn('pick', homeLayout.cardX, homeLayout.rowY, colW, 52, '', 11);
+    if (homeLayout.daily) { var dh = Math.max(MIN, 52); addBtn('daily', homeLayout.cardX, homeLayout.dailyY + 26 - dh / 2, colW, dh, '', 11); }
+    if (inst) addBtn('install', homeLayout.cx - 70, homeLayout.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), homeLayout.canInst ? '앱 설치' : '앱 설치 방법', 11);
+    homeLayout.startY = startY;
   }
 
   // 오늘의 도전 카드: 왼쪽에 제목과 변형자 이름(오늘 보상을 아직 안 받았으면 "불씨 +60" 칩), 오른쪽에 남은 시간과 화살표
   function drawDailyCard(ctx) {
-    var D = LW.daily, ds = D.state, x = hm.cardX, y = hm.dailyY, w = hm.cardW, cy = y + 26;
-    if (hm.dsFor !== ds) {
+    var D = LW.daily, ds = D.state, x = homeLayout.cardX, y = homeLayout.dailyY, w = homeLayout.cardW, cy = y + 26;
+    if (homeLayout.dsFor !== ds) {
       var md = D.modOf();
-      hm.dsFor = ds; hm.dsName = md ? md.name : ''; hm.dsChip = D.bonusOpen();
-      hm.dsNameW = hm.dsChip ? Math.ceil(meas('오늘의 도전', '600', 15)) : 0;
-      hm.dsChipStr = hm.dsChip ? '불씨 +' + ds.bonus : '';
+      homeLayout.dsFor = ds; homeLayout.dsName = md ? md.name : ''; homeLayout.dsChip = D.bonusOpen();
+      homeLayout.dsNameW = homeLayout.dsChip ? Math.ceil(meas('오늘의 도전', '600', 15)) : 0;
+      homeLayout.dsChipStr = homeLayout.dsChip ? '불씨 +' + ds.bonus : '';
     }
     D.checkExpired();
     kit.drawSurface(ctx, 'surface', x, y, w, 52, kit.R.md, nPress > 0 && isPressed('daily'), false);
     text(ctx, '오늘의 도전', x + 18, cy - 10, 15, UC.text, 'left', '600');
-    if (hm.dsChip) {
-      kit.drawSurface(ctx, 'tagEvo', x + 18 + hm.dsNameW + 8, cy - 19, 58, 18, 9, false, false);
-      text(ctx, hm.dsChipStr, x + 18 + hm.dsNameW + 8 + 29, cy - 10, 11.5, UC.gold, 'center', '600');
+    if (homeLayout.dsChip) {
+      kit.drawSurface(ctx, 'tagEvo', x + 18 + homeLayout.dsNameW + 8, cy - 19, 58, 18, 9, false, false);
+      text(ctx, homeLayout.dsChipStr, x + 18 + homeLayout.dsNameW + 8 + 29, cy - 10, 11.5, UC.gold, 'center', '600');
     }
-    text(ctx, hm.dsName, x + 18, cy + 10, 13, UC.muted, 'left', 'normal', w - 18 - 130);
+    text(ctx, homeLayout.dsName, x + 18, cy + 10, 13, UC.muted, 'left', 'normal', w - 18 - 130);
     text(ctx, D.leftStr(), x + w - 40, cy, 13, UC.muted, 'right', 'normal');
     kit.icon(ctx, 'chevron', x + w - 24, cy, 20, UC.muted);
   }
@@ -1325,68 +1325,68 @@
     var view = LW.view, s = LW.safe, renderState = LW.render, account = LW.account, i;
     var t = performance.now() / 1000;
     refreshGrow();
-    var dt = t - tl.lastT; tl.lastT = t;
+    var dt = t - titleFlame.lastT; titleFlame.lastT = t;
     if (dt > 0.2) dt = 0.2;
-    if (t >= tl.nextT) { tl.target = 1 + (LW.fxRand() * 2 - 1) * 0.06; tl.nextT = t + 0.1; }
-    tl.flame += (tl.target - tl.flame) * Math.min(1, dt * 20);
-    if (tl.blinkAt < 0) tl.blinkAt = t + 3;
-    else if (t >= tl.blinkAt + 0.12) tl.blinkAt = t + 3 + LW.fxRand() * 2;
-    var blink = t >= tl.blinkAt && t < tl.blinkAt + 0.12 ? 1 : 0;
+    if (t >= titleFlame.nextT) { titleFlame.target = 1 + (LW.fxRand() * 2 - 1) * 0.06; titleFlame.nextT = t + 0.1; }
+    titleFlame.flame += (titleFlame.target - titleFlame.flame) * Math.min(1, dt * 20);
+    if (titleFlame.blinkAt < 0) titleFlame.blinkAt = t + 3;
+    else if (t >= titleFlame.blinkAt + 0.12) titleFlame.blinkAt = t + 3 + LW.fxRand() * 2;
+    var blink = t >= titleFlame.blinkAt && t < titleFlame.blinkAt + 0.12 ? 1 : 0;
     var bob = LW.settings.reduceFx ? 0 : Math.sin(t * Math.PI) * 2;        // 2초 주기, 2 단위
 
     drawMenuBg(ctx);
     // 올빼미와 등불 빛(금색은 빛에만 쓴다)
-    var size = hm.size;
+    var size = homeLayout.size;
     if (hero.ok) {
       heroFit(size);
       ctx.globalCompositeOperation = 'screen';
-      ctx.drawImage(hero.cv, hm.ox - size / 2, hm.oy - size * (HERO_TOP + HERO_BOT) / 2, size, size);
+      ctx.drawImage(hero.cv, homeLayout.ox - size / 2, homeLayout.oy - size * (HERO_TOP + HERO_BOT) / 2, size, size);
       ctx.globalCompositeOperation = 'source-over';
     } else {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.7;
-      ctx.drawImage(renderState.glow, hm.ox - size * 1.3, hm.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
+      ctx.drawImage(renderState.glow, homeLayout.ox - size * 1.3, homeLayout.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
-      drawOwlBig(ctx, hm.ox, hm.oy, size, tl.flame, blink, bob);
+      drawOwlBig(ctx, homeLayout.ox, homeLayout.oy, size, titleFlame.flame, blink, bob);
     }
-    text(ctx, 'Lanternwake', hm.cx, hm.titleY, 30, UC.bone, 'center', '800');
-    text(ctx, '등불지기', hm.cx, hm.subY, 17, UC.muted, 'center', '600');
+    text(ctx, 'Lanternwake', homeLayout.cx, homeLayout.titleY, 30, UC.bone, 'center', '800');
+    text(ctx, '등불지기', homeLayout.cx, homeLayout.subY, 17, UC.muted, 'center', '600');
 
     // 기록 카드(기록이 없으면 한 줄 안내)
     var rec = ui.rec;
-    if (rec.has) drawStatCard(ctx, hm.cardX, hm.cardY, hm.cardW, [rec.time, rec.kills, rec.lvl], ['최고 시간', '처치', '레벨'], null);
-    else text(ctx, '첫 판을 시작해 보세요', hm.cx, hm.cardY + 34, 13, UC.muted, 'center', 'normal');
+    if (rec.has) drawStatCard(ctx, homeLayout.cardX, homeLayout.cardY, homeLayout.cardW, [rec.time, rec.kills, rec.lvl], ['최고 시간', '처치', '레벨'], null);
+    else text(ctx, '첫 판을 시작해 보세요', homeLayout.cx, homeLayout.cardY + 34, 13, UC.muted, 'center', 'normal');
 
-    mbtn(ctx, 'primary', hm.cx - 120, hm.startY, 240, hm.startH, '시작', 'start', 'play');
-    if (hm.hasRow) {
-      var c = LW.curChar(), w = LW.WEAPON_BY_ID[c.weapon], rcy = hm.rowY + 26;
-      kit.drawSurface(ctx, 'surface', hm.cardX, hm.rowY, hm.cardW, 52, kit.R.md, nPress > 0 && isPressed('pick'), false);
-      kit.itemIcon(ctx, c.weapon, 'weapon', hm.cardX + 34, rcy, 34);
-      text(ctx, c.name + ', ' + (w ? w.name : c.weapon), hm.cardX + 62, rcy, 16, UC.text, 'left', 'normal', hm.cardW - 62 - 44);
-      kit.icon(ctx, 'chevron', hm.cardX + hm.cardW - 24, rcy, 20, UC.muted);
+    mbtn(ctx, 'primary', homeLayout.cx - 120, homeLayout.startY, 240, homeLayout.startH, '시작', 'start', 'play');
+    if (homeLayout.hasRow) {
+      var c = LW.curChar(), w = LW.WEAPON_BY_ID[c.weapon], rcy = homeLayout.rowY + 26;
+      kit.drawSurface(ctx, 'surface', homeLayout.cardX, homeLayout.rowY, homeLayout.cardW, 52, kit.R.md, nPress > 0 && isPressed('pick'), false);
+      kit.itemIcon(ctx, c.weapon, 'weapon', homeLayout.cardX + 34, rcy, 34);
+      text(ctx, c.name + ', ' + (w ? w.name : c.weapon), homeLayout.cardX + 62, rcy, 16, UC.text, 'left', 'normal', homeLayout.cardW - 62 - 44);
+      kit.icon(ctx, 'chevron', homeLayout.cardX + homeLayout.cardW - 24, rcy, 20, UC.muted);
     }
-    if (hm.daily) drawDailyCard(ctx);
+    if (homeLayout.daily) drawDailyCard(ctx);
     // 앱 설치(Android Chrome은 바로 설치, iOS Safari와 앱 안 브라우저는 설치 방법 안내를 연다)
-    if (hm.inst) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, hm.canInst ? '앱 설치' : '앱 설치 방법', 'install', 'install');
+    if (homeLayout.inst) mbtn(ctx, 'ghost', homeLayout.cx - 70, homeLayout.instY, 140, 36, homeLayout.canInst ? '앱 설치' : '앱 설치 방법', 'install', 'install');
 
     // 위 줄 버튼
-    var ty = hm.topY + 2;
+    var ty = homeLayout.topY + 2;
     if (account.enabled) {
-      mbtn(ctx, 'glass', mn.x0 + 16, ty, 40, 40, '', 'account', 'account');
-      var offline = account.status === 'offline', ly = hm.topY + 22;
-      text(ctx, hm.lbl, mn.x0 + 64, offline ? ly - 7 : ly, 13, UC.text, 'left', '600');
-      if (offline) text(ctx, '오프라인', mn.x0 + 64, ly + 9, 12, UC.danger, 'left', 'normal');
+      mbtn(ctx, 'glass', menuLayout.x0 + 16, ty, 40, 40, '', 'account', 'account');
+      var offline = account.status === 'offline', ly = homeLayout.topY + 22;
+      text(ctx, homeLayout.lbl, menuLayout.x0 + 64, offline ? ly - 7 : ly, 13, UC.text, 'left', '600');
+      if (offline) text(ctx, '오프라인', menuLayout.x0 + 64, ly + 9, 12, UC.danger, 'left', 'normal');
     }
-    mbtn(ctx, 'glass', mn.x1 - 16 - 40, ty, 40, 40, '', 'settings', 'settings');
-    drawCoinChip(ctx, hm.chipX, hm.topY + 4, nPress > 0 && isPressed('growth'));
+    mbtn(ctx, 'glass', menuLayout.x1 - 16 - 40, ty, 40, 40, '', 'settings', 'settings');
+    drawCoinChip(ctx, homeLayout.chipX, homeLayout.topY + 4, nPress > 0 && isPressed('growth'));
     curFont = '';
-    if (hm.diff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[hm.diff], hm.cx, hm.diffY, 13, UC.bone, 'center', '600');
-    if (hm.pure) text(ctx, '맨몸 도전: 순위 반영', hm.cx, hm.pureY, 13, UC.bone, 'center', '600');
-    else if (hm.relStr) text(ctx, hm.relStr, hm.cx, hm.pureY, 13, UC.goldSoft, 'center', '600', hm.cardW);
+    if (homeLayout.diff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[homeLayout.diff], homeLayout.cx, homeLayout.diffY, 13, UC.bone, 'center', '600');
+    if (homeLayout.pure) text(ctx, '맨몸 도전: 순위 반영', homeLayout.cx, homeLayout.pureY, 13, UC.bone, 'center', '600');
+    else if (homeLayout.relStr) text(ctx, homeLayout.relStr, homeLayout.cx, homeLayout.pureY, 13, UC.goldSoft, 'center', '600', homeLayout.cardW);
 
-    if (hm.hintY <= mn.bottom - 6) text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, view.portrait ? 'left' : 'center', 'normal');     // 가로 화면에서 줄이 많아 아래로 넘치면 키 안내는 뺀다
-    text(ctx, VERSION_STR, hm.verX, hm.verY, 12, UC.faint, 'right', 'normal');
+    if (homeLayout.hintY <= menuLayout.bottom - 6) text(ctx, HINT, homeLayout.hintX, homeLayout.hintY, 12, UC.faint, view.portrait ? 'left' : 'center', 'normal');     // 가로 화면에서 줄이 많아 아래로 넘치면 키 안내는 뺀다
+    text(ctx, VERSION_STR, homeLayout.verX, homeLayout.verY, 12, UC.faint, 'right', 'normal');
     drawTabBar(ctx, run);
   }
 
@@ -1480,7 +1480,7 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, nShow: 0, dayY: 0, dayH: 44 };
+  var resultLayout = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, nShow: 0, dayY: 0, dayH: 44 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
   // 0.5배로도 넘치는 가로 화면(유물 줄이 더해진 지옥 완전한 새벽 승리 등)을 위한 마지막 단계들: 올빼미를 더 줄이고 줄 간격을 좁히고(tight),
   // 덜 중요한 줄을 뺀다(도감 줄, 그다음 난이도 줄). 915x412 에서 위 줄이 모두 있어도 마지막 단계에서 버튼 위에 끝난다.
@@ -1492,60 +1492,60 @@
   function layoutResult(MIN) {
     var view = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
     var line = LW.account.resultLine, L = 0, R = 0, leftW = 0, si, over, st, sc, tight, noCodex, noDiff, k1, k2;
-    rz.dayH = Math.max(MIN, 44);
+    resultLayout.dayH = Math.max(MIN, 44);
     if (view.portrait) {
-      rz.cx = view.w / 2;
-      rz.cardW = Math.min(view.w - 40, 400);
+      resultLayout.cx = view.w / 2;
+      resultLayout.cardW = Math.min(view.w - 40, 400);
       var titleY = view.h - s.b - 20 - hg;
       retryY = titleY - 12 - hb;
-      addBtn('retry', rz.cx - 120, retryY, 240, hb, '다시 하기', 11);
-      addBtn('title', rz.cx - 120, titleY, 240, hg, '홈으로', 11);
+      addBtn('retry', resultLayout.cx - 120, retryY, 240, hb, '다시 하기', 11);
+      addBtn('title', resultLayout.cx - 120, titleY, 240, hg, '홈으로', 11);
       bottom = retryY - 16;
     } else {
       L = s.l + 24; R = view.w - s.r - 24; leftW = (R - L) * 0.5;
-      rz.cx = L + leftW / 2;
-      rz.cardW = Math.min(380, leftW - 24);
+      resultLayout.cx = L + leftW / 2;
+      resultLayout.cardW = Math.min(380, leftW - 24);
       retryY = view.h - s.b - 16 - hb;
-      addBtn('retry', rz.cx - 195, retryY, 190, hb, '다시 하기', 11);
-      addBtn('title', rz.cx + 5, retryY + (hb - hg) / 2, 190, hg, '홈으로', 11);
+      addBtn('retry', resultLayout.cx - 195, retryY, 190, hb, '다시 하기', 11);
+      addBtn('title', resultLayout.cx + 5, retryY + (hb - hg) / 2, 190, hg, '홈으로', 11);
       bottom = view.h - s.b - 16;
     }
-    rz.cardX = rz.cx - rz.cardW / 2;
+    resultLayout.cardX = resultLayout.cx - resultLayout.cardW / 2;
     // 줄이 늘어도 겹치지 않게 올빼미를 줄여 가며 맞춘다(세로는 피해 목록이 28 줄 높이로 들어가는지, 가로는 왼쪽 줄이 버튼 위에 끝나는지)
     for (si = 0; si < RES_SCALE.length + RES_TAIL.length; si++) {
       st = si < RES_SCALE.length ? null : RES_TAIL[si - RES_SCALE.length];
       sc = st ? st.sc : RES_SCALE[si]; tight = !!st && st.tight; noCodex = !!st && st.noCodex; noDiff = !!st && st.noDiff;
       k1 = tight ? 30 : 36; k2 = tight ? 20 : 24;      // 유물과 새 등불지기 줄, 한 줄 문구의 높이
-      rz.size = Math.min(view.w, view.h) * 0.2 * sc;
+      resultLayout.size = Math.min(view.w, view.h) * 0.2 * sc;
       // 올빼미 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다
-      rz.owlY = s.t + 10 + rz.size * 0.85;
-      rz.headY = rz.owlY + rz.size * 0.73 + 24;
-      rz.subY = rz.headY + 26;
-      rz.cardY = (res.sub ? rz.subY : rz.headY) + 24;
-      y = rz.cardY + 68 + 12;
-      if (res.unlock) { rz.unlockY = y + (tight ? 15 : 14); y += k1; }
-      if (res.relic) { rz.relicY = y + (tight ? 15 : 14); y += k1; }
-      if (res.codex && !noCodex) { rz.codexY = y + (tight ? 10 : 8); y += k2; }
-      if (res.hasGain) { rz.gainY = y + (tight ? 8 : 10); rz.lvY = y + (tight ? 28 : 32); y += res.lvStr ? (tight ? 44 : 50) : (tight ? 24 : 28); }
-      if (LW.game.diff !== 'normal' && !noDiff) { rz.diffY = y + (tight ? 10 : 8); y += k2; }
-      if (line) { rz.lineY = y + (tight ? 10 : 8); y += k2; }
-      if (res.daily) { rz.dayY = y + 2; y += rz.dayH + 10; }
+      resultLayout.owlY = s.t + 10 + resultLayout.size * 0.85;
+      resultLayout.headY = resultLayout.owlY + resultLayout.size * 0.73 + 24;
+      resultLayout.subY = resultLayout.headY + 26;
+      resultLayout.cardY = (res.sub ? resultLayout.subY : resultLayout.headY) + 24;
+      y = resultLayout.cardY + 68 + 12;
+      if (res.unlock) { resultLayout.unlockY = y + (tight ? 15 : 14); y += k1; }
+      if (res.relic) { resultLayout.relicY = y + (tight ? 15 : 14); y += k1; }
+      if (res.codex && !noCodex) { resultLayout.codexY = y + (tight ? 10 : 8); y += k2; }
+      if (res.hasGain) { resultLayout.gainY = y + (tight ? 8 : 10); resultLayout.lvY = y + (tight ? 28 : 32); y += res.lvStr ? (tight ? 44 : 50) : (tight ? 24 : 28); }
+      if (LW.game.diff !== 'normal' && !noDiff) { resultLayout.diffY = y + (tight ? 10 : 8); y += k2; }
+      if (line) { resultLayout.lineY = y + (tight ? 10 : 8); y += k2; }
+      if (res.daily) { resultLayout.dayY = y + 2; y += resultLayout.dayH + 10; }
       if (view.portrait) {
-        rz.listX = rz.cardX; rz.listW = rz.cardW;
-        rz.hdrY = y + 22;
+        resultLayout.listX = resultLayout.cardX; resultLayout.listW = resultLayout.cardW;
+        resultLayout.hdrY = y + 22;
       } else {
-        rz.listX = L + leftW + 24; rz.listW = Math.min(340, R - rz.listX);
-        rz.hdrY = s.t + 40;
+        resultLayout.listX = L + leftW + 24; resultLayout.listW = Math.min(340, R - resultLayout.listX);
+        resultLayout.hdrY = s.t + 40;
       }
-      rz.listY = rz.hdrY + 18;
-      over = view.portrait ? rz.listY + n * 28 - bottom : y - (retryY - 8);
+      resultLayout.listY = resultLayout.hdrY + 18;
+      over = view.portrait ? resultLayout.listY + n * 28 - bottom : y - (retryY - 8);
       if (over <= 0) break;
     }
-    rz.noCodex = noCodex; rz.noDiff = noDiff;
-    rz.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - rz.listY) / n)) : 34;
+    resultLayout.noCodex = noCodex; resultLayout.noDiff = noDiff;
+    resultLayout.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - resultLayout.listY) / n)) : 34;
     // 세로 화면에서 올빼미를 가장 줄여도 피해 목록이 버튼 위 공간에 다 안 들어가면 들어가는 줄만 그린다(넘는 줄은 생략)
-    rz.nShow = view.portrait ? Math.max(0, Math.min(n, Math.floor((bottom - rz.listY) / rz.rowH))) : n;
-    if (res.daily && LW.daily.available()) addBtn('dayrank', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '', 11);
+    resultLayout.nShow = view.portrait ? Math.max(0, Math.min(n, Math.floor((bottom - resultLayout.listY) / resultLayout.rowH))) : n;
+    if (res.daily && LW.daily.available()) addBtn('dayrank', resultLayout.cardX, resultLayout.dayY, resultLayout.cardW, resultLayout.dayH, '', 11);
   }
 
   // 승리 플래시: 따뜻한 빛이 1초 동안 천천히 사라진다(한 번). 플래시 제한기를 거치고, 강한 효과 줄이기에서는 옅다.
@@ -1555,62 +1555,62 @@
     winAt = performance.now(); winAl = LW.settings.reduceFx ? 0.12 : 0.5;
   };
   function drawResult(ctx, run) {
-    var view = LW.view, i, n = res.rows.length, won = run.won, rowH = rz.rowH, r, ry, by;
+    var view = LW.view, i, n = res.rows.length, won = run.won, rowH = resultLayout.rowH, r, ry, by;
     fillDim(ctx, UF.dimHeavy);
     // 승리하면 올빼미 뒤에서 빛살이 천천히 돈다
     if (won) {
       var rfan = Math.min(view.w + 80, 380);           // 화면 폭 정도(매 프레임 가산하는 면적을 줄인다)
       ctx.globalCompositeOperation = 'lighter';
-      LW.render.drawArt(ctx, 'ray_fan', 0, rz.cx, rz.owlY, rfan, rfan, LW.settings.reduceFx ? 0 : performance.now() / 1000 * 0.18, 0.5);
+      LW.render.drawArt(ctx, 'ray_fan', 0, resultLayout.cx, resultLayout.owlY, rfan, rfan, LW.settings.reduceFx ? 0 : performance.now() / 1000 * 0.18, 0.5);
       ctx.globalCompositeOperation = 'source-over';
     }
     // 승리면 불꽃이 밝고, 패배면 꺼진 등불
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = won ? 0.6 : 0.12;
-    ctx.drawImage(LW.render.glow, rz.cx - rz.size * 1.2, rz.owlY + rz.size * 0.2 - rz.size * 1.2, rz.size * 2.4, rz.size * 2.4);
+    ctx.drawImage(LW.render.glow, resultLayout.cx - resultLayout.size * 1.2, resultLayout.owlY + resultLayout.size * 0.2 - resultLayout.size * 1.2, resultLayout.size * 2.4, resultLayout.size * 2.4);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    drawOwlBig(ctx, rz.cx, rz.owlY, rz.size, won ? 1 : 0, 0, 0);
-    text(ctx, res.head, rz.cx, rz.headY, 30, won ? (run.full ? UC.gold : UC.goldSoft) : UC.muted, 'center', '800');
-    if (res.sub) text(ctx, res.sub, rz.cx, rz.subY, 13, UC.muted, 'center', 'normal');
-    drawStatCard(ctx, rz.cardX, rz.cardY, rz.cardW, res.vals, RES_NAMES, res.best);
-    if (res.unlock) text(ctx, res.unlock, rz.cx, rz.unlockY, 17, UC.accent, 'center', '600', rz.cardW);
+    drawOwlBig(ctx, resultLayout.cx, resultLayout.owlY, resultLayout.size, won ? 1 : 0, 0, 0);
+    text(ctx, res.head, resultLayout.cx, resultLayout.headY, 30, won ? (run.full ? UC.gold : UC.goldSoft) : UC.muted, 'center', '800');
+    if (res.sub) text(ctx, res.sub, resultLayout.cx, resultLayout.subY, 13, UC.muted, 'center', 'normal');
+    drawStatCard(ctx, resultLayout.cardX, resultLayout.cardY, resultLayout.cardW, res.vals, RES_NAMES, res.best);
+    if (res.unlock) text(ctx, res.unlock, resultLayout.cx, resultLayout.unlockY, 17, UC.accent, 'center', '600', resultLayout.cardW);
     if (res.relic) {
       // 새 유물 줄: 왼쪽에 아이콘 28, 오른쪽에 문구. 처음 0.6초는 금빛이 밝았다가 가라앉는다(강한 효과 줄이기는 옅게).
-      var rw = Math.min(28 + 8 + res.relicW, rz.cardW), rx0 = rz.cx - rw / 2, ra = 1 - (performance.now() - res.relicAt) / 600;
+      var rw = Math.min(28 + 8 + res.relicW, resultLayout.cardW), rx0 = resultLayout.cx - rw / 2, ra = 1 - (performance.now() - res.relicAt) / 600;
       if (ra > 0) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = ra * (LW.settings.reduceFx ? 0.25 : 0.7);
-        ctx.drawImage(LW.render.glow, rz.cx - rz.cardW / 2, rz.relicY - 42, rz.cardW, 84);
+        ctx.drawImage(LW.render.glow, resultLayout.cx - resultLayout.cardW / 2, resultLayout.relicY - 42, resultLayout.cardW, 84);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
-      kit.itemIcon(ctx, res.relicId, 'relic', rx0 + 14, rz.relicY, 28);
-      text(ctx, res.relic, rx0 + 36, rz.relicY, 15, UC.gold, 'left', '600', rw - 36);
+      kit.itemIcon(ctx, res.relicId, 'relic', rx0 + 14, resultLayout.relicY, 28);
+      text(ctx, res.relic, rx0 + 36, resultLayout.relicY, 15, UC.gold, 'left', '600', rw - 36);
     }
-    if (res.codex && !rz.noCodex) text(ctx, res.codex, rz.cx, rz.codexY, 13, UC.goldSoft, 'center', '600', rz.cardW);
+    if (res.codex && !resultLayout.noCodex) text(ctx, res.codex, resultLayout.cx, resultLayout.codexY, 13, UC.goldSoft, 'center', '600', resultLayout.cardW);
     if (res.hasGain) {
-      var gx = rz.cx - res.gainW / 2;
-      kit.icon(ctx, 'ember', gx + 8, rz.gainY, 16, UC.gold);
-      text(ctx, res.coinStr, gx + 20, rz.gainY, 15, UC.gold, 'left', '600');
-      text(ctx, res.luxStr, gx + 20 + res.coinW + 20, rz.gainY, 15, UC.goldSoft, 'left', '600');
-      if (res.lvStr) text(ctx, res.lvStr, rz.cx, rz.lvY, 13, UC.goldSoft, 'center', '600', rz.cardW);
+      var gx = resultLayout.cx - res.gainW / 2;
+      kit.icon(ctx, 'ember', gx + 8, resultLayout.gainY, 16, UC.gold);
+      text(ctx, res.coinStr, gx + 20, resultLayout.gainY, 15, UC.gold, 'left', '600');
+      text(ctx, res.luxStr, gx + 20 + res.coinW + 20, resultLayout.gainY, 15, UC.goldSoft, 'left', '600');
+      if (res.lvStr) text(ctx, res.lvStr, resultLayout.cx, resultLayout.lvY, 13, UC.goldSoft, 'center', '600', resultLayout.cardW);
     }
-    if (run.diff !== 'normal' && !rz.noDiff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[run.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
-    if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
+    if (run.diff !== 'normal' && !resultLayout.noDiff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[run.diff], resultLayout.cx, resultLayout.diffY, 13, UC.bone, 'center', '600', resultLayout.cardW);
+    if (LW.account.resultLine) text(ctx, LW.account.resultLine, resultLayout.cx, resultLayout.lineY, 13, UC.muted, 'center', 'normal', resultLayout.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
-    text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');
-    for (i = 0; i < rz.nShow; i++) {
-      r = res.rows[i]; ry = rz.listY + i * rowH; by = ry + rowH - 8;
-      kit.itemIcon(ctx, r.id, r.kind, rz.listX + 12, ry + 10, 24);
-      text(ctx, r.name, rz.listX + 32, ry + 10, 13, UC.text, 'left', 'normal', rz.listW - 32 - 80);
-      text(ctx, r.str, rz.listX + rz.listW, ry + 10, 13, UC.text, 'right', '600');
-      ctx.fillStyle = UF.track; ctx.fillRect(rz.listX, by, rz.listW, 3);
-      ctx.fillStyle = r.color; ctx.fillRect(rz.listX, by, rz.listW * r.ratio, 3);
+    text(ctx, '무기와 스킬 누적 피해', resultLayout.listX, resultLayout.hdrY, 13, UC.muted, 'left', '600');
+    for (i = 0; i < resultLayout.nShow; i++) {
+      r = res.rows[i]; ry = resultLayout.listY + i * rowH; by = ry + rowH - 8;
+      kit.itemIcon(ctx, r.id, r.kind, resultLayout.listX + 12, ry + 10, 24);
+      text(ctx, r.name, resultLayout.listX + 32, ry + 10, 13, UC.text, 'left', 'normal', resultLayout.listW - 32 - 80);
+      text(ctx, r.str, resultLayout.listX + resultLayout.listW, ry + 10, 13, UC.text, 'right', '600');
+      ctx.fillStyle = UF.track; ctx.fillRect(resultLayout.listX, by, resultLayout.listW, 3);
+      ctx.fillStyle = r.color; ctx.fillRect(resultLayout.listX, by, resultLayout.listW * r.ratio, 3);
     }
     mbtn(ctx, 'primary', btns[0].x, btns[0].y, btns[0].w, btns[0].h, LW.daily.starting() ? '준비 중' : '다시 하기', 'retry', 'restart');
     mbtn(ctx, 'glass', btns[1].x, btns[1].y, btns[1].w, btns[1].h, '홈으로', 'title', null);
-    if (res.daily && LW.daily.available()) mbtn(ctx, 'glass', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '오늘 순위 보기', 'dayrank', 'rank');
+    if (res.daily && LW.daily.available()) mbtn(ctx, 'glass', resultLayout.cardX, resultLayout.dayY, resultLayout.cardW, resultLayout.dayH, '오늘 순위 보기', 'dayrank', 'rank');
     drawDailyMsg(ctx, btns[0].y - kit.H.toast - 10);
     var wf = 1 - (performance.now() - winAt) / 1000;
     if (won && wf > 0 && winAl > 0) {
@@ -1676,17 +1676,17 @@
     var gap = 12, i, cw, ch, x0, top, bottom;
     layoutMenu();
     sel.b0 = nBtn;
-    top = mn.top + 62; bottom = mn.bottom - 12;
-    sel.tx = mn.x0 + 20; sel.cy = mn.top + 36;
+    top = menuLayout.top + 62; bottom = menuLayout.bottom - 12;
+    sel.tx = menuLayout.x0 + 20; sel.cy = menuLayout.top + 36;
     if (view.portrait) {
-      cw = Math.min(210, (mn.w - 40 - gap) / 2);
+      cw = Math.min(210, (menuLayout.w - 40 - gap) / 2);
       ch = Math.min(340, (bottom - top - gap) / 2);
-      x0 = mn.cx - cw - gap / 2;
+      x0 = menuLayout.cx - cw - gap / 2;
       for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + (i & 1) * (cw + gap), top + (i >> 1) * (ch + gap), cw, ch, '', 4);
     } else {
-      cw = Math.min(230, (mn.w - 40 - gap * (n - 1)) / n);
+      cw = Math.min(230, (menuLayout.w - 40 - gap * (n - 1)) / n);
       ch = Math.min(340, bottom - top);
-      x0 = mn.cx - (cw * n + gap * (n - 1)) / 2;
+      x0 = menuLayout.cx - (cw * n + gap * (n - 1)) / 2;
       for (i = 0; i < n; i++) addBtn(CH_IDS[i], x0 + i * (cw + gap), top, cw, ch, '', 4);
     }
   }
@@ -1740,7 +1740,7 @@
   var nickOpen = false, delLabel = '';
   var rank = { board: 'time', diff: 'normal', key: 'time', day: '', hasToday: false, scroll: 0, maxScroll: 0, top: 0, bottom: 0, left: 0, w: 0, titleY: 0, segY: 0, dx: 0, dw: 0, bx: 0, bw: 0, by: 0, stripX: 0, stripY: 0, stripW: 0 };
   var ROW_H = 48;                      // 순위표 줄 높이(화면 높이가 620보다 낮으면 44)
-  var ac = { cx: 0, cs: 64, circY: 0, nameY: 0, statusY: 0, hw: 0, gx: 0, gy: 0, gw: 0, rx: 0, rw: 0, rowH: 52, ry: [0, 0, 0, 0, 0], textX: 0, textY: 0, textW: 0, toastY: 0 };
+  var accountLayout = { cx: 0, cs: 64, circY: 0, nameY: 0, statusY: 0, hw: 0, gx: 0, gy: 0, gw: 0, rx: 0, rw: 0, rowH: 52, ry: [0, 0, 0, 0, 0], textX: 0, textY: 0, textW: 0, toastY: 0 };
   var confirmDelete = false;
   var acctLabel = '', lastNick = null;
   var mctx = document.createElement('canvas').getContext('2d');
@@ -1778,35 +1778,35 @@
     var low = view.h < 620, rowH = low ? 44 : 52, rh = Math.max(MIN, rowH), bs = Math.max(MIN, 44), hy, hEnd, hcx, y, x, w, gh = Math.max(MIN, 50);
     rowH = rh;      // 행 높이를 최소 터치 높이 이상으로 둬 이웃 행과 터치 영역이 겹치지 않게 한다
     var cs = low ? 48 : 64, gap = low ? 16 : 20;      // 낮은 화면은 머리 원을 줄이고 간격을 좁힌다
-    ac.rowH = rowH; ac.cs = cs;
+    accountLayout.rowH = rowH; accountLayout.cs = cs;
     addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
     if (view.portrait) {
       w = Math.min(avail, 520); x = s.l + (avail - w) / 2;
-      hcx = x + w / 2; ac.hw = w - 40; hy = top + (low ? 8 : 12);
+      hcx = x + w / 2; accountLayout.hw = w - 40; hy = top + (low ? 8 : 12);
     } else {
-      hcx = s.l + avail * 0.27; ac.hw = Math.min(380, avail * 0.42); hy = top + 24;
+      hcx = s.l + avail * 0.27; accountLayout.hw = Math.min(380, avail * 0.42); hy = top + 24;
       x = s.l + avail * 0.5; w = Math.min(440, view.w - s.r - 20 - x);
     }
-    ac.cx = hcx; ac.circY = hy + cs / 2;
+    accountLayout.cx = hcx; accountLayout.circY = hy + cs / 2;
     if (account.loggedIn) {
-      ac.nameY = hy + cs + gap + 2; ac.statusY = ac.nameY + 24; hEnd = ac.statusY + 10;
+      accountLayout.nameY = hy + cs + gap + 2; accountLayout.statusY = accountLayout.nameY + 24; hEnd = accountLayout.statusY + 10;
     } else {
-      ac.statusY = hy + cs + gap; ac.gy = ac.statusY + gap; hEnd = ac.gy + 50;
-      ac.gw = Math.min(300, ac.hw); ac.gx = hcx - ac.gw / 2;
-      addBtn('glogin', ac.gx, ac.gy + 25 - gh / 2, ac.gw, gh, 'Google 계정으로 로그인', 6);
+      accountLayout.statusY = hy + cs + gap; accountLayout.gy = accountLayout.statusY + gap; hEnd = accountLayout.gy + 50;
+      accountLayout.gw = Math.min(300, accountLayout.hw); accountLayout.gx = hcx - accountLayout.gw / 2;
+      addBtn('glogin', accountLayout.gx, accountLayout.gy + 25 - gh / 2, accountLayout.gw, gh, 'Google 계정으로 로그인', 6);
     }
-    ac.rx = x; ac.rw = w;
+    accountLayout.rx = x; accountLayout.rw = w;
     y = view.portrait ? hEnd + gap - 4 : top + 8;
     if (account.loggedIn) {
-      ac.ry[0] = y; ac.ry[1] = y + rowH; ac.ry[2] = y + rowH * 2;
-      ac.ry[3] = y + rowH * 3 + 16; ac.ry[4] = ac.ry[3] + rowH;
-      addBtn('nick_edit', x, ac.ry[0] + rowH / 2 - rh / 2, w, rh, '닉네임 바꾸기', 3);
-      addBtn('logout', x, ac.ry[3] + rowH / 2 - rh / 2, w, rh, '로그아웃', 3);
-      addBtn('delete', x, ac.ry[4] + rowH / 2 - rh / 2, w, rh, confirmDelete ? delLabel : '계정 삭제', 3);
-      y = ac.ry[4] + rowH + gap - 4;
+      accountLayout.ry[0] = y; accountLayout.ry[1] = y + rowH; accountLayout.ry[2] = y + rowH * 2;
+      accountLayout.ry[3] = y + rowH * 3 + 16; accountLayout.ry[4] = accountLayout.ry[3] + rowH;
+      addBtn('nick_edit', x, accountLayout.ry[0] + rowH / 2 - rh / 2, w, rh, '닉네임 바꾸기', 3);
+      addBtn('logout', x, accountLayout.ry[3] + rowH / 2 - rh / 2, w, rh, '로그아웃', 3);
+      addBtn('delete', x, accountLayout.ry[4] + rowH / 2 - rh / 2, w, rh, confirmDelete ? delLabel : '계정 삭제', 3);
+      y = accountLayout.ry[4] + rowH + gap - 4;
     } else y = view.portrait ? hEnd + gap + 4 : top + 24;
-    ac.textX = x + 20; ac.textW = w - 40; ac.textY = y;
-    ac.toastY = view.h - s.b - 22 - kit.H.toast;
+    accountLayout.textX = x + 20; accountLayout.textW = w - 40; accountLayout.textY = y;
+    accountLayout.toastY = view.h - s.b - 22 - kit.H.toast;
   }
 
   var statusStrs = {
@@ -1827,16 +1827,16 @@
   }
 
   function drawAccount(ctx) {
-    var view = LW.view, s = LW.safe, account = LW.account, rh = ac.rowH, x = ac.rx, w = ac.rw;
+    var view = LW.view, s = LW.safe, account = LW.account, rh = accountLayout.rowH, x = accountLayout.rx, w = accountLayout.rw;
     mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
     text(ctx, '계정', view.w / 2, s.t + 25, 17, UC.text, 'center', '600');
     // 머리: 원 64에 사람 아이콘, 닉네임, 연결 상태
-    kit.drawSurface(ctx, 'card', ac.cx - ac.cs / 2, ac.circY - ac.cs / 2, ac.cs, ac.cs, ac.cs / 2, false, false);
-    kit.icon(ctx, 'account', ac.cx, ac.circY, ac.cs / 2, UC.bone);
+    kit.drawSurface(ctx, 'card', accountLayout.cx - accountLayout.cs / 2, accountLayout.circY - accountLayout.cs / 2, accountLayout.cs, accountLayout.cs, accountLayout.cs / 2, false, false);
+    kit.icon(ctx, 'account', accountLayout.cx, accountLayout.circY, accountLayout.cs / 2, UC.bone);
     var st = account.status, str = st === 'off' ? statusStrs.off : (st === 'checking' ? statusStrs.checking
       : (st === 'offline' ? (account.loggedIn ? statusStrs.offlineIn : statusStrs.offlineGuest) : (account.loggedIn ? statusStrs.onlineIn : '')));
-    if (account.loggedIn) text(ctx, account.nickname, ac.cx, ac.nameY, 22, UC.text, 'center', '800', ac.hw);
-    if (str) text(ctx, str, ac.cx, ac.statusY, 12, st === 'offline' ? UC.danger : UC.muted, 'center', 'normal', ac.hw);
+    if (account.loggedIn) text(ctx, account.nickname, accountLayout.cx, accountLayout.nameY, 22, UC.text, 'center', '800', accountLayout.hw);
+    if (str) text(ctx, str, accountLayout.cx, accountLayout.statusY, 12, st === 'offline' ? UC.danger : UC.muted, 'center', 'normal', accountLayout.hw);
     var y, k, lines, maxY = view.h - s.b - 12;
     if (account.loggedIn) {
       var r = account.records(), q = account.queueCount();
@@ -1846,22 +1846,22 @@
         accInfo.up = q > 0 ? q + '개' : '없음';
       }
       var rv = accInfo.rec, uv = accInfo.up, rW = meas(rv, '400', 13), uW = meas(uv, '400', 13);
-      y = ac.ry[0]; rowBase(ctx, x, y, w, rh, 'nick_edit', true);
+      y = accountLayout.ry[0]; rowBase(ctx, x, y, w, rh, 'nick_edit', true);
       rowLabel(ctx, x, y, w, rh, '닉네임 바꾸기', UC.text, 'normal', 24);
       kit.icon(ctx, 'chevron', x + w - 30, y + rh / 2, 20, UC.muted);
-      y = ac.ry[1]; rowBase(ctx, x, y, w, rh, '', true);
+      y = accountLayout.ry[1]; rowBase(ctx, x, y, w, rh, '', true);
       rowLabel(ctx, x, y, w, rh, '서버 기록', UC.text, 'normal', rW);
       text(ctx, rv, x + w - 20, y + rh / 2 + 1, 13, UC.muted, 'right', 'normal');
-      y = ac.ry[2]; rowBase(ctx, x, y, w, rh, '', false);
+      y = accountLayout.ry[2]; rowBase(ctx, x, y, w, rh, '', false);
       rowLabel(ctx, x, y, w, rh, '올리지 못한 기록', UC.text, 'normal', uW);
       text(ctx, uv, x + w - 20, y + rh / 2 + 1, 13, q > 0 ? UC.gold : UC.muted, 'right', 'normal');
-      y = ac.ry[3]; rowBase(ctx, x, y, w, rh, 'logout', true);
+      y = accountLayout.ry[3]; rowBase(ctx, x, y, w, rh, 'logout', true);
       rowLabel(ctx, x, y, w, rh, '로그아웃', UC.accent, '600', 0);
-      y = ac.ry[4]; rowBase(ctx, x, y, w, rh, 'delete', false);
+      y = accountLayout.ry[4]; rowBase(ctx, x, y, w, rh, 'delete', false);
       rowLabel(ctx, x, y, w, rh, confirmDelete ? delLabel : '계정 삭제', UC.danger, confirmDelete ? '600' : 'normal', 0);
     } else {
       // 구글 로그인 버튼은 구글 표기 관례대로 흰 바탕이다. 서버에 연결할 수 없으면 흐리게 한다.
-      var gx = ac.gx, gy = ac.gy, gw = ac.gw, pr = nPress > 0 && isPressed('glogin');
+      var gx = accountLayout.gx, gy = accountLayout.gy, gw = accountLayout.gw, pr = nPress > 0 && isPressed('glogin');
       ctx.globalAlpha = !LW.net.up ? kit.A.disabled : (pr ? kit.A.pressed : 1);
       rrect(ctx, gx, gy, gw, 50, 25);
       ctx.fillStyle = UC.white; ctx.fill();
@@ -1870,18 +1870,18 @@
       ctx.globalAlpha = 1;
     }
     // 안내문: 게스트면 로그인 안내와 개인정보, 로그인 상태면 개인정보만
-    y = ac.textY;
+    y = accountLayout.textY;
     if (!account.loggedIn) {
-      lines = wrap('guest', HELP_GUEST, 13, ac.textW);
-      for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 13, UC.muted, 'left', 'normal'); y += 18; }
+      lines = wrap('guest', HELP_GUEST, 13, accountLayout.textW);
+      for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], accountLayout.textX, y, 13, UC.muted, 'left', 'normal'); y += 18; }
       y += 8;
     }
-    lines = wrap('priv', HELP_PRIVACY, 12, ac.textW);
-    for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 12, UC.faint, 'left', 'normal'); y += 17; }
+    lines = wrap('priv', HELP_PRIVACY, 12, accountLayout.textW);
+    for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], accountLayout.textX, y, 12, UC.faint, 'left', 'normal'); y += 17; }
     // 알림(닉네임 저장, 로그아웃 등)은 토스트로 4초 보이고 마지막 0.5초에 투명도만 줄인다
     if (account.msg) {
       var left = 4000 - (performance.now() - account.msgAt);
-      if (left > 0) { kit.drawToast(ctx, account.msg, view.w / 2, ac.toastY, view.w - 48, left > 500 ? 1 : left / 500, false); curFont = ''; }
+      if (left > 0) { kit.drawToast(ctx, account.msg, view.w / 2, accountLayout.toastY, view.w - 48, left > 500 ? 1 : left / 500, false); curFont = ''; }
     }
   }
 
@@ -2048,10 +2048,10 @@
   function layoutRanking(MIN) {
     var view = LW.view, account = LW.account, h44 = Math.max(MIN, 44);
     layoutMenu();
-    var cw = Math.min(mn.w - 40, 520);
-    rank.left = mn.cx - cw / 2; rank.w = cw;
-    rank.titleY = mn.top + 34;
-    rank.segY = mn.top + 62;
+    var cw = Math.min(menuLayout.w - 40, 520);
+    rank.left = menuLayout.cx - cw / 2; rank.w = cw;
+    rank.titleY = menuLayout.top + 34;
+    rank.segY = menuLayout.top + 62;
     ROW_H = view.h < 620 ? 44 : 48;
     // 난이도 4칸과 생존 시간, 처치 수 2칸: 그림 높이는 36, 터치 영역은 44 이상.
     // 폭이 500 이상이면 한 줄에 나란히(난이도 62%, 사이 8), 아니면 두 줄로 쌓고 둘째 줄을 h44 + 4 내려 터치 영역이 겹치지 않게 한다.
@@ -2073,8 +2073,8 @@
       addBtn('tab_time', rank.bx, by, rank.bw / 2, h44, '생존 시간', 12);
       addBtn('tab_kills', rank.bx + rank.bw / 2, by, rank.bw / 2, h44, '처치 수', 12);
     }
-    rank.stripW = Math.min(mn.w - 16, cw + 24); rank.stripX = mn.cx - rank.stripW / 2;
-    rank.stripY = mn.bottom - 8 - 56;
+    rank.stripW = Math.min(menuLayout.w - 16, cw + 24); rank.stripX = menuLayout.cx - rank.stripW / 2;
+    rank.stripY = menuLayout.bottom - 8 - 56;
     if (!account.loggedIn) addBtn('account', rank.stripX, rank.stripY, rank.stripW, 56, '', 12);
     rank.top = rank.by + 36 + 8;
     rank.bottom = rank.stripY - 8;
@@ -2166,7 +2166,7 @@
     curFont = '';
 
     if (n === 0) {
-      text(ctx, b.loading ? '불러오는 중' : (b.stale ? '오프라인이에요' : '아직 기록이 없어요'), mn.cx, top + h / 2, 15, UC.muted, 'center', 'normal');
+      text(ctx, b.loading ? '불러오는 중' : (b.stale ? '오프라인이에요' : '아직 기록이 없어요'), menuLayout.cx, top + h / 2, 15, UC.muted, 'center', 'normal');
     } else {
       ctx.save();
       ctx.beginPath(); ctx.rect(cx, top, cw, h); ctx.clip();
@@ -2228,7 +2228,7 @@
   // 구매와 배우기는 LW.meta.set 으로 쓴다(로그인 상태면 못 올린 구매로 적어 서버에 올리고, 아니면 이 기기의 게스트 성장에 쓴다).
   var MT = LW.META, UPK = MT.UP, TREEK = MT.TREE;
   ui.growTab = 'up';                       // 'up' 강화, 'tree' 재주, 'relic' 유물
-  var gr = {
+  var growthLayout = {
     sel: '', ch: 0,                        // 고른 재주 칸 id, 캐릭터 가지 탭(캐릭터 번호)
     x: 0, w: 0, titleY: 0, chipX: 0, chipY: 0, statY: 0, statW: 0, segX: 0, segY: 0, segW: 0, top: 0,
     cols: 1, colW: 0, rowH: 64, ux: [], uy: [], pureY: 0,
@@ -2243,15 +2243,15 @@
   var K_NODE_ON = 'rgba(255,211,77,0.18)', K_LINK_ON = 'rgba(255,211,77,0.55)';
   (function () {
     var i;
-    for (i = 0; i < UPK.length; i++) { UP_BTN.push('up_' + UPK[i].id); gr.ux.push(0); gr.uy.push(0); }
-    for (i = 0; i < TREEK.length; i++) { TN_BTN[TREEK[i].id] = 'tn_' + TREEK[i].id; TR_KEY[TREEK[i].id] = 'tr_' + TREEK[i].id; gr.nx[TREEK[i].id] = 0; gr.ny[TREEK[i].id] = 0; }
+    for (i = 0; i < UPK.length; i++) { UP_BTN.push('up_' + UPK[i].id); growthLayout.ux.push(0); growthLayout.uy.push(0); }
+    for (i = 0; i < TREEK.length; i++) { TN_BTN[TREEK[i].id] = 'tn_' + TREEK[i].id; TR_KEY[TREEK[i].id] = 'tr_' + TREEK[i].id; growthLayout.nx[TREEK[i].id] = 0; growthLayout.ny[TREEK[i].id] = 0; }
     for (i = 0; i < LW.CHARACTERS.length; i++) GC_NAMES.push(LW.CHARACTERS[i].name);
   })();
 
   // 화면에 보이는 값은 성장 상태가 바뀔 때만 다시 만든다(LW.meta.set 과 cur 는 바뀐 때만 새 객체를 돌려주므로 객체가 바뀌면 바뀐 것이다)
-  var gi = { st: null, runs: -1, coins: '', lvStr: '', luxStr: '', frac: 0, feLeft: 0, feStr: '', dot: false, learned: Object.create(null),
+  var growthInfo = { st: null, runs: -1, coins: '', lvStr: '', luxStr: '', frac: 0, feLeft: 0, feStr: '', dot: false, learned: Object.create(null),
     nLearned: 0, up: [], br: { a: '', b: '', c: '' } };
-  for (var gu = 0; gu < UPK.length; gu++) gi.up.push({ lv: 0, cost: 0, costStr: '', eff: '', can: false });
+  for (var gu = 0; gu < UPK.length; gu++) growthInfo.up.push({ lv: 0, cost: 0, costStr: '', eff: '', can: false });
 
   // n단계 합의 문구(부호와 단위 포함)
   function upVal(u, n) {
@@ -2263,24 +2263,24 @@
   }
   // 배울 수 있는 칸인가(깃털 수는 보지 않는다)
   function learnable(t) {
-    return !gi.learned[t.id] && (!t.char || LW.charUnlocked(t.char)) && (t.prev === '' || gi.learned[t.prev] === true);
+    return !growthInfo.learned[t.id] && (!t.char || LW.charUnlocked(t.char)) && (t.prev === '' || growthInfo.learned[t.prev] === true);
   }
   function refreshGrow() {
     var st = LW.meta.cur(), runs = LW.records.runs, i, u, inf, lv, any = false, k, t;
-    if (gi.st === st && gi.runs === runs) return;
-    gi.st = st; gi.runs = runs;
-    gi.coins = fmtNum(st.coins);
+    if (growthInfo.st === st && growthInfo.runs === runs) return;
+    growthInfo.st = st; growthInfo.runs = runs;
+    growthInfo.coins = fmtNum(st.coins);
     var L = MT.levelOf(st.xp), base = MT.xpToLevel(L), next = MT.xpToLevel(L + 1);
-    gi.lvStr = '밝기 ' + L + (L >= MT.lvMax ? ' (최대)' : '');
-    gi.luxStr = L >= MT.lvMax ? '빛 ' + fmtNum(st.xp) : '빛 ' + (st.xp - base) + '/' + (next - base);
-    gi.frac = L >= MT.lvMax ? 1 : (st.xp - base) / (next - base);
-    for (k in gi.learned) delete gi.learned[k];
-    for (i = 0; i < st.tree.length; i++) gi.learned[st.tree[i]] = true;
-    gi.nLearned = st.tree.length;
-    gi.feLeft = Math.max(0, MT.feathersOf(st.xp) - st.tree.length);
-    gi.feStr = '깃털 ' + gi.feLeft;
+    growthInfo.lvStr = '밝기 ' + L + (L >= MT.lvMax ? ' (최대)' : '');
+    growthInfo.luxStr = L >= MT.lvMax ? '빛 ' + fmtNum(st.xp) : '빛 ' + (st.xp - base) + '/' + (next - base);
+    growthInfo.frac = L >= MT.lvMax ? 1 : (st.xp - base) / (next - base);
+    for (k in growthInfo.learned) delete growthInfo.learned[k];
+    for (i = 0; i < st.tree.length; i++) growthInfo.learned[st.tree[i]] = true;
+    growthInfo.nLearned = st.tree.length;
+    growthInfo.feLeft = Math.max(0, MT.feathersOf(st.xp) - st.tree.length);
+    growthInfo.feStr = '깃털 ' + growthInfo.feLeft;
     for (i = 0; i < UPK.length; i++) {
-      u = UPK[i]; inf = gi.up[i]; lv = st.up[u.id] || 0;
+      u = UPK[i]; inf = growthInfo.up[i]; lv = st.up[u.id] || 0;
       inf.lv = lv; inf.cost = MT.upCost(u.id, lv);
       inf.costStr = String(inf.cost);
       inf.can = inf.cost > 0 && st.coins >= inf.cost;
@@ -2290,12 +2290,12 @@
     var cnt = { a: 0, b: 0, c: 0 };
     for (i = 0; i < TREEK.length; i++) {
       t = TREEK[i];
-      if (gi.learned[t.id] && cnt[t.br] !== undefined) cnt[t.br]++;
-      if (gi.feLeft > 0 && learnable(t)) any = true;
+      if (growthInfo.learned[t.id] && cnt[t.br] !== undefined) cnt[t.br]++;
+      if (growthInfo.feLeft > 0 && learnable(t)) any = true;
     }
-    gi.br.a = BR_NAMES.a + ' ' + cnt.a + '/6'; gi.br.b = BR_NAMES.b + ' ' + cnt.b + '/6'; gi.br.c = BR_NAMES.c + ' ' + cnt.c + '/6';
+    growthInfo.br.a = BR_NAMES.a + ' ' + cnt.a + '/6'; growthInfo.br.b = BR_NAMES.b + ' ' + cnt.b + '/6'; growthInfo.br.c = BR_NAMES.c + ' ' + cnt.c + '/6';
     // 첫 판을 마치기 전에는 점을 켜지 않는다(첫 실행에서 시작 버튼보다 눈에 띄지 않게)
-    gi.dot = runs > 0 && any;
+    growthInfo.dot = runs > 0 && any;
   }
 
   // 구매, 배우기, 되돌리기, 탭과 칸 고르기. 성장 상태는 새 객체로 만들어 LW.meta.set 에 넘긴다.
@@ -2314,10 +2314,10 @@
   // 0 배울 수 있음, 1 이미 배움, 2 앞 칸이 없음, 3 깃털이 없음, 4 잠긴 등불지기, 5 고른 칸 없음
   function learnWhy(t) {
     if (!t) return 5;
-    if (gi.learned[t.id]) return 1;
+    if (growthInfo.learned[t.id]) return 1;
     if (t.char && !LW.charUnlocked(t.char)) return 4;
-    if (t.prev !== '' && !gi.learned[t.prev]) return 2;
-    if (gi.feLeft <= 0) return 3;
+    if (t.prev !== '' && !growthInfo.learned[t.prev]) return 2;
+    if (growthInfo.feLeft <= 0) return 3;
     return 0;
   }
   var LEARN_LABEL = ['배우기 (깃털 1)', '배웠어요', '앞 칸 먼저', '깃털이 없어요', '잠긴 등불지기', '칸을 골라요'];
@@ -2328,15 +2328,15 @@
     if (id === 'g_up' || id === 'g_tree' || id === 'g_relic') { ui.growTab = id === 'g_up' ? 'up' : (id === 'g_tree' ? 'tree' : 'relic'); confirmTree = false; return; }
     if (id.indexOf('rl_') === 0) { relicAct(id); return; }
     if (id.indexOf('up_') === 0) { buyUp(id.slice(3)); return; }
-    if (id.indexOf('tn_') === 0) { gr.sel = id.slice(3); confirmTree = false; return; }
+    if (id.indexOf('tn_') === 0) { growthLayout.sel = id.slice(3); confirmTree = false; return; }
     if (id.indexOf('gc') === 0) {
-      gr.ch = id.charCodeAt(2) - 48; confirmTree = false;
-      t = MT.TREE_BY_ID[gr.sel];
-      if (t && t.char) gr.sel = '';
+      growthLayout.ch = id.charCodeAt(2) - 48; confirmTree = false;
+      t = MT.TREE_BY_ID[growthLayout.sel];
+      if (t && t.char) growthLayout.sel = '';
       return;
     }
     if (id === 'tree_learn') {
-      t = MT.TREE_BY_ID[gr.sel];
+      t = MT.TREE_BY_ID[growthLayout.sel];
       if (learnWhy(t) !== 0) return;
       tree = st.tree.slice(); tree.push(t.id);
       setMeta(st.coins, st.up, tree, Date.now());
@@ -2350,7 +2350,7 @@
     }
   }
   // 자동 검사용: 탭, 고른 칸, 캐릭터 가지를 정해 화면을 찍을 수 있게 한다
-  ui.growSnap = function (tab, sel, ch) { ui.growTab = tab; gr.sel = sel || ''; gr.ch = ch || 0; confirmTree = false; if (tab === 'relic') rl.sel = RLD.BY_ID[sel] ? sel : ''; };
+  ui.growSnap = function (tab, sel, ch) { ui.growTab = tab; growthLayout.sel = sel || ''; growthLayout.ch = ch || 0; confirmTree = false; if (tab === 'relic') rl.sel = RLD.BY_ID[sel] ? sel : ''; };
 
   // 자리 잡기. 세로 화면은 공통 갈래 3열 아래에 캐릭터 가지와 설명 칸을 두고,
   // 가로 화면은 왼쪽에 공통 3열, 오른쪽에 캐릭터 가지와 설명 칸을 둔다. 강화는 세로 1열, 가로 2열이다.
@@ -2358,109 +2358,109 @@
     var view = LW.view, h44 = Math.max(MIN, 44), i, j, t, ct, half;
     layoutMenu();
     refreshGrow();
-    gr.w = view.portrait ? Math.min(mn.w - 40, 520) : mn.w - 40;
-    gr.x = mn.cx - gr.w / 2;
-    gr.chipX = gr.x + gr.w - 96;
+    growthLayout.w = view.portrait ? Math.min(menuLayout.w - 40, 520) : menuLayout.w - 40;
+    growthLayout.x = menuLayout.cx - growthLayout.w / 2;
+    growthLayout.chipX = growthLayout.x + growthLayout.w - 96;
     // 제목 줄: 왼쪽 제목, 가운데 강화와 재주 구획 선택, 오른쪽 재화 칩. 그 아래에 밝기 줄.
-    gr.titleY = mn.top + (view.portrait ? 36 : 30); gr.statY = mn.top + (view.portrait ? 62 : 56); gr.statW = view.portrait ? gr.w : Math.min(gr.w, 460);
+    growthLayout.titleY = menuLayout.top + (view.portrait ? 36 : 30); growthLayout.statY = menuLayout.top + (view.portrait ? 62 : 56); growthLayout.statW = view.portrait ? growthLayout.w : Math.min(growthLayout.w, 460);
     // 구획 선택: 유물이 있으면 3칸이다. 세로 화면은 제목과 재화 칩 사이(칸 폭 78 단위)에, 가로 화면은 가운데에 둔다.
-    gr.nSeg = relicShown() ? 3 : 2;
-    if (gr.nSeg === 2 && ui.growTab === 'relic') ui.growTab = 'up';
-    if (gr.nSeg === 3) { gr.segW = view.portrait ? 240 : 270; gr.segX = view.portrait ? gr.chipX - 8 - gr.segW : mn.cx - gr.segW / 2; }
-    else { gr.segW = 200; gr.segX = mn.cx - 100; }
-    gr.segY = gr.titleY - 18;
-    ct = gr.statY + 40 + 8;
-    gr.chipY = gr.titleY - 18;
-    gr.top = ct;
-    half = Math.floor((gr.segW - 4) / gr.nSeg);
-    for (i = 0; i < gr.nSeg; i++) addBtn(GR_TAB_IDS[i], gr.segX + 2 + i * half, gr.segY + 18 - h44 / 2, half, h44, GR_TABS3[i], 12);
+    growthLayout.nSeg = relicShown() ? 3 : 2;
+    if (growthLayout.nSeg === 2 && ui.growTab === 'relic') ui.growTab = 'up';
+    if (growthLayout.nSeg === 3) { growthLayout.segW = view.portrait ? 240 : 270; growthLayout.segX = view.portrait ? growthLayout.chipX - 8 - growthLayout.segW : menuLayout.cx - growthLayout.segW / 2; }
+    else { growthLayout.segW = 200; growthLayout.segX = menuLayout.cx - 100; }
+    growthLayout.segY = growthLayout.titleY - 18;
+    ct = growthLayout.statY + 40 + 8;
+    growthLayout.chipY = growthLayout.titleY - 18;
+    growthLayout.top = ct;
+    half = Math.floor((growthLayout.segW - 4) / growthLayout.nSeg);
+    for (i = 0; i < growthLayout.nSeg; i++) addBtn(GR_TAB_IDS[i], growthLayout.segX + 2 + i * half, growthLayout.segY + 18 - h44 / 2, half, h44, GR_TABS3[i], 12);
     if (ui.growTab === 'up') {
-      var pureH = 56, per = view.portrait ? 8 : 4, avail = mn.bottom - 8 - ct - pureH - 8;
-      gr.cols = view.portrait ? 1 : 2;
-      gr.rowH = Math.max(52, h44, Math.min(64, Math.floor(avail / per)));      // 강화 줄 터치 영역(h44)이 이웃 줄과 겹치지 않게 한다
-      gr.colW = gr.cols === 1 ? gr.w : (gr.w - 24) / 2;
+      var pureH = 56, per = view.portrait ? 8 : 4, avail = menuLayout.bottom - 8 - ct - pureH - 8;
+      growthLayout.cols = view.portrait ? 1 : 2;
+      growthLayout.rowH = Math.max(52, h44, Math.min(64, Math.floor(avail / per)));      // 강화 줄 터치 영역(h44)이 이웃 줄과 겹치지 않게 한다
+      growthLayout.colW = growthLayout.cols === 1 ? growthLayout.w : (growthLayout.w - 24) / 2;
       for (i = 0; i < 8; i++) {
         j = (i / per) | 0;
-        gr.ux[i] = gr.x + j * (gr.colW + 24); gr.uy[i] = ct + (i - j * per) * gr.rowH;
-        addBtn(UP_BTN[i], gr.ux[i] + gr.colW - 20 - 96, gr.uy[i] + gr.rowH / 2 - h44 / 2, 96, h44, '', 3);
+        growthLayout.ux[i] = growthLayout.x + j * (growthLayout.colW + 24); growthLayout.uy[i] = ct + (i - j * per) * growthLayout.rowH;
+        addBtn(UP_BTN[i], growthLayout.ux[i] + growthLayout.colW - 20 - 96, growthLayout.uy[i] + growthLayout.rowH / 2 - h44 / 2, 96, h44, '', 3);
       }
-      gr.pureY = ct + per * gr.rowH + 8;
-      addBtn('pure', gr.x, gr.pureY, gr.w, Math.max(MIN, pureH), '', 3);
+      growthLayout.pureY = ct + per * growthLayout.rowH + 8;
+      addBtn('pure', growthLayout.x, growthLayout.pureY, growthLayout.w, Math.max(MIN, pureH), '', 3);
       return;
     }
     if (ui.growTab === 'relic') { layoutRelics(MIN, ct, h44); return; }
     // 재주 탭
-    var gridTop = ct + 20, P, charTop, n2, ci, c = LW.CHARACTERS[gr.ch] || LW.CHARACTERS[0], cs, ts, cwSeg, rx, rw;
+    var gridTop = ct + 20, P, charTop, n2, ci, c = LW.CHARACTERS[growthLayout.ch] || LW.CHARACTERS[0], cs, ts, cwSeg, rx, rw;
     if (view.portrait) {
-      gr.colPitch = Math.min(140, gr.w / 3); gr.cx = mn.cx;
-      P = Math.max(48, Math.min(72, Math.floor((mn.bottom - gridTop - (8 + 44 + 4 + 60 + 4 + 140 + 8)) / 6)));
-      gr.ns = Math.max(44, Math.min(56, P - 8));
+      growthLayout.colPitch = Math.min(140, growthLayout.w / 3); growthLayout.cx = menuLayout.cx;
+      P = Math.max(48, Math.min(72, Math.floor((menuLayout.bottom - gridTop - (8 + 44 + 4 + 60 + 4 + 140 + 8)) / 6)));
+      growthLayout.ns = Math.max(44, Math.min(56, P - 8));
       charTop = gridTop + 6 * P + 8;
-      gr.cSegX = gr.x; gr.cSegW = gr.w; gr.cSegY = charTop + 4;
-      gr.cny = charTop + 44 + 4 + 30;
-      gr.dx = gr.x; gr.dw = gr.w; gr.dy = charTop + 44 + 4 + 60 + 4; gr.dh = Math.max(112, Math.min(150, mn.bottom - 8 - gr.dy));
-      gr.lblX = gr.x + 50; gr.lblY = gr.cny;
-      for (i = 0; i < 3; i++) gr.cnx[i] = gr.x + 128 + i * 76;
-      gr.cns = 56;
+      growthLayout.cSegX = growthLayout.x; growthLayout.cSegW = growthLayout.w; growthLayout.cSegY = charTop + 4;
+      growthLayout.cny = charTop + 44 + 4 + 30;
+      growthLayout.dx = growthLayout.x; growthLayout.dw = growthLayout.w; growthLayout.dy = charTop + 44 + 4 + 60 + 4; growthLayout.dh = Math.max(112, Math.min(150, menuLayout.bottom - 8 - growthLayout.dy));
+      growthLayout.lblX = growthLayout.x + 50; growthLayout.lblY = growthLayout.cny;
+      for (i = 0; i < 3; i++) growthLayout.cnx[i] = growthLayout.x + 128 + i * 76;
+      growthLayout.cns = 56;
     } else {
-      gr.colPitch = 104; gr.cx = gr.x + 156;
-      P = Math.max(48, Math.min(64, Math.floor((mn.bottom - 8 - gridTop) / 6)));
-      gr.ns = Math.max(44, Math.min(56, P - 6));
-      rx = gr.x + 312 + 24; rw = gr.x + gr.w - rx;
-      gr.cSegX = rx; gr.cSegW = Math.min(rw, 380); gr.cSegY = ct + 4;
-      gr.cny = ct + 44 + 8 + 30;
-      gr.dx = rx; gr.dw = rw; gr.dy = ct + 44 + 8 + 60 + 8; gr.dh = Math.max(120, mn.bottom - 8 - gr.dy);
-      gr.lblX = rx + 50; gr.lblY = gr.cny;
-      for (i = 0; i < 3; i++) gr.cnx[i] = rx + 128 + i * 76;
-      gr.cns = 52;
+      growthLayout.colPitch = 104; growthLayout.cx = growthLayout.x + 156;
+      P = Math.max(48, Math.min(64, Math.floor((menuLayout.bottom - 8 - gridTop) / 6)));
+      growthLayout.ns = Math.max(44, Math.min(56, P - 6));
+      rx = growthLayout.x + 312 + 24; rw = growthLayout.x + growthLayout.w - rx;
+      growthLayout.cSegX = rx; growthLayout.cSegW = Math.min(rw, 380); growthLayout.cSegY = ct + 4;
+      growthLayout.cny = ct + 44 + 8 + 30;
+      growthLayout.dx = rx; growthLayout.dw = rw; growthLayout.dy = ct + 44 + 8 + 60 + 8; growthLayout.dh = Math.max(120, menuLayout.bottom - 8 - growthLayout.dy);
+      growthLayout.lblX = rx + 50; growthLayout.lblY = growthLayout.cny;
+      for (i = 0; i < 3; i++) growthLayout.cnx[i] = rx + 128 + i * 76;
+      growthLayout.cns = 52;
     }
-    gr.P = P; gr.gridTop = gridTop; gr.labelY = ct + 10;
-    ts = Math.max(MIN, gr.ns);
+    growthLayout.P = P; growthLayout.gridTop = gridTop; growthLayout.labelY = ct + 10;
+    ts = Math.max(MIN, growthLayout.ns);
     // 공통 18칸: 열은 갈래, 줄은 칸 번호
     for (i = 0; i < TREEK.length; i++) {
       t = TREEK[i];
       if (t.char) continue;
-      gr.nx[t.id] = gr.cx + (BR_COL[t.br] - 1) * gr.colPitch;
-      gr.ny[t.id] = gridTop + P * (t.id.charCodeAt(1) - 49) + P / 2;
-      addBtn(TN_BTN[t.id], gr.nx[t.id] - ts / 2, gr.ny[t.id] - Math.min(ts, P) / 2, ts, Math.min(ts, P), '', 4);      // 세로는 줄 간격 안으로 자른다
+      growthLayout.nx[t.id] = growthLayout.cx + (BR_COL[t.br] - 1) * growthLayout.colPitch;
+      growthLayout.ny[t.id] = gridTop + P * (t.id.charCodeAt(1) - 49) + P / 2;
+      addBtn(TN_BTN[t.id], growthLayout.nx[t.id] - ts / 2, growthLayout.ny[t.id] - Math.min(ts, P) / 2, ts, Math.min(ts, P), '', 4);      // 세로는 줄 간격 안으로 자른다
     }
     // 캐릭터 가지 탭 4개
-    n2 = LW.CHARACTERS.length; cwSeg = Math.floor((gr.cSegW - 4) / n2);
-    for (i = 0; i < n2; i++) addBtn(GC_BTN[i], gr.cSegX + 2 + i * cwSeg, gr.cSegY + 18 - h44 / 2, cwSeg, h44, '', 12);
+    n2 = LW.CHARACTERS.length; cwSeg = Math.floor((growthLayout.cSegW - 4) / n2);
+    for (i = 0; i < n2; i++) addBtn(GC_BTN[i], growthLayout.cSegX + 2 + i * cwSeg, growthLayout.cSegY + 18 - h44 / 2, cwSeg, h44, '', 12);
     // 캐릭터 가지 칸 3개
-    ci = 0; cs = Math.max(MIN, gr.cns);
+    ci = 0; cs = Math.max(MIN, growthLayout.cns);
     for (i = 0; i < TREEK.length; i++) {
       t = TREEK[i];
       if (t.char !== c.id) continue;
-      gr.nx[t.id] = gr.cnx[ci++]; gr.ny[t.id] = gr.cny;
-      addBtn(TN_BTN[t.id], gr.nx[t.id] - cs / 2, gr.cny - cs / 2, cs, cs, '', 4);
+      growthLayout.nx[t.id] = growthLayout.cnx[ci++]; growthLayout.ny[t.id] = growthLayout.cny;
+      addBtn(TN_BTN[t.id], growthLayout.nx[t.id] - cs / 2, growthLayout.cny - cs / 2, cs, cs, '', 4);
     }
     // 설명 칸의 버튼 둘(그림은 높이 44, 터치 영역은 44 CSS px 이상)
-    gr.bth = h44; gr.bty = gr.dy + gr.dh - 10 - h44;
-    addBtn('tree_learn', gr.dx + 16, gr.bty, 176, h44, '', 3);
-    addBtn('tree_reset', gr.dx + gr.dw - 16 - 150, gr.bty, 150, h44, '', 3);
+    growthLayout.bth = h44; growthLayout.bty = growthLayout.dy + growthLayout.dh - 10 - h44;
+    addBtn('tree_learn', growthLayout.dx + 16, growthLayout.bty, 176, h44, '', 3);
+    addBtn('tree_reset', growthLayout.dx + growthLayout.dw - 16 - 150, growthLayout.bty, 150, h44, '', 3);
   }
 
   // 재화 칩: 불씨 아이콘과 숫자. 폭 96, 높이 36.
   function drawCoinChip(ctx, x, y, pressed) {
     kit.drawSurface(ctx, 'roundFlat', x, y, 96, 36, 18, !!pressed, false);
     kit.icon(ctx, 'ember', x + 22, y + 18, 18, UC.gold);
-    text(ctx, gi.coins, x + 38, y + 19, 15, UC.text, 'left', '600', 96 - 38 - 12);
+    text(ctx, growthInfo.coins, x + 38, y + 19, 15, UC.text, 'left', '600', 96 - 38 - 12);
   }
 
   function drawGrowStats(ctx) {
-    var x = gr.x, w = gr.statW, y = gr.statY, bw = w - 100;
-    text(ctx, gi.lvStr, x, y + 10, 16, UC.text, 'left', '600');
-    text(ctx, gi.feStr, x + w, y + 10, 15, UC.gold, 'right', '600');
+    var x = growthLayout.x, w = growthLayout.statW, y = growthLayout.statY, bw = w - 100;
+    text(ctx, growthInfo.lvStr, x, y + 10, 16, UC.text, 'left', '600');
+    text(ctx, growthInfo.feStr, x + w, y + 10, 15, UC.gold, 'right', '600');
     ctx.fillStyle = UF.track; ctx.fillRect(x, y + 27, bw, 6);
-    ctx.fillStyle = UC.gold; ctx.fillRect(x, y + 27, Math.round(bw * gi.frac), 6);
-    text(ctx, gi.luxStr, x + w, y + 30, 12, UC.muted, 'right', 'normal');
+    ctx.fillStyle = UC.gold; ctx.fillRect(x, y + 27, Math.round(bw * growthInfo.frac), 6);
+    text(ctx, growthInfo.luxStr, x + w, y + 30, 12, UC.muted, 'right', 'normal');
   }
 
   function drawGrowUp(ctx) {
-    var i, u, inf, x, y, w = gr.colW, h = gr.rowH, mid, cx, tr, j, last = gr.cols === 1 ? 7 : 3, ico, bx;
+    var i, u, inf, x, y, w = growthLayout.colW, h = growthLayout.rowH, mid, cx, tr, j, last = growthLayout.cols === 1 ? 7 : 3, ico, bx;
     for (i = 0; i < UPK.length; i++) {
-      u = UPK[i]; inf = gi.up[i]; x = gr.ux[i]; y = gr.uy[i]; mid = y + h / 2;
+      u = UPK[i]; inf = growthInfo.up[i]; x = growthLayout.ux[i]; y = growthLayout.uy[i]; mid = y + h / 2;
       if (i !== last && i !== 7) { ctx.fillStyle = UC.line; ctx.fillRect(x + 20, y + h - 1, w - 20, 1); }
       // 그림이 아직 없어 색 판에 불씨 선 아이콘을 얹는다(js/art/icons.js에 up_<id> 그림이 생기면 그것을 쓴다)
       cx = x + 38;
@@ -2483,16 +2483,16 @@
       curFont = '';
     }
     // 맨몸 도전: 켜면 성장 없이 하고 순위에 오른다
-    kit.drawSurface(ctx, 'surface', gr.x, gr.pureY, gr.w, 56, kit.R.md, nPress > 0 && isPressed('pure'), false);
-    text(ctx, '맨몸 도전', gr.x + 20, gr.pureY + 21, 16, UC.text, 'left', '600');
-    text(ctx, '켜면 성장 없이 하고 순위에 올라요', gr.x + 20, gr.pureY + 40, 12, UC.muted, 'left', 'normal', gr.w - 20 - 46 - 32);
-    kit.drawSwitch(ctx, gr.x + gr.w - 20 - 46, gr.pureY + 14, !!LW.settings.pure, false);
+    kit.drawSurface(ctx, 'surface', growthLayout.x, growthLayout.pureY, growthLayout.w, 56, kit.R.md, nPress > 0 && isPressed('pure'), false);
+    text(ctx, '맨몸 도전', growthLayout.x + 20, growthLayout.pureY + 21, 16, UC.text, 'left', '600');
+    text(ctx, '켜면 성장 없이 하고 순위에 올라요', growthLayout.x + 20, growthLayout.pureY + 40, 12, UC.muted, 'left', 'normal', growthLayout.w - 20 - 46 - 32);
+    kit.drawSwitch(ctx, growthLayout.x + growthLayout.w - 20 - 46, growthLayout.pureY + 14, !!LW.settings.pure, false);
   }
 
   // 칸 하나: 배운 칸은 금색, 배울 수 있는 칸은 진홍 테두리, 잠긴 칸은 어둡게. 고른 칸은 흰 고리.
   function drawNode(ctx, t, label, lock) {
-    var x = gr.nx[t.id], y = gr.ny[t.id], ns = t.char ? gr.cns : gr.ns, on = gi.learned[t.id] === true;
-    var open = !on && !lock && (t.prev === '' || gi.learned[t.prev] === true);
+    var x = growthLayout.nx[t.id], y = growthLayout.ny[t.id], ns = t.char ? growthLayout.cns : growthLayout.ns, on = growthInfo.learned[t.id] === true;
+    var open = !on && !lock && (t.prev === '' || growthInfo.learned[t.prev] === true);
     if (!on && !open) ctx.globalAlpha = kit.A.locked;
     ctx.beginPath(); ctx.arc(x, y, ns / 2, 0, TAU);
     ctx.fillStyle = on ? K_NODE_ON : UC.elev2; ctx.fill();
@@ -2501,23 +2501,23 @@
     ctx.stroke();
     text(ctx, label, x, y + 1, 17, on ? UC.gold : UC.text, 'center', '600');
     ctx.globalAlpha = 1;
-    if (gr.sel === t.id) kit.drawFocus(ctx, x - ns / 2, y - ns / 2, ns, ns, ns / 2);
+    if (growthLayout.sel === t.id) kit.drawFocus(ctx, x - ns / 2, y - ns / 2, ns, ns, ns / 2);
   }
   // 이음선은 두 칸의 가장자리 사이에만 긋는다(반투명한 칸 뒤로 비치지 않게)
   function link(ctx, a, b) {
-    var ax = gr.nx[a.id], ay = gr.ny[a.id], dx = gr.nx[b.id] - ax, dy = gr.ny[b.id] - ay, d = Math.sqrt(dx * dx + dy * dy);
-    var r = (a.char ? gr.cns : gr.ns) / 2 + 1;
+    var ax = growthLayout.nx[a.id], ay = growthLayout.ny[a.id], dx = growthLayout.nx[b.id] - ax, dy = growthLayout.ny[b.id] - ay, d = Math.sqrt(dx * dx + dy * dy);
+    var r = (a.char ? growthLayout.cns : growthLayout.ns) / 2 + 1;
     if (d <= r * 2) return;
-    ctx.strokeStyle = gi.learned[a.id] === true && gi.learned[b.id] === true ? K_LINK_ON : UC.lineStrong;
+    ctx.strokeStyle = growthInfo.learned[a.id] === true && growthInfo.learned[b.id] === true ? K_LINK_ON : UC.lineStrong;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(ax + dx / d * r, ay + dy / d * r); ctx.lineTo(ax + dx - dx / d * r, ay + dy - dy / d * r); ctx.stroke();
   }
 
   function drawGrowTree(ctx) {
-    var i, t, c = LW.CHARACTERS[gr.ch] || LW.CHARACTERS[0], cok = LW.charUnlocked(c.id), nc = 0;
-    text(ctx, gi.br.a, gr.cx - gr.colPitch, gr.labelY, 13, UC.muted, 'center', '600');
-    text(ctx, gi.br.b, gr.cx, gr.labelY, 13, UC.muted, 'center', '600');
-    text(ctx, gi.br.c, gr.cx + gr.colPitch, gr.labelY, 13, UC.muted, 'center', '600');
+    var i, t, c = LW.CHARACTERS[growthLayout.ch] || LW.CHARACTERS[0], cok = LW.charUnlocked(c.id), nc = 0;
+    text(ctx, growthInfo.br.a, growthLayout.cx - growthLayout.colPitch, growthLayout.labelY, 13, UC.muted, 'center', '600');
+    text(ctx, growthInfo.br.b, growthLayout.cx, growthLayout.labelY, 13, UC.muted, 'center', '600');
+    text(ctx, growthInfo.br.c, growthLayout.cx + growthLayout.colPitch, growthLayout.labelY, 13, UC.muted, 'center', '600');
     // 이음선을 먼저 그린 뒤 칸을 그린다
     for (i = 0; i < TREEK.length; i++) {
       t = TREEK[i];
@@ -2525,7 +2525,7 @@
     }
     for (i = 0; i < TREEK.length; i++) { t = TREEK[i]; if (!t.char) drawNode(ctx, t, String(t.id.charCodeAt(1) - 48), false); }
     // 캐릭터 가지
-    kit.drawSegmented(ctx, gr.cSegX, gr.cSegY, gr.cSegW, GC_NAMES, gr.ch, false);
+    kit.drawSegmented(ctx, growthLayout.cSegX, growthLayout.cSegY, growthLayout.cSegW, GC_NAMES, growthLayout.ch, false);
     curFont = '';
     for (i = 0; i < TREEK.length; i++) {
       t = TREEK[i];
@@ -2534,16 +2534,16 @@
       drawNode(ctx, t, String(++nc), !cok);
     }
     if (!cok) ctx.globalAlpha = kit.A.locked;
-    kit.itemIcon(ctx, 'skill_' + c.id, 'skill', gr.lblX, gr.lblY - 9, 30);
-    text(ctx, c.skill.name, gr.lblX, gr.lblY + 20, 12, UC.muted, 'center', 'normal', 88);
+    kit.itemIcon(ctx, 'skill_' + c.id, 'skill', growthLayout.lblX, growthLayout.lblY - 9, 30);
+    text(ctx, c.skill.name, growthLayout.lblX, growthLayout.lblY + 20, 12, UC.muted, 'center', 'normal', 88);
     ctx.globalAlpha = 1;
     drawGrowDesc(ctx, c);
   }
 
   // 설명 칸: 이름, 효과(줄바꿈), 상태, 배우기와 모두 되돌리기
   function drawGrowDesc(ctx, c) {
-    var t = MT.TREE_BY_ID[gr.sel], x = gr.dx, y = gr.dy, w = gr.dw, why = learnWhy(t), lines, k, ly, by = gr.bty + (gr.bth - 44) / 2;
-    kit.drawSurface(ctx, 'surface', x, y, w, gr.dh, kit.R.md, false, false);
+    var t = MT.TREE_BY_ID[growthLayout.sel], x = growthLayout.dx, y = growthLayout.dy, w = growthLayout.dw, why = learnWhy(t), lines, k, ly, by = growthLayout.bty + (growthLayout.bth - 44) / 2;
+    kit.drawSurface(ctx, 'surface', x, y, w, growthLayout.dh, kit.R.md, false, false);
     ly = y + 48;
     if (!t) text(ctx, '칸을 눌러 효과를 확인해요', x + 16, y + 24, 15, UC.muted, 'left', 'normal', w - 32);
     else {
@@ -2555,7 +2555,7 @@
     }
     kit.button(ctx, why === 0 ? 'primary' : 'glass', x + 16, by, 176, 44, LEARN_LABEL[why], { pressed: nPress > 0 && isPressed('tree_learn'), disabled: why !== 0 });
     kit.button(ctx, confirmTree ? 'dangerOn' : 'ghost', x + w - 16 - 150, by, 150, 44, confirmTree ? '한 번 더' : '모두 되돌리기',
-      { pressed: nPress > 0 && isPressed('tree_reset'), disabled: gi.nLearned === 0, danger: confirmTree });
+      { pressed: nPress > 0 && isPressed('tree_reset'), disabled: growthInfo.nLearned === 0, danger: confirmTree });
     curFont = '';
   }
 
@@ -2619,26 +2619,26 @@
     relicState();
     rl.ss = ss; rl.sy = ct + 4 + ss / 2; rl.bh = h44;
     for (i = 0; i < 2; i++) {
-      rl.sx[i] = gr.x + ss / 2 + i * (ss + 12);
+      rl.sx[i] = growthLayout.x + ss / 2 + i * (ss + 12);
       addBtn(RL_SLOT[i], rl.sx[i] - ss / 2, rl.sy - ss / 2, ss, ss, '', 4);
     }
     rl.gy = ct + ss + 14;
     if (view.portrait) {
-      rl.cw = Math.floor(gr.w / 6); rl.gx = gr.x + (gr.w - rl.cw * 6) / 2;
-      avail = mn.bottom - 8 - rl.gy - 8 - noteH - 140;
+      rl.cw = Math.floor(growthLayout.w / 6); rl.gx = growthLayout.x + (growthLayout.w - rl.cw * 6) / 2;
+      avail = menuLayout.bottom - 8 - rl.gy - 8 - noteH - 140;
       rl.ch = Math.max(MIN, Math.min(76, Math.floor(avail / 3)));
       y0 = rl.gy + rl.ch * 3 + 8;
-      rl.dx = gr.x; rl.dw = gr.w;
+      rl.dx = growthLayout.x; rl.dw = growthLayout.w;
     } else {
-      rl.cw = Math.max(48, Math.min(68, Math.floor((gr.w - 24 - 240) / 6))); rl.gx = gr.x;
-      rl.ch = Math.max(MIN, Math.min(76, Math.floor((mn.bottom - 8 - rl.gy) / 3)));
+      rl.cw = Math.max(48, Math.min(68, Math.floor((growthLayout.w - 24 - 240) / 6))); rl.gx = growthLayout.x;
+      rl.ch = Math.max(MIN, Math.min(76, Math.floor((menuLayout.bottom - 8 - rl.gy) / 3)));
       rx = rl.gx + rl.cw * 6 + 24;
-      rl.dx = rx; rl.dw = gr.x + gr.w - rx;
+      rl.dx = rx; rl.dw = growthLayout.x + growthLayout.w - rx;
       y0 = ct;
     }
     rl.noteY = y0 + 10;
     rl.dy = y0 + noteH;
-    rl.dh = view.portrait ? Math.max(140, Math.min(190, mn.bottom - 8 - rl.dy)) : mn.bottom - 8 - rl.dy;
+    rl.dh = view.portrait ? Math.max(140, Math.min(190, menuLayout.bottom - 8 - rl.dy)) : menuLayout.bottom - 8 - rl.dy;
     // 칸이 낮아 아이콘 아래에 이름이 들어갈 자리가 없으면 격자에는 아이콘만 그린다(이름은 설명 칸에 나온다)
     rl.names = rl.ch >= 66;
     for (i = 0; i < RL_N; i++) addBtn(RL_BTN[i], rl.gx + (i % 6) * rl.cw, rl.gy + ((i / 6) | 0) * rl.ch, rl.cw, rl.ch, '', 4);
@@ -2705,12 +2705,12 @@
   function drawGrowth(ctx, run) {
     drawMenuBg(ctx);
     refreshGrow();
-    text(ctx, '성장', gr.x, gr.titleY, 30, UC.bone, 'left', '800');
-    drawCoinChip(ctx, gr.chipX, gr.chipY, false);
+    text(ctx, '성장', growthLayout.x, growthLayout.titleY, 30, UC.bone, 'left', '800');
+    drawCoinChip(ctx, growthLayout.chipX, growthLayout.chipY, false);
     drawGrowStats(ctx);
-    kit.drawSegmented(ctx, gr.segX, gr.segY, gr.segW, gr.nSeg === 3 ? GR_TABS3 : GR_TABS, ui.growTab === 'up' ? 0 : (ui.growTab === 'tree' ? 1 : 2), false);
-    if (gr.nSeg === 3 && ui.growTab !== 'relic' && relicDot()) {
-      ctx.beginPath(); ctx.arc(gr.segX + 2 + 3 * Math.floor((gr.segW - 4) / 3) - 9, gr.segY + 9, 3.5, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill();
+    kit.drawSegmented(ctx, growthLayout.segX, growthLayout.segY, growthLayout.segW, growthLayout.nSeg === 3 ? GR_TABS3 : GR_TABS, ui.growTab === 'up' ? 0 : (ui.growTab === 'tree' ? 1 : 2), false);
+    if (growthLayout.nSeg === 3 && ui.growTab !== 'relic' && relicDot()) {
+      ctx.beginPath(); ctx.arc(growthLayout.segX + 2 + 3 * Math.floor((growthLayout.segW - 4) / 3) - 9, growthLayout.segY + 9, 3.5, 0, TAU); ctx.fillStyle = UC.accent; ctx.fill();
     }
     curFont = '';
     if (ui.growTab === 'up') drawGrowUp(ctx);
@@ -2910,20 +2910,20 @@
   function layoutCodex(MIN) {
     var view = LW.view, s = LW.safe, h44 = Math.max(MIN, 44), paused = ui.codexFrom === 'PAUSED', port = view.portrait, i, cw, lw, ruleH;
     if (paused) {
-      mn.x0 = s.l; mn.x1 = view.w - s.r; mn.top = s.t + 48; mn.bottom = view.h - s.b; mn.bar = 0;
-      mn.w = mn.x1 - mn.x0; mn.cx = (mn.x0 + mn.x1) / 2;
+      menuLayout.x0 = s.l; menuLayout.x1 = view.w - s.r; menuLayout.top = s.t + 48; menuLayout.bottom = view.h - s.b; menuLayout.bar = 0;
+      menuLayout.w = menuLayout.x1 - menuLayout.x0; menuLayout.cx = (menuLayout.x0 + menuLayout.x1) / 2;
       addBtn('back', s.l + 36 - h44 / 2, s.t + 24 - h44 / 2, h44, h44, '', 3);
     } else layoutMenu();
     if (port) {
-      cw = Math.min(mn.w - 40, 520);
-      cdx.left = mn.cx - cw / 2; cdx.listW = cw;
-      cdx.titleY = paused ? s.t + 25 : mn.top + 34;
-      cdx.segY = paused ? mn.top + 8 : mn.top + 62;
+      cw = Math.min(menuLayout.w - 40, 520);
+      cdx.left = menuLayout.cx - cw / 2; cdx.listW = cw;
+      cdx.titleY = paused ? s.t + 25 : menuLayout.top + 34;
+      cdx.segY = paused ? menuLayout.top + 8 : menuLayout.top + 62;
     } else {
-      lw = Math.floor((mn.w - 40 - 12) * 0.56);
-      cdx.left = mn.x0 + 20; cdx.listW = lw;
-      cdx.titleY = paused ? s.t + 25 : mn.top + 30;
-      cdx.segY = paused ? mn.top + 8 : mn.top + 56;
+      lw = Math.floor((menuLayout.w - 40 - 12) * 0.56);
+      cdx.left = menuLayout.x0 + 20; cdx.listW = lw;
+      cdx.titleY = paused ? s.t + 25 : menuLayout.top + 30;
+      cdx.segY = paused ? menuLayout.top + 8 : menuLayout.top + 56;
     }
     cdx.segX = cdx.left; cdx.segW = cdx.listW;
     for (i = 0; i < CXD.SECTIONS.length; i++) addBtn(CX_SEC_IDS[i], cdx.segX + cdx.segW * i / CXD.SECTIONS.length, cdx.segY + 18 - h44 / 2, cdx.segW / CXD.SECTIONS.length, h44, CX_SEC_NAMES[i], 12);
@@ -2931,13 +2931,13 @@
     cdx.ruleY = cdx.segY + 36 + 8 + 14;
     cdx.listTop = cdx.segY + 36 + 8 + ruleH;
     if (port) {
-      cdx.dh = Math.max(150, Math.min(190, (mn.bottom - cdx.listTop) * 0.34));
-      cdx.dx = cdx.left; cdx.dw = cdx.listW; cdx.dy = mn.bottom - 8 - cdx.dh;
+      cdx.dh = Math.max(150, Math.min(190, (menuLayout.bottom - cdx.listTop) * 0.34));
+      cdx.dx = cdx.left; cdx.dw = cdx.listW; cdx.dy = menuLayout.bottom - 8 - cdx.dh;
       cdx.listBot = cdx.dy - 8;
     } else {
-      cdx.dx = cdx.left + cdx.listW + 12; cdx.dw = mn.x1 - 20 - cdx.dx; cdx.dy = mn.top + 12;
-      cdx.dh = mn.bottom - 8 - cdx.dy;
-      cdx.listBot = mn.bottom - 8;
+      cdx.dx = cdx.left + cdx.listW + 12; cdx.dw = menuLayout.x1 - 20 - cdx.dx; cdx.dy = menuLayout.top + 12;
+      cdx.dh = menuLayout.bottom - 8 - cdx.dy;
+      cdx.listBot = menuLayout.bottom - 8;
     }
     layoutCodexList(MIN, port);
   }
