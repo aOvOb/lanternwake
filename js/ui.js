@@ -120,7 +120,7 @@
     if (s === STATE.SELECT) sel.focus = charIndex(LW.curChar().id);
     if (s === STATE.GROWTH) { growthLayout.sel = ''; rl.sel = ''; growthLayout.ch = charIndex(LW.curChar().id); }
     // 타이틀로 돌아오면 미리 받은 표를 채우고 못 올린 기록을 다시 올린다(로그인 상태일 때만 일을 한다)
-    if (s === STATE.TITLE) { LW.account.refillTickets(); LW.account.flushAll(); }
+    if (s === STATE.TITLE) { LW.account.refillTickets(); LW.account.flushAll(); LW.render.setMap(LW.maps.chosen()); }     // 홈 배경은 고른 맵(방금 한 판이 다른 맵이었으면 되돌린다)
     // 계정 화면에 들어올 때 서버가 꺼져 있었다면 다시 확인한다
     if (s === STATE.ACCOUNT && LW.account.enabled && LW.account.status !== 'online') LW.account.onOnline();
     // 도전 화면에 들어올 때 오늘 정보를 새로 받는다(내 기록과 참가자 수)
@@ -231,6 +231,7 @@
         return true;
       case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); return true;
       case 'start': if (run.state === STATE.TITLE) run.start(); return true;
+      case 'map': if (run.state === STATE.TITLE) cycleMap(); return true;
       case 'daily': if (run.state === STATE.TITLE && LW.daily.available()) run.setState(STATE.DAILY); return true;
       case 'dstart': if (run.state === STATE.DAILY) dailyStart(); return true;
       case 'drank': if (run.state === STATE.DAILY && LW.daily.available()) openRanking('today'); return true;
@@ -376,7 +377,7 @@
   // vals와 best는 기록 카드의 세 칸(생존, 레벨, 처치) 순서다. best가 참인 칸은 금색과 "최고" 칩으로 보인다.
   const RES_NAMES = ['생존', '레벨', '처치'];
   const res = ui.res = { head: '', sub: '', vals: ['', '', ''], best: [false, false, false], unlock: '', codex: '', rows: [], total: 0,
-    hasGain: false, coinStr: '', luxStr: '', lvStr: '', coinW: 0, gainW: 0, daily: false, relic: '', relicId: '', relicW: 0, relicAt: 0 };
+    hasGain: false, coinStr: '', luxStr: '', lvStr: '', coinW: 0, gainW: 0, map: '', daily: false, relic: '', relicId: '', relicW: 0, relicAt: 0 };
   ui.buildResult = function (run) {
     const won = run.won;
     res.head = won ? (run.full ? '완전한 새벽' : '새벽이 밝았다') : '등불이 꺼졌다';
@@ -398,6 +399,7 @@
       res.relicW = meas(res.relic, '600', 15);
       if (res.relicId !== rn) { res.relicId = rn; res.relicAt = performance.now(); LW.audio.chest(); }
     } else { res.relic = ''; res.relicId = ''; }
+    res.map = run.map !== LW.MAPS.def ? '길: ' + LW.MAPS[run.map].name : '';      // 기본 맵이 아닐 때만 결과 화면에 맵 이름 한 줄
     res.daily = !!run.daily;       // 도전 판이면 결과 줄 아래에 "오늘 순위 보기" 줄을 보인다
     // 판 끝에 받은 불씨와 빛, 밝기가 올랐으면 깃털(지급하지 않은 판은 줄을 보이지 않는다)
     const mg = run.metaGain;
@@ -985,6 +987,12 @@
       if (view.portrait) text(ctx, run.relicLine, LW.safe.l + 8, pauseLayout.y + off - 8 - SLOT_SHORT - 12, 13, UC.muted, 'left', 'normal', view.w - LW.safe.l - LW.safe.r - 16);
       else text(ctx, run.relicLine, LW.safe.l + 8, LW.safe.t + 48 + SLOT_LONG + 14, 13, UC.muted, 'left', 'normal', Math.max(120, pauseLayout.x - LW.safe.l - 24));
     }
+    // 기본 맵이 아닐 때만 "길: 그믐 숲" 한 줄(유물 줄이 있으면 그 옆 줄을 비켜 세로는 위로, 가로는 아래로 18 띄운다)
+    if (run.map !== LW.MAPS.def) {
+      const ml = '길: ' + LW.MAPS[run.map].name, rl2 = run.relicLine ? 18 : 0;
+      if (view.portrait) text(ctx, ml, LW.safe.l + 8, pauseLayout.y + off - 8 - SLOT_SHORT - 12 - rl2, 13, UC.bone, 'left', '600', view.w - LW.safe.l - LW.safe.r - 16);
+      else text(ctx, ml, LW.safe.l + 8, LW.safe.t + 48 + SLOT_LONG + 14 + rl2, 13, UC.bone, 'left', '600', Math.max(120, pauseLayout.x - LW.safe.l - 24));
+    }
     curFont = '';
   }
 
@@ -1251,7 +1259,43 @@
   const HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
   const homeLayout = { startH: 56, cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
     rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, row: false, relEq: null, relStr: '', pureY: 0, diff: '', diffY: 0, chipX: 0,
-    daily: false, dailyY: 0, dsFor: null, dsName: '', dsNameW: 0, dsChip: false, dsChipStr: '' };
+    daily: false, dailyY: 0, dsFor: null, dsName: '', dsNameW: 0, dsChip: false, dsChipStr: '', map: false, mapY: 0, mapH: 44 };
+
+  // 홈의 맵 줄(DESIGN-170-MAPS.md 5장): 기본 맵 말고 열린 맵이 있을 때만 시작 버튼 아래에 생긴다. 열리기 전에는 줄이 없어 홈 화면은 예전과 같다.
+  // 탭하면 열린 맵을 차례로 돈다. 아직 본 적 없는 새 맵이 있으면 점을 보인다. 문구는 값이 바뀔 때만 다시 만든다.
+  const mapRow = { wins: -1, cur: '', seen: null, open: 0, dot: false, str: '' };
+  function mapState() {
+    const wins = LW.maps.wins(), cur = LW.maps.chosen(), seen = LW.settings.mapSeen || '';
+    if (mapRow.wins === wins && mapRow.cur === cur && mapRow.seen === seen) return;
+    mapRow.wins = wins; mapRow.cur = cur; mapRow.seen = seen;
+    const MAPS = LW.MAPS;
+    let open = 0, dot = false, i, id;
+    for (i = 0; i < MAPS.order.length; i++) {
+      id = MAPS.order[i];
+      if (!LW.maps.unlocked(id, wins)) continue;
+      open++;
+      if (id !== MAPS.def && !hasId(seen, id)) dot = true;
+    }
+    mapRow.open = open; mapRow.dot = dot;
+    mapRow.str = '길: ' + MAPS[cur].name + '  >';
+  }
+  // 열린 맵을 차례로 고른다. 고른 맵은 설정에 저장하고(이 기기에만), 홈 배경을 바로 그 맵으로 바꾼다. 열린 맵은 모두 본 것으로 친다.
+  function cycleMap() {
+    const MAPS = LW.MAPS, wins = LW.maps.wins(), cur = LW.maps.chosen();
+    const i = MAPS.order.indexOf(cur);
+    let n, id, seen = '';
+    for (n = 0; n < MAPS.order.length; n++) {
+      id = MAPS.order[n];
+      if (LW.maps.unlocked(id, wins)) seen += (seen ? ',' : '') + id;
+    }
+    for (n = 1; n <= MAPS.order.length; n++) {
+      id = MAPS.order[(i + n) % MAPS.order.length];
+      if (LW.maps.unlocked(id, wins)) break;
+    }
+    LW.settings.map = id; LW.settings.mapSeen = seen;
+    LW.saveSettings();
+    LW.render.setMap(id);
+  }
 
   // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
   // 그림은 검정 바탕에 가장자리가 지워져 있어 screen 으로 얹으면 배경에 녹는다. 보이는 부분은 그림 정사각형의 위 12%에서 아래 87.5%까지다.
@@ -1320,6 +1364,8 @@
     // 오늘의 도전 카드: 계정 기능이 켜져 있고 서버가 살아 있어 오늘 정보를 받았을 때만 보인다(오프라인, noacct는 없음)
     homeLayout.daily = !!(LW.daily && LW.daily.available());
     homeLayout.startH = Math.max(56, MIN);      // 시작 버튼 높이: 화면이 작아 56이 44 CSS px 미만이면 키운다
+    mapState();
+    homeLayout.map = mapRow.open > 1; homeLayout.mapH = Math.max(MIN, 44);
     if (portrait) {
       homeLayout.hintX = menuLayout.x0 + 20; homeLayout.hintY = menuLayout.bottom - 20; homeLayout.verX = menuLayout.x1 - 20; homeLayout.verY = homeLayout.hintY;
       yb = homeLayout.hintY - 18;
@@ -1330,6 +1376,7 @@
       // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
       if (homeLayout.row) { homeLayout.pureY = yb - 10; yb -= 24; }
       if (homeLayout.diff) { homeLayout.diffY = yb - 10; yb -= 24; }
+      if (homeLayout.map) { yb -= homeLayout.mapH + 6; homeLayout.mapY = yb + 6; }      // 맵 줄은 시작 버튼 바로 아래(터치 높이 44 이상)
       startY = yb - homeLayout.startH;
       homeLayout.cardY = startY - 16 - 68;
       // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
@@ -1338,7 +1385,8 @@
       if (hero.ok) {
         // 대표 그림: 짧은 변의 75%를 쓰되 위쪽 줄과 기록 카드 사이(글자 두 줄 자리 제외)에 들어가게 줄인다. 남는 높이는 위아래로 나눈다.
         const avail = homeLayout.cardY - 10 - 12 - 30 - 28 - homeLayout.topY;
-        homeLayout.size = Math.max(120, Math.min(Math.min(view.w, view.h) * 0.75, avail / HERO_SPAN));
+        // 맵 줄이 있으면 세로 자리가 줄어 작은 화면(360x640)에서 글자 두 줄이 기록 카드와 겹치므로, 그때만 그림의 최소 크기를 88로 낮춘다(맵 줄이 없으면 예전 그대로 120)
+        homeLayout.size = Math.max(homeLayout.map ? 88 : 120, Math.min(Math.min(view.w, view.h) * 0.75, avail / HERO_SPAN));
         const spare = Math.max(0, avail - homeLayout.size * HERO_SPAN);
         homeLayout.oy = homeLayout.topY + spare * 0.6 + homeLayout.size * HERO_SPAN / 2;   // oy 는 보이는 부분의 세로 중심
         homeLayout.titleY = homeLayout.oy + homeLayout.size * HERO_SPAN / 2 + 28; homeLayout.subY = homeLayout.titleY + 30;
@@ -1351,12 +1399,13 @@
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      const blockH = homeLayout.startH + 68 + 16 + homeLayout.startH + (inst ? 12 + 36 : 0) + 28 + (homeLayout.row ? 22 : 0) + (homeLayout.diff ? 22 : 0) + (homeLayout.daily ? 64 : 0);
+      const blockH = homeLayout.startH + 68 + 16 + homeLayout.startH + (inst ? 12 + 36 : 0) + 28 + (homeLayout.row ? 22 : 0) + (homeLayout.diff ? 22 : 0) + (homeLayout.daily ? 64 : 0) + (homeLayout.map ? homeLayout.mapH + 6 : 0);
       const ty0 = Math.max(s.t + 66, menuLayout.top + (menuLayout.bottom - menuLayout.top - blockH) / 2);
       homeLayout.titleY = ty0 + 15; homeLayout.subY = ty0 + 45; homeLayout.cardY = ty0 + 66;
       startY = homeLayout.cardY + 68 + 16;
       yb = startY + homeLayout.startH + 12;
       let ly = startY + homeLayout.startH + 16;
+      if (homeLayout.map) { homeLayout.mapY = startY + homeLayout.startH + 6; ly += homeLayout.mapH + 6; yb += homeLayout.mapH + 6; }
       if (homeLayout.diff) { homeLayout.diffY = ly; ly += 22; yb += 22; }
       if (homeLayout.row) { homeLayout.pureY = ly; yb += 22; }
       if (homeLayout.daily) { homeLayout.dailyY = yb; yb += Math.max(52, MIN) + 12; }     // 터치 영역(최소 44 CSS px)이 아래 버튼과 겹치지 않게 간격을 둔다
@@ -1371,6 +1420,7 @@
       }
     }
     addBtn('start', homeLayout.cx - 120, startY, 240, homeLayout.startH, '시작', 11);
+    if (homeLayout.map) addBtn('map', homeLayout.cx - 120, homeLayout.mapY, 240, homeLayout.mapH, mapRow.str, 11);
     if (homeLayout.hasRow) addBtn('pick', homeLayout.cardX, homeLayout.rowY, colW, 52, '', 11);
     if (homeLayout.daily) { const dh = Math.max(MIN, 52); addBtn('daily', homeLayout.cardX, homeLayout.dailyY + 26 - dh / 2, colW, dh, '', 11); }
     if (inst) addBtn('install', homeLayout.cx - 70, homeLayout.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), homeLayout.canInst ? '앱 설치' : '앱 설치 방법', 11);
@@ -1437,6 +1487,10 @@
     else text(ctx, '첫 판을 시작해 보세요', homeLayout.cx, homeLayout.cardY + 34, 13, UC.muted, 'center', 'normal');
 
     mbtn(ctx, 'primary', homeLayout.cx - 120, homeLayout.startY, 240, homeLayout.startH, '시작', 'start', 'play');
+    if (homeLayout.map) {
+      mbtn(ctx, 'ghost', homeLayout.cx - 120, homeLayout.mapY, 240, homeLayout.mapH, mapRow.str, 'map', null);
+      if (mapRow.dot) { ctx.fillStyle = UC.gold; ctx.beginPath(); ctx.arc(homeLayout.cx + 120 - 12, homeLayout.mapY + 12, 4, 0, TAU); ctx.fill(); }
+    }
     if (homeLayout.hasRow) {
       const c = LW.curChar(), w = LW.WEAPON_BY_ID[c.weapon], rcy = homeLayout.rowY + 26;
       kit.drawSurface(ctx, 'surface', homeLayout.cardX, homeLayout.rowY, homeLayout.cardW, 52, kit.R.md, nPress > 0 && isPressed('pick'), false);
@@ -1564,7 +1618,7 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  const resultLayout = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, nShow: 0, dayY: 0, dayH: 44 };
+  const resultLayout = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, mapY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, nShow: 0, dayY: 0, dayH: 44 };
   const RES_SCALE = [1, 0.8, 0.65, 0.5];
   // 0.5배로도 넘치는 가로 화면(유물 줄이 더해진 지옥 완전한 새벽 승리 등)을 위한 마지막 단계들: 올빼미를 더 줄이고 줄 간격을 좁히고(tight),
   // 덜 중요한 줄을 뺀다(도감 줄, 그다음 난이도 줄). 915x412 에서 위 줄이 모두 있어도 마지막 단계에서 버튼 위에 끝난다.
@@ -1614,6 +1668,7 @@
       if (res.relic) { resultLayout.relicY = y + (tight ? 15 : 14); y += k1; }
       if (res.codex && !noCodex) { resultLayout.codexY = y + (tight ? 10 : 8); y += k2; }
       if (res.hasGain) { resultLayout.gainY = y + (tight ? 8 : 10); resultLayout.lvY = y + (tight ? 28 : 32); y += res.lvStr ? (tight ? 44 : 50) : (tight ? 24 : 28); }
+      if (res.map && !noDiff) { resultLayout.mapY = y + (tight ? 10 : 8); y += k2; }      // 맵 이름 줄(기본 맵에서는 없다). 가장 좁은 단계에서는 난이도 줄과 함께 뺀다
       if (LW.game.diff !== 'normal' && !noDiff) { resultLayout.diffY = y + (tight ? 10 : 8); y += k2; }
       if (line) { resultLayout.lineY = y + (tight ? 10 : 8); y += k2; }
       if (res.daily) { resultLayout.dayY = y + 2; y += resultLayout.dayH + 10; }
@@ -1686,6 +1741,7 @@
       text(ctx, res.luxStr, gx + 20 + res.coinW + 20, resultLayout.gainY, 15, UC.goldSoft, 'left', '600');
       if (res.lvStr) text(ctx, res.lvStr, resultLayout.cx, resultLayout.lvY, 13, UC.goldSoft, 'center', '600', resultLayout.cardW);
     }
+    if (res.map && !resultLayout.noDiff) text(ctx, res.map, resultLayout.cx, resultLayout.mapY, 13, UC.bone, 'center', '600', resultLayout.cardW);
     if (run.diff !== 'normal' && !resultLayout.noDiff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[run.diff], resultLayout.cx, resultLayout.diffY, 13, UC.bone, 'center', '600', resultLayout.cardW);
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, resultLayout.cx, resultLayout.lineY, 13, UC.muted, 'center', 'normal', resultLayout.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대

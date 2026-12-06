@@ -21,6 +21,20 @@ function makeEnv() {
   }
   return sandbox.LW;
 }
+// 저장소 시험용 환경: localStorage를 흉내 내고 storage.js까지 올린다
+function makeStoreEnv(seed) {
+  const store = Object.assign({}, seed || {});
+  const sandbox = {
+    location: { search: '' }, URLSearchParams, console, isSecureContext: true, navigator: { userAgent: 'node' },
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  for (const f of ['js/config.js', 'js/data/waves.js', 'js/data/lantern.js', 'js/data/maps.js', 'js/maps.js', 'js/storage.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
+  }
+  return { LW: sandbox.LW, store };
+}
 // vm 안에서 만든 객체는 프로토타입이 달라 deepStrictEqual이 실패하므로 JSON으로 한 번 거른다
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
@@ -112,6 +126,69 @@ test('기본 맵의 바닥 그림 값은 예전 buildBg 상수와 같다', () =>
   assert.strictEqual(bg.blob.n, 6);
   assert.strictEqual(bg.grass.n, 16);
   assert.strictEqual(LW.MAPS.marsh.darkBase, 0.15);
+});
+
+test('wins()는 이 기기와 계정 사본 중 큰 값, chosen()은 잠긴 맵과 모르는 값을 기본 맵으로 돌린다', () => {
+  const LW = makeEnv();
+  LW.records = { wins: 0 };
+  LW.settings = { map: 'gloom' };
+  LW.account = { records: () => ({ wins: 0 }) };
+  assert.strictEqual(LW.maps.wins(), 0);
+  assert.strictEqual(LW.maps.chosen(), 'marsh');            // 잠겨 있으면 기본 맵
+  assert.deepStrictEqual(plain(LW.maps.openIds()), ['marsh']);
+  LW.account = { records: () => ({ wins: 2 }) };           // 계정의 서버 기록에서만 승리가 있는 경우도 열린다(확인 필요 1번)
+  assert.strictEqual(LW.maps.wins(), 2);
+  assert.strictEqual(LW.maps.chosen(), 'gloom');
+  assert.deepStrictEqual(plain(LW.maps.openIds()), ['marsh', 'gloom']);
+  LW.account = null; LW.records = { wins: 1 };
+  assert.strictEqual(LW.maps.chosen(), 'gloom');
+  LW.settings = { map: '모르는 값' };
+  assert.strictEqual(LW.maps.chosen(), 'marsh');
+  LW.settings = {};
+  assert.strictEqual(LW.maps.chosen(), 'marsh');
+});
+
+function fakeRun(over) {
+  return Object.assign({ time: 200.7, kills: 150, level: 7, diff: 'normal', daily: null, map: 'marsh' }, over || {});
+}
+
+test('저장소: 새 설정 키 map, mapSeen의 기본값과 syncSig 제외', () => {
+  const { LW } = makeStoreEnv();
+  assert.strictEqual(LW.settings.map, 'marsh');
+  assert.strictEqual(LW.settings.mapSeen, '');
+  LW.settings.map = 'gloom';
+  const before = LW.settings.rev;
+  LW.saveSettings();
+  assert.strictEqual(LW.settings.rev, before, 'map을 바꿔도 동기화 대상(rev)이 바뀌면 안 된다');
+});
+
+test('저장소: 그믐 숲 판은 최상위 기록만 올리고 byDiff를 건너뛰며 맵별 기록이 쌓인다', () => {
+  const { LW, store } = makeStoreEnv();
+  LW.finishRun(fakeRun({ map: 'gloom' }), true, false);
+  const r = LW.records;
+  assert.deepStrictEqual([r.bestTime, r.bestKills, r.bestLevel, r.runs, r.wins], [200, 150, 7, 1, 1]);
+  assert.deepStrictEqual(plain(r.byDiff.normal), { bestTime: 0, bestKills: 0, bestLevel: 0 }, 'byDiff는 건너뛴다');
+  const mr = LW.mapRecOf('gloom');
+  assert.deepStrictEqual(plain(mr), { bestTime: 200, bestKills: 150, bestLevel: 7, wins: 1, runs: 1 });
+  assert.deepStrictEqual(JSON.parse(store['lanternwake.v1.maprec']).gloom, plain(mr));
+  assert.ok(!('gloom' in JSON.parse(store['lanternwake.v1.records'])), 'records 안에는 맵 키가 없다');
+  LW.finishRun(fakeRun({ map: 'gloom', time: 100, kills: 300 }), false, false);
+  assert.deepStrictEqual(plain(LW.mapRecOf('gloom')), { bestTime: 200, bestKills: 300, bestLevel: 7, wins: 1, runs: 2 });
+});
+
+test('저장소: 기본 맵 판은 예전처럼 byDiff를 올리고 맵별 기록은 만들지 않는다', () => {
+  const { LW, store } = makeStoreEnv();
+  LW.finishRun(fakeRun(), false, false);
+  assert.deepStrictEqual(plain(LW.records.byDiff.normal), { bestTime: 200, bestKills: 150, bestLevel: 7 });
+  assert.ok(!('lanternwake.v1.maprec' in store));
+});
+
+test('저장소: 맵별 기록은 깨진 값을 걸러 읽는다', () => {
+  const { LW } = makeStoreEnv({ 'lanternwake.v1.maprec': JSON.stringify({ gloom: { bestTime: '9', bestKills: -3, bestLevel: 4.9, wins: null, runs: 2 }, other: 5 }) });
+  assert.deepStrictEqual(plain(LW.mapRecOf('gloom')), { bestTime: 0, bestKills: 0, bestLevel: 4, wins: 0, runs: 2 });
+  assert.deepStrictEqual(plain(LW.mapRecOf('other')), { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0 });
+  const { LW: LW2 } = makeStoreEnv({ 'lanternwake.v1.maprec': '[1,2]' });
+  assert.deepStrictEqual(plain(LW2.mapRecOf('gloom')), { bestTime: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0 });
 });
 
 console.log(failed ? '\n실패 ' + failed + '개' : '\n전부 통과');

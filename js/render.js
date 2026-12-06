@@ -669,6 +669,7 @@
   renderState.onResize = function () {
     const view = LW.view, t0 = performance.now();
     renderState.ppu = view.scale * view.dprUsed;
+    if (!renderState.bgReady) renderState.setMap(LW.maps.chosen());      // 처음 그릴 때는 고른 맵으로(홈에서 보이는 배경)
     buildBg(LW.MAPS[renderState.mapId].bg);
     renderState.bgReady = true;
     buildOwlSprites();

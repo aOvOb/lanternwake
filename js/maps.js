@@ -17,10 +17,26 @@
     valid: function (id) { return MAPS.order.indexOf(id) >= 0 ? id : MAPS.def; },
     // 이 맵의 웨이브 표. 맵에 표가 없으면 기본 LW.WAVES다.
     waves: function () { return maps.cur.waves || LW.WAVES; },
-    // 해금 여부. 맵에 unlock이 없으면 항상 열려 있다. wins는 records.wins다.
+    // 해금 여부. 맵에 unlock이 없으면 항상 열려 있다. wins는 승리 횟수다(maps.wins()).
     unlocked: function (id, wins) {
       const m = MAPS[maps.valid(id)];
       return !m.unlock || wins >= m.unlock.wins;
+    },
+    // 승리 횟수. 도감의 해금 판정과 같게 이 기기의 기록과 로그인 계정의 서버 기록 사본 중 큰 값을 쓴다(새 저장 필드는 없다).
+    wins: function () {
+      const r = LW.records, a = LW.account && LW.account.records ? LW.account.records() : null;
+      return a && a.wins > r.wins ? a.wins : r.wins;
+    },
+    // 지금 고른 맵: 설정(settings.map)이 가리키는 맵이 열려 있으면 그 맵, 아니면 기본 맵(모르는 값, 잠긴 맵도 기본 맵)
+    chosen: function () {
+      const id = maps.valid(LW.settings.map);
+      return maps.unlocked(id, maps.wins()) ? id : MAPS.def;
+    },
+    // 열려 있는 맵 id 목록(표 순서)
+    openIds: function () {
+      const w = maps.wins(), out = [];
+      for (let i = 0; i < MAPS.order.length; i++) if (maps.unlocked(MAPS.order[i], w)) out.push(MAPS.order[i]);
+      return out;
     },
     begin: function (id) {
       id = maps.valid(id);

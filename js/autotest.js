@@ -56,6 +56,15 @@
       localStorage.setItem('lanternwake.v1.settings', JSON.stringify(stObj));
     } catch (e) { /* 무시 */ }
   }
+  // 맵 심기: map=맵 id와 snapstate=TITLE이면 고른 맵(settings.map)을 저장소에 심는다. 홈의 맵 줄과 미리보기 배경 확인용이다(codexall=1과 함께 쓰면 맵이 열린 상태).
+  // 판의 맵은 이 값이 아니라 map= 매개변수가 정한다. 다른 프로필에는 영향이 없다.
+  if (LW.params.map && N > 0 && new URLSearchParams(location.search).get('snapstate') === 'TITLE') {
+    try {
+      const stRaw2 = localStorage.getItem('lanternwake.v1.settings'), stObj2 = stRaw2 ? JSON.parse(stRaw2) : {};
+      stObj2.map = LW.params.map;
+      localStorage.setItem('lanternwake.v1.settings', JSON.stringify(stObj2));
+    } catch (e) { /* 무시 */ }
+  }
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
   const QS = new URLSearchParams(location.search);
   // snaprelics=1: 가진 유물 7개와 장착 2개를 심는다(화면 확인 전용, 서버를 쓰지 않는다). &noacct=1이면 계정 기능을 켜지 않아 구획이 2칸이다.

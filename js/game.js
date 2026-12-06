@@ -122,7 +122,7 @@
     }
     // 맵은 도전 판 처리 바로 뒤, meta.begin과 relics.begin보다 앞에서 정한다(relics.js가 판 시작 때 lightTime을 읽는다).
     // 오늘의 도전은 항상 기본 맵이다. 자동 검사는 &map=만 듣고(해금을 건너뛴다), 평소에는 설정 값이 해금된 맵일 때만 쓴다.
-    run.map = LW.maps.begin(daily ? LW.MAPS.def : (LW.AUTOTEST ? LW.params.map : (LW.maps.unlocked(LW.settings.map, LW.records.wins) ? LW.settings.map : LW.MAPS.def)));
+    run.map = LW.maps.begin(daily ? LW.MAPS.def : (LW.AUTOTEST ? LW.params.map : LW.maps.chosen()));
     LW.render.setMap(run.map);      // 바닥 그림과 어둠 바탕. 같은 맵이면 아무것도 다시 만들지 않는다(기본 맵의 그림과 비용은 그대로)
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
     // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다. 도전 판은 맨몸이다.
@@ -150,9 +150,10 @@
     rn.kpm.fill(0); rn.lvm.fill(0); rn.minute = 0; rn.elites = 0; rn.bosses = 0;
     run.toastT = 0; run.full = false; run.lastBossKilled = false;
     // 신기록 비교는 이번 판 난이도의 최고와 한다. 그 난이도에서 처음 하는 판이면 runs 를 0으로 두어 갱신 표시를 하지 않는다.
-    const rc = LW.records, pb = run.prevBest, bd = rc.byDiff[run.diff];
+    // 새 맵 판(그믐 숲)은 맵별 기록(lw_maprec)과 비교한다. 칸 이름이 같아 아래 식을 그대로 쓴다.
+    const rc = LW.records, pb = run.prevBest, gm = run.map !== LW.MAPS.def, bd = gm ? LW.mapRecOf(run.map) : rc.byDiff[run.diff];
     pb.time = bd.bestTime; pb.kills = bd.bestKills; pb.level = bd.bestLevel;
-    pb.runs = !daily && (bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0) ? rc.runs : 0;     // 도전 판은 난이도 기록과 비교하지 않는다(최고 표시 없음)
+    pb.runs = !daily && (bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0) ? (gm ? bd.runs : rc.runs) : 0;     // 도전 판은 난이도 기록과 비교하지 않는다(최고 표시 없음)
     const ms = run.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
     const ls = run.lanternStats;

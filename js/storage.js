@@ -11,7 +11,9 @@
   // difficulty는 난이도('easy', 'normal', 'hard', 'hell')이다. 이 기기에만 저장하고(서버 설정 동기화 제외) 모르는 값은 normal로 읽는다.
   // relicEq는 장착한 유물 id(쉼표로 이음, 최대 2개)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다(DESIGN-160-RELICS.md 3.5).
   // relicSeen은 성장 화면에서 이미 본 유물 id(쉼표로 이음)이다. 새 유물 점을 끄는 데 쓰고 이 기기에만 저장한다.
-  const DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '', relicSeen: '' };
+  // map은 고른 맵 id('marsh', 'gloom')이고 mapSeen은 홈에서 이미 본 열린 맵 id(쉼표로 이음, 새 맵 점을 끄는 데 쓴다)이다. 둘 다 이 기기에만 저장하고 syncSig에 넣지 않는다.
+  // 모르는 map 값은 읽을 때 기본 맵으로 본다(LW.maps.valid, DESIGN-170-MAPS.md 6장).
+  const DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '', relicSeen: '', map: 'marsh', mapSeen: '' };
   const KEY_META = 'lanternwake.v1.meta';
   const KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
   const KEY_ACC = 'lanternwake.v1.account';
@@ -20,6 +22,8 @@
   const KEY_BOARD = 'lanternwake.v1.board';
   // 도감 해제 상태(DESIGN-140-CODEX.md 6.1). 이 기기에만 저장한다.
   const KEY_CODEX = 'lanternwake.v1.codex';
+  // 맵별 개인 기록(DESIGN-170-MAPS.md 6장). records 안에 넣지 않는다(결정론 비교 대상 필드라서). 이 기기에만 저장한다.
+  const KEY_MAPREC = 'lanternwake.v1.maprec';
   // 계정 정보: uid 0이면 게스트. records는 서버 기록(ms 단위)의 사본이다.
   const DEF_ACC = {
     uid: 0, nickname: '', nicknameSet: false, imported: false, importDone: false,
@@ -135,7 +139,10 @@
     saveBoard: function (b) { save(KEY_BOARD, b); },
     // 도감: { v, bits, seen, retro } 객체. 없거나 깨졌으면 빈 객체(해석은 js/codex.js가 한다)
     loadCodex: function () { return loadRaw(KEY_CODEX, {}); },
-    saveCodex: function (c) { save(KEY_CODEX, c); }
+    saveCodex: function (c) { save(KEY_CODEX, c); },
+    // 맵별 기록: { gloom: { bestTime, bestKills, bestLevel, wins, runs } }. 객체가 아니면 빈 객체
+    loadMapRec: function () { return loadRaw(KEY_MAPREC, {}); },
+    saveMapRec: function (m) { save(KEY_MAPREC, m); }
   };
   // 저장된 객체의 숫자 필드만 기본값 위에 얹는다
   function load2(o, def) {
@@ -146,6 +153,17 @@
   }
   LW.settings = LW.storage.loadSettings();
   LW.records = LW.storage.loadRecords();
+
+  // 맵별 기록의 한 칸(없으면 0으로 만든다). 숫자 칸만 걸러 담는다. 칸 이름은 난이도별 기록(byDiff)과 같은 bestTime, bestKills, bestLevel에 wins, runs를 더했다.
+  // 이 파일은 data/maps.js보다 먼저 실행되므로 맵 표를 읽지 않고, 처음 부를 때 저장소를 읽는다.
+  let mapRec = null;
+  LW.mapRecOf = function (id) {
+    if (!mapRec) mapRec = LW.storage.loadMapRec();
+    const e = mapRec[id] && typeof mapRec[id] === 'object' && !Array.isArray(mapRec[id]) ? mapRec[id] : (mapRec[id] = {});
+    e.bestTime = num(e.bestTime); e.bestKills = num(e.bestKills); e.bestLevel = num(e.bestLevel); e.wins = num(e.wins); e.runs = num(e.runs);
+    return e;
+  };
+  LW.saveMapRec = function () { if (mapRec) LW.storage.saveMapRec(mapRec); };
 
   // 첫 실행: 시스템이 동작 줄이기를 켜 두었으면 강한 효과 줄이기를 켜고 화면 흔들림을 끈다. 한 번만 정한다.
   if (!LW.settings.fxInit) {
@@ -181,7 +199,8 @@
   LW.commitProgress = function (run) {
     const r = LW.records, t = Math.floor(run.time);
     let ch = false;
-    const bd = r.byDiff && !run.daily && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
+    const gm = !!run.map && run.map !== LW.MAPS.def;      // 그믐 숲 같은 새 맵 판: 최상위 기록만 올리고 난이도별 최고는 건너뛴다(도전 판과 같다). 맵별 기록은 lw_maprec 칸에 쌓는다
+    const bd = r.byDiff && !run.daily && !gm && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
     if (t > r.bestTime) { r.bestTime = t; ch = true; }
     if (run.kills > r.bestKills) { r.bestKills = run.kills; ch = true; }
     if (run.level > r.bestLevel) { r.bestLevel = run.level; ch = true; }
@@ -189,6 +208,14 @@
       if (t > bd.bestTime) { bd.bestTime = t; ch = true; }
       if (run.kills > bd.bestKills) { bd.bestKills = run.kills; ch = true; }
       if (run.level > bd.bestLevel) { bd.bestLevel = run.level; ch = true; }
+    }
+    if (gm) {
+      const mr = LW.mapRecOf(run.map);
+      let mc = false;
+      if (t > mr.bestTime) { mr.bestTime = t; mc = true; }
+      if (run.kills > mr.bestKills) { mr.bestKills = run.kills; mc = true; }
+      if (run.level > mr.bestLevel) { mr.bestLevel = run.level; mc = true; }
+      if (mc) { LW.saveMapRec(); ch = true; }
     }
     if (ch) LW.storage.saveRecords(r);
     return ch;
@@ -202,5 +229,11 @@
     if (won) r.wins++;
     if (full) r.fullDawns++;
     LW.storage.saveRecords(r);
+    if (run.map && run.map !== LW.MAPS.def) {
+      const mr = LW.mapRecOf(run.map);
+      mr.runs++;
+      if (won) mr.wins++;
+      LW.saveMapRec();
+    }
   };
 })();
