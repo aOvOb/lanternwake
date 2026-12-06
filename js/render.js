@@ -1208,6 +1208,97 @@
     ctx.globalAlpha = old;
   }
 
+  // 독 장판과 삼키는 늪
+  function drawPoison(ctx, a) {
+    ctx.globalAlpha = Math.min(1, a.life / 0.4);
+    const ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 삼키는 늪
+    if (ps) {
+      const psz = a.r * 2 * 64 / 62;                       // 그림의 늪 반경 62가 장판 반경에 맞는다
+      ctx.drawImage(ps.c, a.x - psz / 2, a.y - psz / 2, psz, psz);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    circle(ctx, a.x, a.y, a.r);
+    ctx.fillStyle = a.flag ? 'rgba(90,40,140,0.45)' : 'rgba(122,79,176,0.32)'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(185,140,240,0.7)'; ctx.stroke();
+    ctx.fillStyle = 'rgba(210,180,255,0.5)';
+    for (let q = 0; q < 3; q++) {
+      const ph = renderState.time * 1.3 + q * 2.1 + a.x * 0.01;
+      circle(ctx, a.x + Math.cos(ph * 2) * a.r * 0.5, a.y - ((ph % 1) - 0.5) * a.r * 0.8, 2.5);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 폭발 연출
+  function drawBlast(ctx, a, p) {
+    const bls = fxSprite('blast', a.flag);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
+    if (bls) {
+      const bsz = a.r * (0.4 + 0.6 * p) * 2 * 64 / 62;
+      ctx.globalAlpha = 1 - p;
+      ctx.drawImage(bls.c, a.x - bsz / 2, a.y - bsz / 2, bsz, bsz);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.globalAlpha = (1 - p) * 0.7;
+    circle(ctx, a.x, a.y, a.r * (0.4 + 0.6 * p));
+    ctx.fillStyle = BLAST_FILLS[a.flag]; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = BLAST_STROKES[a.flag]; ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // 낙뢰 연출(그림이 있으면 4번 층 가산 묶음이 그린다)
+  function drawBolt(ctx, a) {
+    ctx.globalAlpha = Math.min(1, a.life / 0.12);
+    circle(ctx, a.x, a.y, a.r);
+    ctx.fillStyle = 'rgba(255,242,122,0.4)'; ctx.fill();
+    if (LW.ART.fx.bolt) { ctx.globalAlpha = 1; return; }      // 번개 그림은 4번 층 가산 묶음에서 그린다
+
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a.x + 10, a.y - 150); ctx.lineTo(a.x - 8, a.y - 100);
+    ctx.lineTo(a.x + 7, a.y - 55); ctx.lineTo(a.x - 4, a.y - 20); ctx.lineTo(a.x, a.y);
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,242,122,0.6)'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // 날아가는 항아리
+  function drawFlask(ctx, a, p) {
+    circle(ctx, a.x, a.y, a.r);
+    ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    const fks = fxSprite('flask', 0), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
+    if (fks) { drawFx(ctx, fks, fkx, fky, 1); return; }
+    ctx.fillStyle = '#a56bd8';
+    circle(ctx, fkx, fky, 5);
+    ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1640'; ctx.stroke();
+  }
+
+  // 심은 씨앗
+  function drawSeed(ctx, a) {
+    const armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0);       // 0 대기, 1 무장
+    if (sds) drawFx(ctx, sds, a.x, a.y, 1);
+    else {
+      ctx.fillStyle = armed && (((renderState.time * 6) | 0) & 1) ? '#f4ff9a' : '#b6e04a';
+      circle(ctx, a.x, a.y, 4.5); ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = '#2f4a10'; ctx.stroke();
+    }
+    if (armed) {
+      ctx.globalAlpha = 0.35; circle(ctx, a.x, a.y, 24);
+      ctx.strokeStyle = '#b6e04a'; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+
+  // 예고 원
+  function drawTele(ctx, a, p) {
+    circle(ctx, a.x, a.y, a.r);
+    ctx.fillStyle = 'rgba(230,60,60,0.14)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.stroke();
+    circle(ctx, a.x, a.y, a.r * p);
+    ctx.fillStyle = 'rgba(230,60,60,0.32)'; ctx.fill();
+  }
+
   // danger가 false면 예고 원을 뺀 장판 전부(1번 층), true면 예고 원만(5번 층, 모든 아군 이펙트 위)
   function drawAreas(ctx, l, r, t, b, danger) {
     const items = LW.areas.items, n = LW.areas.count, AREA = LW.AREA;
@@ -1220,93 +1311,20 @@
       let p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
       if (p < 0) p = 0;
       switch (a.kind) {
-        case AREA.POISON:
-          ctx.globalAlpha = Math.min(1, a.life / 0.4);
-          const ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 삼키는 늪
-          if (ps) {
-            const psz = a.r * 2 * 64 / 62;                       // 그림의 늪 반경 62가 장판 반경에 맞는다
-            ctx.drawImage(ps.c, a.x - psz / 2, a.y - psz / 2, psz, psz);
-            ctx.globalAlpha = 1;
-            break;
-          }
-          circle(ctx, a.x, a.y, a.r);
-          ctx.fillStyle = a.flag ? 'rgba(90,40,140,0.45)' : 'rgba(122,79,176,0.32)'; ctx.fill();
-          ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(185,140,240,0.7)'; ctx.stroke();
-          ctx.fillStyle = 'rgba(210,180,255,0.5)';
-          for (let q = 0; q < 3; q++) {
-            const ph = renderState.time * 1.3 + q * 2.1 + a.x * 0.01;
-            circle(ctx, a.x + Math.cos(ph * 2) * a.r * 0.5, a.y - ((ph % 1) - 0.5) * a.r * 0.8, 2.5);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-          break;
-        case AREA.BLAST:
-          const bls = fxSprite('blast', a.flag);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
-          if (bls) {
-            const bsz = a.r * (0.4 + 0.6 * p) * 2 * 64 / 62;
-            ctx.globalAlpha = 1 - p;
-            ctx.drawImage(bls.c, a.x - bsz / 2, a.y - bsz / 2, bsz, bsz);
-            ctx.globalAlpha = 1;
-            break;
-          }
-          ctx.globalAlpha = (1 - p) * 0.7;
-          circle(ctx, a.x, a.y, a.r * (0.4 + 0.6 * p));
-          ctx.fillStyle = BLAST_FILLS[a.flag]; ctx.fill();
-          ctx.lineWidth = 2; ctx.strokeStyle = BLAST_STROKES[a.flag]; ctx.stroke();
-          ctx.globalAlpha = 1;
-          break;
+        case AREA.POISON: drawPoison(ctx, a); break;
+        case AREA.BLAST: drawBlast(ctx, a, p); break;
         case AREA.SWING:
           drawSwing(ctx, a);
           break;
-        case AREA.BOLT:
-          ctx.globalAlpha = Math.min(1, a.life / 0.12);
-          circle(ctx, a.x, a.y, a.r);
-          ctx.fillStyle = 'rgba(255,242,122,0.4)'; ctx.fill();
-          if (LW.ART.fx.bolt) { ctx.globalAlpha = 1; break; }      // 번개 그림은 4번 층 가산 묶음에서 그린다
-
-          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(a.x + 10, a.y - 150); ctx.lineTo(a.x - 8, a.y - 100);
-          ctx.lineTo(a.x + 7, a.y - 55); ctx.lineTo(a.x - 4, a.y - 20); ctx.lineTo(a.x, a.y);
-          ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,242,122,0.6)'; ctx.stroke();
-          ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-          ctx.globalAlpha = 1;
-          break;
+        case AREA.BOLT: drawBolt(ctx, a); break;
         case AREA.CHAIN:
           break;                                               // 연쇄 선은 4번 층 가산 묶음에서 그린다
-        case AREA.FLASK:
-          circle(ctx, a.x, a.y, a.r);
-          ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
-          const fks = fxSprite('flask', 0), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
-          if (fks) { drawFx(ctx, fks, fkx, fky, 1); break; }
-          ctx.fillStyle = '#a56bd8';
-          circle(ctx, fkx, fky, 5);
-          ctx.fill();
-          ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1640'; ctx.stroke();
-          break;
-        case AREA.SEED:
-          const armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0);       // 0 대기, 1 무장
-          if (sds) drawFx(ctx, sds, a.x, a.y, 1);
-          else {
-            ctx.fillStyle = armed && (((renderState.time * 6) | 0) & 1) ? '#f4ff9a' : '#b6e04a';
-            circle(ctx, a.x, a.y, 4.5); ctx.fill();
-            ctx.lineWidth = 1.2; ctx.strokeStyle = '#2f4a10'; ctx.stroke();
-          }
-          if (armed) {
-            ctx.globalAlpha = 0.35; circle(ctx, a.x, a.y, 24);
-            ctx.strokeStyle = '#b6e04a'; ctx.stroke(); ctx.globalAlpha = 1;
-          }
-          break;
+        case AREA.FLASK: drawFlask(ctx, a, p); break;
+        case AREA.SEED: drawSeed(ctx, a); break;
         case AREA.BEACON:
           drawBeacon(ctx, a);
           break;
-        case AREA.TELE:
-          circle(ctx, a.x, a.y, a.r);
-          ctx.fillStyle = 'rgba(230,60,60,0.14)'; ctx.fill();
-          ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.stroke();
-          circle(ctx, a.x, a.y, a.r * p);
-          ctx.fillStyle = 'rgba(230,60,60,0.32)'; ctx.fill();
-          break;
+        case AREA.TELE: drawTele(ctx, a, p); break;
       }
     }
   }
