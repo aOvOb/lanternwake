@@ -50,8 +50,8 @@
 
     // 서버가 준 가진 목록(LW.account.relicsHave()). 로그아웃했거나 서버가 유물을 모르면 빈 목록이다.
     have: function () {
-      var A = LW.account;
-      return A && A.relicsHave ? A.relicsHave() : [];
+      var account = LW.account;
+      return account && account.relicsHave ? account.relicsHave() : [];
     },
 
     // 저장된 장착 목록에서 지금 가진 것만 남긴 새 배열(최대 equipMax개). 화면과 판 시작 때만 부른다.

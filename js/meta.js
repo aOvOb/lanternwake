@@ -27,8 +27,8 @@
 
     // 계정 성장(서버 사본 + 예상 불씨 - 못 올린 구매)을 쓰는 상태인가. 로그아웃했거나 meta 가 없는 옛 서버면 거짓이다.
     accountActive: function () {
-      var A = LW.account;
-      return !!(A && A.metaActive && A.metaActive());
+      var account = LW.account;
+      return !!(account && account.metaActive && account.metaActive());
     },
     // 게스트 성장(이 기기 저장소). 로그인 상태에서도 아직 옮기지 못한 게스트 성장을 읽을 때 쓴다.
     guestState: function () {

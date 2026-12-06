@@ -1212,15 +1212,15 @@
   }
 
   function layoutHome(MIN) {
-    var view = LW.view, s = LW.safe, A = LW.account, portrait = view.portrait, h44 = Math.max(MIN, 44), yb, startY;
+    var view = LW.view, s = LW.safe, account = LW.account, portrait = view.portrait, h44 = Math.max(MIN, 44), yb, startY;
     layoutMenu();
     // 위 줄: 왼쪽 계정(서버 기능이 켜진 환경에서만), 오른쪽 설정. 그림은 40, 터치 영역은 44 이상.
     // 다이나믹 아일랜드, 상태 표시줄과 붙어 보이지 않게 안전 영역 아래로 20 띄운다
     hm.topY = s.t + 20;
-    if (A.enabled) {
-      var nk = A.nickname;
+    if (account.enabled) {
+      var nk = account.nickname;
       if (nk !== lastNick) { lastNick = nk; acctLabel = nk.length > 7 ? nk.slice(0, 7) + '…' : nk; }
-      var lbl = A.loggedIn && acctLabel ? acctLabel : '로그인';
+      var lbl = account.loggedIn && acctLabel ? acctLabel : '로그인';
       if (hm.lbl !== lbl) { hm.lbl = lbl; hm.lblW = Math.ceil(UIK.measure(lbl, '600', 13)); }
       addBtn('account', mn.x0 + 14, hm.topY + 22 - h44 / 2, 40 + 8 + hm.lblW + 12, h44, lbl, 11);
     }
@@ -1322,7 +1322,7 @@
   }
 
   function titleScene(ctx, run) {
-    var view = LW.view, s = LW.safe, renderState = LW.render, A = LW.account, i;
+    var view = LW.view, s = LW.safe, renderState = LW.render, account = LW.account, i;
     var t = performance.now() / 1000;
     refreshGrow();
     var dt = t - tl.lastT; tl.lastT = t;
@@ -1372,9 +1372,9 @@
 
     // 위 줄 버튼
     var ty = hm.topY + 2;
-    if (A.enabled) {
+    if (account.enabled) {
       mbtn(ctx, 'glass', mn.x0 + 16, ty, 40, 40, '', 'account', 'account');
-      var offline = A.status === 'offline', ly = hm.topY + 22;
+      var offline = account.status === 'offline', ly = hm.topY + 22;
       text(ctx, hm.lbl, mn.x0 + 64, offline ? ly - 7 : ly, 13, UC.text, 'left', '600');
       if (offline) text(ctx, '오프라인', mn.x0 + 64, ly + 9, 12, UC.danger, 'left', 'normal');
     }
@@ -1774,7 +1774,7 @@
 
   // 세로 화면은 머리(원, 닉네임)와 목록을 위아래로, 가로 화면은 왼쪽에 머리, 오른쪽에 목록과 안내문을 둔다
   function layoutAccount(MIN) {
-    var view = LW.view, s = LW.safe, A = LW.account, avail = view.w - s.l - s.r, top = s.t + 48;
+    var view = LW.view, s = LW.safe, account = LW.account, avail = view.w - s.l - s.r, top = s.t + 48;
     var low = view.h < 620, rowH = low ? 44 : 52, rh = Math.max(MIN, rowH), bs = Math.max(MIN, 44), hy, hEnd, hcx, y, x, w, gh = Math.max(MIN, 50);
     rowH = rh;      // 행 높이를 최소 터치 높이 이상으로 둬 이웃 행과 터치 영역이 겹치지 않게 한다
     var cs = low ? 48 : 64, gap = low ? 16 : 20;      // 낮은 화면은 머리 원을 줄이고 간격을 좁힌다
@@ -1788,7 +1788,7 @@
       x = s.l + avail * 0.5; w = Math.min(440, view.w - s.r - 20 - x);
     }
     ac.cx = hcx; ac.circY = hy + cs / 2;
-    if (A.loggedIn) {
+    if (account.loggedIn) {
       ac.nameY = hy + cs + gap + 2; ac.statusY = ac.nameY + 24; hEnd = ac.statusY + 10;
     } else {
       ac.statusY = hy + cs + gap; ac.gy = ac.statusY + gap; hEnd = ac.gy + 50;
@@ -1797,7 +1797,7 @@
     }
     ac.rx = x; ac.rw = w;
     y = view.portrait ? hEnd + gap - 4 : top + 8;
-    if (A.loggedIn) {
+    if (account.loggedIn) {
       ac.ry[0] = y; ac.ry[1] = y + rowH; ac.ry[2] = y + rowH * 2;
       ac.ry[3] = y + rowH * 3 + 16; ac.ry[4] = ac.ry[3] + rowH;
       addBtn('nick_edit', x, ac.ry[0] + rowH / 2 - rh / 2, w, rh, '닉네임 바꾸기', 3);
@@ -1827,19 +1827,19 @@
   }
 
   function drawAccount(ctx) {
-    var view = LW.view, s = LW.safe, A = LW.account, rh = ac.rowH, x = ac.rx, w = ac.rw;
+    var view = LW.view, s = LW.safe, account = LW.account, rh = ac.rowH, x = ac.rx, w = ac.rw;
     mbtn(ctx, 'glass', s.l + 16, s.t + 4, 40, 40, '', 'back', 'back');
     text(ctx, '계정', view.w / 2, s.t + 25, 17, UC.text, 'center', '600');
     // 머리: 원 64에 사람 아이콘, 닉네임, 연결 상태
     UIK.drawSurface(ctx, 'card', ac.cx - ac.cs / 2, ac.circY - ac.cs / 2, ac.cs, ac.cs, ac.cs / 2, false, false);
     UIK.icon(ctx, 'account', ac.cx, ac.circY, ac.cs / 2, UC.bone);
-    var st = A.status, str = st === 'off' ? statusStrs.off : (st === 'checking' ? statusStrs.checking
-      : (st === 'offline' ? (A.loggedIn ? statusStrs.offlineIn : statusStrs.offlineGuest) : (A.loggedIn ? statusStrs.onlineIn : '')));
-    if (A.loggedIn) text(ctx, A.nickname, ac.cx, ac.nameY, 22, UC.text, 'center', '800', ac.hw);
+    var st = account.status, str = st === 'off' ? statusStrs.off : (st === 'checking' ? statusStrs.checking
+      : (st === 'offline' ? (account.loggedIn ? statusStrs.offlineIn : statusStrs.offlineGuest) : (account.loggedIn ? statusStrs.onlineIn : '')));
+    if (account.loggedIn) text(ctx, account.nickname, ac.cx, ac.nameY, 22, UC.text, 'center', '800', ac.hw);
     if (str) text(ctx, str, ac.cx, ac.statusY, 12, st === 'offline' ? UC.danger : UC.muted, 'center', 'normal', ac.hw);
     var y, k, lines, maxY = view.h - s.b - 12;
-    if (A.loggedIn) {
-      var r = A.records(), q = A.queueCount();
+    if (account.loggedIn) {
+      var r = account.records(), q = account.queueCount();
       if (accInfo.t !== r.bestTimeMs || accInfo.k !== r.bestKills || accInfo.l !== r.bestLevel || accInfo.q !== q) {
         accInfo.t = r.bestTimeMs; accInfo.k = r.bestKills; accInfo.l = r.bestLevel; accInfo.q = q;
         accInfo.rec = LW.fmtTime(r.bestTimeMs / 1000) + ', 처치 ' + r.bestKills + ', Lv ' + r.bestLevel;
@@ -1871,7 +1871,7 @@
     }
     // 안내문: 게스트면 로그인 안내와 개인정보, 로그인 상태면 개인정보만
     y = ac.textY;
-    if (!A.loggedIn) {
+    if (!account.loggedIn) {
       lines = wrap('guest', HELP_GUEST, 13, ac.textW);
       for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 13, UC.muted, 'left', 'normal'); y += 18; }
       y += 8;
@@ -1879,9 +1879,9 @@
     lines = wrap('priv', HELP_PRIVACY, 12, ac.textW);
     for (k = 0; k < lines.length && y < maxY; k++) { text(ctx, lines[k], ac.textX, y, 12, UC.faint, 'left', 'normal'); y += 17; }
     // 알림(닉네임 저장, 로그아웃 등)은 토스트로 4초 보이고 마지막 0.5초에 투명도만 줄인다
-    if (A.msg) {
-      var left = 4000 - (performance.now() - A.msgAt);
-      if (left > 0) { UIK.drawToast(ctx, A.msg, view.w / 2, ac.toastY, view.w - 48, left > 500 ? 1 : left / 500, false); curFont = ''; }
+    if (account.msg) {
+      var left = 4000 - (performance.now() - account.msgAt);
+      if (left > 0) { UIK.drawToast(ctx, account.msg, view.w / 2, ac.toastY, view.w - 48, left > 500 ? 1 : left / 500, false); curFont = ''; }
     }
   }
 
@@ -1896,7 +1896,7 @@
   var DAILY_FAIL = '오늘의 도전을 불러올 수 없어요';
 
   function layoutDaily(MIN) {
-    var view = LW.view, s = LW.safe, D = LW.daily, A = LW.account, avail = view.w - s.l - s.r, bs = Math.max(MIN, 44), ds = D.state;
+    var view = LW.view, s = LW.safe, D = LW.daily, account = LW.account, avail = view.w - s.l - s.r, bs = Math.max(MIN, 44), ds = D.state;
     addBtn('back', s.l + 36 - bs / 2, s.t + 24 - bs / 2, bs, bs, '', 3);
     dl.ok = !!ds;
     if (!ds) return;
@@ -1912,7 +1912,7 @@
       dl.mineOn = !!me;
       dl.mine = me ? LW.fmtTime(me.timeMs / 1000) + ', ' + me.rank + '위' : '아직 기록이 없어요';
     }
-    dl.guest = !A.loggedIn;
+    dl.guest = !account.loggedIn;
     var portrait = view.portrait, top = s.t + 56;
     if (portrait) {
       dl.w = Math.min(avail - 40, 440); dl.x = s.l + (avail - dl.w) / 2; dl.cx = dl.x + dl.w / 2;
@@ -2046,7 +2046,7 @@
   }
 
   function layoutRanking(MIN) {
-    var view = LW.view, A = LW.account, h44 = Math.max(MIN, 44);
+    var view = LW.view, account = LW.account, h44 = Math.max(MIN, 44);
     layoutMenu();
     var cw = Math.min(mn.w - 40, 520);
     rank.left = mn.cx - cw / 2; rank.w = cw;
@@ -2075,10 +2075,10 @@
     }
     rank.stripW = Math.min(mn.w - 16, cw + 24); rank.stripX = mn.cx - rank.stripW / 2;
     rank.stripY = mn.bottom - 8 - 56;
-    if (!A.loggedIn) addBtn('account', rank.stripX, rank.stripY, rank.stripW, 56, '', 12);
+    if (!account.loggedIn) addBtn('account', rank.stripX, rank.stripY, rank.stripW, 56, '', 12);
     rank.top = rank.by + 36 + 8;
     rank.bottom = rank.stripY - 8;
-    var n = A.boards[rank.key].rows.length;
+    var n = account.boards[rank.key].rows.length;
     rank.maxScroll = Math.max(0, n * ROW_H - (rank.bottom - rank.top));
     if (rank.scroll > rank.maxScroll) rank.scroll = rank.maxScroll;
     if (rank.scroll < 0) rank.scroll = 0;
@@ -2109,17 +2109,17 @@
   var rkFetchAt = Object.create(null);     // 보드 키별로 마지막 조회를 시작한 시각(ms)
   // 고른 난이도의 두 보드만 받는다. force 가 아니면 30초 안에 받은 보드는 건너뛴다.
   function fetchRank(force) {
-    var A = LW.account, now = Date.now(), bs = ['time', 'kills'], i, k;
+    var account = LW.account, now = Date.now(), bs = ['time', 'kills'], i, k;
     if (rank.diff === 'today') {
-      k = A.dayKey(rank.day);
-      if (force || now - (rkFetchAt[k] || 0) >= 30000) { rkFetchAt[k] = now; A.fetchDayBoard(rank.day); }
+      k = account.dayKey(rank.day);
+      if (force || now - (rkFetchAt[k] || 0) >= 30000) { rkFetchAt[k] = now; account.fetchDayBoard(rank.day); }
       return;
     }
     for (i = 0; i < 2; i++) {
-      k = A.boardKey(bs[i], rank.diff);
+      k = account.boardKey(bs[i], rank.diff);
       if (!force && now - (rkFetchAt[k] || 0) < 30000) continue;
       rkFetchAt[k] = now;
-      A.fetchBoard(bs[i], rank.diff);
+      account.fetchBoard(bs[i], rank.diff);
     }
   }
   ui.rankSnap = function (diff, fake) {      // 자동 검사: 난이도를 맞추고 가짜 보드를 넣는다(저장하지 않는다)
@@ -2149,7 +2149,7 @@
   var K_ROWHI = 'rgba(224,65,74,0.10)';
   var rkMe = { raw: null, board: '', rank: '', val: '', rankW: 0 };
   function drawRanking(ctx, run) {
-    var A = LW.account, i, b = A.boards[rank.key], rows = b.rows, n = rows.length;
+    var account = LW.account, i, b = account.boards[rank.key], rows = b.rows, n = rows.length;
     var cx = rank.left, cw = rank.w, top = rank.top, h = rank.bottom - rank.top;
     drawMenuBg(ctx);
     text(ctx, '순위', cx, rank.titleY, 30, UC.bone, 'left', '800');
@@ -2179,9 +2179,9 @@
       }
       // 칸(열)마다 모아서 그려 글꼴 전환을 줄인다
       for (i = first; i <= last; i++) text(ctx, rows[i].rank, cx + 28, top + i * ROW_H - rank.scroll + ROW_H / 2, 15, UC.text, 'right', '800');
-      var ico, isz = A.charIconSize;
+      var ico, isz = account.charIconSize;
       for (i = first; i <= last; i++) {
-        ico = A.charIcon(rows[i].char);
+        ico = account.charIcon(rows[i].char);
         if (ico) ctx.drawImage(ico, cx + 38, top + i * ROW_H - rank.scroll + (ROW_H - isz) / 2, isz, isz);
       }
       for (i = first; i <= last; i++) {
@@ -2202,9 +2202,9 @@
 
   // 내 순위 띠: 게스트는 로그인 안내(누르면 계정 화면), 기록이 있으면 순위, 캐릭터 그림, 이름, 값
   function drawMeStrip(ctx, b) {
-    var A = LW.account, x = rank.stripX, y = rank.stripY, w = rank.stripW, cy = y + 28, me = b.raw && b.raw.me;
-    UIK.drawSurface(ctx, 'mini', x, y, w, 56, UIK.R.md, !A.loggedIn && nPress > 0 && isPressed('account'), false);
-    if (!A.loggedIn) {
+    var account = LW.account, x = rank.stripX, y = rank.stripY, w = rank.stripW, cy = y + 28, me = b.raw && b.raw.me;
+    UIK.drawSurface(ctx, 'mini', x, y, w, 56, UIK.R.md, !account.loggedIn && nPress > 0 && isPressed('account'), false);
+    if (!account.loggedIn) {
       text(ctx, '로그인하면 순위에 오를 수 있어요', x + 16, cy, 15, UC.text, 'left', 'normal', w - 60);
       UIK.icon(ctx, 'chevron', x + w - 24, cy, 20, UC.muted);
       return;
@@ -2217,9 +2217,9 @@
       rkMe.rankW = Math.ceil(UIK.measure(rkMe.rank, '800', 17));
     }
     text(ctx, rkMe.rank, x + 16, cy, 17, UC.text, 'left', '800');
-    var ix = x + 16 + rkMe.rankW + 10, ico = A.charIcon(LW.curChar().id);
-    if (ico) { ctx.drawImage(ico, ix, cy - A.charIconSize / 2, A.charIconSize, A.charIconSize); ix += A.charIconSize + 8; }
-    text(ctx, A.nickname, ix, cy, 15, UC.accent, 'left', '600', x + w - 16 - 80 - ix);
+    var ix = x + 16 + rkMe.rankW + 10, ico = account.charIcon(LW.curChar().id);
+    if (ico) { ctx.drawImage(ico, ix, cy - account.charIconSize / 2, account.charIconSize, account.charIconSize); ix += account.charIconSize + 8; }
+    text(ctx, account.nickname, ix, cy, 15, UC.accent, 'left', '600', x + w - 16 - 80 - ix);
     text(ctx, rkMe.val, x + w - 16, cy, 17, UC.text, 'right', '600');
   }
 
@@ -2571,8 +2571,8 @@
 
   // 유물 구획을 보이는가: 계정 기능이 켜져 있고, 로그아웃 상태(잠긴 격자)이거나 서버가 유물 장부를 줄 때. 옛 서버나 기능이 꺼진 서버면 숨긴다.
   function relicShown() {
-    var A = LW.account;
-    return !!(A.enabled && (!A.loggedIn || A.relicsActive()));
+    var account = LW.account;
+    return !!(account.enabled && (!account.loggedIn || account.relicsActive()));
   }
   function relicState() {
     var have = LW.relics.have(), i, seen = LW.settings.relicSeen || '', nw = false;

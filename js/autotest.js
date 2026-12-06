@@ -59,13 +59,13 @@
   // snaprelics=1: 가진 유물 7개와 장착 2개를 심는다(화면 확인 전용, 서버를 쓰지 않는다). &noacct=1이면 계정 기능을 켜지 않아 구획이 2칸이다.
   var SNAP_RELICS = QS.get('snaprelics') === '1', SEED_RELICS = SNAP_RELICS || (LW.params.codexAll && N > 0), relicsSeeded = false;
   function seedRelics() {
-    var A = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
+    var account = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
     // codexall=1만 쓰면 도감의 유물 칸(비트 72~89)이 모두 열리도록 18개 전부를 가진 것으로 심는다(snaprelics=1이면 위의 7개를 쓴다)
     if (LW.params.codexAll && !SNAP_RELICS) have = LW.RELICS.LIST.map(function (r) { return r.id; });
-    if (!LW.params.noacct) A.enabled = true;
-    A.relicsHave = function () { return have; };
-    A.relicsActive = function () { return true; };
-    A.relicsDailyLeft = function () { return 2; };
+    if (!LW.params.noacct) account.enabled = true;
+    account.relicsHave = function () { return have; };
+    account.relicsActive = function () { return true; };
+    account.relicsDailyLeft = function () { return 2; };
     if (SNAP_RELICS) LW.settings.relicEq = 'hearthember,flint';     // codexall만 쓸 때는 장착하지 않아 판이 달라지지 않는다
     LW.settings.relicSeen = '';
   }
@@ -547,12 +547,12 @@
 
   // 계정 준비 대기(acct=1): 서버 확인과 가짜 로그인, 시작 표 받기가 끝나거나 10초가 지날 때까지 타이틀에서 기다린다
   function acctReady(now) {
-    var A = LW.account;
+    var account = LW.account;
     if (!acctSince) acctSince = now;
     if (now - acctSince > 10000) return true;
-    if (A.status === 'checking') return false;
-    if (LW.params.devLogin && A.status === 'online' && !A.verified) return false;
-    if (A.loggedIn && A.status === 'online' && A.ticketCount() < 1) return false;
+    if (account.status === 'checking') return false;
+    if (LW.params.devLogin && account.status === 'online' && !account.verified) return false;
+    if (account.loggedIn && account.status === 'online' && account.ticketCount() < 1) return false;
     return true;
   }
 
@@ -561,15 +561,15 @@
     LW.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
   }
   function flowTick(run, now) {
-    var A = LW.account, ui = LW.ui;
+    var account = LW.account, ui = LW.ui;
     if (!flow.t) flow.t = now;
     var age = now - flow.t;
     function next() { flow.step++; flow.t = 0; }
-    var boardsReady = !A.boards.time.loading && !A.boards.kills.loading;
+    var boardsReady = !account.boards.time.loading && !account.boards.kills.loading;
     switch (flow.step) {
       case 0:
-        if ((A.lastStatus !== 'pending' || age > 10000) && age >= 800) {
-          flow.log.push('result: ' + A.resultLine + ' queue=' + A.queueCount() + ' coins=' + LW.meta.cur().coins + ' grow=' + LW.meta.snap.grow);
+        if ((account.lastStatus !== 'pending' || age > 10000) && age >= 800) {
+          flow.log.push('result: ' + account.resultLine + ' queue=' + account.queueCount() + ' coins=' + LW.meta.cur().coins + ' grow=' + LW.meta.snap.grow);
           takeSnap('result'); next();
         }
         break;
@@ -588,7 +588,7 @@
         }
         break;
       case 4:
-        if (!ui.nickOpen() || age > 5000) { flow.log.push('nickname: ' + A.nickname + ' set=' + A.nicknameSet); next(); }
+        if (!ui.nickOpen() || age > 5000) { flow.log.push('nickname: ' + account.nickname + ' set=' + account.nicknameSet); next(); }
         break;
       case 5: if (age >= 500) { takeSnap('account-nick'); ui.act('back'); next(); } break;
       case 6: ui.act('ranking'); next(); break;
@@ -603,8 +603,8 @@
         break;
       case 9: if (age >= 300) { takeSnap('ranking-scrolled'); ui.act('tab_kills'); next(); } break;
       case 10: if (age >= 500) { takeSnap('ranking-kills'); ui.act('back'); next(); } break;
-      case 11: A.logout(); next(); break;
-      case 12: if (!A.loggedIn || age > 5000) { ui.act('account'); next(); } break;
+      case 11: account.logout(); next(); break;
+      case 12: if (!account.loggedIn || age > 5000) { ui.act('account'); next(); } break;
       case 13: if (age >= 500) { takeSnap('account-guest'); ui.act('back'); ui.act('ranking'); next(); } break;
       case 14: if (age >= 1500 && boardsReady) { takeSnap('ranking-guest'); next(); } break;
       default: return false;

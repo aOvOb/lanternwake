@@ -2,7 +2,7 @@
 // 서버가 날짜, 시드, 변형자를 정한다. 이 모듈은 통신과 시계만 맡고 화면은 ui.js가 그린다.
 // 계정 기능이 꺼졌거나 오프라인이면 available()이 거짓이라 홈 카드가 보이지 않는다.
 (function () {
-  var net = LW.net, A = LW.account;
+  var net = LW.net, account = LW.account;
   var skew = 0;                        // 서버 시계 - 이 기기 시계(초). 기기 시계를 믿지 않고 서버 시각으로 남은 시간을 센다
   var fetching = false, fetchedAt = 0, starting = false;
   var leftSecNow = -1, leftStrNow = '';
@@ -22,20 +22,20 @@
 
   // 홈 카드와 DAILY 화면을 보일 수 있는가: 계정 기능이 켜졌고, 서버가 살아 있고, 오늘 정보를 받았다
   D.available = function () {
-    return !!(A.enabled && (D.fake || A.status === 'online') && D.state);
+    return !!(account.enabled && (D.fake || account.status === 'online') && D.state);
   };
 
   // 자동 검사 전용: 서버 없이 오늘 정보를 심는다(D.fake가 참이면 오프라인이어도 카드가 보인다). login이 참이면 로그인한 것처럼 보인다.
   D.fake = false;
   D.inject = function (st, login) {
     D.fake = true; D.state = st; skew = 0; leftSecNow = -1;
-    if (login) A.loggedIn = true;
+    if (login) account.loggedIn = true;
   };
 
   // 오늘 정보를 서버에서 받는다. 실패하거나 기능이 꺼져 있으면(404) 정보를 지워 카드가 사라진다.
   // 5초 안에 다시 부르면 건너뛴다(날짜가 바뀌는 순간과 앱 복귀가 겹쳐도 한 번만 나간다).
   D.fetch = function (force) {
-    if (!A.enabled || !net.up || fetching || D.fake) return Promise.resolve(D.state);
+    if (!account.enabled || !net.up || fetching || D.fake) return Promise.resolve(D.state);
     if (!force && Date.now() - fetchedAt < 5000) return Promise.resolve(D.state);
     fetching = true; fetchedAt = Date.now();
     return net.get('daily', 6000).then(function (r) {
@@ -86,12 +86,12 @@
   D.start = function () {
     if (starting) return Promise.resolve({ ok: false, why: 'busy' });
     var s = D.state;
-    if (!A.enabled || !s) return Promise.resolve({ ok: false, why: 'offline' });
-    if (!A.loggedIn) return Promise.resolve({ ok: false, why: 'guest' });
+    if (!account.enabled || !s) return Promise.resolve({ ok: false, why: 'offline' });
+    if (!account.loggedIn) return Promise.resolve({ ok: false, why: 'guest' });
     if (!net.up) return Promise.resolve({ ok: false, why: 'offline' });
     if (!D.knownMod(s.mod)) return Promise.resolve({ ok: false, why: 'update' });
     starting = true;
-    return A.requestDailyTicket(s.day).then(function (r) {
+    return account.requestDailyTicket(s.day).then(function (r) {
       starting = false;
       if (r.ok) {
         if (!D.knownMod(r.daily.mod)) return { ok: false, why: 'update' };
