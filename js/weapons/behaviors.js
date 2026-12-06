@@ -70,7 +70,7 @@
     return {
       def: LW.WEAPON_BY_ID[id], lv: 1, slot: slot, cdLeft: 0.2, burstLeft: 0, burstT: 0,
       evolved: false, evo: null, sig: sigFor(id), sigSrc: null, sigL: null,
-      ang: 0, on: false, stT: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
+      ang: 0, on: false, phaseLeft: 0.2, tickT: 0.2, volley: 0, regenT: 0, pulse: 0, curR: 0,
       px: new Float32Array(8), py: new Float32Array(8), pn: 0, fxAcc: 0, hfx: 0,
       swOn: false, swT: 0, swD: 1, swC: 0, swN: 1, swR: 0, swSpan: 0, swCirc: false, swFlip: false
     };
@@ -179,10 +179,10 @@
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, base = weapon.def.base;
       if (row.always) weapon.on = true;
       else {
-        weapon.stT -= dt;
-        if (weapon.stT <= 0) {
-          if (weapon.on) { weapon.on = false; weapon.stT = cdOf(row); }
-          else { weapon.on = true; weapon.stT = row.dur * stats.duration; }
+        weapon.phaseLeft -= dt;
+        if (weapon.phaseLeft <= 0) {
+          if (weapon.on) { weapon.on = false; weapon.phaseLeft = cdOf(row); }
+          else { weapon.on = true; weapon.phaseLeft = row.dur * stats.duration; }
         }
       }
       if (!weapon.on) { weapon.pn = 0; return; }

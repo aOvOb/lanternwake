@@ -184,7 +184,7 @@
     if (evs.length > 0) {
       var weapon = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[weapon.def.id];
       var from = weapon.def.name;
-      weapon.evolved = true; weapon.evo = evo; weapon.cdLeft = 0.2; weapon.stT = 0.2; weapon.on = false; weapon.burstLeft = 0; weapon.volley = 0;
+      weapon.evolved = true; weapon.evo = evo; weapon.cdLeft = 0.2; weapon.phaseLeft = 0.2; weapon.on = false; weapon.burstLeft = 0; weapon.volley = 0;
       addResult('진화! ' + from + ' → ' + evo.name, evo.color, true, evo.id);
       chest.evoGot = true;
       return;
