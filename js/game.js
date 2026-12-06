@@ -66,6 +66,8 @@
     g.state = s;
     if (prev === 'GROWTH') LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
     if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); LW.codex.flush(); }
+    // 도전 판이 끝나고 홈, 순위 같은 화면으로 나가면 도전 상태를 지운다(정해진 등불지기 날의 고정 캐릭터가 홈에 남지 않게)
+    if (g.daily && (s === 'TITLE' || (prev === 'RESULT' && s !== 'PLAYING'))) g.clearDaily();
     // 새 버전이 대기 중이었다면 타이틀로 돌아올 때 새로고침한다
     if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
     if (s === 'TITLE') LW.platform.setMenu(true);
@@ -91,6 +93,10 @@
     return g.mod.xpNeed !== 1 ? Math.round(v * g.mod.xpNeed) : v;
   }
 
+  // 도전 상태만 지운다. 난수 흐름은 다음 일반 판이 시작할 때 원래대로 돌린다(seeded). 일반 판의 난수 호출 순서는 그대로다.
+  var seeded = false;
+  g.clearDaily = function () { g.daily = null; fillMod(''); };
+
   g.newRun = function (daily) {
     // 자동 검사에서 &daily=변형자 id가 있으면 서버 없이 그 변형자와 seed로 도전 판을 연다. 캐릭터는 char 매개변수나 오렌이다.
     if (!daily && LW.autotest.active && LW.params.daily && LW.DAILY.mods[LW.params.daily]) {
@@ -99,9 +105,11 @@
     // 도전 판의 난수와 변형자는 가장 먼저 정한다. 일반 판은 직전 판이 도전 판이었을 때만 난수를 원래대로 돌린다(일반 판의 난수 호출 순서는 그대로).
     if (daily) {
       LW.seedRun(daily.seed >>> 0 || 1);
+      seeded = true;
       g.daily = daily; fillMod(daily.mod);
-    } else if (g.daily) {
+    } else if (seeded) {
       LW.seedRun(null);
+      seeded = false;
       g.daily = null; fillMod('');
     }
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
@@ -128,7 +136,7 @@
     // 신기록 비교는 이번 판 난이도의 최고와 한다. 그 난이도에서 처음 하는 판이면 runs 를 0으로 두어 갱신 표시를 하지 않는다.
     var rc = LW.records, pb = g.prevBest, bd = rc.byDiff[g.diff];
     pb.time = bd.bestTime; pb.kills = bd.bestKills; pb.level = bd.bestLevel;
-    pb.runs = bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0 ? rc.runs : 0;
+    pb.runs = !daily && (bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0) ? rc.runs : 0;     // 도전 판은 난이도 기록과 비교하지 않는다(최고 표시 없음)
     var ms = g.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
     var ls = g.lanternStats;
