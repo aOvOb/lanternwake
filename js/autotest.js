@@ -4,6 +4,7 @@
 // 보조 옵션: &start=초(그 시각부터 시작, N은 그 뒤로 더 돌 시간), &build=all|alt(시작 빌드와 자동 레벨업),
 //           &rounds=N(연속 N판, 사망하면 다시 하기), &dieat=초(각 판을 그 시각에 사망시킴),
 //           &snapstate=TITLE|RESULT|PAUSED|SETTINGS|SELECT|GROWTH|RANKING|CODEX|LEVELUP(그 화면이 그려진 뒤 스냅샷. LEVELUP은 스냅샷 시각에 레벨업 창을 열고 찍는다),
+//           &snapstate=DAILY(오늘의 도전 화면), &dailyfake=변형자 id[,in][,me][,캐릭터 id](서버 없이 오늘 정보를 심음, acct=1과 함께), &rankdiff=today(오늘 순위 스냅샷), &dailyrun=1(서버가 정한 도전 판으로 시작, devlogin과 함께, 종단 검사용),
 //           &rankdiff=easy|normal|hard|hell(RANKING 스냅샷의 난이도 줄. 설정 난이도로 들어오는 경로도 함께 확인하며 저장하지 않는다. 가짜 순위 20줄을 넣으므로 &acct=1만 있으면 서버 없이 찍힌다),
 //           &growtab=up|tree, &growsel=재주칸id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음, &codexfresh=1을 더하면 본 항목 없음),
@@ -54,7 +55,21 @@
   }
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
   var QS = new URLSearchParams(location.search);
-  var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false;
+  var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
+  // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 서버 없이 오늘 정보를 심는다(화면 확인 전용). 오늘 날짜는 가짜 값이다.
+  function seedDailyFake() {
+    var parts = LW.params.dailyFake.split(','), mod = parts[0], login = false, me = false, ch = '', i;
+    for (i = 1; i < parts.length; i++) { if (parts[i] === 'in') login = true; else if (parts[i] === 'me') me = true; else ch = parts[i]; }
+    if (LW.DAILY.mods[mod] && LW.DAILY.mods[mod].fixedChar && !ch) ch = 'miru';
+    LW.daily.inject({ day: '2026-12-06', mod: mod, char: ch, endsAt: Date.now() / 1000 + 3 * 3600 + 12 * 60 + 45, bonus: 60, total: 128,
+      me: me ? { rank: 7, timeMs: 312000, kills: 640, bonusPaid: false } : null }, login);
+  }
+  // 지금 화면의 메뉴 버튼이 44 CSS px 이상이고 겹치지 않는지 본다(문제는 오류로 모은다)
+  function checkBtns(tag) {
+    LW.ui.layout();
+    var p = LW.ui.btnProblems(), i;
+    for (i = 0; i < p.length; i++) push(tag + ': ' + p[i]);
+  }
   var dir = { x: 0, y: 0 };
   var snaps = LW.params.snap.slice().sort(function (a, b) { return a - b; });
   var snapIdx = 0;
@@ -604,10 +619,12 @@
     }
     if (g.state === 'TITLE') {
       if (LW.params.acct && !acctReady(now)) return;
+      if (LW.params.dailyFake && !dailySeeded) { dailySeeded = true; seedDailyFake(); }
       // snapstate=TITLE이면 타이틀이 그려진 뒤 첫 스냅샷을 찍고 시작한다
       if (sst === 'TITLE' && snapIdx < snaps.length) {
         if (!titleAt) titleAt = now;
         if (now - titleAt < 700) return;
+        checkBtns('home');
         takeSnap(snaps[snapIdx++]);
       }
       // snapstate=SELECT이면 선택 화면을 열고 찍은 뒤 되돌아와 시작한다
@@ -623,8 +640,16 @@
         if (!titleAt) titleAt = now;
         if (now - titleAt < 700) return;
         sceneAt = 0;
-        if (QS.get('rankdiff')) LW.settings.difficulty = QS.get('rankdiff');
+        if (QS.get('rankdiff') && QS.get('rankdiff') !== 'today') LW.settings.difficulty = QS.get('rankdiff');
         LW.ui.act('ranking');
+        return;
+      }
+      // snapstate=DAILY이면 오늘의 도전 화면을 열고 찍은 뒤 되돌아와 시작한다(dailyfake로 서버 없이 정보를 심는다)
+      if (sst === 'DAILY' && snapIdx < snaps.length) {
+        if (!titleAt) titleAt = now;
+        if (now - titleAt < 700) return;
+        sceneAt = 0;
+        LW.ui.act('daily');
         return;
       }
       // snapstate=GROWTH이면 성장 화면을 열고 찍은 뒤 되돌아와 시작한다
@@ -643,6 +668,19 @@
         LW.ui.act('codex');
         return;
       }
+      // dailyrun=1: 서버가 정한 도전으로 시작한다(표 요청이 끝날 때까지 이 프레임들은 건너뛴다). 실패하면 오류로 모은다.
+      if (LW.params.dailyRun) {
+        if (dailyRunState === 0) {
+          if (!LW.daily.state) { if (now - titleAt0 > 15000) { push('dailyrun: 오늘 정보를 받지 못함'); at.finish(); } else if (!titleAt0) titleAt0 = now; return; }
+          dailyRunState = 1;
+          LW.daily.start().then(function (r) {
+            if (!r.ok) { push('dailyrun: 시작 실패 ' + r.why); dailyRunState = 3; return; }
+            dailyRunState = 2; at.setup(g); noteRoundStart(g);        // LW.daily.start가 판을 이미 열었다
+          });
+        }
+        if (dailyRunState === 3) { at.finish(); return; }
+        return;
+      }
       g.start();
       at.setup(g);
       noteRoundStart(g);
@@ -656,6 +694,14 @@
         }
         sceneAt = 0;
         if (cxPause.stage === 1) cxPause.stage = 2;
+        LW.ui.act('back');
+      }
+      return;
+    } else if (g.state === 'DAILY') {
+      if (!sceneAt) sceneAt = now;
+      if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
+        if (snapIdx < snaps.length) { checkBtns('daily'); takeSnap(snaps[snapIdx++]); }
+        sceneAt = 0;
         LW.ui.act('back');
       }
       return;
@@ -677,7 +723,7 @@
         LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
       }
       if (now - sceneAt >= 1500 || snapIdx >= snaps.length) {
-        if (snapIdx < snaps.length) takeSnap(snaps[snapIdx++]);
+        if (snapIdx < snaps.length) { checkBtns('ranking'); takeSnap(snaps[snapIdx++]); }
         sceneAt = 0; rankFaked = false;
         LW.ui.act('back');
       }
@@ -700,7 +746,7 @@
         LW.ui.buildResult(g);
       }
       var rage = now - resultAt;
-      if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) takeSnap(snaps[snapIdx++]);
+      if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
       var more = ROUNDS > 0 && roundNo < ROUNDS;
       if (rage >= 1200 && more) {
         at.roundEnds.push(endNote(g));
@@ -925,6 +971,7 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
+    if (g.daily) res.daily = { day: g.daily.day, seed: g.daily.seed, mod: g.daily.mod, char: LW.curChar().id };      // 도전 판일 때만(일반 판의 결과 JSON은 그대로)
     if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew(), toasts: LW.ui.codexToastLog, resultLine: LW.ui.res.codex };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
     // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.
     // finish 뒤에는 at.done으로 frame이 멈추므로 판이 이어지지 않는다(같은 프레임의 남은 스텝은 이미 만든 결과에 닿지 않는다).

@@ -181,7 +181,9 @@
   // 엘리트 보정: HP x12, 반경 x1.5, 접촉 피해 x1.5, 속도 x0.9, XP 20, 넉백 저항 0.8. 상한과 무관한 특수 적이다.
   pool.makeElite = function (e) {
     e.elite = true; e.special = true;
-    e.maxHp *= 12; e.hp = e.maxHp;
+    e.maxHp *= 12;
+    if (LW.game.mod.eliteHp !== 1) e.maxHp *= LW.game.mod.eliteHp;     // 오늘의 도전: 사나운 우두머리
+    e.hp = e.maxHp;
     e.r *= 1.5; e.dmg *= 1.5; e.speed *= 0.9;
     e.xp = 20; e.kbRes = 0.8;
     return e;

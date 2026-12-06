@@ -53,6 +53,13 @@ window.LW = window.LW || {};
     // 밸런스 점검: bot=1 휴리스틱 봇, bot=naive 불씨 화살만 유지하는 무강화 봇, seed=N 난수 시드(자동 검사에서만, 기본 12345)
     bot: q.get('bot') === '1' ? '1' : (q.get('bot') === 'naive' ? 'naive' : ''),
     seed: Math.floor(Number(q.get('seed'))) || 12345,
+    // daily=변형자 id: 자동 검사에서 서버 없이 그 변형자와 seed로 오늘의 도전 판을 연다(DESIGN-132-BOARDS.md 3.4, cheat로 센다)
+    daily: q.get('daily') || '',
+    // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 자동 검사에서 서버 없이 오늘의 도전 정보를 심는다(홈 카드, 도전 화면, 오늘 순위 스냅샷용).
+    // in은 로그인한 것처럼, me는 오늘 내 기록이 있는 것처럼 보이게 한다. acct=1이 함께 있어야 계정 기능이 켜진다. cheat로 세지 않는다(화면 확인 전용).
+    dailyFake: q.get('dailyfake') || '',
+    // dailyrun=1: 자동 검사의 판을 서버가 정한 오늘의 도전으로 연다(표 요청 포함, devlogin과 함께, cheat 아님. 종단 검사용)
+    dailyRun: q.get('dailyrun') === '1',
     // char=id: 시작 캐릭터를 강제한다(자동 검사에서만 듣고 해금을 건너뛴다)
     char: q.get('char') || '',
     // meta=mid|max|max-up|max-tree: 자동 검사에서 성장 프리셋을 주입한다(저장소를 읽거나 쓰지 않는다). 없으면 성장 0
@@ -89,7 +96,7 @@ window.LW = window.LW || {};
   // 시험용 매개변수가 하나라도 켜지면 cheat: 그 판은 순위에 올리지 않는다(account.onRunEnd).
   // 개발용 로그인(devlogin)을 쓰는 자동 검사는 예외로 제출한다.
   var P = LW.params;
-  P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0 || P.skillForce || P.noLantern || P.brazier || P.thief || P.firePct > 0);
+  P.cheat = !!(P.god || P.stress || P.debug || P.start > 0 || P.build || P.elite || P.candle || P.crowd || P.killLast || P.bench > 0 || P.burn > 0 || P.skillForce || P.noLantern || P.daily || P.brazier || P.thief || P.firePct > 0);
 
   // 난이도 배율(판 시작 때 g.diff로 고정). normal은 모든 배율이 1이라 계산을 건너뛴다(결과가 예전과 같다).
   // hp: 적 체력, dmg: 적이 주는 피해(접촉, 적 탄, 보스 패턴, 도둑), spd: 적 이동 속도. 적 수, 생성 주기, 경험치, 보상은 바꾸지 않는다.

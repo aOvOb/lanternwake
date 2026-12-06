@@ -23,7 +23,7 @@
   var saved = LW.storage.loadBoard();
   var guestRuns = LW.storage.loadGuestRuns();
   var flushing = false, refilling = false, runSeq = 0, settingsTimer = 0;
-  var reserved = null, fresh = null;
+  var reserved = null, fresh = null, dailyTicket = null;     // dailyTicket: A.requestDailyTicket가 받아 둔 도전 표(다음 onRunStart가 가져간다)
   var metaTimer = 0, metaFlushing = false, metaSkipped = false, guestFlushing = false, view = null, viewDirty = true;
 
   function nowSec() { return Math.floor(Date.now() / 1000); }
@@ -76,7 +76,8 @@
     LW.storage.saveAccount(acc);
     tickets = tickets.filter(function (t) { return t.uid !== uid; });
     LW.storage.saveTickets(tickets);
-    reserved = null; fresh = null;
+    reserved = null; fresh = null; dailyTicket = null;
+    if (LW.daily) LW.daily.clearMe();
     A.promptNick = false;
     rebuildBoards(true);
   }
@@ -116,6 +117,7 @@
     return net.health().then(function (up) {
       A.status = up ? 'online' : 'offline';
       if (!up) { net.schedule('health', recheck); return; }
+      if (LW.daily) LW.daily.fetch(true);        // 오늘의 도전 정보(로그인과 상관없이 받는다)
       var p = LW.params.devLogin && !A.verified ? A.devLogin(LW.params.devLogin) : refreshMe();
       return p;
     });
@@ -126,6 +128,7 @@
       A.status = up ? 'online' : 'offline';
       if (!up) { net.schedule('health', recheck); return; }
       net.resetBackoff('health');
+      if (LW.daily) LW.daily.fetch(false);
       return refreshMe();
     });
   }
@@ -238,7 +241,8 @@
     for (var i = 0; i < tickets.length; i++) if (tickets[i].uid === A.uid && tickets[i].expiresAt > t) out.push(tickets[i]);
     return out;
   }
-  function pool(t) { if (t) { tickets.push(t); LW.storage.saveTickets(tickets); } }
+  // 도전 표(daily 칸이 있는 표)는 그 도전 판에만 쓰이므로 풀에 넣지 않고 버린다. 일반 판이 쓰면 서버가 no_ticket으로 본다.
+  function pool(t) { if (t && !t.daily) { tickets.push(t); LW.storage.saveTickets(tickets); } }
   // 이 판이 들고 있던 표(예약, 새로 받은 것)를 풀로 돌려놓는다. 끝나지 않은 판을 버릴 때 쓴다.
   function releaseRun() {
     var a = reserved, b = fresh;
@@ -273,6 +277,15 @@
     runChar = LW.curChar().id;
     releaseRun();                    // 이전 판이 끝나지 않았다면(타이틀로 나감, 앱 재개) 그 판의 표를 돌려놓는다
     A.resultLine = ''; A.lastRunId = ''; A.lastStatus = '';
+    // 도전 판은 LW.daily.start가 받아 둔 도전 표를 쓰고, 일반 표는 예약하지도 요청하지도 않는다.
+    // 자동 검사의 시험 도전 판(day가 test)은 서버를 쓰지 않는다.
+    var dg = LW.game.daily;
+    if (dg) {
+      if (dg.day !== 'test' && dailyTicket && dailyTicket.daily === dg.day && dailyTicket.uid === uid) reserved = dailyTicket;
+      dailyTicket = null;
+      return;
+    }
+    dailyTicket = null;
     // 성장 판은 서버가 순위에 올리지 않고 표도 쓰지 않으므로 표를 예약하거나 요청하지 않는다(미리 받은 표는 풀에 그대로 남는다)
     if (!A.enabled || !A.loggedIn || growNow() > 0) return;
     var list = validTickets();
@@ -290,6 +303,24 @@
       var t = toTicket(uid, r.data.tickets[0]);
       if (seq === runSeq && A.uid === uid) fresh = t;     // 판이 아직 진행 중이면 이 판이 쓴다
       else if (A.uid === uid) pool(t);                    // 늦게 도착했으면 다음 판을 위해 넣어 둔다
+    });
+  };
+
+  // 오늘의 도전 표 한 장을 요청한다(LW.daily.start가 부른다). 결과: { ok: true, daily } 또는 { ok: false, why }.
+  // why: changed(날짜가 바뀜), guest(세션이 끝남), offline, fail. 받은 표는 다음 onRunStart가 가져간다.
+  A.requestDailyTicket = function (day) {
+    var uid = A.uid;
+    return net.post('runs/tickets', { count: 1, daily: day }, 5000).then(function (r) {
+      var t = r.ok && r.data && r.data.tickets && r.data.tickets[0], d = r.data && r.data.daily;
+      if (t && d && typeof d.day === 'string' && typeof d.seed === 'number' && typeof d.mod === 'string' && A.uid === uid) {
+        dailyTicket = toTicket(uid, t);
+        dailyTicket.daily = d.day;
+        return { ok: true, daily: d };
+      }
+      if (r.status === 409) return { ok: false, why: 'changed' };
+      if (r.status === 401) { toGuest(true); return { ok: false, why: 'guest' }; }
+      if (r.netError) { net.up = false; A.status = 'offline'; net.schedule('health', recheck); return { ok: false, why: 'offline' }; }
+      return { ok: false, why: 'fail' };
     });
   };
 
@@ -320,11 +351,14 @@
     for (i = 0; i < len; i++) { kpm.push(run.kpm[i]); lvm.push(i < run.minute ? run.lvm[i] : g.level); }
     for (i = len; i < 15; i++) kpm[len - 1] += run.kpm[i];      // 분 경계에 딱 걸린 처치는 마지막 칸에 합친다
     lvm[len - 1] = g.level;
-    return {
+    var out = {
       clientRunId: uuid(), ticket: null, ver: LW.VERSION, timeMs: timeMs, kills: g.kills, level: g.level,
       won: won, fullDawn: !!g.full, elites: run.elites, bosses: run.bosses, kpm: kpm, lvm: lvm,
       endedAt: nowSec(), char: runChar || LW.curChar().id, grow: growNow(), diff: g.diff || 'normal'
     };
+    // 오늘의 도전 판(서버가 정한 날짜, 시드, 변형자). 자동 검사의 시험 도전 판(day가 test)은 넣지 않는다.
+    if (g.daily && g.daily.day !== 'test') out.daily = { day: g.daily.day, seed: g.daily.seed, mod: g.daily.mod };
+    return out;
   }
   A.buildSummary = buildSummary;
 
@@ -370,6 +404,10 @@
   };
   function lineOf(res) {
     var st = res.status === 'duplicate' ? res.first : res.status;
+    if (st === 'ranked' && res.daily) {
+      var dr = res.rank;
+      return '오늘의 도전' + (dr && typeof dr === 'object' && dr.time ? ' ' + dr.time + '위' : ' 순위 반영') + (res.bonus > 0 ? ', 불씨 +' + res.bonus : '');
+    }
     if (st === 'ranked') {
       var rk = res.rank;
       var dn = res.diff && res.diff !== 'normal' && LW.DIFFICULTY.names[res.diff] ? '(' + LW.DIFFICULTY.names[res.diff] + ')' : '';
@@ -403,7 +441,7 @@
   function flushQueue() {
     if (flushing || !A.enabled || !A.loggedIn || !net.up) return Promise.resolve();
     dropBadRuns();
-    var items = [], uid = A.uid;
+    var items = [], uid = A.uid, dailyRan = false;
     for (var i = 0; i < queue.length && items.length < 20; i++) if (queue[i].uid === uid) items.push(queue[i]);
     if (!items.length) return Promise.resolve();
     flushing = true;
@@ -415,6 +453,7 @@
           var res = r.data.results[k];
           done[res.clientRunId] = true;
           if (res.clientRunId === A.lastRunId) { A.lastStatus = res.status; A.resultLine = lineOf(res); applyGain(res); }
+          if (res.daily && LW.daily) dailyRan = true;
         }
         // 서버는 보낸 판마다 결과를 주고, 형식 오류로 무시한 판은 결과에 없다. 결과에 없는 판도 다시 보내도 같으므로 지운다.
         for (k = 0; k < items.length; k++) done[items[k].run.clientRunId] = true;
@@ -428,6 +467,7 @@
         }
         viewDirty = true;
         invalidateBoards();
+        if (dailyRan) { dailyRan = false; LW.daily.refreshSoon(); }      // 오늘의 내 순위와 보상 표시를 새로 받는다
         net.resetBackoff('flush');
         return queue.length < before ? flushQueue() : undefined;     // 이번에 지운 판이 없으면 다시 부르지 않는다
       }
@@ -667,17 +707,29 @@
   LW.DIFFICULTY.order.forEach(function (d) { BOARD_KEYS.push(A.boardKey('time', d), A.boardKey('kills', d)); });
   A.boardKeys = BOARD_KEYS;
   function baseOf(key) { return key.slice(0, key.indexOf('.') < 0 ? key.length : key.indexOf('.')); }
+  function emptyBoard() { return { rows: [], meStr: '', hasMe: false, updatedAt: 0, fetchedAt: 0, stale: true, loading: false, error: false, raw: null }; }
   BOARD_KEYS.forEach(function (k) {
     var s = saved[k];
     if (s && s.entries) { A.boards[k] = prepare(baseOf(k), s, s.fetchedAt | 0); A.boards[k].stale = true; }
-    else A.boards[k] = { rows: [], meStr: '', hasMe: false, updatedAt: 0, fetchedAt: 0, stale: true, loading: false, error: false, raw: null };
+    else A.boards[k] = emptyBoard();
   });
+  // 오늘의 도전 순위: 키는 time.dYYYYMMDD(서버 daily_board와 같다). 저장본에는 가장 최근에 받은 날짜 하나만 둔다.
+  var DAY_KEY = /^time\.d\d{8}$/;
+  A.dayKey = function (day) { return 'time.d' + String(day).replace(/-/g, ''); };
+  Object.keys(saved).forEach(function (k) {
+    if (DAY_KEY.test(k) && saved[k] && saved[k].entries) { A.boards[k] = prepare('time', saved[k], saved[k].fetchedAt | 0); A.boards[k].stale = true; }
+  });
+  // 그 날짜의 보드 상자를 만들어 돌려준다(화면이 고를 때 한 번 부른다)
+  A.dayBoard = function (day) {
+    var k = A.dayKey(day);
+    return A.boards[k] || (A.boards[k] = emptyBoard());
+  };
   function invalidateBoards() { A.boardDirty = true; }
 
   // 저장본으로 모든 보드를 다시 만들어 mine(내 줄 강조)을 지금 계정 기준으로 다시 계산한다.
   // clearMe 이면 저장본의 내 순위(me)도 지운다(로그아웃, 계정 전환).
   function rebuildBoards(clearMe) {
-    BOARD_KEYS.forEach(function (b) {
+    Object.keys(A.boards).forEach(function (b) {
       var s = saved[b], old = A.boards[b];
       if (!s || !s.entries) return;
       if (clearMe) s.me = null;
@@ -690,6 +742,28 @@
 
   // 자동 검사용: 서버 응답 모양의 data 로 보드를 채운다(저장하지 않는다)
   A.injectBoard = function (board, diff, data) { A.boards[A.boardKey(board, diff)] = prepare(board, data, Date.now()); };
+  A.injectDayBoard = function (day, data) { A.boards[A.dayKey(day)] = prepare('time', data, Date.now()); };
+
+  // 오늘의 도전 순위(생존 시간 하나). day 는 YYYY-MM-DD. 성공하면 그 날짜 것만 저장본에 남긴다.
+  A.fetchDayBoard = function (day) {
+    var key = A.dayKey(day), b = A.dayBoard(day);
+    if (b.loading) return Promise.resolve(b);
+    b.loading = true;
+    return net.get('leaderboard?day=' + day + '&limit=50', 8000).then(function (r) {
+      if (r.ok && r.data && r.data.entries) {
+        var nb = prepare('time', r.data, Date.now());
+        A.boards[key] = nb;
+        Object.keys(saved).forEach(function (k) { if (DAY_KEY.test(k) && k !== key) delete saved[k]; });
+        Object.keys(A.boards).forEach(function (k) { if (DAY_KEY.test(k) && k !== key) delete A.boards[k]; });
+        saved[key] = { entries: r.data.entries, me: r.data.me || null, updatedAt: r.data.updatedAt, fetchedAt: nb.fetchedAt };
+        LW.storage.saveBoard(saved);
+        return nb;
+      }
+      b.loading = false; b.stale = true; b.error = true;
+      if (r.netError) { net.up = false; A.status = 'offline'; net.schedule('health', recheck); }
+      return b;
+    });
+  };
 
   // 성공하면 저장하고, 실패하면 저장본을 그대로 둔 채 stale(저장본) 표시를 켠다
   // diff 가 없거나 normal 이면 옛 클라이언트와 같은 주소(diff 매개변수 없음)로 중간 보드를 받는다.

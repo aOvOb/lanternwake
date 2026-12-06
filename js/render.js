@@ -1702,7 +1702,7 @@
     ctx.setTransform(k, 0, 0, k, v.offX * v.dprUsed, v.offY * v.dprUsed);
     if (v.letterbox) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.w, v.h); ctx.clip(); }
 
-    if (g.state === 'TITLE' || g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'SELECT' || g.state === 'GROWTH' || (g.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED') || (g.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
+    if (g.state === 'TITLE' || g.state === 'ACCOUNT' || g.state === 'RANKING' || g.state === 'DAILY' || g.state === 'SELECT' || g.state === 'GROWTH' || (g.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED') || (g.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
       R.cam.x = 0; R.cam.y = 0;
       LW.ui.drawTitleScene(ctx, g);
       pageBg('#120c0d');

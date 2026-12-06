@@ -170,7 +170,7 @@
   // 진행 중인 판의 최고 기록(시간, 처치, 레벨)만 갱신해 저장한다. 백그라운드 전환 때 부른다(강제 종료 대비).
   // 판 수, 승리 수는 올리지 않는다. 바뀐 것이 있으면 true.
   LW.commitProgress = function (g) {
-    var r = LW.records, t = Math.floor(g.time), ch = false, bd = r.byDiff && r.byDiff[g.diff || 'normal'];
+    var r = LW.records, t = Math.floor(g.time), ch = false, bd = r.byDiff && !g.daily && r.byDiff[g.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
     if (t > r.bestTime) { r.bestTime = t; ch = true; }
     if (g.kills > r.bestKills) { r.bestKills = g.kills; ch = true; }
     if (g.level > r.bestLevel) { r.bestLevel = g.level; ch = true; }

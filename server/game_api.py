@@ -9,6 +9,8 @@
 """
 import base64
 import bisect
+import calendar
+import datetime
 import hashlib
 import hmac
 import json
@@ -235,7 +237,21 @@ ALTER TABLE runs ADD COLUMN lux   INTEGER NOT NULL DEFAULT 0;
 # 난이도별 순위(DESIGN-132-BOARDS.md 2.3). best는 건드리지 않는다(보드 키 규칙은 board_key). 옛 판은 모두 중간이다.
 SCHEMA_V5 = "ALTER TABLE runs ADD COLUMN diff TEXT NOT NULL DEFAULT 'normal';"
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 오늘의 도전(DESIGN-132-BOARDS.md 3.5). 열과 표를 더하기만 한다. 옛 코드로 되돌려도 새 열은 기본값('')으로 채워진다.
+SCHEMA_V6 = """
+ALTER TABLE runs ADD COLUMN daily TEXT NOT NULL DEFAULT '';
+ALTER TABLE tickets ADD COLUMN daily TEXT NOT NULL DEFAULT '';
+CREATE TABLE daily_days (
+  day        TEXT PRIMARY KEY,
+  seed       INTEGER NOT NULL,
+  mod        TEXT NOT NULL,
+  char       TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX runs_daily ON runs(user_id, daily) WHERE daily <> '';
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -375,13 +391,17 @@ class App:
             raise rate_limited(wait)
 
     def cleanup(self):
-        """만료된 세션과 표, 30일 지난 rejected 판을 지운다."""
+        """만료된 세션과 표, 30일 지난 rejected 판을 지우고, 보관 기간이 지난 하루 순위 행(best)을 지운다.
+        runs와 daily_days는 남긴다(rebuild-best, rebuild-meta의 원본이다)."""
         now = self.now()
         with self.db.tx() as c:
             c.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
             c.execute("DELETE FROM tickets WHERE expires_at < ?", (now,))
             c.execute("DELETE FROM runs WHERE status = 'rejected' AND submitted_at < ?",
                       (now - 30 * 86400,))
+            if self.bounds.daily is not None:
+                c.execute("DELETE FROM best WHERE board LIKE 'time.d%' AND board < ?",
+                          (daily_board(daily_cutoff_day(self.bounds.daily, now)),))
 
     def start_janitor(self):
         def loop():
@@ -595,7 +615,7 @@ class Handler(BaseHTTPRequestHandler):
         app.limit(req.ip, "all")
         if path.startswith("/api/auth/"):
             app.limit(req.ip, "auth")
-        if path == "/api/leaderboard":
+        if path in ("/api/leaderboard", "/api/daily"):
             app.limit(req.ip, "board")
 
         if method in WRITE_METHODS:
@@ -1162,6 +1182,8 @@ class Bounds:
             self.chars = frozenset(chars)
             # meta 영역이 없으면 성장 기능을 끈 것으로 읽는다(옛 고정본으로 도는 시험이 그대로 통과해야 한다)
             self.meta = MetaRules(d["meta"]) if "meta" in d else None
+            # daily 영역이 없으면 오늘의 도전이 꺼진 것으로 읽는다(meta와 같은 방식)
+            self.daily = DailyRules(d["daily"]) if "daily" in d else None
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             raise ValueError("bounds.json 형식 오류: %r" % (e,))
         if self.min_ranked is None or len(self.xp_to_reach) <= self.max_level or len(self.kpm_max) != MAX_MINUTES                 or any(len(a) != MAX_MINUTES for a in self.kpm_by_diff.values()):
@@ -1178,6 +1200,26 @@ class Bounds:
 
     def bosses_before(self, t_ms):
         return bisect.bisect_right(self.boss_times, t_ms)
+
+
+class DailyRules:
+    """bounds.json의 daily 영역(DESIGN-132-BOARDS.md 3.5). mods와 kpmMul은 gen-bounds.js가, 나머지는 손으로 정한다."""
+
+    def __init__(self, d):
+        mods = d["mods"]
+        if not isinstance(mods, list) or not mods or any(not isinstance(x, str) or not MOD_RE.fullmatch(x) for x in mods) \
+                or len(set(mods)) != len(mods):
+            raise ValueError("daily.mods 오류")
+        self.mods = list(mods)
+        self.kpm_mul = {str(k): float(v) for k, v in d.get("kpmMul", {}).items()}     # 변형자 id -> kpm 상한 배율
+        self.min_version = parse_version(d["minVersion"])
+        self.bonus = int(d["bonus"])
+        self.bonus_min_ms = int(d["bonusMinMs"])
+        self.grace_sec = int(d["graceSec"])
+        self.keep_days = int(d["keepDays"])
+        if self.min_version is None or self.bonus < 0 or self.bonus_min_ms < 0 or self.grace_sec < 0 \
+                or self.keep_days < 1 or any(v <= 0 for v in self.kpm_mul.values()):
+            raise ValueError("daily 값 오류")
 
 
 class MetaRules:
@@ -1323,6 +1365,74 @@ def clamp_int(v):
     return max(-INT_CAP, min(INT_CAP, v)) if is_int(v) else 0
 
 
+# ---------------------------------------------------------------- 오늘의 도전: 날짜와 규칙(DESIGN-132-BOARDS.md 3.1, 3.2)
+
+KST_OFFSET = 9 * 3600            # 한국 시간은 서머타임이 없어 고정이다
+DAY_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+MOD_RE = re.compile(r"[a-z0-9_]{1,16}")
+DAILY_TICKET_MAX_UNUSED = 2      # 도전 표는 사용자당 미사용 2장까지(일반 표 상한과 따로 센다)
+DAILY_SEED_MAX = 2 ** 32
+
+
+def parse_day(text):
+    """'YYYY-MM-DD'(실제 있는 날짜)면 그 문자열, 아니면 None."""
+    if not isinstance(text, str) or not DAY_RE.fullmatch(text):
+        return None
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        return None
+    return text
+
+
+def kst_day(now):
+    """서버 시각(초)의 한국 날짜. 기기 시계는 쓰지 않는다."""
+    t = time.gmtime(int(now) + KST_OFFSET)
+    return "%04d-%02d-%02d" % (t.tm_year, t.tm_mon, t.tm_mday)
+
+
+def day_end(day):
+    """그 날짜가 끝나는 시각(다음 날 한국 자정, 유닉스 초)."""
+    y, m, d = (int(x) for x in day.split("-"))
+    return calendar.timegm((y, m, d, 0, 0, 0)) - KST_OFFSET + 86400
+
+
+def day_shift(day, n):
+    return (datetime.date.fromisoformat(day) + datetime.timedelta(days=n)).isoformat()
+
+
+def daily_board(day):
+    """하루 순위의 best.board 키. time.dYYYYMMDD. 키는 이 함수로만 만든다."""
+    return "time.d" + day.replace("-", "")
+
+
+def daily_cutoff_day(rules, now):
+    """이 날짜보다 이른 하루 보드 행은 지운다(조회는 keepDays일 전까지, 행은 하루 더 둔다)."""
+    return day_shift(kst_day(now), -(rules.keep_days + 1))
+
+
+def daily_row(app, c, day):
+    """daily_days의 그 날짜 행(seed, mod, char)을 돌려준다. 없으면 정해서 넣는다(쓰기 트랜잭션 c 안에서만 부른다).
+    키는 pepper에서 용도별로 만들고(공개 해시면 내일 시드를 미리 계산할 수 있다), 한 번 정하면 이후에는 행을 읽는다."""
+    row = c.execute("SELECT seed, mod, char FROM daily_days WHERE day=?", (day,)).fetchone()
+    if row is None:
+        rules = app.bounds.daily
+        key = hmac.new(app.pepper, b"lw-daily-v1", hashlib.sha256).digest()
+        h = hmac.new(key, day.encode("ascii"), hashlib.sha256).digest()
+        seed = int.from_bytes(h[0:4], "big") or 1
+        prior = [day_shift(day, -i) for i in (1, 2, 3)]
+        recent = {r[0] for r in c.execute(
+            "SELECT mod FROM daily_days WHERE day IN (?,?,?)", prior).fetchall()}
+        pool = [m for m in rules.mods if m not in recent] or rules.mods
+        mod = pool[int.from_bytes(h[4:8], "big") % len(pool)]
+        chars = sorted(app.bounds.chars)
+        char = chars[h[8] % len(chars)] if mod == "fixedchar" and chars else ""
+        c.execute("INSERT OR IGNORE INTO daily_days(day, seed, mod, char, created_at) VALUES(?,?,?,?,?)",
+                  (day, seed, mod, char, app.now()))
+        row = c.execute("SELECT seed, mod, char FROM daily_days WHERE day=?", (day,)).fetchone()
+    return row
+
+
 # ---------------------------------------------------------------- 판 검사
 
 def check_run(b, r):
@@ -1351,6 +1461,12 @@ def check_run(b, r):
     if sum(kpm) != r["kills"] or any(lvm[i] > lvm[i + 1] for i in range(minutes - 1)) or lvm[-1] != r["level"]:
         return "shape"
     kmax = b.kpm_for(r.get("diff", "normal"))
+    dl = r.get("daily")
+    if dl and b.daily is not None:
+        # 도전 판의 kpm 상한은 중간 난이도 상한 x 변형자의 kpmMul(DESIGN-132-BOARDS.md 3.3)
+        mul = b.daily.kpm_mul.get(dl["mod"], 1.0)
+        if mul != 1.0:
+            kmax = [v * mul for v in kmax]
     if any(kpm[i] > kmax[i] for i in range(minutes)):
         return "kpm"
     cum = 0
@@ -1397,6 +1513,16 @@ def parse_run(raw):
     else:
         r["diff"] = "normal"
         r["bad"] = "range"
+    # 오늘의 도전 판 표시(DESIGN-132-BOARDS.md 3.5). 형식이 틀렸거나 난이도가 중간이 아니면 형식 오류다.
+    r["daily"] = None
+    dl = raw.get("daily")
+    if dl is not None:
+        if isinstance(dl, dict) and parse_day(dl.get("day")) and is_int(dl.get("seed")) \
+                and 0 <= dl["seed"] < DAILY_SEED_MAX and isinstance(dl.get("mod"), str) and MOD_RE.fullmatch(dl["mod"]) \
+                and r["diff"] == "normal":
+            r["daily"] = {"day": dl["day"], "seed": dl["seed"], "mod": dl["mod"]}
+        else:
+            r["bad"] = "range"
     r["guest"] = raw.get("guest") is True
     r["kpm"], r["lvm"] = raw.get("kpm"), raw.get("lvm")
     r["char"] = raw.get("char", "oren")      # 판정에는 쓰지 않는다. 목록 확인은 저장 때 한다
@@ -1460,21 +1586,28 @@ def update_best(c, user_id, run_id, time_ms, kills, at, diff="normal"):
 
 
 def rebuild_best(app, user_id=None):
-    """ranked이고 숨기지 않았고 minRankedVersion 이상인 판으로 best를 다시 만든다."""
+    """ranked이고 숨기지 않았고 minRankedVersion 이상인 판으로 best를 다시 만든다.
+    도전 판(runs.daily)은 하루 보드에만 넣고, 보관 기간(cleanup과 같은 기준) 안의 날짜만 넣는다."""
     min_ver = app.bounds.min_ranked
+    rules = app.bounds.daily
+    oldest = daily_cutoff_day(rules, app.now()) if rules is not None else None
     with app.db.tx() as c:
         if user_id is None:
             c.execute("DELETE FROM best")
-            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff FROM runs"
+            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff, daily FROM runs"
                              " WHERE status='ranked' AND hidden=0 ORDER BY submitted_at, id").fetchall()
         else:
             c.execute("DELETE FROM best WHERE user_id=?", (user_id,))
-            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff FROM runs"
+            rows = c.execute("SELECT id, user_id, ver, time_ms, kills, submitted_at, diff, daily FROM runs"
                              " WHERE user_id=? AND status='ranked' AND hidden=0 ORDER BY submitted_at, id",
                              (user_id,)).fetchall()
         for r in rows:
             v = parse_version(r["ver"])
             if v is None or v < min_ver:
+                continue
+            if r["daily"]:
+                if oldest is not None and r["daily"] >= oldest:
+                    update_best_daily(c, r["user_id"], r["id"], r["time_ms"], r["kills"], r["submitted_at"], r["daily"])
                 continue
             update_best(c, r["user_id"], r["id"], r["time_ms"], r["kills"], r["submitted_at"], r["diff"])
     app.boards.clear()
@@ -1484,7 +1617,8 @@ def rebuild_meta(app, user_id=None):
     """runs에서 불씨와 빛을 다시 계산한다(DESIGN-META.md 7.5). runs.coins, runs.lux, meta.coins_total, meta.xp,
     meta.guest_runs를 채우고 coins = coins_total - 산 강화의 비용 합(0 미만이면 0)으로 맞춘다.
     강화, 재주, treeRev, updated_at은 건드리지 않는다. 같은 DB에 여러 번 돌려도 결과가 같다.
-    배율은 지금 가진 재주로(맨몸 판 grow = 0은 배율 1), 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다."""
+    배율은 지금 가진 재주로(맨몸 판 grow = 0은 배율 1), 하루 상한은 제출 시각 순서로 24시간 창을 다시 세어 적용한다.
+    오늘의 도전 보상은 제출 순서로 돌면서 날짜마다 보상 조건(ranked, bonusMinMs 이상)을 처음 채운 판에만 더한다(process_run과 같다)."""
     m = app.bounds.meta
     if m is None:
         raise ValueError("bounds.json에 meta 영역이 없어 성장 기능이 꺼져 있음")
@@ -1500,19 +1634,26 @@ def rebuild_meta(app, user_id=None):
             st = read_meta(c, m, uid, now)
             pct = m.coin_pct(st["tree"])
             window = []                  # (제출 시각, 준 불씨): 게스트가 아닌 판의 최근 24시간
+            bonus_days = set()           # 도전 보상 조건을 이미 채운 날짜
             total = lux_total = guests = 0
             rows = c.execute(
                 "SELECT id, ver, time_ms, kills, elites, bosses, won, full_dawn, status, reason, submitted_at,"
-                " grow, coins, lux FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
+                " grow, coins, lux, daily FROM runs WHERE user_id=? ORDER BY submitted_at, id", (uid,)).fetchall()
             for row in rows:
                 coins = lux = 0
+                bonus = 0
+                dr = app.bounds.daily
+                if dr is not None and row["daily"] and row["status"] == "ranked" and row["time_ms"] >= dr.bonus_min_ms:
+                    if row["daily"] not in bonus_days:
+                        bonus = dr.bonus
+                    bonus_days.add(row["daily"])
                 guest = row["reason"] == "guest"
                 ver = parse_version(row["ver"])
                 # 평생 칸은 meta.minVersion 이상인 게스트 판만 쓴다(process_run과 같다).
                 guests += 1 if guest and ver is not None and ver >= m.min_version else 0
                 if row["status"] != "rejected" and row["reason"] != "guest_limit" \
                         and ver is not None and ver >= m.min_version:
-                    coins, lux = m.coins_of(row, pct if row["grow"] else 100), m.lux_of(row)
+                    coins, lux = m.coins_of(row, pct if row["grow"] else 100) + bonus, m.lux_of(row)
                     if not guest:
                         t = row["submitted_at"]
                         window = [(ts, cn) for ts, cn in window if ts > t - 86400]
@@ -1525,6 +1666,35 @@ def rebuild_meta(app, user_id=None):
             c.execute("UPDATE meta SET coins=?, coins_total=?, xp=?, guest_runs=? WHERE user_id=?",
                       (max(0, total - m.up_cost(st["up"])), total, lux_total, guests, uid))
     return len(ids)
+
+
+def daily_mismatch(c, b, r):
+    """도전 판 요약의 날짜, 시드, 변형자가 서버가 정한 값과 다르면 "daily", 맞으면 None(DESIGN-132-BOARDS.md 3.5의 2번)."""
+    dl = r["daily"]
+    if b.daily is None:
+        return "daily"
+    row = c.execute("SELECT seed, mod, char FROM daily_days WHERE day=?", (dl["day"],)).fetchone()
+    if row is None or row["seed"] != dl["seed"] or row["mod"] != dl["mod"]:
+        return "daily"
+    if row["mod"] == "fixedchar" and r["char"] != row["char"]:
+        return "daily"
+    return None
+
+
+def update_best_daily(c, user_id, run_id, time_ms, kills, at, day):
+    """하루 보드(time.dYYYYMMDD)에만 올린다. 생존 시간, 처치 수, 먼저 달성 순이다."""
+    board = daily_board(day)
+    v1, v2 = board_values("time", time_ms, kills)
+    cur = c.execute("SELECT v1, v2 FROM best WHERE user_id=? AND board=?", (user_id, board)).fetchone()
+    if cur is None or (v1, v2) > (cur["v1"], cur["v2"]):
+        c.execute("INSERT OR REPLACE INTO best(user_id, board, run_id, v1, v2, achieved_at) VALUES(?,?,?,?,?,?)",
+                  (user_id, board, run_id, v1, v2, at))
+
+
+def daily_bonus_taken(c, rules, user_id, day, except_run=None):
+    """같은 사용자, 같은 날짜에 보상 조건(ranked, bonusMinMs 이상)을 채운 판이 이미 있는지."""
+    return c.execute("SELECT 1 FROM runs WHERE user_id=? AND daily=? AND status='ranked' AND time_ms>=? AND id<>?",
+                     (user_id, day, rules.bonus_min_ms, except_run or 0)).fetchone() is not None
 
 
 def run_result(cid, status, reason=None, rank=None, first=None, diff=None):
@@ -1549,15 +1719,29 @@ def process_run(app, c, user_id, raw, now):
     old = c.execute("SELECT id, status, reason FROM runs WHERE user_id=? AND client_run_id=?",
                     (user_id, cid)).fetchone()
     if old is not None:
-        old_diff = c.execute("SELECT diff FROM runs WHERE id=?", (old["id"],)).fetchone()["diff"]
-        rank = user_ranks(c, user_id, old_diff) if old["status"] == "ranked" else None
-        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=old_diff)
+        prev = c.execute("SELECT diff, daily FROM runs WHERE id=?", (old["id"],)).fetchone()
+        if prev["daily"]:
+            # 도전 판의 순위는 그날 보드의 순위다. 난이도 보드가 아니므로 diff를 싣지 않는다.
+            out = run_result(cid, "duplicate", old["reason"], None, first=old["status"])
+            out["daily"] = prev["daily"]
+            rk = rank_of(c, daily_board(prev["daily"]), user_id) if old["status"] == "ranked" else None
+            if rk is not None:
+                out["rank"] = {"time": rk}
+            return out
+        rank = user_ranks(c, user_id, prev["diff"]) if old["status"] == "ranked" else None
+        return run_result(cid, "duplicate", old["reason"], rank, first=old["status"], diff=prev["diff"])
 
     b = app.bounds
     m = b.meta
     status, reason, ticket_age = None, None, None
     guest_slot = False
-    reason = r["bad"] or check_run(b, r)
+    dl = r["daily"]
+    reason = r["bad"]
+    if not reason and dl is not None:
+        reason = daily_mismatch(c, b, r)           # 도전 판의 날짜, 시드, 변형자, 캐릭터(2번)
+    run_daily = dl["day"] if dl is not None and not reason and not r["bad"] else ""
+    if not reason:
+        reason = check_run(b, r)
     if reason:
         status = "rejected"
     elif r["guest"]:
@@ -1570,7 +1754,7 @@ def process_run(app, c, user_id, raw, now):
                 reason = "guest_limit"
             else:
                 guest_slot = True
-    elif parse_version(r["ver"]) < b.min_ranked:
+    elif parse_version(r["ver"]) < b.min_ranked or (dl is not None and parse_version(r["ver"]) < b.daily.min_version):
         status, reason = "unranked", "old_version"
     elif r["time_ms"] < MIN_RANKED_MS:
         status, reason = "unranked", "too_short"
@@ -1580,9 +1764,10 @@ def process_run(app, c, user_id, raw, now):
     elif r["ticket"] is None:
         status, reason = "unranked", "no_ticket"
     else:
-        t = c.execute("SELECT issued_at, expires_at, used_at FROM tickets WHERE id=? AND user_id=?",
+        t = c.execute("SELECT issued_at, expires_at, used_at, daily FROM tickets WHERE id=? AND user_id=?",
                       (r["ticket"], user_id)).fetchone()
-        if t is None or t["used_at"] is not None:
+        # 도전 판은 그 날짜의 도전 표로만, 일반 판은 일반 표로만 올린다(양쪽 모두 막는다)
+        if t is None or t["used_at"] is not None or t["daily"] != run_daily:
             status, reason = "unranked", "no_ticket"
         elif t["expires_at"] <= now:
             status, reason = "unranked", "ticket_expired"
@@ -1600,12 +1785,13 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff, daily)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
          clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
-         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"]))
+         r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"],
+         run_daily))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
@@ -1622,33 +1808,49 @@ def process_run(app, c, user_id, raw, now):
         c.execute("UPDATE meta SET guest_runs=guest_runs+1, updated_at=? WHERE user_id=?", (now, user_id))
     # 불씨와 빛은 rejected가 아니고 meta.minVersion 이상인 판에만, 서버가 식으로 계산해 준다. duplicate는 위에서 이미 돌아갔다.
     paid = None
+    bonus = 0
+    if status == "ranked" and dl is not None and b.daily.bonus > 0 and r["time_ms"] >= b.daily.bonus_min_ms \
+            and not daily_bonus_taken(c, b.daily, user_id, run_daily, run_id):
+        bonus = b.daily.bonus            # 그날 처음 보상 조건을 채운 판(3.5의 보상)
     if m is not None and reason != "guest_limit" and parse_version(r["ver"]) >= m.min_version:
-        paid = pay_run(c, m, user_id, run_id, r, now)
+        paid = pay_run(c, m, user_id, run_id, r, now, bonus)
     if status == "ranked":
-        update_best(c, user_id, run_id, r["time_ms"], r["kills"], now, r["diff"])
-        out = run_result(cid, status, None, user_ranks(c, user_id, r["diff"]), diff=r["diff"])
+        if dl is not None:
+            update_best_daily(c, user_id, run_id, r["time_ms"], r["kills"], now, run_daily)
+            out = run_result(cid, status)
+            out["rank"] = {"time": rank_of(c, daily_board(run_daily), user_id)}
+            out["daily"] = run_daily
+        else:
+            update_best(c, user_id, run_id, r["time_ms"], r["kills"], now, r["diff"])
+            out = run_result(cid, status, None, user_ranks(c, user_id, r["diff"]), diff=r["diff"])
     else:
         out = run_result(cid, status, reason)
     if paid is not None:
-        out["coins"], out["lux"] = paid
+        out["coins"], out["lux"] = paid[0], paid[1]
+        if paid[2] > 0:
+            out["bonus"] = paid[2]
     return out
 
 
-def pay_run(c, m, user_id, run_id, r, now):
-    """판 하나의 불씨와 빛을 계산해 runs와 meta에 적는다. (불씨, 빛)을 돌려준다.
+def pay_run(c, m, user_id, run_id, r, now, bonus=0):
+    """판 하나의 불씨와 빛을 계산해 runs와 meta에 적는다. (불씨, 빛, 실제로 준 도전 보상)을 돌려준다.
+    bonus는 오늘의 도전 보상(0이면 없음). 식으로 계산한 불씨에 더한 뒤 하루 상한을 적용한다.
     불씨는 최근 24시간의 지급 합이 dailyCoinCap을 넘으면 넘는 만큼 깎는다. 게스트 판(reason=guest)은 합에서 뺀다."""
     st = read_meta(c, m, user_id, now)
     # 맨몸 도전 판(grow == 0)은 재주가 꺼진 판이라 배율 1(100)이다. 클라(js/meta.js coinMul)와 같다.
-    coins = m.coins_of(r, m.coin_pct(st["tree"]) if r["grow"] else 100)
+    base = m.coins_of(r, m.coin_pct(st["tree"]) if r["grow"] else 100)
+    coins = base + bonus
     lux = m.lux_of(r)
     if r["guest"] is not True:
         got = c.execute("SELECT COALESCE(SUM(coins),0) FROM runs WHERE user_id=? AND submitted_at>?"
                         " AND (reason IS NULL OR reason<>'guest')", (user_id, now - 86400)).fetchone()[0]
-        coins = min(coins, max(0, m.daily_cap - got))
+        room = max(0, m.daily_cap - got)
+        coins = min(coins, room)
+        bonus = coins - min(base, room)          # 상한에 걸리면 보상부터 깎인다
     c.execute("UPDATE runs SET coins=?, lux=? WHERE id=?", (coins, lux, run_id))
     c.execute("UPDATE meta SET coins=coins+?, coins_total=coins_total+?, xp=xp+?, updated_at=? WHERE user_id=?",
               (coins, coins, lux, now, user_id))
-    return coins, lux
+    return coins, lux, bonus
 
 
 @route("POST", "/api/runs", login="required")
@@ -1731,27 +1933,95 @@ def h_meta_put(app, req):
 
 @route("POST", "/api/runs/tickets", login="required")
 def h_tickets(app, req):
-    count = req.json().get("count", 1)
+    body = req.json()
+    count = body.get("count", 1)
     if not is_int(count) or not 1 <= count <= TICKET_MAX_COUNT:
         raise ApiError(400, "bad_request")
+    day = body.get("daily")
+    rules = app.bounds.daily
+    if day is not None:
+        # 오늘의 도전 표(DESIGN-132-BOARDS.md 3.5). 한 장씩만 받는다.
+        if rules is None:
+            raise ApiError(404, "not_found")
+        if parse_day(day) is None or count != 1:
+            raise ApiError(400, "bad_request")
     uid = req.user["id"]
     app.limit(uid, "tickets")
     now = app.now()
+    if day is not None:
+        return issue_daily_ticket(app, rules, uid, day, now)
     out = []
     with app.db.tx() as c:
-        unused = c.execute("SELECT COUNT(*) FROM tickets WHERE user_id=? AND used_at IS NULL AND expires_at>?",
-                           (uid, now)).fetchone()[0]
+        # 상한 6장은 일반 표(daily = '')만 센다. 미리 받아 둔 일반 표가 도전 표에 밀려 지워지지 않게 한다.
+        unused = c.execute("SELECT COUNT(*) FROM tickets WHERE user_id=? AND used_at IS NULL AND expires_at>?"
+                           " AND daily=''", (uid, now)).fetchone()[0]
         # 상한을 넘기면 가장 오래된 미사용 표를 지우고 새로 준다(클라이언트가 잃어버린 표가 쌓여 막히지 않게)
         over = unused + count - TICKET_MAX_UNUSED
         if over > 0:
             c.execute("DELETE FROM tickets WHERE id IN (SELECT id FROM tickets WHERE user_id=? AND used_at IS NULL "
-                      "AND expires_at>? ORDER BY issued_at, rowid LIMIT ?)", (uid, now, over))
+                      "AND expires_at>? AND daily='' ORDER BY issued_at, rowid LIMIT ?)", (uid, now, over))
         for _ in range(count):
             tid = secrets.token_urlsafe(16)
             c.execute("INSERT INTO tickets(id, user_id, issued_at, expires_at) VALUES(?,?,?,?)",
                       (tid, uid, now, now + TICKET_TTL))
             out.append({"id": tid, "issuedAt": now, "expiresAt": now + TICKET_TTL})
     return Resp(200, {"tickets": out})
+
+
+def issue_daily_ticket(app, rules, uid, day, now):
+    """day가 서버의 오늘이 아니면 409 daily_changed. 맞으면 만료가 그날 끝 + graceSec인 표 1장과 그날의 규칙을 준다."""
+    if day != kst_day(now):
+        raise ApiError(409, "daily_changed")
+    exp = day_end(day) + rules.grace_sec
+    with app.db.tx() as c:
+        row = daily_row(app, c, day)
+        unused = c.execute("SELECT COUNT(*) FROM tickets WHERE user_id=? AND used_at IS NULL AND expires_at>?"
+                           " AND daily<>''", (uid, now)).fetchone()[0]
+        over = unused + 1 - DAILY_TICKET_MAX_UNUSED
+        if over > 0:
+            c.execute("DELETE FROM tickets WHERE id IN (SELECT id FROM tickets WHERE user_id=? AND used_at IS NULL "
+                      "AND expires_at>? AND daily<>'' ORDER BY issued_at, rowid LIMIT ?)", (uid, now, over))
+        tid = secrets.token_urlsafe(16)
+        c.execute("INSERT INTO tickets(id, user_id, issued_at, expires_at, daily) VALUES(?,?,?,?,?)",
+                  (tid, uid, now, exp, day))
+    return Resp(200, {"tickets": [{"id": tid, "issuedAt": now, "expiresAt": exp}],
+                      "daily": {"day": day, "seed": row["seed"], "mod": row["mod"], "char": row["char"]}})
+
+
+def board_total(c, key):
+    """그 보드에 오른 사람 수(차단, 숨김 제외)."""
+    return c.execute("SELECT COUNT(*) FROM best b JOIN users u ON u.id=b.user_id JOIN runs r ON r.id=b.run_id"
+                     " WHERE b.board=? AND u.banned=0 AND r.hidden=0", (key,)).fetchone()[0]
+
+
+@route("GET", "/api/daily", login="optional")
+def h_daily(app, req):
+    """오늘의 도전 정보. 시드는 주지 않는다(표 발급 때만 준다). 기능이 꺼져 있으면 404."""
+    rules = app.bounds.daily
+    if rules is None:
+        raise ApiError(404, "not_found")
+    now = app.now()
+    day = kst_day(now)
+    with app.db.read() as c:
+        row = c.execute("SELECT seed, mod, char FROM daily_days WHERE day=?", (day,)).fetchone()
+    if row is None:
+        with app.db.tx() as c:
+            row = daily_row(app, c, day)
+    key = daily_board(day)
+    out = {"day": day, "mod": row["mod"], "char": row["char"], "endsAt": day_end(day), "now": now,
+           "bonus": rules.bonus}
+    u = req.user
+    with app.db.read() as c:
+        out["total"] = board_total(c, key)
+        if u is not None and not u["banned"]:
+            rk = rank_of(c, key, u["id"])
+            if rk is not None:
+                r = c.execute("SELECT r.time_ms, r.kills FROM best b JOIN runs r ON r.id=b.run_id"
+                              " WHERE b.user_id=? AND b.board=?", (u["id"], key)).fetchone()
+                paid = c.execute("SELECT 1 FROM runs WHERE user_id=? AND daily=? AND status='ranked' AND time_ms>=?",
+                                 (u["id"], day, rules.bonus_min_ms)).fetchone() is not None
+                out["me"] = {"rank": rk, "timeMs": r["time_ms"], "kills": r["kills"], "bonusPaid": paid}
+    return Resp(200, out)
 
 
 # ---------------------------------------------------------------- 닉네임, 설정, 가져오기
@@ -1878,12 +2148,24 @@ def h_leaderboard(app, req):
     diff = req.query.get("diff", "normal")
     if diff not in DIFFS:
         raise ApiError(400, "bad_request")
-    key = board_key(board, diff)
+    now = app.now()
+    day = req.query.get("day")
+    if day is not None:
+        # 하루 순위(DESIGN-132-BOARDS.md 3.5): time 보드만, diff와 같이 올 수 없고, 오늘부터 keepDays일 전까지만 본다
+        rules = app.bounds.daily
+        if rules is None:
+            raise ApiError(404, "not_found")
+        today = kst_day(now)
+        if board != "time" or "diff" in req.query or parse_day(day) is None or day > today \
+                or day < day_shift(today, -rules.keep_days):
+            raise ApiError(400, "bad_request")
+        key = daily_board(day)
+    else:
+        key = board_key(board, diff)
     ls = req.query.get("limit", str(BOARD_DEFAULT))
     if not is_uint(ls, 6) or int(ls) < 1:
         raise ApiError(400, "bad_request")
     limit = min(int(ls), BOARD_MAX)
-    now = app.now()
     cached = app.boards.get(key)
     if cached is None or now - cached[0] >= BOARD_CACHE_SEC:
         with app.db.read() as c:
@@ -1893,12 +2175,19 @@ def h_leaderboard(app, req):
                 " WHERE b.board=? AND u.banned=0 AND r.hidden=0"
                 " ORDER BY b.v1 DESC, b.v2 DESC, b.achieved_at ASC, b.user_id ASC LIMIT ?",
                 (key, BOARD_MAX)).fetchall()
+            total = board_total(c, key) if day is not None else None
         entries = [{"rank": i + 1, "nickname": r["nickname"], "timeMs": r["time_ms"], "kills": r["kills"],
                     "level": r["level"], "fullDawn": bool(r["full_dawn"]), "char": r["char"], "at": r["achieved_at"]}
                    for i, r in enumerate(rows)]
-        cached = (now, entries)
+        cached = (now, entries, total)
         app.boards[key] = cached
     out = {"board": board, "diff": diff, "updatedAt": cached[0], "entries": cached[1][:limit]}
+    if day is not None:
+        with app.db.read() as c:
+            row = c.execute("SELECT mod FROM daily_days WHERE day=?", (day,)).fetchone()
+        out["day"] = day
+        out["mod"] = row["mod"] if row is not None else None      # 행이 없는 날(서버가 그날 규칙을 만든 적 없음)은 null
+        out["total"] = cached[2]
     u = req.user
     if u is not None and not u["banned"]:
         with app.db.read() as c:

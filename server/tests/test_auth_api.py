@@ -334,7 +334,7 @@ class AuthApiTest(unittest.TestCase):
         n = self.srv.app.now()
         with self.srv.app.db.tx() as c:
             c.execute("INSERT INTO settings VALUES(?, '{}', 1, ?)", (uid, n))
-            c.execute("INSERT INTO tickets VALUES('tk', ?, ?, ?, NULL)", (uid, n, n + 100))
+            c.execute("INSERT INTO tickets(id, user_id, issued_at, expires_at, used_at) VALUES('tk', ?, ?, ?, NULL)", (uid, n, n + 100))
             cur = c.execute("INSERT INTO runs(user_id,client_run_id,ver,time_ms,kills,level,won,full_dawn,elites,"
                             "bosses,detail,status,submitted_at) VALUES(?,'r','1.0.0',1,0,1,0,0,0,0,'{}','ranked',?)",
                             (uid, n))

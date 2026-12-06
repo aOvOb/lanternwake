@@ -33,7 +33,7 @@ steps.push({
   note(r) { const m = /(\d+) warnings?/.exec(r.out); return m ? '경고 ' + m[1] + '개' : ''; }
 });
 
-for (const t of ['test-account.js', 'test-meta.js', 'art-check.js']) {
+for (const t of ['test-account.js', 'test-meta.js', 'test-daily.js', 'art-check.js']) {
   steps.push({ name: t.replace(/\.js$/, ''), run: () => run(process.execPath, [path.join('tools', t)]) });
 }
 

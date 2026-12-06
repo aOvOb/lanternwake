@@ -1,6 +1,6 @@
 # Lanternwake(등불지기) 개인정보처리방침
 
-시행일: 2026-12-02
+시행일: 2026-12-06
 
 Lanternwake는 https://game.aovob7.duckdns.org 에서 운영하는 개인 비영리 브라우저 게임입니다. 이 문서는 게임이 어떤 정보를 받고 저장하는지 설명합니다.
 
@@ -18,7 +18,7 @@ Lanternwake는 https://game.aovob7.duckdns.org 에서 운영하는 개인 비영
 **저장하는 정보**
 - 식별자를 서버 비밀값으로 해시(HMAC)한 값. 식별자 원본은 저장하지 않습니다.
 - 사용자가 정한 닉네임
-- 생존 시간, 처치 수 같은 게임 판 기록
+- 생존 시간, 처치 수 같은 게임 판 기록. 오늘의 도전으로 한 판이면 그 도전의 날짜도 함께 저장합니다.
 - 게임 설정 3가지
 - 로그인 세션을 확인하는 값의 해시
 
@@ -29,6 +29,8 @@ Lanternwake는 https://game.aovob7.duckdns.org 에서 운영하는 개인 비영
 
 - 저장한 정보는 기기 사이의 기록 동기화와 순위표에만 씁니다.
 - 순위표에는 닉네임, 기록, 달성일만 공개됩니다.
+- 오늘의 도전 하루 순위에는 닉네임, 생존 시간, 처치 수, 레벨, 캐릭터, 달성 시각이 보입니다. 오늘부터 7일 전 날짜까지 볼 수 있고, 그보다 오래된 날짜의 순위는 서버가 지웁니다.
+- 하루 순위에서 지워진 뒤에도 그 판의 기록(날짜 포함)은 서버에 남지만 다른 사람에게 보이지 않습니다. 계정을 삭제하면 함께 지워집니다.
 - 광고, 분석 도구, 제3자 제공은 없습니다.
 
 ## 보관과 삭제
@@ -51,4 +53,5 @@ https://github.com/aOvOb/lanternwake/issues
 - The server stores a keyed hash (HMAC) of that identifier, your nickname, run records and three settings. IP addresses are kept in memory only, for rate limiting.
 - Data is used only for syncing records and the leaderboard, which shows nickname, record and date. No ads, analytics or third-party sharing.
 - Delete your account and all records with "계정 삭제" (Delete account) on the in-game ACCOUNT screen. Backups expire after 30 days.
+- The daily challenge ranking also shows nickname, survival time, kills, level, character and time of the run. It is visible for today and the previous 7 days; older daily rankings are deleted from the server. The run record itself (with its challenge date) stays until you delete your account but is not shown to others.
 - Contact: https://github.com/aOvOb/lanternwake/issues
