@@ -46,9 +46,9 @@
     if (pk.nCandle >= CANDLE_MAX) return null;
     var it = pk.spawn();
     if (!it) return null;
-    var P = LW.player, a = LW.rand() * 6.2832;
+    var player = LW.player, a = LW.rand() * 6.2832;
     var d = near ? 150 + LW.rand() * 100 : 300 + LW.rand() * 300;
-    it.kind = K.CANDLE; it.x = P.x + Math.cos(a) * d; it.y = P.y + Math.sin(a) * d; it.life = 0;
+    it.kind = K.CANDLE; it.x = player.x + Math.cos(a) * d; it.y = player.y + Math.sin(a) * d; it.life = 0;
     pk.nCandle++;
     LW.game.mapStats.candleSpawned++;
     if (pk.nCandle > LW.game.mapStats.candleMax) LW.game.mapStats.candleMax = pk.nCandle;
@@ -101,15 +101,15 @@
 
   // 정화의 빛: 시야 안의 일반 적(엘리트와 보스 제외)을 모두 처치한다
   function purify() {
-    var v = LW.view, P = LW.player, items = LW.enemies.items, n = LW.enemies.n, hw = v.w / 2, hh = v.h / 2, c = 0;
+    var v = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, hw = v.w / 2, hh = v.h / 2, c = 0;
     var fxe = LW.effects;
     // 이펙트를 먼저 낸다: 플래시(제한기 경유)와 화면 끝까지 번지는 충격파
     fxe.flash(0, 0.5, 0.45);
-    fxe.ring(P.x, P.y, 12, Math.max(v.w, v.h) * 0.62, 0.6, 0);
+    fxe.ring(player.x, player.y, 12, Math.max(v.w, v.h) * 0.62, 0.6, 0);
     for (var i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active || e.elite || e.boss) continue;
-      var dx = e.x - P.x, dy = e.y - P.y;
+      var dx = e.x - player.x, dy = e.y - player.y;
       if (dx < hw && dx > -hw && dy < hh && dy > -hh) {
         fxe.emit(LW.FX.ID.MOTE2, e.x, e.y, 0, 0);       // 사라지는 적마다 빛 알갱이(한도 안에서)
         e.hp = 0; LW.killEnemy(e); c++;
@@ -164,11 +164,11 @@
   };
 
   gems.update = function (dt) {
-    var P = LW.player, run = LW.game, items = gems.items;
-    var mag2 = P.magnet * P.magnet, got2 = (P.r + 6) * (P.r + 6);
+    var player = LW.player, run = LW.game, items = gems.items;
+    var mag2 = player.magnet * player.magnet, got2 = (player.r + 6) * (player.r + 6);
     for (var i = gems.n - 1; i >= 0; i--) {
       var gm = items[i];
-      var dx = P.x - gm.x, dy = P.y - gm.y, d2 = dx * dx + dy * dy;
+      var dx = player.x - gm.x, dy = player.y - gm.y, d2 = dx * dx + dy * dy;
       if (!gm.homing && d2 <= mag2) { gm.homing = true; gm.spd = 200; }
       if (!gm.homing) continue;
       if (gm.spd < 200) gm.spd = 200;
@@ -178,7 +178,7 @@
         // 먹는 순간: 파란 반짝임(스텝당 6개까지)과 등불 빛 번짐이 잠깐 커진다(값 하나의 감쇠)
         if (starT !== run.time) { starT = run.time; starN = 0; }
         if (starN < 6) { starN++; LW.effects.emit(LW.FX.ID.STAR_BLUE, gm.x, gm.y, 0, 0); }
-        P.gemGlow = 1;
+        player.gemGlow = 1;
         gems.remove(i);
         continue;
       }
@@ -193,12 +193,12 @@
   pk.reset = function () { pk.clear(); pk.nCandle = 0; candleT = LW.meta.snap.candleEvery; };
   pk.update = function (dt) {
     gems.update(dt);
-    var P = LW.player, items = pk.items;
+    var player = LW.player, items = pk.items;
     candleT -= dt;
     if (candleT <= 0) { candleT += LW.meta.snap.candleEvery; LW.spawnCandle(false); }
     for (var i = pk.n - 1; i >= 0; i--) {
       var it = items[i];
-      var dx = P.x - it.x, dy = P.y - it.y, d2 = dx * dx + dy * dy;
+      var dx = player.x - it.x, dy = player.y - it.y, d2 = dx * dx + dy * dy;
       if (it.kind === K.CANDLE) {
         // 너무 멀어진 촛대는 없애서 새 촛대가 생길 자리를 낸다
         if (d2 > CANDLE_FAR * CANDLE_FAR) { pk.nCandle--; pk.remove(i); }
@@ -208,7 +208,7 @@
         it.life -= dt;
         if (it.life <= 0) { pk.remove(i); continue; }
       }
-      var rr = P.r + (it.kind === K.BOSS_CHEST ? 18 : (it.kind === K.CHEST ? 13 : 12));
+      var rr = player.r + (it.kind === K.BOSS_CHEST ? 18 : (it.kind === K.CHEST ? 13 : 12));
       if (d2 > rr * rr) continue;
       if (it.kind === K.CHEST || it.kind === K.BOSS_CHEST) LW.game.giveChest(it.kind === K.BOSS_CHEST);
       else take(it);

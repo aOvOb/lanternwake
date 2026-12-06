@@ -129,12 +129,12 @@
   function botHook() {
     if (botHooked) return;
     botHooked = true;
-    var P = LW.player, orig = P.hurt;
-    P.hurt = function (dmg) {
-      var before = P.hp;
-      orig.call(P, dmg);
+    var player = LW.player, orig = player.hurt;
+    player.hurt = function (dmg) {
+      var before = player.hp;
+      orig.call(player, dmg);
       var m = Math.min(14, (LW.game.time / 60) | 0);
-      botDmg[m] += before - P.hp;
+      botDmg[m] += before - player.hp;
     };
   }
 
@@ -143,7 +143,7 @@
     botT -= dt;
     if (botT > 0) return;
     botT = 1 / 30;
-    var P = LW.player, sp = P.speed * P.moveMul;
+    var player = LW.player, sp = player.speed * player.moveMul;
     var items, n, i, k, j, dx, dy, d, dot, e;
     for (k = 0; k < NDIR; k++) score[k] = 0;
 
@@ -153,7 +153,7 @@
     for (i = 0; i < n; i++) {
       e = items[i];
       if (!e.active) continue;
-      dx = e.x - P.x; dy = e.y - P.y;
+      dx = e.x - player.x; dy = e.y - player.y;
       if (dx <= -GH || dx >= GH || dy <= -GH || dy >= GH) continue;
       var w = 1 + e.dmg * 0.08;
       if (e.elite) w *= 2;
@@ -182,8 +182,8 @@
     // 바로 옆의 적 쪽으로는 가지 않는다
     for (i = 0; i < nearN; i++) {
       e = nearBuf[i];
-      dx = e.x - P.x; dy = e.y - P.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
-      if (d > e.r + P.r + 40) continue;
+      dx = e.x - player.x; dy = e.y - player.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d > e.r + player.r + 40) continue;
       for (k = 0; k < NDIR; k++) {
         dot = (dx * COS[k] + dy * SIN[k]) / d;
         if (dot > 0) score[k] -= 5 * dot * (1 + e.dmg * 0.05);
@@ -195,7 +195,7 @@
     for (i = 0; i < n; i++) {
       var gm = items[i];
       if (!gm.active) continue;
-      dx = gm.x - P.x; dy = gm.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
+      dx = gm.x - player.x; dy = gm.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 320 || d < 1) continue;
       var f = (1 + Math.min(gm.value, 20) * 0.1) * 1.6 / (1 + d / 120) / d;
       for (k = 0; k < NDIR; k++) {
@@ -206,13 +206,13 @@
     // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석종과 정화의 빛은 조금.
     // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
     items = LW.pickups.items; n = LW.pickups.n;
-    var K = LW.PK, low = P.hp < P.maxHp * 0.7;
+    var K = LW.PK, low = player.hp < player.maxHp * 0.7;
     for (i = 0; i < n; i++) {
       var pk = items[i];
       if (!pk.active) continue;
       var kw = pk.kind === K.CHEST || pk.kind === K.BOSS_CHEST ? 4 : (pk.kind === K.OIL ? (low ? 3 : 0.5) : (pk.kind === K.BELL ? 1.5 : (pk.kind === K.LIGHT ? 2 : (pk.kind === K.FLAME ? (low ? 3 : 1) : (pk.kind === K.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
       if (!kw) continue;
-      dx = pk.x - P.x; dy = pk.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
+      dx = pk.x - player.x; dy = pk.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 700 || d < 1) continue;
       for (k = 0; k < NDIR; k++) {
         dot = (dx * COS[k] + dy * SIN[k]) / d;
@@ -223,15 +223,15 @@
     // 2.5) 등불 규칙(DESIGN-130-LANTERN.md 5장): 꺼진 봉화 1.5(불 70% 미만이거나 100 안의 적이 12 이상이면 3, 거리 700 안), 밝히는 중 중심에서 40 밖이면 4,
     // 켜진 봉화 3(불이 모자라고 봉화에 불이 남았을 때), 불을 든 도둑 2(200 안). 불꽃 아이템은 위 아이템 점수에서 센다. 위험 감점이 더 크다.
     if (LW.LANTERN.on) {
-      var bzs = LW.braziers.items, hurt = P.hp < P.maxHp * 0.7;
+      var bzs = LW.braziers.items, hurt = player.hp < player.maxHp * 0.7;
       for (i = 0; i < bzs.length; i++) {
         var bz = bzs[i];
         if (!bz.on) continue;
-        dx = bz.x - P.x; dy = bz.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
+        dx = bz.x - player.x; dy = bz.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d > 700 || d < 1) continue;
         var bw2;
         if (!bz.lit) bw2 = (bz.prog > 0 && d > 40) ? 4 : ((hurt || nearN >= 12) ? 3 : 1.5);
-        else if (P.hp < P.maxHp - 5 && bz.fire > 0) bw2 = d > 40 ? 3 : 0;
+        else if (player.hp < player.maxHp - 5 && bz.fire > 0) bw2 = d > 40 ? 3 : 0;
         else continue;
         if (!bw2) continue;
         bw2 *= BZ_K;
@@ -244,7 +244,7 @@
       for (i = 0; i < n; i++) {
         e = items[i];
         if (!e.active || e.carry <= 0) continue;
-        dx = e.x - P.x; dy = e.y - P.y; d = Math.sqrt(dx * dx + dy * dy);
+        dx = e.x - player.x; dy = e.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d > 200 || d < 1) continue;
         for (k = 0; k < NDIR; k++) {
           dot = (dx * COS[k] + dy * SIN[k]) / d;
@@ -257,12 +257,12 @@
     items = LW.ebullets.items; n = LW.ebullets.n;
     for (i = 0; i < n; i++) {
       var b = items[i];
-      dx = b.x - P.x; dy = b.y - P.y;
+      dx = b.x - player.x; dy = b.y - player.y;
       if (dx * dx + dy * dy > 300 * 300) continue;
-      var br = b.r + P.r + 8;
+      var br = b.r + player.r + 8;
       for (k = 0; k < NDIR; k++) {
         for (var t = 0.1; t <= 1.21; t += 0.1) {
-          var ex = b.x + b.vx * t - (P.x + COS[k] * sp * t), ey = b.y + b.vy * t - (P.y + SIN[k] * sp * t);
+          var ex = b.x + b.vx * t - (player.x + COS[k] * sp * t), ey = b.y + b.vy * t - (player.y + SIN[k] * sp * t);
           if (ex * ex + ey * ey < br * br) { score[k] -= 28 * (1.5 - t); break; }
         }
       }
@@ -275,9 +275,9 @@
       var a = items[i];
       if (a.kind !== LW.AREA.TELE || a.life <= 0) continue;
       if (a.r > 100) teleBig = true;
-      var life = a.life + 0.05, rr = a.r + P.r * 0.5 + 4;
+      var life = a.life + 0.05, rr = a.r + player.r * 0.5 + 4;
       for (k = 0; k < NDIR; k++) {
-        var tx = P.x + COS[k] * sp * life - a.x, ty = P.y + SIN[k] * sp * life - a.y;
+        var tx = player.x + COS[k] * sp * life - a.x, ty = player.y + SIN[k] * sp * life - a.y;
         if (tx * tx + ty * ty < rr * rr) score[k] -= 60;
       }
     }
@@ -289,12 +289,12 @@
       if (!e.active || e.aiState === 0 || (e.def.ai !== 'charge' && e.def.ai !== 'last')) continue;
       var dsp = e.def.ai === 'charge' ? 340 : 400, dT = e.def.ai === 'charge' ? 0.6 : 0.5;
       var warn = e.aiState === 1 ? e.aiT : 0, dashLeft = e.aiState === 1 ? dT : e.aiT;
-      var hr = e.r + P.r + 8;
+      var hr = e.r + player.r + 8;
       for (k = 0; k < NDIR; k++) {
         for (var t2 = 0.05; t2 <= 1.3; t2 += 0.1) {
           var run = t2 - warn;
           if (run < 0) run = 0; else if (run > dashLeft) run = dashLeft;
-          var hx = e.x + e.ax * dsp * run - (P.x + COS[k] * sp * t2), hy = e.y + e.ay * dsp * run - (P.y + SIN[k] * sp * t2);
+          var hx = e.x + e.ax * dsp * run - (player.x + COS[k] * sp * t2), hy = e.y + e.ay * dsp * run - (player.y + SIN[k] * sp * t2);
           if (hx * hx + hy * hy < hr * hr) { score[k] -= 40 * (1.5 - t2 * 0.5); break; }
         }
       }
@@ -356,23 +356,23 @@
     at.angle += dt * 0.5;
     dir.x = Math.cos(at.angle); dir.y = Math.sin(at.angle);
     // 상자와 아이템이 떨어져 있으면 가장 가까운 것 쪽으로 간다(획득 경로 검사). 촛대는 부서져야 해서 목표로 삼지 않는다.
-    var pk = LW.pickups, P = LW.player, best = 1e12;
+    var pk = LW.pickups, player = LW.player, best = 1e12;
     for (var i = 0; i < pk.n; i++) {
       if (pk.items[i].kind === LW.PK.CANDLE) continue;
-      var dx = pk.items[i].x - P.x, dy = pk.items[i].y - P.y, d2 = dx * dx + dy * dy;
+      var dx = pk.items[i].x - player.x, dy = pk.items[i].y - player.y, d2 = dx * dx + dy * dy;
       if (d2 < best && d2 < 640000) { best = d2; var d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
     }
     // 봉화: 꺼진 봉화는 곁에 머물러 밝히고, 켜진 봉화는 불이 모자랄 때 곁에 선다(진행 원 안에서는 멈춘다)
     var bl = LW.braziers.items, bb = null, bbd = 640000;
     for (var bi2 = 0; bi2 < bl.length; bi2++) {
       var br = bl[bi2];
-      if (!br.on || (br.lit && !(P.hp < P.maxHp * 0.8 && br.fire > 0))) continue;
-      var bx = br.x - P.x, by = br.y - P.y, bd2 = bx * bx + by * by;
+      if (!br.on || (br.lit && !(player.hp < player.maxHp * 0.8 && br.fire > 0))) continue;
+      var bx = br.x - player.x, by = br.y - player.y, bd2 = bx * bx + by * by;
       if (bd2 < bbd) { bbd = bd2; bb = br; }
     }
     if (bb) {
       var bdd = Math.sqrt(bbd) || 1;
-      if (bdd < 30) { dir.x = 0; dir.y = 0; } else { dir.x = (bb.x - P.x) / bdd; dir.y = (bb.y - P.y) / bdd; }
+      if (bdd < 30) { dir.x = 0; dir.y = 0; } else { dir.x = (bb.x - player.x) / bdd; dir.y = (bb.y - player.y) / bdd; }
     }
     LW.input.auto = dir;
   };
@@ -487,13 +487,13 @@
   function carryNote(run) {
     if (!LW.params.thief || at.carryLog.length >= 40) return;
     var it = LW.enemies.items, n = LW.enemies.n;
-    var P = LW.player, v = LW.view;
+    var player = LW.player, v = LW.view;
     for (var i = 0; i < n; i++) {
       if (!it[i].active || it[i].carry <= 0) continue;
       var t = Math.round(run.time);
       if (at.carryLog[at.carryLog.length - 1] !== t) { at.carryLog.push(t); }
       // snapcarry=1: 불을 든 도둑이 화면 안에 있는 장면을 최대 3장(2초 간격, 이름은 901부터) 찍는다
-      if (QS.get('snapcarry') === '1' && carrySnaps < 3 && run.time - carryLast > 1 && (it[i].x - P.x) * (it[i].x - P.x) + (it[i].y - P.y) * (it[i].y - P.y) > 12100 && Math.abs(it[i].x - P.x) < v.w / 2 - 10 && Math.abs(it[i].y - P.y) < v.h / 2 - 10) {
+      if (QS.get('snapcarry') === '1' && carrySnaps < 3 && run.time - carryLast > 1 && (it[i].x - player.x) * (it[i].x - player.x) + (it[i].y - player.y) * (it[i].y - player.y) > 12100 && Math.abs(it[i].x - player.x) < v.w / 2 - 10 && Math.abs(it[i].y - player.y) < v.h / 2 - 10) {
         carrySnaps++; carryLast = run.time; takeSnap(900 + carrySnaps);
       }
       return;
@@ -897,8 +897,8 @@
     function mixU(u) { h = Math.imul(h ^ (u >>> 0), 0x01000193) >>> 0; }
     function mixF(v) { hashF[0] = v; mixU(hashU[0]); mixU(hashU[1]); }
     try {
-      var P = LW.player, en = LW.enemies, it = en.items, n = en.n, i;
-      mixF(run.time || 0); mixF(P.x); mixF(P.y); mixF(P.hp); mixF(P.maxHp); mixF(run.xp || 0);
+      var player = LW.player, en = LW.enemies, it = en.items, n = en.n, i;
+      mixF(run.time || 0); mixF(player.x); mixF(player.y); mixF(player.hp); mixF(player.maxHp); mixF(run.xp || 0);
       mixU(n);
       for (i = 0; i < n; i++) {
         if (!it[i].active) continue;

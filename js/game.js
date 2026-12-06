@@ -190,10 +190,10 @@
 
   // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
-    var v = LW.view, P = LW.player, items = LW.enemies.items, n = LW.enemies.n;
+    var v = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n;
     for (var i = 0; i < n; i++) {
       var e = items[i];
-      if (!e.active || Math.abs(e.x - P.x) > v.w / 2 || Math.abs(e.y - P.y) > v.h / 2) continue;
+      if (!e.active || Math.abs(e.x - player.x) > v.w / 2 || Math.abs(e.y - player.y) > v.h / 2) continue;
       LW.effects.burst(e.x, e.y, 2, 0);
     }
     LW.enemies.reset(); LW.ebullets.reset(); LW.areas.reset(); LW.projectiles.reset();
@@ -250,7 +250,7 @@
   };
 
   function update(dt) {
-    var P = LW.player;
+    var player = LW.player;
     if (LW.autotest.active) { LW.autotest.tick(dt); LW.autotest.step(dt); }
     // 1. 시간
     run.time += dt;
@@ -261,8 +261,8 @@
     if (run.toastT > 0) run.toastT -= dt;
     if (run.time >= LW.WIN_TIME) { run.end(true); return; }
     LW.spawner.update(dt);                 // 2
-    P.update(dt);                          // 3
-    LW.render.cam.x = P.x; LW.render.cam.y = P.y;
+    player.update(dt);                          // 3
+    LW.render.cam.x = player.x; LW.render.cam.y = player.y;
     LW.grid.rebuild(LW.enemies);           // 4
     LW.skill.update(dt);                   // 4.5 스킬(그리드가 최신 위치를 보게 4 뒤, 무기 앞)
     LW.weapons.update(dt);                 // 5
@@ -277,7 +277,7 @@
     stepRingQ(dt);
     if (LW.enemies.n > perf.maxEnemies) perf.maxEnemies = LW.enemies.n;
     if (LW.areas.n > perf.maxAreas) perf.maxAreas = LW.areas.n;
-    if (P.hp <= 0) { run.end(false); return; }
+    if (player.hp <= 0) { run.end(false); return; }
     if (run.pending > 0) LW.levelup.open();  // 11
     else if (run.chestB > 0) { run.chestB--; LW.chest.open(true); }
     else if (run.chestN > 0) { run.chestN--; LW.chest.open(false); }

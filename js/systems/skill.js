@@ -63,9 +63,9 @@
 
   // 무적: 실제 무적(P.invuln)과 그리기용 표시(P.skillInv)를 함께 올린다
   function giveInv(t) {
-    var P = LW.player;
-    if (P.invuln < t) P.invuln = t;
-    if (P.skillInv < t) P.skillInv = t;
+    var player = LW.player;
+    if (player.invuln < t) player.invuln = t;
+    if (player.skillInv < t) player.skillInv = t;
   }
 
   // 감속: 더 센 감속(slowMul이 작은 쪽)이 남아 있으면 시간만 늘리고, 아니면 덮어쓴다. mul은 속도 배율이다.
@@ -80,21 +80,21 @@
 
   // ===== 새벽 섬광(오렌) =====
   function dawn(d) {
-    var P = LW.player, bp = LW.ebullets, bi = bp.items, i;
+    var player = LW.player, bp = LW.ebullets, bi = bp.items, i;
     // 이펙트를 먼저 낸다(처치 이펙트가 프레임당 한도를 다 쓰기 전에)
-    P.lantern();
+    player.lantern();
     fxe.flash(0, 0.35, 0.5);                                   // 따뜻한 플래시(제한기를 거친다)
-    fxe.ring(P.x, P.y, 12, d.radius, 0.45, 0);
-    LW.ringLater(0.1, P.x, P.y, 12, d.radius * 0.85, 0.45, 0);
-    fxe.emit(FXI.GLOW_DAWN, P.x, P.y, 0, 0);
-    fxe.emit(FXI.STREAK_DAWN, P.x, P.y, 0, 0);
-    fxe.emit(FXI.FLARE_LAMP, P.lampX, P.lampY, 0, 0);
+    fxe.ring(player.x, player.y, 12, d.radius, 0.45, 0);
+    LW.ringLater(0.1, player.x, player.y, 12, d.radius * 0.85, 0.45, 0);
+    fxe.emit(FXI.GLOW_DAWN, player.x, player.y, 0, 0);
+    fxe.emit(FXI.STREAK_DAWN, player.x, player.y, 0, 0);
+    fxe.emit(FXI.FLARE_LAMP, player.lampX, player.lampY, 0, 0);
     fxe.shake(3, 0.3);
-    LW.damageCircle(P.x, P.y, d.radius, dmgOf(d), LW.SKILL_SLOT, d.kb);
+    LW.damageCircle(player.x, player.y, d.radius, dmgOf(d), LW.SKILL_SLOT, d.kb);
     if (d.clearBullets) {
       var cleared = 0;
       for (i = bp.n - 1; i >= 0; i--) {
-        var b = bi[i], dx = b.x - P.x, dy = b.y - P.y, rr = d.radius + b.r;
+        var b = bi[i], dx = b.x - player.x, dy = b.y - player.y, rr = d.radius + b.r;
         if (dx * dx + dy * dy <= rr * rr) {
           if (cleared < 20) { cleared++; fxe.emit(FXI.SPARK_CLR, b.x, b.y, 0, 0); }     // 지워진 적 탄마다 불똥(20개까지)
           bp.remove(i);
@@ -102,23 +102,23 @@
       }
     }
     giveInv(d.invuln);
-    S.fxKind = 1; S.fxT = S.fxMax = 0.5; S.fxX = P.x; S.fxY = P.y; S.fxR = d.radius;
+    S.fxKind = 1; S.fxT = S.fxMax = 0.5; S.fxX = player.x; S.fxY = player.y; S.fxR = d.radius;
     return true;
   }
 
   // ===== 눈보라 날갯짓(하늬) =====
   // 시야 안의 적 전부에게 피해. 보스가 아닌 적은 빙결(엘리트는 짧게), 보스는 bossSlowDur 초 동안 속도 x bossSlow.
   function snow(d) {
-    var P = LW.player, v = LW.view, items = LW.enemies.items, n = LW.enemies.n, i;
+    var player = LW.player, v = LW.view, items = LW.enemies.items, n = LW.enemies.n, i;
     var hw = v.w / 2, hh = v.h / 2, dmg = dmgOf(d);
     // 이펙트를 먼저 낸다: 서리색 플래시, 충격파, 눈송이 40개(날개는 render가 fxT로 그린다)
     fxe.flash(1, 0.2, 0.5);
-    fxe.ring(P.x, P.y, 20, Math.max(hw, hh) * 0.9, 0.55, 1);
-    fxe.emit(FXI.SNOW_BURST40, P.x, P.y, 0, 0);
+    fxe.ring(player.x, player.y, 20, Math.max(hw, hh) * 0.9, 0.55, 1);
+    fxe.emit(FXI.SNOW_BURST40, player.x, player.y, 0, 0);
     for (i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active) continue;
-      var dx = e.x - P.x, dy = e.y - P.y;
+      var dx = e.x - player.x, dy = e.y - player.y;
       if (dx >= hw || dx <= -hw || dy >= hh || dy <= -hh) continue;
       if (e.boss) slowE(e, d.bossSlow, d.bossSlowDur);
       else {
@@ -127,7 +127,7 @@
       }
       LW.dealDamage(e, dmg, LW.SKILL_SLOT, 0, 0, 0);
     }
-    S.fxKind = 2; S.fxT = S.fxMax = 1.2; S.fxX = P.x; S.fxY = P.y;
+    S.fxKind = 2; S.fxT = S.fxMax = 1.2; S.fxX = player.x; S.fxY = player.y;
     for (i = 0; i < SN; i++) {
       S.snowX[i] = (LW.fxRand() - 0.5) * v.w; S.snowY[i] = (LW.fxRand() - 0.5) * v.h; S.snowV[i] = LW.fxRand();
     }
@@ -136,42 +136,42 @@
 
   // ===== 깃털 질주(솔) =====
   function dash(d) {
-    var P = LW.player, run = LW.game;
-    P.dashT = d.dashDur; P.dashDx = P.lastDx; P.dashDy = P.lastDy; P.dashSp = d.dashSpeed;
+    var player = LW.player, run = LW.game;
+    player.dashT = d.dashDur; player.dashDx = player.lastDx; player.dashDy = player.lastDy; player.dashSp = d.dashSpeed;
     giveInv(d.dashDur + d.invulnAfter);
     S.dashUntil = run.time + d.dashDur + 0.2;     // 이 시각 전에는 같은 적이 다시 맞지 않는다(한 질주에 한 번)
     S.featherT = 0;
     S.dashOn = true; S.oT = 0; S.trT = 0;
     // 출발점에서도 서리색 충격파와 깃털(끝에서 한 번 더 난다)
-    fxe.ring(P.x, P.y, 6, 44, 0.3, 1);
-    fxe.emit(FXI.FEATHER6, P.x, P.y, 0, 0);
+    fxe.ring(player.x, player.y, 6, 44, 0.3, 1);
+    fxe.emit(FXI.FEATHER6, player.x, player.y, 0, 0);
     return true;
   }
 
   // 질주로 움직인 스텝마다: 스친 적에게 피해(적별 skillCd 가 지금 시각보다 크면 이미 맞은 적)
   function dashHit(d) {
-    var P = LW.player, run = LW.game, buf = LW.qbuf, items = LW.enemies.items;
-    var m = LW.grid.queryRadius(P.x, P.y, P.r + 6 + LW.MAX_ENEMY_R, buf), dmg = dmgOf(d);
+    var player = LW.player, run = LW.game, buf = LW.qbuf, items = LW.enemies.items;
+    var m = LW.grid.queryRadius(player.x, player.y, player.r + 6 + LW.MAX_ENEMY_R, buf), dmg = dmgOf(d);
     for (var k = 0; k < m; k++) {
       var e = items[buf[k]];
       if (!e.active || e.skillCd > run.time) continue;
-      var dx = e.x - P.x, dy = e.y - P.y, rr = P.r + 6 + e.r, d2 = dx * dx + dy * dy;
+      var dx = e.x - player.x, dy = e.y - player.y, rr = player.r + 6 + e.r, d2 = dx * dx + dy * dy;
       if (d2 > rr * rr) continue;
       e.skillCd = S.dashUntil;
-      fxe.emit(FXI.SLASH_DASH, e.x, e.y, P.dashDx, P.dashDy);       // 스친 적마다 베기 자국
+      fxe.emit(FXI.SLASH_DASH, e.x, e.y, player.dashDx, player.dashDy);       // 스친 적마다 베기 자국
       var dd = Math.sqrt(d2);
-      LW.dealDamage(e, dmg, LW.SKILL_SLOT, dd > 0.01 ? dx / dd : P.dashDx, dd > 0.01 ? dy / dd : P.dashDy, d.kb);
+      LW.dealDamage(e, dmg, LW.SKILL_SLOT, dd > 0.01 ? dx / dd : player.dashDx, dd > 0.01 ? dy / dd : player.dashDy, d.kb);
     }
   }
 
   // ===== 등불 심기(미루) =====
   function plant(d) {
-    var P = LW.player;
-    var a = LW.areas.add(LW.AREA.BEACON, LW.SKILL_SLOT, P.x, P.y, d.radius, dmgOf(d), d.dur);
+    var player = LW.player;
+    var a = LW.areas.add(LW.AREA.BEACON, LW.SKILL_SLOT, player.x, player.y, d.radius, dmgOf(d), d.dur);
     if (!a) return false;
     a.tick = d.tick; a.extra = d.slow;
-    fxe.ring(P.x, P.y, 8, d.radius * 0.8, 0.45, 0);
-    fxe.emit(FXI.MOTE10, P.x, P.y, 0, 0);
+    fxe.ring(player.x, player.y, 8, d.radius * 0.8, 0.45, 0);
+    fxe.emit(FXI.MOTE10, player.x, player.y, 0, 0);
     return true;
   }
 
@@ -211,16 +211,16 @@
   // 자동 사용 조건(B.3 표). 봇과 "스킬 자동 사용" 설정이 같은 함수를 쓴다.
   // 반경 안(중심 거리) 적이 count마리 이상이고, hpBelow가 있으면 HP 비율이 그 값 미만일 때 참이다.
   S.shouldAuto = function () {
-    var d = S.def, P = LW.player;
-    if (!d || !d.auto || P.dashT > 0) return false;
+    var d = S.def, player = LW.player;
+    if (!d || !d.auto || player.dashT > 0) return false;
     var a = d.auto;
-    if (a.hpBelow > 0 && P.hp >= P.maxHp * a.hpBelow) return false;
-    return LW.grid.queryRadius(P.x, P.y, a.radius, LW.qbuf) >= a.count;
+    if (a.hpBelow > 0 && player.hp >= player.maxHp * a.hpBelow) return false;
+    return LW.grid.queryRadius(player.x, player.y, a.radius, LW.qbuf) >= a.count;
   };
 
   // 고정 스텝마다. grid.rebuild 뒤, weapons.update 앞에서 부른다.
   S.update = function (dt) {
-    var P = LW.player, d = S.def, i;
+    var player = LW.player, d = S.def, i;
     // 연출 타이머
     if (S.fxT > 0) S.fxT -= dt;
     for (i = 0; i < FN; i++) if (S.fL[i] > 0) S.fL[i] -= dt;
@@ -229,28 +229,28 @@
     if (S.cdT > 0) { S.cdT -= dt; if (S.cdT < 0) S.cdT = 0; }
 
     // 질주: 이번 스텝에 질주로 움직였으면 스친 적을 맞히고 잔상 깃털을 남긴다
-    if (P.dashStep) {
-      P.dashStep = false;
+    if (player.dashStep) {
+      player.dashStep = false;
       dashHit(d);
       S.featherT -= dt;
       if (S.featherT <= 0) {
         S.featherT += 0.04;
         var fi = S.fIdx; S.fIdx = (fi + 1) % FN;
-        S.fX[fi] = P.x; S.fY[fi] = P.y; S.fA[fi] = Math.atan2(P.dashDy, P.dashDx); S.fL[fi] = 0.35;
+        S.fX[fi] = player.x; S.fY[fi] = player.y; S.fA[fi] = Math.atan2(player.dashDy, player.dashDx); S.fL[fi] = 0.35;
       }
       // 올빼미 잔상(위치 버퍼, 0.06초마다)과 경로 뒤에 남는 서리색 줄기(0.08초마다)
       S.oT -= dt; S.trT -= dt;
       if (S.oT <= 0) {
         S.oT += 0.06;
         var oi = S.oI; S.oI = (oi + 1) & 7;
-        S.oX[oi] = P.x; S.oY[oi] = P.y; S.oL[oi] = 0.24; S.oF[oi] = (P.facing >= 0 ? 0 : 2) + (((P.animT * 3.5) | 0) & 1);
+        S.oX[oi] = player.x; S.oY[oi] = player.y; S.oL[oi] = 0.24; S.oF[oi] = (player.facing >= 0 ? 0 : 2) + (((player.animT * 3.5) | 0) & 1);
       }
-      if (S.trT <= 0) { S.trT += 0.04; fxe.emit(FXI.STREAK_TRAIL, P.x, P.y, P.dashDx, P.dashDy); }
+      if (S.trT <= 0) { S.trT += 0.04; fxe.emit(FXI.STREAK_TRAIL, player.x, player.y, player.dashDx, player.dashDy); }
       // 질주가 끝나는 스텝: 끝에서 작은 충격파와 깃털 6개
-      if (P.dashT <= 0 && S.dashOn) {
+      if (player.dashT <= 0 && S.dashOn) {
         S.dashOn = false;
-        fxe.ring(P.x, P.y, 6, 34, 0.3, 0);
-        fxe.emit(FXI.FEATHER6, P.x, P.y, 0, 0);
+        fxe.ring(player.x, player.y, 6, 34, 0.3, 0);
+        fxe.emit(FXI.FEATHER6, player.x, player.y, 0, 0);
       }
     }
 

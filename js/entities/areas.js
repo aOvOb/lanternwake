@@ -71,7 +71,7 @@
   }
 
   pool.update = function (dt) {
-    var items = pool.items, P = LW.player;
+    var items = pool.items, player = LW.player;
     var fxe = LW.effects, FXI = LW.FX.ID;
     for (var i = pool.n - 1; i >= 0; i--) {
       var a = items[i];
@@ -146,8 +146,8 @@
         explodeSeed(a);
       } else if (a.kind === K.TELE) {
         // 예고가 끝나면 터진다. 플레이어가 원 안에 있으면 피해
-        var dx = P.x - a.x, dy = P.y - a.y, rr = a.r + P.r * 0.5;
-        if (dx * dx + dy * dy <= rr * rr && P.invuln <= 0 && !LW.game.god) P.hurt(a.dmg);
+        var dx = player.x - a.x, dy = player.y - a.y, rr = a.r + player.r * 0.5;
+        if (dx * dx + dy * dy <= rr * rr && player.invuln <= 0 && !LW.game.god) player.hurt(a.dmg);
         pool.blast(a.x, a.y, a.r, 2);
         // 폭발 연출: 어두운 붉은 충격파, 연기와 바위 조각. 거인 내려찍기(반경 100 이상)는 먼지와 흔들림이 더 크다
         fxe.ring(a.x, a.y, a.r * 0.3, a.r * 1.15, 0.35, 3);

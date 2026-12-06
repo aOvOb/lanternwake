@@ -82,16 +82,16 @@
     coinMul: function () { return snap.tree.c2 === true ? M.coinMul.c2 : 1; },
 
     // recomputeStats가 캐릭터 기본값을 넣은 직후, 패시브 앞에서 부른다. 피해, 쿨다운, 범위는 패시브처럼 더한다(곱하지 않는다).
-    applyStats: function (P) {
+    applyStats: function (player) {
       if (!snap.on) return;
-      var s = P.stats, up = snap.up, id, t, fx;
-      P.maxHp += 4 * (up.hp || 0);
+      var s = player.stats, up = snap.up, id, t, fx;
+      player.maxHp += 4 * (up.hp || 0);
       s.might += 0.02 * (up.might || 0);
       s.cooldown -= 0.01 * (up.cool || 0);
-      P.moveMul += 0.01 * (up.speed || 0);
+      player.moveMul += 0.01 * (up.speed || 0);
       s.area += 0.02 * (up.area || 0);
-      P.regen += 0.01 * (up.regen || 0);
-      P.magnet += 60 * 0.04 * (up.magnet || 0);
+      player.regen += 0.01 * (up.regen || 0);
+      player.magnet += 60 * 0.04 * (up.magnet || 0);
       for (id in snap.tree) {
         t = M.TREE_BY_ID[id]; fx = t.fx;
         if (t.char) continue;   // 캐릭터 가지는 스킬 사본에서 쓴다(G1)
@@ -99,10 +99,10 @@
         if (fx.cool) s.cooldown -= fx.cool;
         if (fx.area) s.area += fx.area;
         if (fx.duration) s.duration += fx.duration;
-        if (fx.hp) P.maxHp += fx.hp;
-        if (fx.speed) P.moveMul += fx.speed;
-        if (fx.regen) P.regen += fx.regen;
-        if (fx.magnet) P.magnet += 60 * fx.magnet;
+        if (fx.hp) player.maxHp += fx.hp;
+        if (fx.speed) player.moveMul += fx.speed;
+        if (fx.regen) player.regen += fx.regen;
+        if (fx.magnet) player.magnet += 60 * fx.magnet;
       }
     }
   };

@@ -107,12 +107,12 @@
     },
 
     // recomputeStats가 LW.meta.applyStats(P) 다음 줄에서 부른다. 능력치 4종(불 최대치, 재생, 이동 속도, 보석 끌어오는 거리)만 더한다.
-    applyStats: function (P) {
+    applyStats: function (player) {
       if (!snap.on) return;
-      P.maxHp += snap.hp;
-      P.regen += snap.regen;
-      P.moveMul += snap.speed;
-      P.magnet += 60 * snap.magnet;        // 성장의 보석 거리와 같은 기준(기본 60)에 더한다
+      player.maxHp += snap.hp;
+      player.regen += snap.regen;
+      player.moveMul += snap.speed;
+      player.magnet += 60 * snap.magnet;        // 성장의 보석 거리와 같은 기준(기본 60)에 더한다
     }
   };
 })();

@@ -30,22 +30,22 @@
 
   // 시야 사각형을 48 단위 넓힌 테두리 위의 무작위 지점. 변 길이에 비례해 고른다.
   function borderPoint() {
-    var v = LW.view, P = LW.player;
+    var v = LW.view, player = LW.player;
     var W = v.w / 2 + 48, H = v.h / 2 + 48;
     var t = LW.rand() * (4 * W + 4 * H), x, y;
     if (t < 2 * W) { x = -W + t; y = -H; }
     else if ((t -= 2 * W) < 2 * H) { x = W; y = -H + t; }
     else if ((t -= 2 * H) < 2 * W) { x = W - t; y = H; }
     else { t -= 2 * W; x = -W; y = H - t; }
-    pt.x = P.x + x; pt.y = P.y + y;
+    pt.x = player.x + x; pt.y = player.y + y;
   }
 
   // 재배치: 플레이어 이동 방향 쪽 테두리로 옮긴다
   sp.relocate = function (e) {
-    var P = LW.player;
+    var player = LW.player;
     borderPoint();
-    var dot = (pt.x - P.x) * P.lastDx + (pt.y - P.y) * P.lastDy;
-    if (dot < 0) { pt.x = 2 * P.x - pt.x; pt.y = 2 * P.y - pt.y; }
+    var dot = (pt.x - player.x) * player.lastDx + (pt.y - player.y) * player.lastDy;
+    if (dot < 0) { pt.x = 2 * player.x - pt.x; pt.y = 2 * player.y - pt.y; }
     e.x = pt.x; e.y = pt.y; e.kbX = 0; e.kbY = 0;
   };
 
@@ -65,7 +65,7 @@
 
   // 떼 이벤트: 시야 한쪽 가장자리에서 반대쪽으로, 진행 방향에 수직인 줄로 지나간다(까마귀)
   sp.spawnSwarm = function (n) {
-    var v = LW.view, P = LW.player, d = (LW.rand() * 4) | 0;
+    var v = LW.view, player = LW.player, d = (LW.rand() * 4) | 0;
     var dx = d === 0 ? 1 : (d === 1 ? -1 : 0), dy = d === 2 ? 1 : (d === 3 ? -1 : 0);
     var horiz = dx !== 0;
     var along = (horiz ? v.w : v.h) / 2 + 48, lateral = horiz ? v.h : v.w;
@@ -74,7 +74,7 @@
     var minutes = LW.game.time / 60;
     for (var i = 0; i < n; i++) {
       var off = (i - (n - 1) / 2) * spacing + shift;
-      var x = P.x - dx * along + (horiz ? 0 : off), y = P.y - dy * along + (horiz ? off : 0);
+      var x = player.x - dx * along + (horiz ? 0 : off), y = player.y - dy * along + (horiz ? off : 0);
       var e = LW.enemies.spawnEnemy('crow', x, y, minutes);
       if (!e) break;
       e.special = true; e.ax = dx; e.ay = dy;
@@ -83,11 +83,11 @@
 
   // 포위 이벤트: 플레이어 중심의 타원 위에 진드기를 같은 간격으로 놓는다
   sp.spawnRing = function (n) {
-    var v = LW.view, P = LW.player, minutes = LW.game.time / 60;
+    var v = LW.view, player = LW.player, minutes = LW.game.time / 60;
     var rx = v.w / 2 + 60, ry = v.h / 2 + 60;
     for (var i = 0; i < n; i++) {
       var a = i * TAU / n;
-      var e = LW.enemies.spawnEnemy('mite', P.x + Math.cos(a) * rx, P.y + Math.sin(a) * ry, minutes);
+      var e = LW.enemies.spawnEnemy('mite', player.x + Math.cos(a) * rx, player.y + Math.sin(a) * ry, minutes);
       if (!e) break;
       e.special = true;
     }
@@ -118,13 +118,13 @@
   // 시야 사각형을 64 단위 넓힌 안에 있는 적 수. 상한에 세는 일반 적 수는 normal에 담는다.
   var scan = { near: 0, normal: 0 };
   function count() {
-    var v = LW.view, P = LW.player, items = LW.enemies.items, n = LW.enemies.n, c = 0, nm = 0;
+    var v = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, c = 0, nm = 0;
     var hw = v.w / 2 + 64, hh = v.h / 2 + 64;
     for (var i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active) continue;
       if (!e.special) nm++;
-      var dx = e.x - P.x, dy = e.y - P.y;
+      var dx = e.x - player.x, dy = e.y - player.y;
       if (dx < hw && dx > -hw && dy < hh && dy > -hh) c++;
     }
     scan.near = c; scan.normal = nm;
@@ -149,11 +149,11 @@
     var e = LW.enemies.spawnEnemy('thief', pt.x, pt.y, LW.game.time / 60);
     if (!e) return null;      // 풀이 차면 건너뛴다(오류가 아니다)
     e.special = true;
-    var P = LW.player, bl = LW.braziers.items, bd = T.seekR * T.seekR;
+    var player = LW.player, bl = LW.braziers.items, bd = T.seekR * T.seekR;
     for (i = 0; i < bl.length; i++) {
       var b = bl[i];
       if (!b.on || !b.lit || b.fire <= 0) continue;
-      var dx = b.x - P.x, dy = b.y - P.y, d2 = dx * dx + dy * dy;
+      var dx = b.x - player.x, dy = b.y - player.y, d2 = dx * dx + dy * dy;
       if (d2 <= bd) { bd = d2; e.tgt = i; }
     }
     LW.game.lanternStats.thiefSpawned++;

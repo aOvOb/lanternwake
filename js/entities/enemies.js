@@ -192,11 +192,11 @@
 
   // 풀이 가득 찼을 때 보스 자리를 만든다. 일반 적을 먼저, 없으면 보스가 아닌 아무 적을 고른다.
   function freeFarthest() {
-    var P = LW.player, items = pool.items, n = pool.n, best = -1, bd = -1, bs = false, i;
+    var player = LW.player, items = pool.items, n = pool.n, best = -1, bd = -1, bs = false, i;
     for (i = 0; i < n; i++) {
       var e = items[i];
       if (!e.active || e.boss) continue;
-      var dx = e.x - P.x, dy = e.y - P.y, d2 = dx * dx + dy * dy;
+      var dx = e.x - player.x, dy = e.y - player.y, d2 = dx * dx + dy * dy;
       // 일반 적(special 아님)이 항상 먼저다
       if (best < 0 || (bs && !e.special) || (bs === e.special && d2 > bd)) { best = i; bd = d2; bs = e.special; }
     }
@@ -229,7 +229,7 @@
   };
 
   pool.update = function (dt) {
-    var items = pool.items, n = pool.n, P = LW.player, v = LW.view, grid = LW.grid;
+    var items = pool.items, n = pool.n, player = LW.player, v = LW.view, grid = LW.grid;
     var KB = LW.KB_SCALE;
     var kbDecay = Math.max(0, 1 - 10 * dt);
     var far = Math.max(v.w, v.h) / 2 + 400, far2 = far * far;
@@ -242,7 +242,7 @@
       if (!e.active) continue;
       if (e.flashT > 0) e.flashT -= dt;
       if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowMul = 1; }
-      var dx = P.x - e.x, dy = P.y - e.y;
+      var dx = player.x - e.x, dy = player.y - e.y;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (e.freezeT > 0) {
         e.freezeT -= dt;
@@ -257,11 +257,11 @@
       e.kbX *= kbDecay; e.kbY *= kbDecay;
     }
 
-    P.stolen = stolen;
+    player.stolen = stolen;
 
     // 2) 밀어내기: 시야 안의 적만, 이웃 최대 8
-    var left = P.x - v.w / 2 - 32, right = P.x + v.w / 2 + 32;
-    var top = P.y - v.h / 2 - 32, bottom = P.y + v.h / 2 + 32;
+    var left = player.x - v.w / 2 - 32, right = player.x + v.w / 2 + 32;
+    var top = player.y - v.h / 2 - 32, bottom = player.y + v.h / 2 + 32;
     var cols = grid.cols, rows = grid.rows, start = grid.start, order = grid.order;
     for (i = 0; i < n; i++) {
       var a = items[i];
@@ -297,7 +297,7 @@
     for (i = 0; i < n; i++) {
       var f = items[i];
       if (!f.active || f.boss || f.def.noReloc) continue;
-      var rx = f.x - P.x, ry = f.y - P.y;
+      var rx = f.x - player.x, ry = f.y - player.y;
       if (rx * rx + ry * ry > far2) LW.spawner.relocate(f);
     }
   };

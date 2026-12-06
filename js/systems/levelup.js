@@ -134,8 +134,8 @@
       if (pf) pf.lv++;
       else pl.push({ def: LW.PASSIVE_BY_ID[c.id], lv: 1 });
     } else if (c.type === 'heal') {
-      var P = LW.player;
-      P.hp = Math.min(P.maxHp, P.hp + LW.meta.snap.oilHeal);
+      var player = LW.player;
+      player.hp = Math.min(player.maxHp, player.hp + LW.meta.snap.oilHeal);
     }
     LW.player.recomputeStats();
     run.pending--;
@@ -143,10 +143,10 @@
     else {
       run.setState('PLAYING');
       // 창이 뜨면 갱신이 멈추므로 월드 연출은 선택을 마치고 PLAYING으로 돌아올 때 낸다: 빛 기둥, 충격파, 위로 오르는 별
-      var P = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
-      fxe.emit(FXI.PILLAR_GOLD, P.x, P.y + 14 - 64 * 1.6, 0, 0);
-      fxe.ring(P.x, P.y, 10, 130, 0.5, 0);
-      fxe.emit(FXI.STAR_GOLD16, P.x, P.y, 0, 0);
+      var player = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
+      fxe.emit(FXI.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
+      fxe.ring(player.x, player.y, 10, 130, 0.5, 0);
+      fxe.emit(FXI.STAR_GOLD16, player.x, player.y, 0, 0);
     }
   };
 
@@ -179,7 +179,7 @@
   }
 
   function rollOne() {
-    var run = LW.game, P = LW.player, i;
+    var run = LW.game, player = LW.player, i;
     var evs = findEvolvable(evoBuf);
     if (evs.length > 0) {
       var w = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[w.def.id];
@@ -203,7 +203,7 @@
       it.lv++;
       return;
     }
-    P.hp = Math.min(P.maxHp, P.hp + LW.meta.snap.oilHeal);
+    player.hp = Math.min(player.maxHp, player.hp + LW.meta.snap.oilHeal);
     addResult('불 ' + LW.meta.snap.oilHeal + ' 회복', '#ffd34d', false, 'oil');
   }
 
@@ -230,11 +230,11 @@
     // 진화를 얻었으면 PLAYING으로 돌아올 때 빛 기둥, 번쩍임, 충격파 두 겹, 흔들림
     if (chest.evoGot) {
       chest.evoGot = false;
-      var P = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
-      fxe.emit(FXI.PILLAR_GOLD, P.x, P.y + 14 - 64 * 1.6, 0, 0);
-      fxe.emit(FXI.FLARE_GOLD, P.x, P.y, 0, 0);
-      fxe.ring(P.x, P.y, 10, 120, 0.5, 0);
-      fxe.ring(P.x, P.y, 10, 190, 0.7, 0);
+      var player = LW.player, fxe = LW.effects, FXI = LW.FX.ID;
+      fxe.emit(FXI.PILLAR_GOLD, player.x, player.y + 14 - 64 * 1.6, 0, 0);
+      fxe.emit(FXI.FLARE_GOLD, player.x, player.y, 0, 0);
+      fxe.ring(player.x, player.y, 10, 120, 0.5, 0);
+      fxe.ring(player.x, player.y, 10, 190, 0.7, 0);
       fxe.shake(2, 0.3);
     }
   };

@@ -27,9 +27,9 @@
     var b = null, k;
     for (k = 0; k < N; k++) if (!items[k].on) { b = items[k]; break; }
     if (!b) return null;
-    var P = LW.player, a = LW.rand() * TAU;
+    var player = LW.player, a = LW.rand() * TAU;
     var d = near ? 150 + LW.rand() * 100 : B.distMin + LW.rand() * (B.distMax - B.distMin);
-    b.on = true; b.lit = false; b.x = P.x + Math.cos(a) * d; b.y = P.y + Math.sin(a) * d;
+    b.on = true; b.lit = false; b.x = player.x + Math.cos(a) * d; b.y = player.y + Math.sin(a) * d;
     b.prog = 0; b.fire = 0; b.life = 0; b.hunted = 0; b.seen = false; b.age = 0; b.burstT = 0; b.healT = 0;
     br.nUnlit++;
     LW.game.lanternStats.brazierSpawned++;
@@ -109,7 +109,7 @@
   // 갱신 한 스텝. 처치가 있었으면 true를 돌려준다(game.js가 LW.enemies.compact()를 한 번 더 부른다).
   br.update = function (dt) {
     if (!L.on) return false;
-    var P = LW.player, st = LW.game.lanternStats, killed = false, k;
+    var player = LW.player, st = LW.game.lanternStats, killed = false, k;
     spawnT -= dt;
     if (spawnT <= 0) { spawnT += B.every; br.spawn(false); }
     var rs = LW.relics.snap, lr2 = B.lightR * B.lightR, dr2 = B.drawR * B.drawR, far2 = B.far * B.far;
@@ -120,7 +120,7 @@
       if (b.burstT > 0) b.burstT -= dt;
       if (b.healT > 0) b.healT -= dt;
       if (b.hunted > 0) b.hunted -= dt;
-      var dx = P.x - b.x, dy = P.y - b.y, d2 = dx * dx + dy * dy;
+      var dx = player.x - b.x, dy = player.y - b.y, d2 = dx * dx + dy * dy;
       if (!b.lit) {
         if (d2 > far2) { b.on = false; continue; }
         if (d2 <= lr2) {
@@ -135,11 +135,11 @@
       }
       // 켜진 봉화: 곁에 서면 불을 받는다
       b.life -= dt;
-      if (d2 <= dr2 && P.hp < P.maxHp && b.fire > 0) {
+      if (d2 <= dr2 && player.hp < player.maxHp && b.fire > 0) {
         var amt = B.drawRate * dt;
         if (amt > b.fire) amt = b.fire;
-        if (amt > P.maxHp - P.hp) amt = P.maxHp - P.hp;
-        P.hp += amt; b.fire -= amt; st.fireDrawn += amt;
+        if (amt > player.maxHp - player.hp) amt = player.maxHp - player.hp;
+        player.hp += amt; b.fire -= amt; st.fireDrawn += amt;
         b.healT = 0.3;     // 그리기 전용: 회복 이펙트가 이 시간 동안 남았다가 사라진다(시뮬레이션은 읽지 않는다)
       }
       if (b.life <= 0 || b.fire <= 0.0001) expire(b);
