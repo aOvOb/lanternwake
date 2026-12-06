@@ -931,7 +931,7 @@
   // 새 무기 카드의 설명줄. 무기 데이터(weapons.js)에 설명 글이 없어서 여기에 둔다(levelup.js는 "레벨 1"만 준다).
   var WEAPON_DESC = {
     ember: '가장 가까운 적에게 불씨를 쏜다', orbit: '등불이 몸 둘레를 돌며 적을 벤다', halo: '몸 둘레의 빛 고리가 적을 지진다',
-    scythe: '앞쪽 부채꼴을 서리 낫으로 벤다', bell: '시야 안의 적에게 번개를 내린다', disc: '튕기며 적을 꿰뚫는 원반을 던진다',
+    scythe: '서리 낫을 좌우로 번갈아 휘둘러 호를 그리며 벤다', bell: '시야 안의 적에게 번개를 내린다', disc: '튕기며 적을 꿰뚫는 원반을 던진다',
     flask: '병을 던져 독 장판을 만든다', seed: '발밑에 씨앗을 심어 터뜨린다'
   };
   function cardDesc(c) { return c.type === 'weapon' && c.tag === '새로 얻음' && WEAPON_DESC[c.id] ? WEAPON_DESC[c.id] : c.desc; }

@@ -67,7 +67,7 @@
     },
     {
       id: 'scythe', code: 'W4', name: '서리 낫', behavior: 'scythe', color: '#8fd8ff', maxLv: 8,
-      base: { arc: 140, anim: 0.2, kb: 8 },
+      base: { arc: 140, anim: 0.26, kb: 8 },
       keys: ['dmg', 'cd', 'range', 'n'],
       labels: { dmg: '피해', cd: '쿨다운', range: '사거리', n: '휘두름' },
       levels: build(['dmg', 'cd', 'range', 'n'], [
