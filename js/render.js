@@ -534,32 +534,62 @@
     document.body.style.background = c;
   }
 
-  // 배경 타일 128 단위
-  function buildBg() {
+  // 배경 타일 128 단위. spec은 맵 표의 bg(js/data/maps.js, DESIGN-170-MAPS.md 3장)다. 기본 맵 값은 예전에 여기 있던 상수와 같고
+  // 난수를 부르는 순서도 같아서 같은 그림이 나온다. 그믐 숲은 풀 대신 뿌리와 낙엽을 그린다. 한 번만 그리므로 프레임 비용은 같다.
+  function buildBg(spec) {
     const T = 128, ppu = renderState.ppu;
     const w = Math.round(T * ppu), c = makeCanvas(w, w), cx = c.getContext('2d');
     cx.scale(w / T, w / T);
-    cx.fillStyle = '#0b1418';
+    cx.fillStyle = spec.base;
     cx.fillRect(0, 0, T, T);
-    const rnd = LW.mulberry32(777);
+    const rnd = LW.mulberry32(spec.seed);
     let i, dx, dy;
-    for (i = 0; i < 6; i++) {
-      const px = rnd() * T, py = rnd() * T, rx = 8 + rnd() * 14, ry = 4 + rnd() * 6;
+    const blob = spec.blob;
+    for (i = 0; i < blob.n; i++) {
+      const px = rnd() * T, py = rnd() * T, rx = blob.rx[0] + rnd() * (blob.rx[1] - blob.rx[0]), ry = blob.ry[0] + rnd() * (blob.ry[1] - blob.ry[0]);
       for (dx = -T; dx <= T; dx += T) for (dy = -T; dy <= T; dy += T) {
-        cx.fillStyle = '#0d1b20';
+        cx.fillStyle = blob.c;
         ellipse(cx, px + dx, py + dy, rx, ry); cx.fill();
       }
     }
-    cx.strokeStyle = '#14272d';
-    cx.lineWidth = 1.2;
-    cx.lineCap = 'round';
-    for (i = 0; i < 16; i++) {
-      const gx = rnd() * T, gy = rnd() * T;
-      for (dx = -T; dx <= T; dx += T) for (dy = -T; dy <= T; dy += T) {
-        cx.beginPath();
-        cx.moveTo(gx + dx, gy + dy); cx.lineTo(gx + dx - 2, gy + dy - 5);
-        cx.moveTo(gx + dx, gy + dy); cx.lineTo(gx + dx + 2, gy + dy - 6);
-        cx.stroke();
+    if (spec.grass) {
+      cx.strokeStyle = spec.grass.c;
+      cx.lineWidth = 1.2;
+      cx.lineCap = 'round';
+      for (i = 0; i < spec.grass.n; i++) {
+        const gx = rnd() * T, gy = rnd() * T;
+        for (dx = -T; dx <= T; dx += T) for (dy = -T; dy <= T; dy += T) {
+          cx.beginPath();
+          cx.moveTo(gx + dx, gy + dy); cx.lineTo(gx + dx - 2, gy + dy - 5);
+          cx.moveTo(gx + dx, gy + dy); cx.lineTo(gx + dx + 2, gy + dy - 6);
+          cx.stroke();
+        }
+      }
+    }
+    // 뿌리: 휘어진 선(quadraticCurveTo). 타일 가장자리를 넘는 부분은 이웃 칸에 겹쳐 그려 이음매가 보이지 않는다
+    if (spec.root) {
+      cx.strokeStyle = spec.root.c;
+      cx.lineWidth = spec.root.w;
+      cx.lineCap = 'round';
+      for (i = 0; i < spec.root.n; i++) {
+        const x0 = rnd() * T, y0 = rnd() * T, ang = rnd() * TAU, len = 22 + rnd() * 26, bend = (rnd() - 0.5) * 24;
+        const ex = x0 + Math.cos(ang) * len, ey = y0 + Math.sin(ang) * len;
+        const qx = (x0 + ex) / 2 - Math.sin(ang) * bend, qy = (y0 + ey) / 2 + Math.cos(ang) * bend;
+        for (dx = -T; dx <= T; dx += T) for (dy = -T; dy <= T; dy += T) {
+          cx.beginPath();
+          cx.moveTo(x0 + dx, y0 + dy); cx.quadraticCurveTo(qx + dx, qy + dy, ex + dx, ey + dy);
+          cx.stroke();
+        }
+      }
+    }
+    // 낙엽: 기울인 작은 타원
+    if (spec.leaf) {
+      for (i = 0; i < spec.leaf.n; i++) {
+        const lx = rnd() * T, ly = rnd() * T, la = rnd() * Math.PI, lr = 2.4 + rnd() * 2, lc = spec.leaf.c[(rnd() * spec.leaf.c.length) | 0];
+        cx.fillStyle = lc;
+        for (dx = -T; dx <= T; dx += T) for (dy = -T; dy <= T; dy += T) {
+          cx.beginPath(); cx.ellipse(lx + dx, ly + dy, lr, lr * 0.45, la, 0, TAU); cx.fill();
+        }
       }
     }
     // 타일을 화면보다 한 타일 크게 미리 깔아 둔다. 프레임마다 정수 화소 오프셋으로 1:1 복사한다(drawBg)
@@ -620,13 +650,27 @@
     return c;
   }
 
+  // 맵(DESIGN-170-MAPS.md 3장): 바닥 그림과 어둠 바탕은 맵이 바뀔 때만 다시 만든다. 같은 맵이면 아무것도 하지 않는다(기본 맵의 그림과 비용은 그대로).
+  // 메뉴 배경도 같은 bgPat이라 홈에서 맵을 바꾸면 미리보기가 된다. 첫 onResize 전에는 값만 정해 두고 그림은 onResize가 만든다.
+  renderState.mapId = LW.MAPS.def;
+  renderState.darkBase = LW.MAPS[LW.MAPS.def].darkBase;
+  renderState.bgReady = false;
+  renderState.setMap = function (id) {
+    id = LW.maps.valid(id);
+    if (id === renderState.mapId) return;
+    renderState.mapId = id;
+    renderState.darkBase = LW.MAPS[id].darkBase;
+    if (renderState.bgReady) buildBg(LW.MAPS[id].bg);
+  };
+
   // 캐릭터를 바꿨을 때 플레이어 캐시를 다시 만든다
   renderState.rebuildOwl = function () { if (renderState.ppu) buildOwlSprites(); };
 
   renderState.onResize = function () {
     const view = LW.view, t0 = performance.now();
     renderState.ppu = view.scale * view.dprUsed;
-    buildBg();
+    buildBg(LW.MAPS[renderState.mapId].bg);
+    renderState.bgReady = true;
     buildOwlSprites();
     buildEnemySprites();
     buildGlow();
@@ -815,7 +859,7 @@
   }
   function drawBraziers(ctx, l, r, t, b) {
     if (!LW.LANTERN.on) return;
-    const items = LW.braziers.items, BRAZIER = LW.LANTERN.brazier;
+    const items = LW.braziers.items, BRAZIER = LW.LANTERN.brazier, safeR = LW.maps.cur.gloom ? LW.maps.cur.gloom.safeR : 0;
     for (let i = 0; i < items.length; i++) {
       const br = items[i];
       if (!br.on || br.x < l - 80 || br.x > r + 80 || br.y < t - 80 || br.y > b + 80) continue;
@@ -833,6 +877,8 @@
         drawBrazierBody(ctx, x, y, false);
       } else {
         const q = Math.min(1, br.fire / BRAZIER.fire * 1.5, br.life / 5), fl = 0.5 + 0.5 * q;
+        // 그믐 숲: 어둠이 불을 갉아먹지 않는 안전 반경을 옅은 금색 원 하나(선 1개, 그라데이션 없음)로 보인다
+        if (safeR > 0) { ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,214,120,0.3)'; circle(ctx, x, y, safeR); ctx.stroke(); }
         glowAt(ctx, x, y - 10, 150 * fl, 0.6);
         drawBrazierBody(ctx, x, y, true);
         const h = 20 * fl * (1 + 0.1 * Math.sin(renderState.time * 12 + x));
@@ -1739,14 +1785,14 @@
   }
 
   // 어둠 덮개(DESIGN-130-LANTERN.md 1.3, 2026-12-05 사용자 결정으로 강화): 불 비율 f가 0.7 아래로 내려가면 가장자리가 어두워지고,
-  // 불이 가득이어도 옅은 가장자리 어둠(DARK_BASE)이 상시 있다. 최대 투명도 0.8, 강한 효과 줄이기에서는 0.35.
+  // 불이 가득이어도 옅은 가장자리 어둠(맵의 darkBase, 기본 맵 0.15)이 상시 있다. 최대 투명도 0.8, 강한 효과 줄이기에서는 0.35.
   // 가운데 빈 원은 화면 대각선 절반의 38%(buildVignette)라 예고 원, 돌진 예고선, 적 탄이 가려지지 않는다.
-  const DARK_BASE = 0.15, DARK_MAX = 0.8, DARK_MAX_RFX = 0.35, DARK_FROM = 0.7;
+  const DARK_MAX = 0.8, DARK_MAX_RFX = 0.35, DARK_FROM = 0.7;
   renderState.darkAlpha = 0;
   function drawDark(ctx, run) {
     const player = LW.player, f = player.maxHp > 0 ? player.hp / player.maxHp : 1, mx = LW.settings.reduceFx ? DARK_MAX_RFX : DARK_MAX;
     const t = f >= DARK_FROM ? 0 : (DARK_FROM - (f > 0 ? f : 0)) / DARK_FROM;
-    const base = DARK_BASE < mx ? DARK_BASE : mx;
+    const base = renderState.darkBase < mx ? renderState.darkBase : mx;
     const a = base + (mx - base) * t;
     renderState.darkAlpha = a;
     if (!renderState.vigDark || !LW.LANTERN.on) return;

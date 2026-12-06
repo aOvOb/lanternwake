@@ -123,6 +123,7 @@
     // 맵은 도전 판 처리 바로 뒤, meta.begin과 relics.begin보다 앞에서 정한다(relics.js가 판 시작 때 lightTime을 읽는다).
     // 오늘의 도전은 항상 기본 맵이다. 자동 검사는 &map=만 듣고(해금을 건너뛴다), 평소에는 설정 값이 해금된 맵일 때만 쓴다.
     run.map = LW.maps.begin(daily ? LW.MAPS.def : (LW.AUTOTEST ? LW.params.map : (LW.maps.unlocked(LW.settings.map, LW.records.wins) ? LW.settings.map : LW.MAPS.def)));
+    LW.render.setMap(run.map);      // 바닥 그림과 어둠 바탕. 같은 맵이면 아무것도 다시 만들지 않는다(기본 맵의 그림과 비용은 그대로)
     // 성장 적용 값을 판 시작에 한 번 정한다. 자동 검사는 meta=프리셋만 듣고 저장소를 읽지 않는다(없으면 성장 0).
     // 아래의 풀 초기화와 플레이어 초기화가 이 값을 읽으므로 가장 먼저 부른다. 도전 판은 맨몸이다.
     if (daily) LW.meta.begin(null, true);
