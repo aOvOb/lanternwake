@@ -48,7 +48,7 @@
     if (enemy.aiState === 1) {
       enemy.vx = -ux * sp * T.fleeMul; enemy.vy = -uy * sp * T.fleeMul;
       enemy.aiT -= dt;
-      var v = LW.view, far = Math.max(v.w, v.h) / 2 + 400;
+      var view = LW.view, far = Math.max(view.w, view.h) / 2 + 400;
       if (enemy.aiT <= 0 || d > far) { enemy.active = false; LW.game.lanternStats.thiefEscaped++; }
       return;
     }
@@ -229,10 +229,10 @@
   };
 
   pool.update = function (dt) {
-    var items = pool.items, n = pool.n, player = LW.player, v = LW.view, grid = LW.grid;
+    var items = pool.items, n = pool.n, player = LW.player, view = LW.view, grid = LW.grid;
     var KB = LW.KB_SCALE;
     var kbDecay = Math.max(0, 1 - 10 * dt);
-    var far = Math.max(v.w, v.h) / 2 + 400, far2 = far * far;
+    var far = Math.max(view.w, view.h) / 2 + 400, far2 = far * far;
     var i;
 
     // 1) 이동, 넉백, 타이머. 심지 도둑이 들고 있는 불의 합은 P.stolen(그리기용)에 둔다.
@@ -260,8 +260,8 @@
     player.stolen = stolen;
 
     // 2) 밀어내기: 시야 안의 적만, 이웃 최대 8
-    var left = player.x - v.w / 2 - 32, right = player.x + v.w / 2 + 32;
-    var top = player.y - v.h / 2 - 32, bottom = player.y + v.h / 2 + 32;
+    var left = player.x - view.w / 2 - 32, right = player.x + view.w / 2 + 32;
+    var top = player.y - view.h / 2 - 32, bottom = player.y + view.h / 2 + 32;
     var cols = grid.cols, rows = grid.rows, start = grid.start, order = grid.order;
     for (i = 0; i < n; i++) {
       var a = items[i];

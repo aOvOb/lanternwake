@@ -46,14 +46,14 @@
 
   pool.update = function (dt) {
     var items = pool.items, grid = LW.grid, buf = LW.qbuf, enemies = LW.enemies.items;
-    var maxR = LW.MAX_ENEMY_R, time = LW.game.time, v = LW.view, cam = LW.render.cam;
+    var maxR = LW.MAX_ENEMY_R, time = LW.game.time, view = LW.view, cam = LW.render.cam;
     for (var i = pool.n - 1; i >= 0; i--) {
       var p = items[i];
       if (p.kind === 1) {
         if (p.turn > 0) steer(p, dt);
         // 시야 가장자리에서 튕긴다
-        var lx = cam.x - v.w / 2 + p.r, rx = cam.x + v.w / 2 - p.r;
-        var ty2 = cam.y - v.h / 2 + p.r, by = cam.y + v.h / 2 - p.r;
+        var lx = cam.x - view.w / 2 + p.r, rx = cam.x + view.w / 2 - p.r;
+        var ty2 = cam.y - view.h / 2 + p.r, by = cam.y + view.h / 2 - p.r;
         if (p.x < lx && p.vx < 0 || p.x > rx && p.vx > 0) { p.vx = -p.vx; p.dx = -p.dx; }
         if (p.y < ty2 && p.vy < 0 || p.y > by && p.vy > 0) { p.vy = -p.vy; p.dy = -p.dy; }
       }

@@ -619,8 +619,8 @@
   R.rebuildOwl = function () { if (R.ppu) buildOwlSprites(); };
 
   R.onResize = function () {
-    var v = LW.view, t0 = performance.now();
-    R.ppu = v.scale * v.dprUsed;
+    var view = LW.view, t0 = performance.now();
+    R.ppu = view.scale * view.dprUsed;
     buildBg();
     buildOwlSprites();
     buildEnemySprites();
@@ -890,7 +890,7 @@
   var arwI = [-1, -1], arwD = [0, 0];
   function drawBrazierArrows(ctx) {
     if (!LW.LANTERN.on) return;
-    var v = LW.view, player = LW.player, items = LW.braziers.items, hw = v.w / 2, hh = v.h / 2, i;
+    var view = LW.view, player = LW.player, items = LW.braziers.items, hw = view.w / 2, hh = view.h / 2, i;
     arwI[0] = -1; arwI[1] = -1; arwD[0] = 1e12; arwD[1] = 1e12;
     for (i = 0; i < items.length; i++) {
       var br = items[i];
@@ -1621,7 +1621,7 @@
   // 4번 층: 가산 묶음(충격파 고리, 가산 파티클). 합성 모드는 한 번만 바꾼다.
   function drawAdditive(ctx, l, r, t, b) {
     var rg = LW.rings, gp = LW.glowParts;
-    var v = LW.view, area = v.w * v.h, capR = fxBudget * CAP_RING, i;
+    var view = LW.view, area = view.w * view.h, capR = fxBudget * CAP_RING, i;
     ctx.globalCompositeOperation = 'lighter';
     fxCount = true;
     if (!NF.addworld) drawAddWorld(ctx, LW.game, l, r, t, b);
@@ -1714,15 +1714,15 @@
   }
 
   function drawWorld(ctx, run) {
-    var v = LW.view, cam = R.cam, fx = LW.effects;
-    var l = cam.x - v.w / 2 - 32, r = cam.x + v.w / 2 + 32;
-    var t = cam.y - v.h / 2 - 32, b = cam.y + v.h / 2 + 32;
+    var view = LW.view, cam = R.cam, fx = LW.effects;
+    var l = cam.x - view.w / 2 - 32, r = cam.x + view.w / 2 + 32;
+    var t = cam.y - view.h / 2 - 32, b = cam.y + view.h / 2 + 32;
     // 화면 흔들림은 월드에만 적용한다(UI는 흔들지 않는다). 플레이 중에만 흔든다.
     if (run.state === 'PLAYING') fx.shakeCalc(R.time); else { fx.shX = 0; fx.shY = 0; }
-    var tx = v.w / 2 - cam.x + fx.shX, ty = v.h / 2 - cam.y + fx.shY;
-    var k = v.scale * v.dprUsed;
-    wmK = k; wmX = k * tx + v.offX * v.dprUsed; wmY = k * ty + v.offY * v.dprUsed;
-    fxArea = 0; fxBudget = LW.quality.areaBudget / v.dprUsed * v.w * v.h;       // 가산 면적 예산은 프레임 처음부터 센다(바닥 빛, 투사체 빛, 줄기, 고리 모두). 래스터 비용은 장치 화소에 비례하므로 DPR이 크면 논리 면적을 줄인다
+    var tx = view.w / 2 - cam.x + fx.shX, ty = view.h / 2 - cam.y + fx.shY;
+    var k = view.scale * view.dprUsed;
+    wmK = k; wmX = k * tx + view.offX * view.dprUsed; wmY = k * ty + view.offY * view.dprUsed;
+    fxArea = 0; fxBudget = LW.quality.areaBudget / view.dprUsed * view.w * view.h;       // 가산 면적 예산은 프레임 처음부터 센다(바닥 빛, 투사체 빛, 줄기, 고리 모두). 래스터 비용은 장치 화소에 비례하므로 DPR이 크면 논리 면적을 줄인다
     ctx.save();
     ctx.translate(tx, ty);
     if (!NF.bg) drawBg(ctx);
@@ -1751,7 +1751,7 @@
 
   // 한 프레임을 그린다
   R.frame = function (run) {
-    var ctx = LW.ctx, v = LW.view, cv = LW.canvas, player = LW.player;
+    var ctx = LW.ctx, view = LW.view, cv = LW.canvas, player = LW.player;
     R.time = performance.now() / 1000;
     if (!R.glow) R.onResize();      // 첫 프레임이 resize보다 먼저 오면 캐시부터 만든다
     R.building = false;      // 이 프레임에 그림 캐시를 만들면 아래 step 함수가 다시 켠다(quality.sample이 다음 프레임에 읽는다)
@@ -1760,9 +1760,9 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b1418';
     ctx.fillRect(0, 0, cv.width, cv.height);
-    var k = v.scale * v.dprUsed;
-    ctx.setTransform(k, 0, 0, k, v.offX * v.dprUsed, v.offY * v.dprUsed);
-    if (v.letterbox) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.w, v.h); ctx.clip(); }
+    var k = view.scale * view.dprUsed;
+    ctx.setTransform(k, 0, 0, k, view.offX * view.dprUsed, view.offY * view.dprUsed);
+    if (view.letterbox) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, view.w, view.h); ctx.clip(); }
 
     if (run.state === 'TITLE' || run.state === 'ACCOUNT' || run.state === 'RANKING' || run.state === 'DAILY' || run.state === 'SELECT' || run.state === 'GROWTH' || (run.state === 'CODEX' && LW.ui.codexFrom !== 'PAUSED') || (run.state === 'SETTINGS' && LW.ui.settingsFrom === 'TITLE')) {
       R.cam.x = 0; R.cam.y = 0;
@@ -1793,7 +1793,7 @@
       if (run.state === 'PLAYING') drawBrazierArrows(ctx);
       LW.ui.draw(ctx, run);
     }
-    if (v.letterbox) ctx.restore();
+    if (view.letterbox) ctx.restore();
     if (R.fxFrameMs > 0) {
       R.fxMs = R.fxFrameMs;
       if (R.fxMs > R.fxMaxMs) R.fxMaxMs = R.fxMs;

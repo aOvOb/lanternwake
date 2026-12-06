@@ -109,8 +109,8 @@
   // ===== 눈보라 날갯짓(하늬) =====
   // 시야 안의 적 전부에게 피해. 보스가 아닌 적은 빙결(엘리트는 짧게), 보스는 bossSlowDur 초 동안 속도 x bossSlow.
   function snow(d) {
-    var player = LW.player, v = LW.view, items = LW.enemies.items, n = LW.enemies.n, i;
-    var hw = v.w / 2, hh = v.h / 2, dmg = dmgOf(d);
+    var player = LW.player, view = LW.view, items = LW.enemies.items, n = LW.enemies.n, i;
+    var hw = view.w / 2, hh = view.h / 2, dmg = dmgOf(d);
     // 이펙트를 먼저 낸다: 서리색 플래시, 충격파, 눈송이 40개(날개는 render가 fxT로 그린다)
     fxe.flash(1, 0.2, 0.5);
     fxe.ring(player.x, player.y, 20, Math.max(hw, hh) * 0.9, 0.55, 1);
@@ -129,7 +129,7 @@
     }
     skill.fxKind = 2; skill.fxT = skill.fxMax = 1.2; skill.fxX = player.x; skill.fxY = player.y;
     for (i = 0; i < SN; i++) {
-      skill.snowX[i] = (LW.fxRand() - 0.5) * v.w; skill.snowY[i] = (LW.fxRand() - 0.5) * v.h; skill.snowV[i] = LW.fxRand();
+      skill.snowX[i] = (LW.fxRand() - 0.5) * view.w; skill.snowY[i] = (LW.fxRand() - 0.5) * view.h; skill.snowV[i] = LW.fxRand();
     }
     return true;
   }

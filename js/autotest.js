@@ -487,13 +487,13 @@
   function carryNote(run) {
     if (!LW.params.thief || at.carryLog.length >= 40) return;
     var it = LW.enemies.items, n = LW.enemies.n;
-    var player = LW.player, v = LW.view;
+    var player = LW.player, view = LW.view;
     for (var i = 0; i < n; i++) {
       if (!it[i].active || it[i].carry <= 0) continue;
       var t = Math.round(run.time);
       if (at.carryLog[at.carryLog.length - 1] !== t) { at.carryLog.push(t); }
       // snapcarry=1: 불을 든 도둑이 화면 안에 있는 장면을 최대 3장(2초 간격, 이름은 901부터) 찍는다
-      if (QS.get('snapcarry') === '1' && carrySnaps < 3 && run.time - carryLast > 1 && (it[i].x - player.x) * (it[i].x - player.x) + (it[i].y - player.y) * (it[i].y - player.y) > 12100 && Math.abs(it[i].x - player.x) < v.w / 2 - 10 && Math.abs(it[i].y - player.y) < v.h / 2 - 10) {
+      if (QS.get('snapcarry') === '1' && carrySnaps < 3 && run.time - carryLast > 1 && (it[i].x - player.x) * (it[i].x - player.x) + (it[i].y - player.y) * (it[i].y - player.y) > 12100 && Math.abs(it[i].x - player.x) < view.w / 2 - 10 && Math.abs(it[i].y - player.y) < view.h / 2 - 10) {
         carrySnaps++; carryLast = run.time; takeSnap(900 + carrySnaps);
       }
       return;

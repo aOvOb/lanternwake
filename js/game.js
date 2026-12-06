@@ -190,10 +190,10 @@
 
   // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
-    var v = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n;
+    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n;
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
-      if (!enemy.active || Math.abs(enemy.x - player.x) > v.w / 2 || Math.abs(enemy.y - player.y) > v.h / 2) continue;
+      if (!enemy.active || Math.abs(enemy.x - player.x) > view.w / 2 || Math.abs(enemy.y - player.y) > view.h / 2) continue;
       LW.effects.burst(enemy.x, enemy.y, 2, 0);
     }
     LW.enemies.reset(); LW.ebullets.reset(); LW.areas.reset(); LW.projectiles.reset();

@@ -30,8 +30,8 @@
 
   // 시야 사각형을 48 단위 넓힌 테두리 위의 무작위 지점. 변 길이에 비례해 고른다.
   function borderPoint() {
-    var v = LW.view, player = LW.player;
-    var W = v.w / 2 + 48, H = v.h / 2 + 48;
+    var view = LW.view, player = LW.player;
+    var W = view.w / 2 + 48, H = view.h / 2 + 48;
     var t = LW.rand() * (4 * W + 4 * H), x, y;
     if (t < 2 * W) { x = -W + t; y = -H; }
     else if ((t -= 2 * W) < 2 * H) { x = W; y = -H + t; }
@@ -65,10 +65,10 @@
 
   // 떼 이벤트: 시야 한쪽 가장자리에서 반대쪽으로, 진행 방향에 수직인 줄로 지나간다(까마귀)
   sp.spawnSwarm = function (n) {
-    var v = LW.view, player = LW.player, d = (LW.rand() * 4) | 0;
+    var view = LW.view, player = LW.player, d = (LW.rand() * 4) | 0;
     var dx = d === 0 ? 1 : (d === 1 ? -1 : 0), dy = d === 2 ? 1 : (d === 3 ? -1 : 0);
     var horiz = dx !== 0;
-    var along = (horiz ? v.w : v.h) / 2 + 48, lateral = horiz ? v.h : v.w;
+    var along = (horiz ? view.w : view.h) / 2 + 48, lateral = horiz ? view.h : view.w;
     var spacing = n > 1 ? Math.min(28, lateral * 0.9 / (n - 1)) : 0;
     var shift = (LW.rand() - 0.5) * 80;
     var minutes = LW.game.time / 60;
@@ -83,8 +83,8 @@
 
   // 포위 이벤트: 플레이어 중심의 타원 위에 진드기를 같은 간격으로 놓는다
   sp.spawnRing = function (n) {
-    var v = LW.view, player = LW.player, minutes = LW.game.time / 60;
-    var rx = v.w / 2 + 60, ry = v.h / 2 + 60;
+    var view = LW.view, player = LW.player, minutes = LW.game.time / 60;
+    var rx = view.w / 2 + 60, ry = view.h / 2 + 60;
     for (var i = 0; i < n; i++) {
       var a = i * TAU / n;
       var enemy = LW.enemies.spawnEnemy('mite', player.x + Math.cos(a) * rx, player.y + Math.sin(a) * ry, minutes);
@@ -118,8 +118,8 @@
   // 시야 사각형을 64 단위 넓힌 안에 있는 적 수. 상한에 세는 일반 적 수는 normal에 담는다.
   var scan = { near: 0, normal: 0 };
   function count() {
-    var v = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, c = 0, nm = 0;
-    var hw = v.w / 2 + 64, hh = v.h / 2 + 64;
+    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.n, c = 0, nm = 0;
+    var hw = view.w / 2 + 64, hh = view.h / 2 + 64;
     for (var i = 0; i < n; i++) {
       var enemy = items[i];
       if (!enemy.active) continue;

@@ -12,17 +12,17 @@
     cols: 1, rows: 1, ox: 0, oy: 0, start: start, order: order, src: null,
     // 시야가 정해질 때 셀 수를 계산한다
     resize: function () {
-      var v = LW.view, m = LW.GRID_MARGIN * 2;
-      grid.cols = Math.min(MAXC, Math.ceil((v.w + m) / CELL));
-      grid.rows = Math.min(MAXC, Math.ceil((v.h + m) / CELL));
+      var view = LW.view, m = LW.GRID_MARGIN * 2;
+      grid.cols = Math.min(MAXC, Math.ceil((view.w + m) / CELL));
+      grid.rows = Math.min(MAXC, Math.ceil((view.h + m) / CELL));
     },
     // pool: 적 풀. 카메라 기준으로 영역을 잡는다
     rebuild: function (pool) {
-      var v = LW.view, cam = LW.render.cam;
+      var view = LW.view, cam = LW.render.cam;
       var cols = grid.cols, rows = grid.rows, cells = cols * rows;
       var items = pool.items, n = pool.n, i, c;
-      var ox = grid.ox = cam.x - v.w / 2 - LW.GRID_MARGIN;
-      var oy = grid.oy = cam.y - v.h / 2 - LW.GRID_MARGIN;
+      var ox = grid.ox = cam.x - view.w / 2 - LW.GRID_MARGIN;
+      var oy = grid.oy = cam.y - view.h / 2 - LW.GRID_MARGIN;
       grid.src = pool;
       for (c = 0; c <= cells; c++) start[c] = 0;
       for (i = 0; i < n; i++) {

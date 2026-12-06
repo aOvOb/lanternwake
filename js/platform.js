@@ -14,20 +14,20 @@
   LW.platform = {};
 
   function readSafe() {
-    var v = LW.view;
+    var view = LW.view;
     var cs = getComputedStyle(safeEl);
     var pt = parseFloat(cs.paddingTop) || 0;
     var pr = parseFloat(cs.paddingRight) || 0;
     // 늘린 아래쪽이 fixed 캔버스에서는 잘렸다(1.2.9 아이폰에서 탭 이름이 안 보임). 1.6.1부터 그 경우 캔버스를 절대 위치로 두어
     // 화면 끝까지 그리므로 아래는 홈 표시줄 높이(안전 영역)만 비운다. 안전 영역 값이 0으로 오는 기기는 늘린 만큼을 그대로 비운다.
     var pbSafe = parseFloat(cs.paddingBottom) || 0;
-    var pb = v.extraB > 0 && pbSafe > 0 ? pbSafe : Math.max(pbSafe, v.extraB);
+    var pb = view.extraB > 0 && pbSafe > 0 ? pbSafe : Math.max(pbSafe, view.extraB);
     var pl = parseFloat(cs.paddingLeft) || 0;
     // 레터박스로 이미 비워진 폭만큼은 빼고, 논리 단위로 바꾼다
-    LW.safe.t = Math.max(0, pt - v.offY) / v.scale;
-    LW.safe.b = Math.max(0, pb - v.offY) / v.scale;
-    LW.safe.l = Math.max(0, pl - v.offX) / v.scale;
-    LW.safe.r = Math.max(0, pr - v.offX) / v.scale;
+    LW.safe.t = Math.max(0, pt - view.offY) / view.scale;
+    LW.safe.b = Math.max(0, pb - view.offY) / view.scale;
+    LW.safe.l = Math.max(0, pl - view.offX) / view.scale;
+    LW.safe.r = Math.max(0, pr - view.offX) / view.scale;
   }
 
   // 마지막으로 만든 백버퍼 크기와 DPR. 같으면 스프라이트와 비네트를 다시 만들지 않는다.
@@ -36,7 +36,7 @@
   // 크기, DPR, safe-area, 그리드, 스프라이트 캐시를 다시 계산한다.
   // 크기와 DPR이 그대로면 safe-area만 다시 읽는다(새 판 시작이나 중복 이벤트 때 비용을 아낀다).
   LW.platform.resize = function () {
-    var v = LW.view;
+    var view = LW.view;
     // iOS 홈 화면 앱(black-translucent)은 시작 직후 innerHeight에서 상태 표시줄 높이를 빼고 알려 줄 때가 있다.
     // 그러면 캔버스가 화면보다 짧아 한쪽에 빈 띠가 생긴다. 화면 전체를 덮는 #safe(position:fixed, inset:0)의 크기와 비교해 큰 값을 쓴다.
     var sr = safeEl.getBoundingClientRect();
@@ -46,35 +46,35 @@
     // 높이는 상태 표시줄만큼 빼고 알려 줘서, 화면 아래에 그 높이만큼 빈 띠가 남는다.
     // "모자란 높이 = 위쪽 안전 영역"일 때만 이 증상으로 보고 화면 높이까지 늘린다.
     // 1.1.2처럼 무조건 screen 높이를 쓰면, 이 증상이 없는 기기에서 아래가 잘린다.
-    v.extraB = 0;
+    view.extraB = 0;
     if (standalone && cssH >= cssW) {
       var safeTop = parseFloat(getComputedStyle(safeEl).paddingTop) || 0;
       var gap = screen.height - cssH;
-      if (safeTop > 0 && screen.width === cssW && Math.abs(gap - safeTop) <= 2) { cssH = screen.height; v.extraB = gap; }
+      if (safeTop > 0 && screen.width === cssW && Math.abs(gap - safeTop) <= 2) { cssH = screen.height; view.extraB = gap; }
     }
     // 이 증상에서는 position:fixed가 짧게 알려 준 높이에서 잘려 아래에 빈 띠가 남았다(1.5.x 아이폰, WebKit 버그 301994 계열).
     // 문서 안의 절대 위치로 두면 페이지 높이(index.html의 min-height)까지 그려진다. 증상이 없으면 원래대로 fixed다.
-    canvas.style.position = v.extraB > 0 ? 'absolute' : '';
+    canvas.style.position = view.extraB > 0 ? 'absolute' : '';
     // screen 크기로 높이를 늘리면 안 된다(1.1.2에서 시도): iOS 홈 화면 앱은 화면 아래 일부를 웹 화면에 주지 않아
     // 늘린 만큼 HUD 아래쪽이 잘렸다. innerHeight와 #safe가 실제로 보이는 높이다.
     var short = Math.min(cssW, cssH);
     var scale = short / LW.SHORT;
     var longU = Math.min(LW.MAX_LONG, Math.max(cssW, cssH) / scale);
-    v.cssW = cssW;
-    v.cssH = cssH;
-    v.scale = scale;
-    v.portrait = cssH >= cssW;
-    v.w = v.portrait ? LW.SHORT : longU;
-    v.h = v.portrait ? longU : LW.SHORT;
-    v.offX = (cssW - v.w * scale) / 2;
-    v.offY = (cssH - v.h * scale) / 2;
-    v.letterbox = v.offX > 1 || v.offY > 1;
-    v.dpr = window.devicePixelRatio || 1;
-    v.dprUsed = Math.min(v.dpr, v.menu ? 3 : LW.quality.dprCap);
-    if (built.w === cssW && built.h === cssH && built.dpr === v.dprUsed) { readSafe(); return; }
-    built.w = cssW; built.h = cssH; built.dpr = v.dprUsed;
-    canvas.width = Math.round(cssW * v.dprUsed);
-    canvas.height = Math.round(cssH * v.dprUsed);
+    view.cssW = cssW;
+    view.cssH = cssH;
+    view.scale = scale;
+    view.portrait = cssH >= cssW;
+    view.w = view.portrait ? LW.SHORT : longU;
+    view.h = view.portrait ? longU : LW.SHORT;
+    view.offX = (cssW - view.w * scale) / 2;
+    view.offY = (cssH - view.h * scale) / 2;
+    view.letterbox = view.offX > 1 || view.offY > 1;
+    view.dpr = window.devicePixelRatio || 1;
+    view.dprUsed = Math.min(view.dpr, view.menu ? 3 : LW.quality.dprCap);
+    if (built.w === cssW && built.h === cssH && built.dpr === view.dprUsed) { readSafe(); return; }
+    built.w = cssW; built.h = cssH; built.dpr = view.dprUsed;
+    canvas.width = Math.round(cssW * view.dprUsed);
+    canvas.height = Math.round(cssH * view.dprUsed);
     // 표시 크기는 백버퍼와 같은 기준(innerWidth, innerHeight)으로 JS에서 지정한다
     canvas.style.width = cssW + 'px';
     canvas.style.height = cssH + 'px';

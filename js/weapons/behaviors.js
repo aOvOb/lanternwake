@@ -344,12 +344,12 @@
   // W5 번개 종: 시야 안의 서로 다른 적을 무작위로 골라 낙뢰
   B.bell = {
     update: function (weapon, dt) {
-      var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, v = LW.view;
+      var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player, view = LW.view;
       weapon.cdT -= dt;
       if (weapon.cdT > 0) return;
       weapon.cdT += cdOf(row);
       var items = LW.enemies.items, n = LW.enemies.n, c = 0, i;
-      var hw = v.w / 2, hh = v.h / 2;
+      var hw = view.w / 2, hh = view.h / 2;
       for (i = 0; i < n; i++) {
         var enemy = items[i];
         if (!enemy.active) continue;
