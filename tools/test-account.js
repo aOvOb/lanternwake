@@ -876,6 +876,21 @@ async function test(name, fn) {
     assert.strictEqual(LW.daily.bonusOpen(), true);
   });
 
+  await test('오늘의 도전: 로그아웃하면 오늘 내 기록을 지우고, 카드와 보상 칩은 남는다', async () => {
+    const { LW, srv } = makeEnv();
+    srv.dailyMe = { rank: 2, timeMs: 90000, kills: 10, bonusPaid: true };
+    await LW.account.init(); await LW.net.health(); await LW.account.onOnline(); await settle();
+    await LW.daily.fetch(true);
+    assert.strictEqual(LW.daily.state.me.rank, 2);
+    assert.strictEqual(LW.daily.bonusOpen(), false, '이미 받았으면 칩이 없다');
+    const before = LW.daily.state;
+    await LW.account.logout();
+    assert.strictEqual(LW.daily.state.me, null);
+    assert.notStrictEqual(LW.daily.state, before, '문구를 다시 만들도록 새 객체로 바꾼다');
+    assert.strictEqual(LW.daily.available(), true);
+    assert.strictEqual(LW.daily.bonusOpen(), true);
+  });
+
   await test('오늘의 도전: 서버가 404를 주면(기능 꺼짐) 카드를 보이지 않는다', async () => {
     const { LW, srv } = makeEnv();
     srv.dailyOff = true;

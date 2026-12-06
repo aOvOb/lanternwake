@@ -77,6 +77,7 @@
     tickets = tickets.filter(function (t) { return t.uid !== uid; });
     LW.storage.saveTickets(tickets);
     reserved = null; fresh = null; dailyTicket = null;
+    if (LW.daily) LW.daily.clearMe();
     A.promptNick = false;
     rebuildBoards(true);
   }

@@ -51,6 +51,12 @@
     });
   };
 
+  // 로그아웃이나 세션 만료로 게스트가 되면 오늘 내 기록을 지운다(화면 문구는 상태 객체가 바뀔 때 다시 만들므로 새 객체로 바꾼다)
+  D.clearMe = function () {
+    var s = D.state;
+    if (s && s.me) D.state = { day: s.day, mod: s.mod, char: s.char, endsAt: s.endsAt, bonus: s.bonus, total: s.total, me: null };
+  };
+
   // 남은 시간(초). 정보가 없으면 -1
   D.leftSec = function () {
     return D.state ? Math.max(0, Math.floor(D.state.endsAt - nowSrv())) : -1;
