@@ -20,14 +20,14 @@
 //           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0), &relics=id,id(유물 주입, 최대 2개, 저장소와 가진 목록을 읽지 않음. 없으면 유물 0).
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
-  var N = LW.params.autotest;
-  var BENCH = LW.params.bench;
-  var FLOW = LW.params.flow === 'acct';
-  var flow = { active: false, step: 0, t: 0, log: [] };   // 판이 끝난 뒤 계정, 순위표 화면을 거치는 시나리오(flow=acct)
-  var acctSince = 0;                                      // acct=1: 계정 준비를 기다리기 시작한 시각
-  var benchPlay = 0, benchLast = 0;   // bench: PLAYING 상태로 흐른 실제 시간(ms)
-  var START = LW.params.start;
-  var autotest = LW.autotest = { active: N > 0, done: false, errors: [], seconds: N, angle: 0, endTime: START + N, snapsTaken: [] };
+  const N = LW.params.autotest;
+  const BENCH = LW.params.bench;
+  const FLOW = LW.params.flow === 'acct';
+  const flow = { active: false, step: 0, t: 0, log: [] };   // 판이 끝난 뒤 계정, 순위표 화면을 거치는 시나리오(flow=acct)
+  let acctSince = 0;                                      // acct=1: 계정 준비를 기다리기 시작한 시각
+  let benchPlay = 0, benchLast = 0;   // bench: PLAYING 상태로 흐른 실제 시간(ms)
+  const START = LW.params.start;
+  const autotest = LW.autotest = { active: N > 0, done: false, errors: [], seconds: N, angle: 0, endTime: START + N, snapsTaken: [] };
   // 게스트 기록과 설정 심기: storage.js 보다 먼저 실행되므로 LW.records 와 LW.settings 가 이 값을 읽는다
   if (LW.params.guestRec && N > 0) {
     try {
@@ -46,7 +46,7 @@
   // shake, reducefx를 심을 때는 fxInit도 켜서 첫 실행의 시스템 설정 반영이 덮어쓰지 않게 한다.
   if ((LW.params.skillSide || LW.params.skillAuto || LW.params.shakeOff || LW.params.reduceFx) && N > 0) {
     try {
-      var stRaw = localStorage.getItem('lanternwake.v1.settings'), stObj = stRaw ? JSON.parse(stRaw) : {};
+      const stRaw = localStorage.getItem('lanternwake.v1.settings'), stObj = stRaw ? JSON.parse(stRaw) : {};
       if (LW.params.skillSide) stObj.skillSide = LW.params.skillSide;
       if (LW.params.skillAuto) stObj.skillAuto = true;
       if (LW.params.shakeOff) { stObj.shake = false; stObj.fxInit = true; }
@@ -55,11 +55,11 @@
     } catch (e) { /* 무시 */ }
   }
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
-  var QS = new URLSearchParams(location.search);
+  const QS = new URLSearchParams(location.search);
   // snaprelics=1: 가진 유물 7개와 장착 2개를 심는다(화면 확인 전용, 서버를 쓰지 않는다). &noacct=1이면 계정 기능을 켜지 않아 구획이 2칸이다.
-  var SNAP_RELICS = QS.get('snaprelics') === '1', SEED_RELICS = SNAP_RELICS || (LW.params.codexAll && N > 0), relicsSeeded = false;
+  let SNAP_RELICS = QS.get('snaprelics') === '1', SEED_RELICS = SNAP_RELICS || (LW.params.codexAll && N > 0), relicsSeeded = false;
   function seedRelics() {
-    var account = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
+    let account = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
     // codexall=1만 쓰면 도감의 유물 칸(비트 72~89)이 모두 열리도록 18개 전부를 가진 것으로 심는다(snaprelics=1이면 위의 7개를 쓴다)
     if (LW.params.codexAll && !SNAP_RELICS) have = LW.RELICS.LIST.map(function (r) { return r.id; });
     if (!LW.params.noacct) account.enabled = true;
@@ -69,10 +69,10 @@
     if (SNAP_RELICS) LW.settings.relicEq = 'hearthember,flint';     // codexall만 쓸 때는 장착하지 않아 판이 달라지지 않는다
     LW.settings.relicSeen = '';
   }
-  var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
+  let SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
   // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 서버 없이 오늘 정보를 심는다(화면 확인 전용). 오늘 날짜는 가짜 값이다.
   function seedDailyFake() {
-    var parts = LW.params.dailyFake.split(','), mod = parts[0], login = false, me = false, ch = '', i;
+    let parts = LW.params.dailyFake.split(','), mod = parts[0], login = false, me = false, ch = '', i;
     for (i = 1; i < parts.length; i++) { if (parts[i] === 'in') login = true; else if (parts[i] === 'me') me = true; else ch = parts[i]; }
     if (LW.DAILY.mods[mod] && LW.DAILY.mods[mod].fixedChar && !ch) ch = 'miru';
     LW.daily.inject({ day: '2026-12-06', mod: mod, char: ch, endsAt: Date.now() / 1000 + 3 * 3600 + 12 * 60 + 45, bonus: 60, total: 128,
@@ -81,12 +81,12 @@
   // 지금 화면의 메뉴 버튼이 44 CSS px 이상이고 겹치지 않는지 본다(문제는 오류로 모은다)
   function checkBtns(tag) {
     LW.ui.layout();
-    var p = LW.ui.btnProblems(), i;
+    let p = LW.ui.btnProblems(), i;
     for (i = 0; i < p.length; i++) push(tag + ': ' + p[i]);
   }
-  var dir = { x: 0, y: 0 };
-  var snaps = LW.params.snap.slice().sort(function (a, b) { return a - b; });
-  var snapIdx = 0;
+  const dir = { x: 0, y: 0 };
+  const snaps = LW.params.snap.slice().sort(function (a, b) { return a - b; });
+  let snapIdx = 0;
   if (!autotest.active) return;
 
   function str(v) {
@@ -95,7 +95,7 @@
   }
   function push(msg) { if (autotest.errors.length < 50) autotest.errors.push(msg); }
 
-  var prevOnError = window.onerror;
+  const prevOnError = window.onerror;
   window.onerror = function (msg, src, line, col) {
     push('onerror: ' + msg + ' (' + src + ':' + line + ':' + col + ')');
     if (prevOnError) return prevOnError.apply(this, arguments);
@@ -104,36 +104,36 @@
   window.addEventListener('unhandledrejection', function (e) {
     push('unhandledrejection: ' + str(e.reason));
   });
-  var origErr = console.error;
+  const origErr = console.error;
   console.error = function () {
-    var parts = [];
-    for (var i = 0; i < arguments.length; i++) parts.push(str(arguments[i]));
+    const parts = [];
+    for (let i = 0; i < arguments.length; i++) parts.push(str(arguments[i]));
     push('console.error: ' + parts.join(' '));
     return origErr.apply(console, arguments);
   };
 
   // ===== 봇(&bot=1, &bot=naive) =====
-  var BOT = LW.params.bot, NAIVE = BOT === 'naive';
-  var botDmg = new Float64Array(15);      // 1분 단위로 받은 피해 합(방어력 적용 뒤 실제로 깎인 HP)
-  var botEvoAt = [];                      // 진화가 일어난 게임 시각
-  var botHooked = false, botT = 0, botPrev = 0;
-  var GN = 14, GC = 48, GH = GN * GC / 2;  // 밀도 그리드: 칸 48, 14x14, 플레이어 중심 +-336
-  var dens = new Float32Array(GN * GN), blur = new Float32Array(GN * GN);
-  var NDIR = 16, COS = [], SIN = [], score = new Float64Array(NDIR);
-  var RAY_D = [30, 70, 110, 150], RAY_W = [1, 0.9, 0.7, 0.5];
-  var nearBuf = [], nearN = 0;
-  var BZ_K = 3;      // 봉화와 도둑 점수 배율(DESIGN-130-LANTERN.md 5장의 값은 보석 점수에 묻혀 봇이 봉화에 거의 가지 않아 3배로 둔다)
-  for (var bk = 0; bk < NDIR; bk++) { COS.push(Math.cos(bk * Math.PI * 2 / NDIR)); SIN.push(Math.sin(bk * Math.PI * 2 / NDIR)); }
+  const BOT = LW.params.bot, NAIVE = BOT === 'naive';
+  const botDmg = new Float64Array(15);      // 1분 단위로 받은 피해 합(방어력 적용 뒤 실제로 깎인 HP)
+  const botEvoAt = [];                      // 진화가 일어난 게임 시각
+  let botHooked = false, botT = 0, botPrev = 0;
+  const GN = 14, GC = 48, GH = GN * GC / 2;  // 밀도 그리드: 칸 48, 14x14, 플레이어 중심 +-336
+  const dens = new Float32Array(GN * GN), blur = new Float32Array(GN * GN);
+  const NDIR = 16, COS = [], SIN = [], score = new Float64Array(NDIR);
+  const RAY_D = [30, 70, 110, 150], RAY_W = [1, 0.9, 0.7, 0.5];
+  let nearBuf = [], nearN = 0;
+  const BZ_K = 3;      // 봉화와 도둑 점수 배율(DESIGN-130-LANTERN.md 5장의 값은 보석 점수에 묻혀 봇이 봉화에 거의 가지 않아 3배로 둔다)
+  for (let bk = 0; bk < NDIR; bk++) { COS.push(Math.cos(bk * Math.PI * 2 / NDIR)); SIN.push(Math.sin(bk * Math.PI * 2 / NDIR)); }
 
   // 받은 피해를 기록한다. 원래 hurt를 그대로 부르고 HP가 깎인 양만 잰다(규칙은 바뀌지 않는다).
   function botHook() {
     if (botHooked) return;
     botHooked = true;
-    var player = LW.player, orig = player.hurt;
+    const player = LW.player, orig = player.hurt;
     player.hurt = function (dmg) {
-      var before = player.hp;
+      const before = player.hp;
       orig.call(player, dmg);
-      var m = Math.min(14, (LW.game.time / 60) | 0);
+      const m = Math.min(14, (LW.game.time / 60) | 0);
       botDmg[m] += before - player.hp;
     };
   }
@@ -143,8 +143,8 @@
     botT -= dt;
     if (botT > 0) return;
     botT = 1 / 30;
-    var player = LW.player, sp = player.speed * player.moveMul;
-    var items, n, i, k, j, dx, dy, d, dot, enemy;
+    const player = LW.player, sp = player.speed * player.moveMul;
+    let items, n, i, k, j, dx, dy, d, dot, enemy;
     for (k = 0; k < NDIR; k++) score[k] = 0;
 
     // 1) 주변 적 밀도 그리드(접촉 피해가 클수록, 엘리트와 보스일수록 가중치가 큼)를 3x3으로 흐려 방향별 광선 위를 읽는다
@@ -155,18 +155,18 @@
       if (!enemy.active) continue;
       dx = enemy.x - player.x; dy = enemy.y - player.y;
       if (dx <= -GH || dx >= GH || dy <= -GH || dy >= GH) continue;
-      var w = 1 + enemy.dmg * 0.08;
+      let w = 1 + enemy.dmg * 0.08;
       if (enemy.elite) w *= 2;
       if (enemy.boss) w *= 3;
       dens[(((dy + GH) / GC) | 0) * GN + (((dx + GH) / GC) | 0)] += w;
       if (dx * dx + dy * dy < 100 * 100) nearBuf[nearN++] = enemy;
     }
-    for (var gy = 0; gy < GN; gy++) {
-      for (var gx = 0; gx < GN; gx++) {
-        var sum = 0;
-        for (var oy = -1; oy <= 1; oy++) {
-          for (var ox = -1; ox <= 1; ox++) {
-            var cx = gx + ox, cy = gy + oy;
+    for (let gy = 0; gy < GN; gy++) {
+      for (let gx = 0; gx < GN; gx++) {
+        let sum = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const cx = gx + ox, cy = gy + oy;
             if (cx >= 0 && cy >= 0 && cx < GN && cy < GN) sum += dens[cy * GN + cx];
           }
         }
@@ -175,7 +175,7 @@
     }
     for (k = 0; k < NDIR; k++) {
       for (j = 0; j < RAY_D.length; j++) {
-        var qx = (COS[k] * RAY_D[j] + GH) / GC, qy = (SIN[k] * RAY_D[j] + GH) / GC;
+        const qx = (COS[k] * RAY_D[j] + GH) / GC, qy = (SIN[k] * RAY_D[j] + GH) / GC;
         score[k] -= RAY_W[j] * 0.45 * blur[(qy | 0) * GN + (qx | 0)];
       }
     }
@@ -193,11 +193,11 @@
     // 2) 보석 쪽으로
     items = LW.gems.items; n = LW.gems.count;
     for (i = 0; i < n; i++) {
-      var gm = items[i];
+      const gm = items[i];
       if (!gm.active) continue;
       dx = gm.x - player.x; dy = gm.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 320 || d < 1) continue;
-      var f = (1 + Math.min(gm.value, 20) * 0.1) * 1.6 / (1 + d / 120) / d;
+      const f = (1 + Math.min(gm.value, 20) * 0.1) * 1.6 / (1 + d / 120) / d;
       for (k = 0; k < NDIR; k++) {
         dot = dx * COS[k] + dy * SIN[k];
         if (dot > 0) score[k] += dot * f;
@@ -206,11 +206,11 @@
     // 상자는 진화에 필요하므로 크게, 기름은 HP가 모자랄 때, 자석종과 정화의 빛은 조금.
     // 촛대는 부서지면 기름(60%)이 나오므로 HP가 모자랄 때 찾아간다(무강화 봇은 불씨 화살로 부수기 어려워 제외).
     items = LW.pickups.items; n = LW.pickups.count;
-    var PICKUP = LW.PK, low = player.hp < player.maxHp * 0.7;
+    const PICKUP = LW.PK, low = player.hp < player.maxHp * 0.7;
     for (i = 0; i < n; i++) {
-      var pickup = items[i];
+      const pickup = items[i];
       if (!pickup.active) continue;
-      var kw = pickup.kind === PICKUP.CHEST || pickup.kind === PICKUP.BOSS_CHEST ? 4 : (pickup.kind === PICKUP.OIL ? (low ? 3 : 0.5) : (pickup.kind === PICKUP.BELL ? 1.5 : (pickup.kind === PICKUP.LIGHT ? 2 : (pickup.kind === PICKUP.FLAME ? (low ? 3 : 1) : (pickup.kind === PICKUP.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
+      const kw = pickup.kind === PICKUP.CHEST || pickup.kind === PICKUP.BOSS_CHEST ? 4 : (pickup.kind === PICKUP.OIL ? (low ? 3 : 0.5) : (pickup.kind === PICKUP.BELL ? 1.5 : (pickup.kind === PICKUP.LIGHT ? 2 : (pickup.kind === PICKUP.FLAME ? (low ? 3 : 1) : (pickup.kind === PICKUP.CANDLE && !NAIVE ? (low ? 2.5 : 0.8) : 0)))));
       if (!kw) continue;
       dx = pickup.x - player.x; dy = pickup.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d > 700 || d < 1) continue;
@@ -223,9 +223,9 @@
     // 2.5) 등불 규칙(DESIGN-130-LANTERN.md 5장): 꺼진 봉화 1.5(불 70% 미만이거나 100 안의 적이 12 이상이면 3, 거리 700 안), 밝히는 중 중심에서 40 밖이면 4,
     // 켜진 봉화 3(불이 모자라고 봉화에 불이 남았을 때), 불을 든 도둑 2(200 안). 불꽃 아이템은 위 아이템 점수에서 센다. 위험 감점이 더 크다.
     if (LW.LANTERN.on) {
-      var bzs = LW.braziers.items, hurt = player.hp < player.maxHp * 0.7;
+      const bzs = LW.braziers.items, hurt = player.hp < player.maxHp * 0.7;
       for (i = 0; i < bzs.length; i++) {
-        var bz = bzs[i];
+        const bz = bzs[i];
         if (!bz.on) continue;
         dx = bz.x - player.x; dy = bz.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d > 700 || d < 1) continue;
@@ -256,13 +256,13 @@
     // 3) 적 탄: 방향 k로 가면 탄과 닿는지 0.1~1.2초 앞까지 본다(확실한 피해라 군중 감점보다 크게. 탄은 속도 170이라 플레이어보다 빨라 일찍 옆으로 비켜야 한다)
     items = LW.ebullets.items; n = LW.ebullets.count;
     for (i = 0; i < n; i++) {
-      var b = items[i];
+      const b = items[i];
       dx = b.x - player.x; dy = b.y - player.y;
       if (dx * dx + dy * dy > 300 * 300) continue;
-      var br = b.r + player.r + 8;
+      const br = b.r + player.r + 8;
       for (k = 0; k < NDIR; k++) {
-        for (var t = 0.1; t <= 1.21; t += 0.1) {
-          var ex = b.x + b.vx * t - (player.x + COS[k] * sp * t), ey = b.y + b.vy * t - (player.y + SIN[k] * sp * t);
+        for (let t = 0.1; t <= 1.21; t += 0.1) {
+          const ex = b.x + b.vx * t - (player.x + COS[k] * sp * t), ey = b.y + b.vy * t - (player.y + SIN[k] * sp * t);
           if (ex * ex + ey * ey < br * br) { score[k] -= 28 * (1.5 - t); break; }
         }
       }
@@ -270,14 +270,14 @@
 
     // 4) 예고 원: 터지는 시각의 위치가 원 안이면 크게 감점(군중을 뚫고 나가는 접촉 피해보다 확실한 큰 피해이므로 밀도 감점보다 훨씬 크게)
     items = LW.areas.items; n = LW.areas.count;
-    var teleBig = false;
+    let teleBig = false;
     for (i = 0; i < n; i++) {
-      var a = items[i];
+      const a = items[i];
       if (a.kind !== LW.AREA.TELE || a.life <= 0) continue;
       if (a.r > 100) teleBig = true;
-      var life = a.life + 0.05, rr = a.r + player.r * 0.5 + 4;
+      const life = a.life + 0.05, rr = a.r + player.r * 0.5 + 4;
       for (k = 0; k < NDIR; k++) {
-        var tx = player.x + COS[k] * sp * life - a.x, ty = player.y + SIN[k] * sp * life - a.y;
+        const tx = player.x + COS[k] * sp * life - a.x, ty = player.y + SIN[k] * sp * life - a.y;
         if (tx * tx + ty * ty < rr * rr) score[k] -= 60;
       }
     }
@@ -287,14 +287,14 @@
     for (i = 0; i < n; i++) {
       enemy = items[i];
       if (!enemy.active || enemy.aiState === 0 || (enemy.def.ai !== 'charge' && enemy.def.ai !== 'last')) continue;
-      var dsp = enemy.def.ai === 'charge' ? 340 : 400, dT = enemy.def.ai === 'charge' ? 0.6 : 0.5;
-      var warn = enemy.aiState === 1 ? enemy.aiT : 0, dashLeft = enemy.aiState === 1 ? dT : enemy.aiT;
-      var hr = enemy.r + player.r + 8;
+      const dsp = enemy.def.ai === 'charge' ? 340 : 400, dT = enemy.def.ai === 'charge' ? 0.6 : 0.5;
+      const warn = enemy.aiState === 1 ? enemy.aiT : 0, dashLeft = enemy.aiState === 1 ? dT : enemy.aiT;
+      const hr = enemy.r + player.r + 8;
       for (k = 0; k < NDIR; k++) {
-        for (var t2 = 0.05; t2 <= 1.3; t2 += 0.1) {
-          var run = t2 - warn;
+        for (let t2 = 0.05; t2 <= 1.3; t2 += 0.1) {
+          let run = t2 - warn;
           if (run < 0) run = 0; else if (run > dashLeft) run = dashLeft;
-          var hx = enemy.x + enemy.ax * dsp * run - (player.x + COS[k] * sp * t2), hy = enemy.y + enemy.ay * dsp * run - (player.y + SIN[k] * sp * t2);
+          const hx = enemy.x + enemy.ax * dsp * run - (player.x + COS[k] * sp * t2), hy = enemy.y + enemy.ay * dsp * run - (player.y + SIN[k] * sp * t2);
           if (hx * hx + hy * hy < hr * hr) { score[k] -= 40 * (1.5 - t2 * 0.5); break; }
         }
       }
@@ -302,10 +302,10 @@
 
     // 6) 흔들림을 줄이려고 직전 방향을 조금 선호. 큰 예고 원(잿더미 거인, 반경 110)은 빠져나갈 거리 여유가 4 단위뿐이라
     //    방향을 바꾸면 못 나가므로, 예고 중에는 직전 방향을 강하게 유지한다.
-    var keep = teleBig ? 30 : 0.4;
+    const keep = teleBig ? 30 : 0.4;
     score[botPrev] += keep;
     score[(botPrev + 1) % NDIR] += keep / 2; score[(botPrev + NDIR - 1) % NDIR] += keep / 2;
-    var best = botPrev;
+    let best = botPrev;
     for (k = 0; k < NDIR; k++) if (score[k] > score[best]) best = k;
     botPrev = best;
     dir.x = COS[best]; dir.y = SIN[best];
@@ -314,21 +314,21 @@
   // 레벨업 카드 점수. 높은 쪽을 고르고, 0 이하는 거절한다(무강화 봇만 거절이 나온다).
   // 보유 무기 레벨업 > 진화 짝 패시브(새로 얻기) > 새 무기(슬롯 채우기) > 진화 짝 패시브 레벨업 > 빛나는 심장 > 그 밖의 새 패시브 > 그 밖의 패시브 레벨업
   function botCardScore(c) {
-    var run = LW.game, i, weapon = null, p = null;
+    let run = LW.game, i, weapon = null, p = null;
     if (c.type === 'heal') return 1;
     if (c.type === 'weapon') {
       for (i = 0; i < run.weapons.length; i++) if (run.weapons[i].def.id === c.id) weapon = run.weapons[i];
       if (NAIVE) return c.id === LW.curChar().weapon ? 100 : 0;
       if (!weapon) return 60;
-      var evo = LW.EVO_BY_WEAPON[c.id], partner = false;
+      let evo = LW.EVO_BY_WEAPON[c.id], partner = false;
       for (i = 0; evo && i < run.passives.length; i++) if (run.passives[i].def.id === evo.passive) partner = true;
       return 100 + weapon.lv * 2 + (partner ? 6 : 0);
     }
     if (NAIVE) return 0;
     for (i = 0; i < run.passives.length; i++) if (run.passives[i].def.id === c.id) p = run.passives[i];
-    var isPartner = false;
+    let isPartner = false;
     for (i = 0; i < run.weapons.length; i++) {
-      var ev = LW.EVO_BY_WEAPON[run.weapons[i].def.id];
+      const ev = LW.EVO_BY_WEAPON[run.weapons[i].def.id];
       if (ev && ev.passive === c.id && !run.weapons[i].evolved) isPartner = true;
     }
     if (isPartner) return p ? 40 : 90;
@@ -336,9 +336,9 @@
     return p ? 20 : 30;
   }
   function botLevelup(run) {
-    var levelup = LW.levelup, best = -1, bs = 0, i;
+    let levelup = LW.levelup, best = -1, bs = 0, i;
     for (i = 0; i < levelup.n; i++) {
-      var s = botCardScore(levelup.cands[i]);
+      const s = botCardScore(levelup.cands[i]);
       if (s > bs) { bs = s; best = i; }
     }
     // 다시 뽑기(재주): 가장 좋은 카드 점수가 60 미만(보유 무기 레벨업도 새 무기도 없음)이면 쓴다. naive 봇은 쓰지 않는다.
@@ -356,39 +356,39 @@
     autotest.angle += dt * 0.5;
     dir.x = Math.cos(autotest.angle); dir.y = Math.sin(autotest.angle);
     // 상자와 아이템이 떨어져 있으면 가장 가까운 것 쪽으로 간다(획득 경로 검사). 촛대는 부서져야 해서 목표로 삼지 않는다.
-    var pickups = LW.pickups, player = LW.player, best = 1e12;
-    for (var i = 0; i < pickups.count; i++) {
+    let pickups = LW.pickups, player = LW.player, best = 1e12;
+    for (let i = 0; i < pickups.count; i++) {
       if (pickups.items[i].kind === LW.PK.CANDLE) continue;
-      var dx = pickups.items[i].x - player.x, dy = pickups.items[i].y - player.y, d2 = dx * dx + dy * dy;
-      if (d2 < best && d2 < 640000) { best = d2; var d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
+      const dx = pickups.items[i].x - player.x, dy = pickups.items[i].y - player.y, d2 = dx * dx + dy * dy;
+      if (d2 < best && d2 < 640000) { best = d2; const d = Math.sqrt(d2) || 1; dir.x = dx / d; dir.y = dy / d; }
     }
     // 봉화: 꺼진 봉화는 곁에 머물러 밝히고, 켜진 봉화는 불이 모자랄 때 곁에 선다(진행 원 안에서는 멈춘다)
-    var bl = LW.braziers.items, bb = null, bbd = 640000;
-    for (var bi2 = 0; bi2 < bl.length; bi2++) {
-      var br = bl[bi2];
+    let bl = LW.braziers.items, bb = null, bbd = 640000;
+    for (let bi2 = 0; bi2 < bl.length; bi2++) {
+      const br = bl[bi2];
       if (!br.on || (br.lit && !(player.hp < player.maxHp * 0.8 && br.fire > 0))) continue;
-      var bx = br.x - player.x, by = br.y - player.y, bd2 = bx * bx + by * by;
+      const bx = br.x - player.x, by = br.y - player.y, bd2 = bx * bx + by * by;
       if (bd2 < bbd) { bbd = bd2; bb = br; }
     }
     if (bb) {
-      var bdd = Math.sqrt(bbd) || 1;
+      const bdd = Math.sqrt(bbd) || 1;
       if (bdd < 30) { dir.x = 0; dir.y = 0; } else { dir.x = (bb.x - player.x) / bdd; dir.y = (bb.y - player.y) / bdd; }
     }
     LW.input.auto = dir;
   };
 
   // 빌드별 시작 무기와 패시브. 아직 없는 항목(구현 전 단계)은 건너뛴다.
-  var BUILDS = {
+  const BUILDS = {
     all: { w: ['ember', 'orbit', 'halo', 'scythe', 'bell', 'disc'], p: ['P2', 'P4', 'P7', 'P1', 'P3', 'P5'] },
     alt: { w: ['ember', 'flask', 'seed'], p: ['P8', 'P9', 'P6', 'P10', 'P1', 'P7'] }
   };
-  var buildCfg = BUILDS[LW.params.build] || null;
-  var stepT = 0, stepRR = 0;
+  const buildCfg = BUILDS[LW.params.build] || null;
+  let stepT = 0, stepRR = 0;
 
   // 연속 판 검사: 판이 시작된 직후의 풀 활성 수와 상태를 기록해 초기화가 됐는지 본다
-  var ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
-  var toastSeen = 0;
-  var cxPause = { stage: 0, time: 0, kills: 0 };      // codexpause=1: 일시정지 시트, 도감 열기, 닫기 뒤 판 시간과 처치 수 비교
+  let ROUNDS = LW.params.rounds, roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
+  let toastSeen = 0;
+  const cxPause = { stage: 0, time: 0, kills: 0 };      // codexpause=1: 일시정지 시트, 도감 열기, 닫기 뒤 판 시간과 처치 수 비교
   autotest.roundStarts = [];
   autotest.roundEnds = [];
   // 판이 끝난 시점의 상태(재시작 전에 풀에 무엇이 남아 있었는지 보여 준다)
@@ -410,12 +410,12 @@
   }
 
   // 효과음 호출 경로 검사: 모든 효과음을 한 번씩 불러 예외가 없는지 본다(맨 처음 판에서만)
-  var audioChecked = false;
+  let audioChecked = false;
   function audioCheck() {
     if (audioChecked) return;
     audioChecked = true;
-    var names = ['hit', 'gem', 'levelup', 'hurt', 'chest', 'bossWarn', 'win', 'lose', 'start', 'pickup', 'candle', 'skill'];
-    for (var i = 0; i < names.length; i++) {
+    const names = ['hit', 'gem', 'levelup', 'hurt', 'chest', 'bossWarn', 'win', 'lose', 'start', 'pickup', 'candle', 'skill'];
+    for (let i = 0; i < names.length; i++) {
       try { LW.audio[names[i]](); } catch (e) { push('audio.' + names[i] + ': ' + str(e)); }
     }
     try { LW.audio.vibrate(10); LW.audio.suspend(); LW.audio.resume(); LW.audio.applySettings(); } catch (e2) { push('audio: ' + str(e2)); }
@@ -431,14 +431,14 @@
     stepT = 0; stepRR = 0;
     if (BOT) { botHook(); botDmg.fill(0); botEvoAt.length = 0; botT = 0; botPrev = 0; }
     if (!buildCfg) return;
-    var boostW = START > 0 ? Math.min(7, Math.floor(START / (LW.WIN_TIME / 15))) : 0;
-    var boostP = START > 0 ? Math.min(4, Math.floor(START / (LW.WIN_TIME / 4.5))) : 0;
-    var i, id;
+    const boostW = START > 0 ? Math.min(7, Math.floor(START / (LW.WIN_TIME / 15))) : 0;
+    const boostP = START > 0 ? Math.min(4, Math.floor(START / (LW.WIN_TIME / 4.5))) : 0;
+    let i, id;
     run.weapons = [];
     for (i = 0; i < buildCfg.w.length; i++) {
       id = buildCfg.w[i];
       if (!LW.WEAPON_BY_ID[id]) continue;
-      var weapon = LW.makeWeapon(id, run.weapons.length);
+      const weapon = LW.makeWeapon(id, run.weapons.length);
       weapon.lv = Math.min(weapon.def.maxLv, 1 + boostW);
       run.weapons.push(weapon);
     }
@@ -446,13 +446,13 @@
     for (i = 0; i < buildCfg.p.length; i++) {
       id = buildCfg.p[i];
       if (!LW.PASSIVE_BY_ID || !LW.PASSIVE_BY_ID[id]) continue;
-      var pd = LW.PASSIVE_BY_ID[id];
+      const pd = LW.PASSIVE_BY_ID[id];
       run.passives.push({ def: pd, lv: Math.min(pd.maxLv, 1 + boostP) });
     }
     LW.player.recomputeStats();
   };
 
-  var candleT = 0;
+  let candleT = 0;
   // &candle=1: 6초마다 가까운 곳에 촛대를 만든다(촛대 부수기, 세 아이템 경로 검사용)
   function candleStep(run, dt) {
     if (!LW.params.candle) return;
@@ -462,7 +462,7 @@
     LW.spawnCandle(true);
   }
 
-  var brazierT = 0;
+  let brazierT = 0;
   // &brazier=1: 8초마다 가까이 꺼진 봉화를 만든다(밝히기, 빛 터짐, 불 받기 경로 검사용)
   function brazierStep(run, dt) {
     if (!LW.params.brazier) return;
@@ -472,7 +472,7 @@
     LW.braziers.spawn(true);
   }
 
-  var thiefT = 0;
+  let thiefT = 0;
   autotest.carryLog = [];       // &thief=1: 도둑이 불을 들고 있는 게임 시각(초, 스냅샷 시각을 고르는 용도)
   // &thief=1: 5초마다 심지 도둑 1마리를 시야 테두리에 만든다(훔치기, 불꽃, 달아남 경로 검사용)
   function thiefStep(run, dt) {
@@ -480,17 +480,17 @@
     thiefT += dt;
     if (thiefT < 5) return;
     thiefT -= 5;
-    var te = LW.spawner.spawnThief();
+    const te = LW.spawner.spawnThief();
     // snapcarry=1: 도둑을 플레이어 바로 곁에 놓아 곧바로 훔치고 화면 안에서 달아나게 한다(스냅샷용)
     if (te && QS.get('snapcarry') === '1') { te.x = LW.player.x + 14; te.y = LW.player.y + 10; te.targetBrazier = -1; }
   }
   function carryNote(run) {
     if (!LW.params.thief || autotest.carryLog.length >= 40) return;
-    var it = LW.enemies.items, n = LW.enemies.count;
-    var player = LW.player, view = LW.view;
-    for (var i = 0; i < n; i++) {
+    const it = LW.enemies.items, n = LW.enemies.count;
+    const player = LW.player, view = LW.view;
+    for (let i = 0; i < n; i++) {
       if (!it[i].active || it[i].carry <= 0) continue;
-      var t = Math.round(run.time);
+      const t = Math.round(run.time);
       if (autotest.carryLog[autotest.carryLog.length - 1] !== t) { autotest.carryLog.push(t); }
       // snapcarry=1: 불을 든 도둑이 화면 안에 있는 장면을 최대 3장(2초 간격, 이름은 901부터) 찍는다
       if (QS.get('snapcarry') === '1' && carrySnaps < 3 && run.time - carryLast > 1 && (it[i].x - player.x) * (it[i].x - player.x) + (it[i].y - player.y) * (it[i].y - player.y) > 12100 && Math.abs(it[i].x - player.x) < view.w / 2 - 10 && Math.abs(it[i].y - player.y) < view.h / 2 - 10) {
@@ -501,14 +501,14 @@
   }
   var carrySnaps = 0, carryLast = -9;
 
-  var eliteT = 0, eliteRR = 0;
+  let eliteT = 0, eliteRR = 0;
   // &elite=1: 15초마다 엘리트를 하나 만든다(엘리트, 상자 경로 검사용)
   function eliteStep(run, dt) {
     if (!LW.params.elite) return;
     eliteT += dt;
     if (eliteT < 15) return;
     eliteT -= 15;
-    var ids = ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar'], tries = 0, id;
+    let ids = ['mite', 'moth', 'mudling', 'spore', 'rusthelm', 'eye', 'boar'], tries = 0, id;
     while (tries++ < ids.length) {
       id = ids[eliteRR++ % ids.length];
       if (LW.ENEMIES[id]) { LW.spawner.spawnElite(id); return; }
@@ -521,9 +521,9 @@
     stepT += dt;
     if (stepT < 2) return;
     stepT -= 2;
-    var list = run.weapons, n = list.length, k;
+    let list = run.weapons, n = list.length, k;
     for (k = 0; k < n; k++) {
-      var weapon = list[(stepRR + k) % n];
+      const weapon = list[(stepRR + k) % n];
       if (weapon.lv < weapon.def.maxLv && !weapon.evolved) { weapon.lv++; stepRR = (stepRR + k + 1) % n; break; }
     }
     LW.player.recomputeStats();
@@ -535,9 +535,9 @@
     try { fetch('/__sink/' + name, { method: 'POST', body: body, keepalive: body.length < 60000 }).catch(function () { /* 무시 */ }); } catch (e) { /* 무시 */ }
   }
   function takeSnap(t) {
-    var url = '';
+    let url = '';
     try { url = LW.canvas.toDataURL('image/png'); } catch (e) { push('snap: ' + str(e)); }
-    var pre = document.createElement('pre');
+    const pre = document.createElement('pre');
     pre.id = 'snap-' + t;
     pre.textContent = url.slice(url.indexOf(',') + 1);
     document.body.appendChild(pre);
@@ -547,7 +547,7 @@
 
   // 계정 준비 대기(acct=1): 서버 확인과 가짜 로그인, 시작 표 받기가 끝나거나 10초가 지날 때까지 타이틀에서 기다린다
   function acctReady(now) {
-    var account = LW.account;
+    const account = LW.account;
     if (!acctSince) acctSince = now;
     if (now - acctSince > 10000) return true;
     if (account.status === 'checking') return false;
@@ -561,11 +561,11 @@
     LW.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
   }
   function flowTick(run, now) {
-    var account = LW.account, ui = LW.ui;
+    const account = LW.account, ui = LW.ui;
     if (!flow.t) flow.t = now;
-    var age = now - flow.t;
+    const age = now - flow.t;
     function next() { flow.step++; flow.t = 0; }
-    var boardsReady = !account.boards.time.loading && !account.boards.kills.loading;
+    const boardsReady = !account.boards.time.loading && !account.boards.kills.loading;
     switch (flow.step) {
       case 0:
         if ((account.lastStatus !== 'pending' || age > 10000) && age >= 800) {
@@ -581,7 +581,7 @@
           // 닉네임 폼: 열고, 값을 넣고, 제출한다(DOM 폼 경로)
           ui.openNick();
           flow.log.push('nickOpen: ' + ui.nickOpen());
-          var inEl = document.getElementById('nickIn');
+          const inEl = document.getElementById('nickIn');
           inEl.value = 'AutoOwl';
           document.getElementById('nick').dispatchEvent(new Event('submit', { cancelable: true }));
           next();
@@ -615,9 +615,9 @@
   // 프레임마다 호출: 타이틀 통과, 카드와 상자 자동 처리, 스냅샷, 종료 판정
   autotest.frame = function () {
     if (autotest.done) return;
-    var run = LW.game;
+    const run = LW.game;
     if (!run) return;
-    var now = performance.now(), sst = LW.params.snapState;
+    const now = performance.now(), sst = LW.params.snapState;
     if (BENCH) {
       if (run.state === 'PLAYING' && benchLast) benchPlay += now - benchLast;
       benchLast = now;
@@ -703,7 +703,7 @@
       if (!sceneAt) { sceneAt = now; LW.ui.codexSnap(+QS.get('codextab') || 0, QS.get('codexsel') || '', +QS.get('codexscroll') || 0); }
       if (now - sceneAt >= 500 || snapIdx >= snaps.length) {
         if (snapIdx < snaps.length) {
-          var cxOv = LW.ui.codexOverlaps();
+          const cxOv = LW.ui.codexOverlaps();
           if (cxOv > 0) push('codex: 항목 버튼이 겹침 ' + cxOv + '쌍');
           takeSnap(snaps[snapIdx++]);
         }
@@ -733,7 +733,7 @@
       if (!sceneAt) sceneAt = now;
       if (!rankFaked && now - sceneAt >= 1000) {
         rankFaked = true;
-        var fe = [], fi;
+        let fe = [], fi;
         for (fi = 1; fi <= 20; fi++) fe.push({ rank: fi, nickname: '등불지기' + fi, timeMs: 900000 - fi * 30000, kills: 4000 - fi * 100, fullDawn: fi === 1, char: ['oren', 'hanui', 'sol', 'miru'][fi % 4] });
         LW.ui.rankSnap(QS.get('rankdiff') || 'normal', { entries: fe, me: { rank: 7, timeMs: 720000, kills: 3300 }, updatedAt: 1 });
       }
@@ -756,15 +756,15 @@
       // snapmeta=1: 자동 검사 판은 지급하지 않으므로 결과 화면의 획득 줄을 보려고 값을 채워 다시 만든다
       if (SNAP_META && !resultSeeded) {
         resultSeeded = true;
-        var mg = run.metaGain;
+        const mg = run.metaGain;
         mg.coins = 128; mg.lux = 124; mg.lvBefore = 7; mg.lvAfter = 8;
         LW.ui.buildResult(run);
       }
       // snaprelics=1: 서버 없이 결과 화면의 새 유물 줄을 보려고 값을 채워 다시 만든다(판마다 한 번)
       if (SNAP_RELICS && !LW.account.relicNew) { LW.account.relicNew = 'flint'; LW.ui.buildResult(run); }
-      var rage = now - resultAt;
+      const rage = now - resultAt;
       if (sst === 'RESULT' && snapIdx < snaps.length && rage >= 500) { checkBtns('result'); takeSnap(snaps[snapIdx++]); }
-      var more = ROUNDS > 0 && roundNo < ROUNDS;
+      const more = ROUNDS > 0 && roundNo < ROUNDS;
       if (rage >= 1200 && more) {
         autotest.roundEnds.push(endNote(run));
         roundsDone = roundNo; roundNo++; resultAt = 0;
@@ -801,12 +801,12 @@
       }
       return;
     } else if (run.state === 'LEVELUP') {
-      var luAge = performance.now() - LW.levelup.openedAt;
+      const luAge = performance.now() - LW.levelup.openedAt;
       // 레벨업 창 스냅샷: 스냅샷 시각이 지났다면 카드가 다 커진 뒤(0.3초) 찍는다
       if (sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx] && luAge >= 300) takeSnap(snaps[snapIdx++]);
       if (luAge >= 500 && !(sst === 'LEVELUP' && snapIdx < snaps.length && run.time >= snaps[snapIdx])) { if (BOT) botLevelup(run); else LW.levelup.choose(0); }
     } else if (run.state === 'CHEST') {
-      var age = performance.now() - LW.chest.openedAt;
+      const age = performance.now() - LW.chest.openedAt;
       // 상자 창이 열려 있을 때 스냅샷 시각이 지났다면(&snapchest=1이면 시각과 상관없이 다음 스냅샷을) 창이 그려진 뒤에 찍는다
       if (age >= 150 && snapIdx < snaps.length && (LW.params.snapChest || run.time >= snaps[snapIdx])) takeSnap(snaps[snapIdx++]);
       if (age >= 500) LW.chest.close();
@@ -835,47 +835,47 @@
     // skillforce=1: 스킬이 준비됐으면 조건 없이 요청한다(발동은 skill.update 가 같은 스텝에서 처리)
     if (LW.params.skillForce && LW.skill.def && LW.skill.cdLeft <= 0) LW.skill.request = true;
     if (BOT) {
-      var evN = 0, wl = LW.game.weapons;
-      for (var wi = 0; wi < wl.length; wi++) if (wl[wi].evolved) evN++;
+      let evN = 0, wl = LW.game.weapons;
+      for (let wi = 0; wi < wl.length; wi++) if (wl[wi].evolved) evN++;
       while (botEvoAt.length < evN) botEvoAt.push(r2(LW.game.time));
     }
     // dieat: 판이 이 시각이 되면 HP를 0으로 만든다. 실제 사망 경로(game.update의 hp 검사)를 그대로 탄다.
     roundT += dt;
     // crowd=1: 적 풀을 매 스텝 가득 채운다(special 표시, 상한 무시). 풀이 찬 상태에서 보스가 나오는지 검사한다.
     if (LW.params.crowd) {
-      var cp = LW.enemies, Pl = LW.player, guard = 0;
+      let cp = LW.enemies, Pl = LW.player, guard = 0;
       while (cp.count < cp.capacity && guard++ < 400) {
-        var ce = cp.spawnEnemy('mite', Pl.x + 380 + (guard % 40) * 5, Pl.y + ((guard * 37) % 300) - 150, 0, true);
+        const ce = cp.spawnEnemy('mite', Pl.x + 380 + (guard % 40) * 5, Pl.y + ((guard * 37) % 300) - 150, 0, true);
         if (!ce) break;
         ce.special = true;
       }
     }
     // killlast=1: 마지막 그림자의 HP를 1로 만들어 처치 경로("완전한 새벽")를 검사한다
-    var bs = LW.enemies.boss;
+    const bs = LW.enemies.boss;
     if (LW.params.killLast && bs && bs.active && bs.def.id === 'last' && bs.hp > 1) bs.hp = 1;
     if (LW.params.dieAt > 0 && roundT >= LW.params.dieAt) { LW.game.god = false; LW.player.hp = 0; }
   };
 
   function r2(v) { return Math.round(v * 100) / 100; }
-  function round(v, k) { var m = Math.pow(10, k); return Math.round(v * m) / m; }
+  function round(v, k) { const m = Math.pow(10, k); return Math.round(v * m) / m; }
 
   // bench 통계: 프레임 간격(ms)의 평균, p50, p95, p99, 최대와 update, render 평균, 화질 변화
   function benchStats(p) {
-    var f = LW.perf.benchFrames(), n = f ? f.length : 0;
-    var sorted = f ? Float32Array.from(f).sort() : [];
+    const f = LW.perf.benchFrames(), n = f ? f.length : 0;
+    const sorted = f ? Float32Array.from(f).sort() : [];
     function pct(q) { return n ? round(sorted[Math.min(n - 1, Math.floor(n * q))], 2) : 0; }
-    var sum = 0;
-    for (var i = 0; i < n; i++) sum += f[i];
-    var mean = n ? sum / n : 0;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += f[i];
+    const mean = n ? sum / n : 0;
     // render 시간(ms)의 p95
-    var rf = LW.perf.benchRender(), rn = rf ? rf.length : 0;
-    var rsorted = rf ? Float32Array.from(rf).sort() : [];
-    var fxs = LW.effects.stats;
+    const rf = LW.perf.benchRender(), rn = rf ? rf.length : 0;
+    const rsorted = rf ? Float32Array.from(rf).sort() : [];
+    const fxs = LW.effects.stats;
     return {
       seconds: BENCH, frames: n, playedMs: Math.round(benchPlay),
       fps: mean ? round(1000 / mean, 1) : 0,
       frameMeanMs: round(mean, 2), frameP50Ms: pct(0.5), frameP95Ms: pct(0.95), frameP99Ms: pct(0.99), frameMaxMs: n ? round(sorted[n - 1], 2) : 0,
-      over20ms: (function () { var c = 0; for (var j = 0; j < n; j++) if (f[j] > 20) c++; return c; })(),
+      over20ms: (function () { let c = 0; for (let j = 0; j < n; j++) if (f[j] > 20) c++; return c; })(),
       updateMs: p.updN ? round(p.updSum / p.updN, 4) : 0,
       renderMs: p.rndN ? round(p.rndSum / p.rndN, 4) : 0,
       renderP95Ms: rn ? round(rsorted[Math.min(rn - 1, Math.floor(rn * 0.95))], 3) : 0,
@@ -891,13 +891,13 @@
 
   // 판 상태 요약 해시(tools/determinism.js 비교용, REFACTOR-ESM.md 5.3). 값은 읽기만 한다.
   // 판 시간, 플레이어의 위치와 불과 최대치, 경험치, 활성 적 전부의 위치와 HP(풀 순서), 풀별 개수를 Float64 비트로 FNV-1a에 섞는다.
-  var hashF = new Float64Array(1), hashU = new Uint32Array(hashF.buffer);
+  const hashF = new Float64Array(1), hashU = new Uint32Array(hashF.buffer);
   function stateHash(run) {
-    var h = 0x811C9DC5;
+    let h = 0x811C9DC5;
     function mixU(u) { h = Math.imul(h ^ (u >>> 0), 0x01000193) >>> 0; }
     function mixF(v) { hashF[0] = v; mixU(hashU[0]); mixU(hashU[1]); }
     try {
-      var player = LW.player, en = LW.enemies, it = en.items, n = en.count, i;
+      let player = LW.player, en = LW.enemies, it = en.items, n = en.count, i;
       mixF(run.time || 0); mixF(player.x); mixF(player.y); mixF(player.hp); mixF(player.maxHp); mixF(run.xp || 0);
       mixU(n);
       for (i = 0; i < n; i++) {
@@ -913,9 +913,9 @@
     if (autotest.done) return;
     autotest.done = true;
     if (extraError) push(extraError);
-    var run = LW.game || {};
-    var p = LW.perf || {};
-    var res = {
+    const run = LW.game || {};
+    const p = LW.perf || {};
+    const res = {
       ok: autotest.errors.length === 0,
       reached: BENCH ? benchPlay >= BENCH * 1000 : (ROUNDS > 0 ? roundsDone >= ROUNDS : (!!run.won || (run.time || 0) >= autotest.endTime - 1e-6)),
       died: run.state === 'RESULT' && !run.won,
@@ -959,7 +959,7 @@
     };
     if (BENCH) res.bench = benchStats(p);
     if (BOT) {
-      var evoN = 0;
+      let evoN = 0;
       for (var q = 0; q < (run.weapons || []).length; q++) if (run.weapons[q].evolved) evoN++;
       res.bot = {
         mode: BOT, seed: LW.params.seed, char: LW.curChar().id,
@@ -971,7 +971,7 @@
         dmgTotal: Math.round(Array.prototype.reduce.call(botDmg, function (a, v) { return a + v; }, 0))
       };
       // 성장 주입 결과(DESIGN-META.md 9.1): 프리셋 이름, 적용된 성장 칸 수, 분당 처치 최댓값, 판 끝 불씨와 빛, 제출용 요약(grow 포함)
-      var kp = run.runStat ? run.runStat.kpm : [], kpk = 0, sm = null;
+      let kp = run.runStat ? run.runStat.kpm : [], kpk = 0, sm = null;
       for (q = 0; q < kp.length; q++) if (kp[q] > kpk) kpk = kp[q];
       try { sm = LW.account.buildSummary(run); sm.grow = LW.meta.snap.grow; } catch (e3) { push('summary: ' + str(e3)); }
       res.bot.meta = LW.params.meta || '0'; res.bot.grow = LW.meta.snap.grow; res.bot.kpmPeak = kpk;
@@ -980,7 +980,7 @@
       res.bot.summary = sm;
     }
     if (LW.params.acct) {
-      var Ac = LW.account;
+      const Ac = LW.account;
       res.account = {
         status: Ac.status, netUp: LW.net.up, loggedIn: Ac.loggedIn, verified: Ac.verified, uid: Ac.uid, nickname: Ac.nickname, nicknameSet: Ac.nicknameSet,
         queue: Ac.queueCount(), tickets: Ac.ticketCount(), lastStatus: Ac.lastStatus, resultLine: Ac.resultLine, records: Ac.records(),
@@ -995,7 +995,7 @@
     // finish 뒤에는 at.done으로 frame이 멈추므로 판이 이어지지 않는다(같은 프레임의 남은 스텝은 이미 만든 결과에 닿지 않는다).
     res.stateHash = stateHash(run);
     res.rngProbe = [LW.rand(), LW.rand(), LW.rand()];
-    var pre = document.createElement('pre');
+    const pre = document.createElement('pre');
     pre.id = 'autotest';
     pre.textContent = JSON.stringify(res);
     document.body.appendChild(pre);
