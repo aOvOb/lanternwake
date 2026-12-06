@@ -281,3 +281,16 @@ T.7 기준 대비: 완주율, 캐릭터 간 차이(2판), 진화 수, naive, 스
 
 ### 2026-12-06 유물(1.6.0) 설계 결정
 - 유물 18종을 서버 장부(`relics` 표, 마이그레이션 V7)에 저장한다. 드롭은 서버가 판 제출 때 HMAC으로 판정하고, 장착은 이 기기에만 저장하며, 유물을 낀 판은 `unranked`(사유 `relic`)로 처리한다. 확률은 상자당 어려움 3%, 지옥 5%, 하루 상자 드롭 2개 상한, 오늘의 도전 3일마다 1개다. 첫 레벨업 카드 1장 더는 다시 뽑기 +1(뼈 주사위)로 바꿨다. 설계는 `DESIGN-160-RELICS.md`.
+
+### 2026-12-06 유물 U1~U5(데이터와 서버)에서 설계서와 달라진 점
+- 마이그레이션은 V7이다(V6은 오늘의 도전). `test_daily.py`의 `db.version == 6` 단언 두 곳을 7로 고쳤다. 자동 백업은 `.v6.bak`을 만들고 이전이 끝나면 지운다. 실패 시 사본이 남는 동작은 `test_relics.py`가 고정한다.
+- `relics_json`에 네 번째 인자 `daily_rules`를 더했다(설계는 `relics_json(c, rules, uid)`). 오늘의 도전이 꺼져 있으면(`None`) `dailyLeft`를 뺀다. U3에서는 `have`만 내고, `dailyLeft`는 U5에서 더했다.
+- `gen-bounds.js`는 `js/data/relics.js`가 없으면 `relics` 영역을 만들지 않는다(기능 꺼짐). 기존 영역을 보존하지 않는다(전부 자동 영역).
+- `js/data/relics.js`에 설계에 없는 상수 `LOCKED_HINT`(잠긴 유물의 공통 조건 문구)를 더했다. 효과 문구는 1.2의 표를 따르되 "(20 → 25)"의 화살표는 `>`로 적었다(성장 데이터 문구와 같은 방식).
+- `parse_run`은 `relics` 키가 없을 때만 빈 목록으로 본다. `relics: null`은 형식 오류(`range`)다. 기능이 꺼진 bounds에서도 형식이 틀린 `relics`는 `range`로 거부하고, 올바른 형식이면 무시한다.
+- 드롭 판정은 `rejected`, `guest_limit` 판을 걸러 낸 뒤 `process_run` 끝에서 부른다. 상자 수는 저장된 `elites + bosses`를 쓴다(`check_run`이 시간표로 확인한 값).
+- 도전 보상은 `relics.minVersion` 검사를 하지 않는다. 설계 2.3에 버전 조건이 없고, 도전 자체의 `daily.minVersion`이 있다. 1.5.x 클라이언트가 도전 3일을 채우면 유물이 장부에 먼저 들어가고, 1.6.0으로 올린 뒤 보인다.
+- 도전 보상 판정은 `first_today`(ranked, `bonusMinMs` 이상, 그날 첫 판)를 불씨 보상과 같은 식으로 공유한다. `daily.bonus`가 0이어도 유물 보상은 돈다.
+- 서버 시험 고정본 `fixtures/bounds-relics-design.json`(도전 고정본에 `relics` 영역을 더함)과 `relics-design.js`를 더했다.
+- `tools/check.js`에 `test-relics.js`를 넣었다. 이 작업 트리에는 `node_modules`가 없어 eslint 단계는 원본 저장소의 `node_modules`를 잠시 연결해 돌렸다(연결은 지움).
+- 아직 안 한 것: Chrome이 필요한 검사(smoke, balance, determinism)는 U1~U5가 판 로직을 건드리지 않아 돌리지 않았다. `kpmMax` 측정(U13)은 U7 이후다.
