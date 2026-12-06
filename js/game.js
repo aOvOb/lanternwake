@@ -203,16 +203,16 @@
   // 판 끝 지급(로컬, DESIGN-META.md 1.2, 3장). 시험 매개변수 판과 자동 검사 판은 주지 않는다.
   // 판이 끝날 때 한 번만 부르므로 객체를 만들어도 된다. 로그인 계정은 서버가 지급한다(js/account.js).
   function payout(won) {
-    var mg = run.metaGain, M = LW.META;
+    var mg = run.metaGain, RULES = LW.META;
     mg.coins = 0; mg.lux = 0; mg.xpBefore = 0; mg.lvBefore = mg.lvAfter = 1;
     if (LW.params.cheat || LW.autotest.active) return;
     var st = LW.meta.cur();
     var s = LW.account.buildSummary(run);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
-    mg.coins = M.coinsOf(s, LW.meta.coinMul()); mg.lux = M.luxOf(s);
-    mg.xpBefore = st.xp; mg.lvBefore = M.levelOf(st.xp);
+    mg.coins = RULES.coinsOf(s, LW.meta.coinMul()); mg.lux = RULES.luxOf(s);
+    mg.xpBefore = st.xp; mg.lvBefore = RULES.levelOf(st.xp);
     // 계정 성장을 쓰는 상태는 서버가 지급한다(판 대기열에 올라가고, 화면의 예상 불씨는 대기열에서 계산한다). 게스트 저장소에는 더하지 않는다.
     if (!LW.meta.accountActive()) LW.meta.setGuest({ coins: st.coins + mg.coins, xp: st.xp + mg.lux, up: st.up, tree: st.tree, treeRev: st.treeRev });
-    mg.lvAfter = M.levelOf(st.xp + mg.lux);
+    mg.lvAfter = RULES.levelOf(st.xp + mg.lux);
   }
 
   run.end = function (won) {

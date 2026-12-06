@@ -470,11 +470,11 @@
   }
   // 서버 결과의 불씨와 빛이 오면 결과 화면의 값을 그 값으로 바꾸고 화면 문자열을 다시 만든다(DESIGN-META.md 8.4).
   function applyGain(res) {
-    var run = LW.game, mg = run && run.metaGain, M = LW.META;
-    if (!mg || !M || typeof res.coins !== 'number' || typeof res.lux !== 'number') return;
+    var run = LW.game, mg = run && run.metaGain, RULES = LW.META;
+    if (!mg || !RULES || typeof res.coins !== 'number' || typeof res.lux !== 'number') return;
     if (mg.coins === res.coins && mg.lux === res.lux) return;
     mg.coins = res.coins; mg.lux = res.lux;
-    mg.lvAfter = M.levelOf((mg.xpBefore | 0) + res.lux);
+    mg.lvAfter = RULES.levelOf((mg.xpBefore | 0) + res.lux);
     if (run.state === 'RESULT' && LW.ui && LW.ui.buildResult) LW.ui.buildResult(run);
   }
 
@@ -577,29 +577,29 @@
 
   // 대기열에 남은 내 판의 예상 불씨와 빛(서버와 같은 식). 맨몸 판(grow 0)은 배율 1, 성장 판은 서버 재주에 알뜰한 손(c2)이 있을 때만 배율이 붙는다.
   function pendingGain() {
-    var M = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0, i, s;
+    var RULES = LW.META, out = { coins: 0, xp: 0 }, c2 = acc.meta.tree.indexOf('c2') >= 0, i, s;
     for (i = 0; i < queue.length; i++) {
       if (queue[i].uid !== account.uid) continue;
       s = queue[i].run;
-      out.coins += M.coinsOf(s, s.grow > 0 && c2 ? M.coinMul.c2 : 1);
-      out.xp += M.luxOf(s);
+      out.coins += RULES.coinsOf(s, s.grow > 0 && c2 ? RULES.coinMul.c2 : 1);
+      out.xp += RULES.luxOf(s);
     }
     return out;
   }
   // 서버 단계보다 올린 단계의 비용 합
   function wantCost(wantUp, srvUp) {
-    var M = LW.META, sum = 0, k, lv;
-    for (k = 0; k < M.UP.length; k++)
-      for (lv = srvUp[M.UP[k].id] || 0; lv < (wantUp[M.UP[k].id] || 0); lv++) sum += M.upCost(M.UP[k].id, lv);
+    var RULES = LW.META, sum = 0, k, lv;
+    for (k = 0; k < RULES.UP.length; k++)
+      for (lv = srvUp[RULES.UP[k].id] || 0; lv < (wantUp[RULES.UP[k].id] || 0); lv++) sum += RULES.upCost(RULES.UP[k].id, lv);
     return sum;
   }
   // 화면과 판 시작이 쓰는 성장 상태. 바뀐 것이 없으면 같은 객체를 돌려준다(화면이 객체가 바뀐 때만 문구를 다시 만든다).
   account.metaView = function () {
     if (view && !viewDirty) return view;
-    var M = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {}, k;
+    var RULES = LW.META, m = acc.meta, w = acc.metaWant, g = pendingGain(), up = {}, k;
     for (k in m.up) up[k] = m.up[k];
     if (w) for (k in w.up) if (w.up[k] > (up[k] || 0)) up[k] = w.up[k];
-    view = M.clean({
+    view = RULES.clean({
       coins: Math.max(0, m.coins + g.coins - (w ? wantCost(w.up, m.up) : 0)), xp: m.xp + g.xp,
       up: up, tree: w ? w.tree : m.tree, treeRev: w ? w.treeRev : m.treeRev
     });
@@ -627,8 +627,8 @@
 
   // 서버가 일부만 받아들였는가: 요청한 단계보다 낮거나, 요청한 재주 칸이 빠졌다
   function shortfall(w, m) {
-    var M = LW.META, k, i;
-    for (k = 0; k < M.UP.length; k++) if ((w.up[M.UP[k].id] || 0) > (m.up[M.UP[k].id] || 0)) return true;
+    var RULES = LW.META, k, i;
+    for (k = 0; k < RULES.UP.length; k++) if ((w.up[RULES.UP[k].id] || 0) > (m.up[RULES.UP[k].id] || 0)) return true;
     for (i = 0; i < w.tree.length; i++) if (m.tree.indexOf(w.tree[i]) < 0) return true;
     return false;
   }
@@ -711,9 +711,9 @@
   // 합칠 것이 없으면 게스트 성장만 비운다. 구매 요청이 서버에 받아들여지면 게스트 성장을 비운다(flushMeta).
   function prepareTransfer() {
     if (!account.metaActive() || guestRuns.length || guestFlushing || metaFlushing || (acc.metaWant && acc.metaWant.guest)) return;
-    var M = LW.META, g = LW.meta.guestState(), v, up = {}, k, useG;
-    if (!(g.coins > 0 || g.xp > 0 || M.growOf(g) > 0)) return;
-    if (M.growOf(g) === 0) { LW.meta.clearGuest(); say('게스트 성장을 계정에 합쳤어요'); return; }
+    var RULES = LW.META, g = LW.meta.guestState(), v, up = {}, k, useG;
+    if (!(g.coins > 0 || g.xp > 0 || RULES.growOf(g) > 0)) return;
+    if (RULES.growOf(g) === 0) { LW.meta.clearGuest(); say('게스트 성장을 계정에 합쳤어요'); return; }
     v = account.metaView();
     for (k in v.up) up[k] = v.up[k];
     for (k in g.up) if (g.up[k] > (up[k] || 0)) up[k] = g.up[k];
