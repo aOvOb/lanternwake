@@ -1173,7 +1173,7 @@
   var COARSE = false;                      // 터치 기기면 키보드 안내를 숨긴다(기기 구분이 맞는지는 실기기 확인 필요)
   try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
   var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
-  var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
+  var hm = { startH: 56, cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
     rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, row: false, relEq: null, relStr: '', pureY: 0, diff: '', diffY: 0, chipX: 0,
     daily: false, dailyY: 0, dsFor: null, dsName: '', dsNameW: 0, dsChip: false, dsChipStr: '' };
 
@@ -1242,6 +1242,7 @@
     hm.hasRow = false; hm.canInst = canInst; hm.inst = inst; hm.size = Math.min(v.w, v.h) * 0.32;
     // 오늘의 도전 카드: 계정 기능이 켜져 있고 서버가 살아 있어 오늘 정보를 받았을 때만 보인다(오프라인, noacct는 없음)
     hm.daily = !!(LW.daily && LW.daily.available());
+    hm.startH = Math.max(56, MIN);      // 시작 버튼 높이: 화면이 작아 56이 44 CSS px 미만이면 키운다
     if (portrait) {
       hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
       yb = hm.hintY - 18;
@@ -1252,7 +1253,7 @@
       // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
       if (hm.row) { hm.pureY = yb - 10; yb -= 24; }
       if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
-      startY = yb - 56;
+      startY = yb - hm.startH;
       hm.cardY = startY - 16 - 68;
       // 올빼미는 화면 높이의 24%에 두되, 올빼미와 글자 두 줄이 위쪽과 기록 카드 사이에 들어가게 크기와 자리를 맞춘다.
       // 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다.
@@ -1273,12 +1274,12 @@
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.row ? 22 : 0) + (hm.diff ? 22 : 0) + (hm.daily ? 64 : 0);
+      var blockH = hm.startH + 68 + 16 + hm.startH + (inst ? 12 + 36 : 0) + 28 + (hm.row ? 22 : 0) + (hm.diff ? 22 : 0) + (hm.daily ? 64 : 0);
       var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
       hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
       startY = hm.cardY + 68 + 16;
-      yb = startY + 56 + 12;
-      var ly = startY + 56 + 16;
+      yb = startY + hm.startH + 12;
+      var ly = startY + hm.startH + 16;
       if (hm.diff) { hm.diffY = ly; ly += 22; yb += 22; }
       if (hm.row) { hm.pureY = ly; yb += 22; }
       if (hm.daily) { hm.dailyY = yb; yb += Math.max(52, MIN) + 12; }     // 터치 영역(최소 44 CSS px)이 아래 버튼과 겹치지 않게 간격을 둔다
@@ -1292,7 +1293,7 @@
         hm.ox = mn.x0 + colL / 2;
       }
     }
-    addBtn('start', hm.cx - 120, startY, 240, 56, '시작', 11);
+    addBtn('start', hm.cx - 120, startY, 240, hm.startH, '시작', 11);
     if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
     if (hm.daily) { var dh = Math.max(MIN, 52); addBtn('daily', hm.cardX, hm.dailyY + 26 - dh / 2, colW, dh, '', 11); }
     if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), hm.canInst ? '앱 설치' : '앱 설치 방법', 11);
@@ -1357,7 +1358,7 @@
     if (rec.has) drawStatCard(ctx, hm.cardX, hm.cardY, hm.cardW, [rec.time, rec.kills, rec.lvl], ['최고 시간', '처치', '레벨'], null);
     else text(ctx, '첫 판을 시작해 보세요', hm.cx, hm.cardY + 34, 13, UC.muted, 'center', 'normal');
 
-    mbtn(ctx, 'primary', hm.cx - 120, hm.startY, 240, 56, '시작', 'start', 'play');
+    mbtn(ctx, 'primary', hm.cx - 120, hm.startY, 240, hm.startH, '시작', 'start', 'play');
     if (hm.hasRow) {
       var c = LW.curChar(), w = LW.WEAPON_BY_ID[c.weapon], rcy = hm.rowY + 26;
       UIK.drawSurface(ctx, 'surface', hm.cardX, hm.rowY, hm.cardW, 52, UIK.R.md, nPress > 0 && isPressed('pick'), false);
@@ -1542,9 +1543,9 @@
     }
     rz.noCodex = noCodex; rz.noDiff = noDiff;
     rz.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - rz.listY) / n)) : 34;
-    if (res.daily && LW.daily.available()) addBtn('dayrank', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '', 11);
     // 세로 화면에서 올빼미를 가장 줄여도 피해 목록이 버튼 위 공간에 다 안 들어가면 들어가는 줄만 그린다(넘는 줄은 생략)
     rz.nShow = v.portrait ? Math.max(0, Math.min(n, Math.floor((bottom - rz.listY) / rz.rowH))) : n;
+    if (res.daily && LW.daily.available()) addBtn('dayrank', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '', 11);
   }
 
   // 승리 플래시: 따뜻한 빛이 1초 동안 천천히 사라진다(한 번). 플래시 제한기를 거치고, 강한 효과 줄이기에서는 옅다.
@@ -2638,11 +2639,11 @@
     rl.noteY = y0 + 10;
     rl.dy = y0 + noteH;
     rl.dh = v.portrait ? Math.max(140, Math.min(190, mn.bottom - 8 - rl.dy)) : mn.bottom - 8 - rl.dy;
+    // 칸이 낮아 아이콘 아래에 이름이 들어갈 자리가 없으면 격자에는 아이콘만 그린다(이름은 설명 칸에 나온다)
+    rl.names = rl.ch >= 66;
     for (i = 0; i < RL_N; i++) addBtn(RL_BTN[i], rl.gx + (i % 6) * rl.cw, rl.gy + ((i / 6) | 0) * rl.ch, rl.cw, rl.ch, '', 4);
     rl.by = rl.dy + rl.dh - 10 - h44;
     addBtn(LW.account.relicsActive() ? 'rl_eq' : 'rl_login', rl.dx + 16, rl.by, rl.bw, h44, '', 3);
-    // 칸이 낮아 아이콘 아래에 이름이 들어갈 자리가 없으면 격자에는 아이콘만 그린다(이름은 설명 칸에 나온다)
-    rl.names = rl.ch >= 66;
   }
 
   function drawRelics(ctx) {
