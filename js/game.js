@@ -1,8 +1,8 @@
 // 상태 기계와 루프
 // 상태: TITLE, PLAYING, LEVELUP, CHEST, PAUSED, SETTINGS, RESULT, ACCOUNT, RANKING, DAILY, SELECT, GROWTH, CODEX(탭 화면과 계정은 TITLE 에서 들어가고 "뒤로"나 탭으로 TITLE 에 돌아온다)
 (function () {
-  var DT = LW.DT;
-  var run = LW.game = {
+  const DT = LW.DT;
+  const run = LW.game = {
     state: 'TITLE',
     time: 0, kills: 0, level: 1, xp: 0, xpNeed: LW.xpReq(1), pending: 0,
     weapons: [], passives: [], chestsNormal: 0, chestsBoss: 0, chestsOpened: 0, bossesSeen: [], bannerText: '', bannerT: 0, dmgBySlot: new Float64Array(LW.WEAPON_SLOTS + 1),
@@ -26,43 +26,43 @@
     daily: null,
     mod: { hp: 1, spd: 1, dmg: 1, maxHp: 1, magnet: 1, eliteHp: 1, xpNeed: 1, slots: LW.WEAPON_SLOTS, noMagnetBell: false, noOil: false, fixedChar: false }
   };
-  var perf = LW.perf = {
+  const perf = LW.perf = {
     updSum: 0, updN: 0, rndSum: 0, rndN: 0, updLast: 0, rndLast: 0, fps: 60, maxEnemies: 0, maxNormal: 0, maxAreas: 0
   };
 
   // 지연 충격파 고리(그리기 전용): 고정 6칸. LW.effects.later는 분출만 미루므로 고리는 여기서 미룬다. 가득 차면 버린다.
-  var RQ = 6, rqT = new Float32Array(RQ), rqOn = new Uint8Array(RQ), rqV = new Float32Array(RQ * 6);
+  const RQ = 6, rqT = new Float32Array(RQ), rqOn = new Uint8Array(RQ), rqV = new Float32Array(RQ * 6);
   LW.ringLater = function (delay, x, y, r0, r1, life, v) {
-    for (var i = 0; i < RQ; i++) {
+    for (let i = 0; i < RQ; i++) {
       if (rqOn[i]) continue;
       rqOn[i] = 1; rqT[i] = delay;
-      var k = i * 6;
+      const k = i * 6;
       rqV[k] = x; rqV[k + 1] = y; rqV[k + 2] = r0; rqV[k + 3] = r1; rqV[k + 4] = life; rqV[k + 5] = v;
       return;
     }
   };
   function stepRingQ(dt) {
-    for (var i = 0; i < RQ; i++) {
+    for (let i = 0; i < RQ; i++) {
       if (!rqOn[i]) continue;
       rqT[i] -= dt;
       if (rqT[i] > 0) continue;
       rqOn[i] = 0;
-      var k = i * 6;
+      const k = i * 6;
       LW.effects.ring(rqV[k], rqV[k + 1], rqV[k + 2], rqV[k + 3], rqV[k + 4], rqV[k + 5]);
     }
   }
 
-  var last = 0, acc = 0, pollN = 0;     // pollN: 도감 관찰(codexWatch.poll)까지 센 프레임
-  var BURN = LW.params.burn;
+  let last = 0, acc = 0, pollN = 0;     // pollN: 도감 관찰(codexWatch.poll)까지 센 프레임
+  const BURN = LW.params.burn;
   // bench: 프레임 간격(ms)을 미리 잡아 둔 배열에 기록한다(측정 중 할당 없음). 최대 240fps로 계산.
   // render 시간(ms)도 같은 방식으로 기록해 p95를 낸다
-  var benchDt = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null, benchN = 0;
-  var benchRn = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null;
+  let benchDt = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null, benchN = 0;
+  const benchRn = LW.params.bench > 0 ? new Float32Array(LW.params.bench * 240 + 600) : null;
   perf.benchFrames = function () { return benchDt ? benchDt.subarray(0, benchN) : null; };
   perf.benchRender = function () { return benchRn ? benchRn.subarray(0, benchN) : null; };
 
   run.setState = function (s) {
-    var prev = run.state;
+    const prev = run.state;
     if (prev === s) return;
     run.state = s;
     if (prev === 'GROWTH') LW.account.onGrowthExit();      // 성장 화면을 나가면 못 올린 구매를 바로 올린다
@@ -83,7 +83,7 @@
   // 새 판 시작: 모든 풀과 상태를 처음으로 돌린다
   // 오늘의 도전 변형자 값을 run.mod의 고정 칸에 채운다. 정의에 없는 칸은 기본값(배율 1, 무기 칸 최대, 꺼짐)이다. 새 객체를 만들지 않는다.
   function fillMod(id) {
-    var m = run.mod, d = (LW.DAILY.mods[id]) || {};
+    const m = run.mod, d = (LW.DAILY.mods[id]) || {};
     m.hp = d.hp || 1; m.spd = d.spd || 1; m.dmg = d.dmg || 1; m.maxHp = d.maxHp || 1; m.magnet = d.magnet || 1;
     m.eliteHp = d.eliteHp || 1; m.xpNeed = d.xpNeed || 1; m.slots = d.slots || LW.WEAPON_SLOTS;
     m.noMagnetBell = !!d.noMagnetBell; m.noOil = !!d.noOil; m.fixedChar = !!d.fixedChar;
@@ -91,12 +91,12 @@
 
   // 레벨 n의 경험치 요구량(변형자 배율을 곱한다. 배율이 1이면 건너뛴다)
   function xpReqOf(n) {
-    var v = LW.xpReq(n);
+    const v = LW.xpReq(n);
     return run.mod.xpNeed !== 1 ? Math.round(v * run.mod.xpNeed) : v;
   }
 
   // 도전 상태만 지운다. 난수 흐름은 다음 일반 판이 시작할 때 원래대로 돌린다(seeded). 일반 판의 난수 호출 순서는 그대로다.
-  var seeded = false;
+  let seeded = false;
   run.clearDaily = function () { run.daily = null; fillMod(''); };
 
   run.newRun = function (daily) {
@@ -122,9 +122,9 @@
     run.pureRun = daily ? true : !!LW.settings.pure;
     // 유물 값도 판 시작에 한 번 정한다. meta.begin이 metaSnap을 처음으로 돌린 뒤에 더하므로 두 줄을 붙여 둔다. 자동 검사는 &relics=만 듣는다.
     LW.relics.begin(run.pureRun, LW.meta.snap, LW.autotest.active ? LW.params.relics : null);
-    var rsn = LW.relics.snap;
+    const rsn = LW.relics.snap;
     run.relicLine = rsn.n > 0 ? '유물: ' + LW.RELICS.BY_ID[rsn.id0].name + (rsn.n > 1 ? ', ' + LW.RELICS.BY_ID[rsn.id1].name : '') : '';
-    var dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
+    const dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
     run.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
     run.hpMul = dm.hp; run.dmgMul = dm.dmg; run.spdMul = dm.spd;
     if (daily) { run.hpMul *= run.mod.hp; run.dmgMul *= run.mod.dmg; run.spdMul *= run.mod.spd; }
@@ -136,17 +136,17 @@
     run.passives = [];
     run.chestsNormal = 0; run.chestsBoss = 0; run.chestsOpened = 0;
     run.bossesSeen = []; run.bannerT = 0; run.bossKilled = 0;
-    var rn = run.runStat;
+    const rn = run.runStat;
     rn.kpm.fill(0); rn.lvm.fill(0); rn.minute = 0; rn.elites = 0; rn.bosses = 0;
     run.toastT = 0; run.full = false; run.lastBossKilled = false;
     // 신기록 비교는 이번 판 난이도의 최고와 한다. 그 난이도에서 처음 하는 판이면 runs 를 0으로 두어 갱신 표시를 하지 않는다.
-    var rc = LW.records, pb = run.prevBest, bd = rc.byDiff[run.diff];
+    const rc = LW.records, pb = run.prevBest, bd = rc.byDiff[run.diff];
     pb.time = bd.bestTime; pb.kills = bd.bestKills; pb.level = bd.bestLevel;
     pb.runs = !daily && (bd.bestTime > 0 || bd.bestKills > 0 || bd.bestLevel > 0) ? rc.runs : 0;     // 도전 판은 난이도 기록과 비교하지 않는다(최고 표시 없음)
-    var ms = run.mapStats;
+    const ms = run.mapStats;
     ms.candleSpawned = 0; ms.candleBroken = 0; ms.candleMax = 0; ms.oil = 0; ms.bell = 0; ms.light = 0; ms.purified = 0;
-    var ls = run.lanternStats;
-    for (var lk in ls) ls[lk] = 0;
+    const ls = run.lanternStats;
+    for (const lk in ls) ls[lk] = 0;
     LW.enemies.reset(); LW.projectiles.reset(); LW.areas.reset(); LW.ebullets.reset();
     LW.gems.reset(); LW.pickups.reset(); LW.braziers.reset(); LW.effects.reset();
     rqOn.fill(0);
@@ -190,9 +190,9 @@
 
   // 승리 시각 연출: 시야 안 적이 흩어지며 사라지고, 남은 적과 탄은 지운다
   function vanishAll() {
-    var view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count;
-    for (var i = 0; i < n; i++) {
-      var enemy = items[i];
+    const view = LW.view, player = LW.player, items = LW.enemies.items, n = LW.enemies.count;
+    for (let i = 0; i < n; i++) {
+      const enemy = items[i];
       if (!enemy.active || Math.abs(enemy.x - player.x) > view.w / 2 || Math.abs(enemy.y - player.y) > view.h / 2) continue;
       LW.effects.burst(enemy.x, enemy.y, 2, 0);
     }
@@ -203,11 +203,11 @@
   // 판 끝 지급(로컬, DESIGN-META.md 1.2, 3장). 시험 매개변수 판과 자동 검사 판은 주지 않는다.
   // 판이 끝날 때 한 번만 부르므로 객체를 만들어도 된다. 로그인 계정은 서버가 지급한다(js/account.js).
   function payout(won) {
-    var mg = run.metaGain, RULES = LW.META;
+    const mg = run.metaGain, RULES = LW.META;
     mg.coins = 0; mg.lux = 0; mg.xpBefore = 0; mg.lvBefore = mg.lvAfter = 1;
     if (LW.params.cheat || LW.autotest.active) return;
-    var st = LW.meta.cur();
-    var s = LW.account.buildSummary(run);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
+    const st = LW.meta.cur();
+    const s = LW.account.buildSummary(run);      // 서버에 올리는 값과 같은 timeMs(승리 시각 밖으로 자름)를 쓴다
     mg.coins = RULES.coinsOf(s, LW.meta.coinMul()); mg.lux = RULES.luxOf(s);
     mg.xpBefore = st.xp; mg.lvBefore = RULES.levelOf(st.xp);
     // 계정 성장을 쓰는 상태는 서버가 지급한다(판 대기열에 올라가고, 화면의 예상 불씨는 대기열에서 계산한다). 게스트 저장소에는 더하지 않는다.
@@ -218,7 +218,7 @@
   run.end = function (won) {
     run.won = !!won;
     run.full = run.won && run.lastBossKilled;
-    var pb = run.prevBest, nb = run.newBest, t = Math.floor(run.time);
+    const pb = run.prevBest, nb = run.newBest, t = Math.floor(run.time);
     // 첫 판은 비교할 이전 기록이 없어 갱신 표시를 하지 않는다
     nb.time = pb.runs > 0 && t > pb.time;
     nb.kills = pb.runs > 0 && run.kills > pb.kills;
@@ -250,12 +250,12 @@
   };
 
   function update(dt) {
-    var player = LW.player;
+    const player = LW.player;
     if (LW.autotest.active) { LW.autotest.tick(dt); LW.autotest.step(dt); }
     // 1. 시간
     run.time += dt;
     // 분 경계를 넘을 때마다 그 분이 끝났을 때의 레벨을 기록한다(시간을 건너뛰면 한꺼번에 채운다)
-    var mi = (run.time / 60) | 0, rn = run.runStat;
+    const mi = (run.time / 60) | 0, rn = run.runStat;
     while (rn.minute < mi && rn.minute < 15) rn.lvm[rn.minute++] = run.level;
     if (run.bannerT > 0) run.bannerT -= dt;
     if (run.toastT > 0) run.toastT -= dt;
@@ -293,7 +293,7 @@
   function frame(now) {
     if (LW.autotest.done) return;
     schedule();
-    var frameDt = Math.min((now - last) / 1000, 0.25);
+    let frameDt = Math.min((now - last) / 1000, 0.25);
     if (frameDt < 0) frameDt = 0;
     last = now;
     if (frameDt > 0) perf.fps += (1 / frameDt - perf.fps) * 0.05;
@@ -302,8 +302,8 @@
     if (LW.autotest.active) LW.autotest.frame();
 
     acc += frameDt;
-    var steps = 0, maxSteps = LW.MAX_STEPS;
-    var t0 = performance.now();
+    let steps = 0, maxSteps = LW.MAX_STEPS;
+    const t0 = performance.now();
     LW.effects.beginFrame();
     while (acc >= DT && steps < maxSteps) {
       if (run.state === 'PLAYING') update(DT);
@@ -311,13 +311,13 @@
     }
     if (steps === maxSteps) acc = 0;
     if (run.state === 'PLAYING' && ++pollN >= 30) { pollN = 0; LW.codexWatch.poll(run); }
-    var t1 = performance.now();
+    const t1 = performance.now();
     LW.quality.sample(frameDt, perf.rndLast);
     LW.render.frame(run);
-    var t2 = performance.now();
+    const t2 = performance.now();
     LW.input.endFrame();
 
-    if (BURN > 0) { var tb = performance.now(); while (performance.now() - tb < BURN) { /* 측정용 부하 */ } }
+    if (BURN > 0) { const tb = performance.now(); while (performance.now() - tb < BURN) { /* 측정용 부하 */ } }
     if (run.state === 'PLAYING') {
       if (benchDt && benchN < benchDt.length && run.time > LW.params.start + 2) { benchRn[benchN] = t2 - t1; benchDt[benchN++] = frameDt * 1000; }   // 시작 직후 2초는 예열이라 뺀다
       perf.updLast = t1 - t0; perf.rndLast = t2 - t1;

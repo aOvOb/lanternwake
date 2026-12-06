@@ -4,17 +4,17 @@
 
   // 시드 RNG(mulberry32)
   LW.mulberry32 = function (seed) {
-    var a = seed >>> 0;
+    let a = seed >>> 0;
     return function () {
       a = (a + 0x6D2B79F5) >>> 0;
-      var t = a;
+      let t = a;
       t = Math.imul(t ^ (t >>> 15), t | 1);
       t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
-  var baseRng = LW.mulberry32(LW.params.autotest ? LW.params.seed : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
-  var rng = baseRng, cardRng = null;
+  const baseRng = LW.mulberry32(LW.params.autotest ? LW.params.seed : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
+  let rng = baseRng, cardRng = null;
   LW.rand = function () { return rng(); };
   LW.randRange = function (a, b) { return a + (b - a) * rng(); };
   // 오늘의 도전 판의 시드 고정(DESIGN-132-BOARDS.md 3.4). seedRun(seed)는 게임 난수를 seed로, 레벨업 카드 난수를 seed ^ 0x9E3779B9로 바꾼다.
@@ -27,13 +27,13 @@
   LW.randCard = function () { return cardRng ? cardRng() : rng(); };
   // 그리기 전용 난수. 파티클과 데미지 숫자처럼 게임 결과에 영향이 없는 곳만 쓴다.
   // 화질 단계에 따라 호출 횟수가 달라져도 게임 난수 흐름이 바뀌지 않게 따로 둔다.
-  var fxRng = LW.mulberry32(LW.params.autotest ? 54321 : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
+  const fxRng = LW.mulberry32(LW.params.autotest ? 54321 : ((Date.now() ^ (Math.random() * 1e9)) >>> 0));
   LW.fxRand = function () { return fxRng(); };
 
   // 가중치 랜덤 선택: ws는 숫자 배열, total은 합계
   LW.weightedPick = function (ws, total) {
-    var r = rng() * total;
-    for (var i = 0; i < ws.length; i++) {
+    let r = rng() * total;
+    for (let i = 0; i < ws.length; i++) {
       r -= ws[i];
       if (r < 0) return i;
     }
@@ -42,40 +42,40 @@
 
   // mm:ss
   LW.fmtTime = function (sec) {
-    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   };
 
   // 숫자 문자열 캐시(데미지 숫자용)
   LW.numStr = [];
-  for (var i = 0; i < 1000; i++) LW.numStr.push(String(i));
+  for (let i = 0; i < 1000; i++) LW.numStr.push(String(i));
 
   // 객체 풀: 갱신 중 제거는 active를 끄고 compact()로 한 번에 swap-remove 한다
   LW.makePool = function (size, factory) {
-    var items = new Array(size);
-    for (var i = 0; i < size; i++) items[i] = factory(i);
+    const items = new Array(size);
+    for (let i = 0; i < size; i++) items[i] = factory(i);
     return {
       items: items,
       capacity: size,
       count: 0,
       spawn: function (limit) {
         if (this.count >= (limit === undefined ? size : limit)) return null;
-        var it = items[this.count++];
+        const it = items[this.count++];
         it.active = true;
         return it;
       },
       remove: function (i) {
-        var last = --this.count;
-        var it = items[i];
+        const last = --this.count;
+        const it = items[i];
         items[i] = items[last];
         items[last] = it;
         it.active = false;
       },
       compact: function () {
-        for (var i = this.count - 1; i >= 0; i--) if (!items[i].active) this.remove(i);
+        for (let i = this.count - 1; i >= 0; i--) if (!items[i].active) this.remove(i);
       },
       clear: function () {
-        for (var i = 0; i < this.count; i++) items[i].active = false;
+        for (let i = 0; i < this.count; i++) items[i].active = false;
         this.count = 0;
       }
     };
@@ -83,10 +83,10 @@
 
   // 경험치 요구량: 레벨 n에서 n+1로
   LW.xpReq = function (n) {
-    var base;
+    let base;
     if (n < 20) base = 5 + 10 * (n - 1);
     else {
-      var r19 = 5 + 10 * 18;
+      const r19 = 5 + 10 * 18;
       if (n < 40) base = r19 + 13 * (n - 19);
       else base = r19 + 13 * 20 + 16 * (n - 39);
     }
