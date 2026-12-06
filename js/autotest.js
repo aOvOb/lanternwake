@@ -54,7 +54,21 @@
   }
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
   var QS = new URLSearchParams(location.search);
-  var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false;
+  var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false;
+  // dailyfake=변형자 id[,in][,me][,캐릭터 id]: 서버 없이 오늘 정보를 심는다(화면 확인 전용). 오늘 날짜는 가짜 값이다.
+  function seedDailyFake() {
+    var parts = LW.params.dailyFake.split(','), mod = parts[0], login = false, me = false, ch = '', i;
+    for (i = 1; i < parts.length; i++) { if (parts[i] === 'in') login = true; else if (parts[i] === 'me') me = true; else ch = parts[i]; }
+    if (LW.DAILY.mods[mod] && LW.DAILY.mods[mod].fixedChar && !ch) ch = 'miru';
+    LW.daily.inject({ day: '2026-12-06', mod: mod, char: ch, endsAt: Date.now() / 1000 + 3 * 3600 + 12 * 60 + 45, bonus: 60, total: 128,
+      me: me ? { rank: 7, timeMs: 312000, kills: 640, bonusPaid: false } : null }, login);
+  }
+  // 지금 화면의 메뉴 버튼이 44 CSS px 이상이고 겹치지 않는지 본다(문제는 오류로 모은다)
+  function checkBtns(tag) {
+    LW.ui.layout();
+    var p = LW.ui.btnProblems(), i;
+    for (i = 0; i < p.length; i++) push(tag + ': ' + p[i]);
+  }
   var dir = { x: 0, y: 0 };
   var snaps = LW.params.snap.slice().sort(function (a, b) { return a - b; });
   var snapIdx = 0;
@@ -604,10 +618,12 @@
     }
     if (g.state === 'TITLE') {
       if (LW.params.acct && !acctReady(now)) return;
+      if (LW.params.dailyFake && !dailySeeded) { dailySeeded = true; seedDailyFake(); }
       // snapstate=TITLE이면 타이틀이 그려진 뒤 첫 스냅샷을 찍고 시작한다
       if (sst === 'TITLE' && snapIdx < snaps.length) {
         if (!titleAt) titleAt = now;
         if (now - titleAt < 700) return;
+        checkBtns('home');
         takeSnap(snaps[snapIdx++]);
       }
       // snapstate=SELECT이면 선택 화면을 열고 찍은 뒤 되돌아와 시작한다

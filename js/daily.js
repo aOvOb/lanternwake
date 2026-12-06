@@ -22,13 +22,20 @@
 
   // 홈 카드와 DAILY 화면을 보일 수 있는가: 계정 기능이 켜졌고, 서버가 살아 있고, 오늘 정보를 받았다
   D.available = function () {
-    return !!(A.enabled && A.status === 'online' && D.state);
+    return !!(A.enabled && (D.fake || A.status === 'online') && D.state);
+  };
+
+  // 자동 검사 전용: 서버 없이 오늘 정보를 심는다(D.fake가 참이면 오프라인이어도 카드가 보인다). login이 참이면 로그인한 것처럼 보인다.
+  D.fake = false;
+  D.inject = function (st, login) {
+    D.fake = true; D.state = st; skew = 0; leftSecNow = -1;
+    if (login) A.loggedIn = true;
   };
 
   // 오늘 정보를 서버에서 받는다. 실패하거나 기능이 꺼져 있으면(404) 정보를 지워 카드가 사라진다.
   // 5초 안에 다시 부르면 건너뛴다(날짜가 바뀌는 순간과 앱 복귀가 겹쳐도 한 번만 나간다).
   D.fetch = function (force) {
-    if (!A.enabled || !net.up || fetching) return Promise.resolve(D.state);
+    if (!A.enabled || !net.up || fetching || D.fake) return Promise.resolve(D.state);
     if (!force && Date.now() - fetchedAt < 5000) return Promise.resolve(D.state);
     fetching = true; fetchedAt = Date.now();
     return net.get('daily', 6000).then(function (r) {

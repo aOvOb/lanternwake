@@ -1152,7 +1152,8 @@
   try { COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* 무시 */ }
   var HINT = COARSE ? '화면을 누르고 끌어 이동' : 'WASD 또는 방향키로 이동, Enter로 시작';
   var hm = { cx: 0, ox: 0, oy: 0, size: 0, titleY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, hintX: 0, hintY: 0, verX: 0, verY: 0,
-    rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, diff: '', diffY: 0, chipX: 0 };
+    rowY: 0, hasRow: false, canInst: false, inst: false, instY: 0, topY: 0, lbl: '', lblW: 0, rowStr: '', rowFor: '', pure: false, pureY: 0, diff: '', diffY: 0, chipX: 0,
+    daily: false, dailyY: 0, dsFor: null, dsName: '', dsNameW: 0, dsChip: false, dsChipStr: '' };
 
   // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
   // 그림은 검정 바탕에 가장자리가 지워져 있어 screen 으로 얹으면 배경에 녹는다. 보이는 부분은 그림 정사각형의 위 12%에서 아래 87.5%까지다.
@@ -1213,11 +1214,15 @@
     hm.pure = !!LW.settings.pure;
     hm.diff = LW.settings.difficulty !== 'normal' && LW.DIFFICULTY.names[LW.settings.difficulty] ? LW.settings.difficulty : '';
     hm.hasRow = false; hm.canInst = canInst; hm.inst = inst; hm.size = Math.min(v.w, v.h) * 0.32;
+    // 오늘의 도전 카드: 계정 기능이 켜져 있고 서버가 살아 있어 오늘 정보를 받았을 때만 보인다(오프라인, noacct는 없음)
+    hm.daily = !!(LW.daily && LW.daily.available());
     if (portrait) {
       hm.hintX = mn.x0 + 20; hm.hintY = mn.bottom - 20; hm.verX = mn.x1 - 20; hm.verY = hm.hintY;
       yb = hm.hintY - 18;
       if (inst) { hm.instY = yb - 36; yb = hm.instY - 12; }
       if (v.h >= 800) { hm.hasRow = true; hm.rowY = yb - 52; yb = hm.rowY - 12; }
+      // 오늘의 도전 카드(높이 52): 맨몸, 난이도 줄 아래에 둔다. 대표 그림이 줄어 자리를 낸다(최소 120).
+      if (hm.daily) { hm.dailyY = yb - 52; yb = hm.dailyY - 12; }
       // 난이도가 중간이 아니면 시작 버튼 바로 아래에 한 줄, 맨몸 도전이 켜져 있으면 그 아래에 한 줄을 둔다
       if (hm.pure) { hm.pureY = yb - 10; yb -= 24; }
       if (hm.diff) { hm.diffY = yb - 10; yb -= 24; }
@@ -1242,7 +1247,7 @@
       }
     } else {
       // 가로 화면: 오른쪽 줄에 글자, 기록 카드, 시작 버튼을 세로로 쌓고 올빼미는 왼쪽에 둔다
-      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.pure ? 22 : 0) + (hm.diff ? 22 : 0);
+      var blockH = 56 + 68 + 16 + 56 + (inst ? 12 + 36 : 0) + 28 + (hm.pure ? 22 : 0) + (hm.diff ? 22 : 0) + (hm.daily ? 64 : 0);
       var ty0 = Math.max(s.t + 66, mn.top + (mn.bottom - mn.top - blockH) / 2);
       hm.titleY = ty0 + 15; hm.subY = ty0 + 45; hm.cardY = ty0 + 66;
       startY = hm.cardY + 68 + 16;
@@ -1250,6 +1255,7 @@
       var ly = startY + 56 + 16;
       if (hm.diff) { hm.diffY = ly; ly += 22; yb += 22; }
       if (hm.pure) { hm.pureY = ly; yb += 22; }
+      if (hm.daily) { hm.dailyY = yb; yb += Math.max(52, MIN) + 12; }     // 터치 영역(최소 44 CSS px)이 아래 버튼과 겹치지 않게 간격을 둔다
       if (inst) { hm.instY = yb; yb += 36 + 12; }
       hm.hintX = hm.cx; hm.hintY = yb + 8; hm.verX = mn.x1 - 12; hm.verY = mn.bottom - 12;
       hm.ox = mn.x0 + mn.w * 0.25; hm.oy = (mn.top + mn.bottom) / 2 - 8;
@@ -1262,8 +1268,30 @@
     }
     addBtn('start', hm.cx - 120, startY, 240, 56, '시작', 11);
     if (hm.hasRow) addBtn('pick', hm.cardX, hm.rowY, colW, 52, '', 11);
+    if (hm.daily) { var dh = Math.max(MIN, 52); addBtn('daily', hm.cardX, hm.dailyY + 26 - dh / 2, colW, dh, '', 11); }
     if (inst) addBtn('install', hm.cx - 70, hm.instY - Math.max(0, MIN - 36) / 2, 140, Math.max(MIN, 36), hm.canInst ? '앱 설치' : '앱 설치 방법', 11);
     hm.startY = startY;
+  }
+
+  // 오늘의 도전 카드: 왼쪽에 제목과 변형자 이름(오늘 보상을 아직 안 받았으면 "불씨 +60" 칩), 오른쪽에 남은 시간과 화살표
+  function drawDailyCard(ctx) {
+    var D = LW.daily, ds = D.state, x = hm.cardX, y = hm.dailyY, w = hm.cardW, cy = y + 26;
+    if (hm.dsFor !== ds) {
+      var md = D.modOf();
+      hm.dsFor = ds; hm.dsName = md ? md.name : ''; hm.dsChip = D.bonusOpen();
+      hm.dsNameW = hm.dsChip ? Math.ceil(meas('오늘의 도전', '600', 15)) : 0;
+      hm.dsChipStr = hm.dsChip ? '불씨 +' + ds.bonus : '';
+    }
+    D.checkExpired();
+    UIK.drawSurface(ctx, 'surface', x, y, w, 52, UIK.R.md, nPress > 0 && isPressed('daily'), false);
+    text(ctx, '오늘의 도전', x + 18, cy - 10, 15, UC.text, 'left', '600');
+    if (hm.dsChip) {
+      UIK.drawSurface(ctx, 'tagEvo', x + 18 + hm.dsNameW + 8, cy - 19, 58, 18, 9, false, false);
+      text(ctx, hm.dsChipStr, x + 18 + hm.dsNameW + 8 + 29, cy - 10, 11.5, UC.gold, 'center', '600');
+    }
+    text(ctx, hm.dsName, x + 18, cy + 10, 13, UC.muted, 'left', 'normal', w - 18 - 130);
+    text(ctx, D.leftStr(), x + w - 40, cy, 13, UC.muted, 'right', 'normal');
+    UIK.icon(ctx, 'chevron', x + w - 24, cy, 20, UC.muted);
   }
 
   function titleScene(ctx, g) {
@@ -1311,6 +1339,7 @@
       text(ctx, c.name + ', ' + (w ? w.name : c.weapon), hm.cardX + 62, rcy, 16, UC.text, 'left', 'normal', hm.cardW - 62 - 44);
       UIK.icon(ctx, 'chevron', hm.cardX + hm.cardW - 24, rcy, 20, UC.muted);
     }
+    if (hm.daily) drawDailyCard(ctx);
     // 앱 설치(Android Chrome은 바로 설치, iOS Safari와 앱 안 브라우저는 설치 방법 안내를 연다)
     if (hm.inst) mbtn(ctx, 'ghost', hm.cx - 70, hm.instY, 140, 36, hm.canInst ? '앱 설치' : '앱 설치 방법', 'install', 'install');
 
@@ -1328,7 +1357,7 @@
     if (hm.diff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[hm.diff], hm.cx, hm.diffY, 13, UC.bone, 'center', '600');
     if (hm.pure) text(ctx, '맨몸 도전: 순위 반영', hm.cx, hm.pureY, 13, UC.bone, 'center', '600');
 
-    text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, v.portrait ? 'left' : 'center', 'normal');
+    if (hm.hintY <= mn.bottom - 6) text(ctx, HINT, hm.hintX, hm.hintY, 12, UC.faint, v.portrait ? 'left' : 'center', 'normal');     // 가로 화면에서 줄이 많아 아래로 넘치면 키 안내는 뺀다
     text(ctx, VERSION_STR, hm.verX, hm.verY, 12, UC.faint, 'right', 'normal');
     drawTabBar(ctx, g);
   }
@@ -2441,6 +2470,22 @@
     cdx.sec = sec >= 0 && sec < CXD.SECTIONS.length ? sec : 0;
     cdx.sel = sel || '';
     cdx.scroll[cdx.sec] = scroll || 0;
+  };
+
+  // 자동 검사용: 지금 화면의 메뉴 버튼 중 높이가 44 CSS px 미만이거나 서로 겹치는 것의 설명 목록(탭 바 칸과 큰 터치 영역은 제외)
+  ui.btnProblems = function () {
+    var out = [], i, j, a, b, sc = LW.view.scale;
+    for (i = 0; i < nBtn; i++) {
+      a = btns[i];
+      if (a.kind === 4 || a.kind === 5 || a.kind === 1 || a.kind === 2 || a.kind === 8) continue;     // 카드, 판 안 버튼, 전체 화면 영역
+      if (a.h * sc < 43.5) out.push(a.id + ' 높이 ' + Math.round(a.h * sc * 10) / 10 + ' CSS px');
+      for (j = i + 1; j < nBtn; j++) {
+        b = btns[j];
+        if (b.kind === 4 || b.kind === 5 || b.kind === 1 || b.kind === 2 || b.kind === 8) continue;
+        if (a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01) out.push(a.id + '와 ' + b.id + ' 겹침');
+      }
+    }
+    return out;
   };
 
   // 자동 검사용: 도감 버튼(구획 선택과 항목 칸)끼리 터치 영역이 겹치는 쌍의 수
