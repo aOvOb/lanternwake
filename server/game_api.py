@@ -264,6 +264,7 @@ CREATE TABLE relics (
   PRIMARY KEY (user_id, relic)
 );
 ALTER TABLE runs ADD COLUMN relics TEXT NOT NULL DEFAULT '';
+CREATE INDEX relics_run ON relics(run_id) WHERE run_id IS NOT NULL;
 """
 
 MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
