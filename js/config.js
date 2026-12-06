@@ -166,7 +166,8 @@ window.LW = window.LW || {};
   LW.POLICY = {
     OIL_DROP_CHANCE: 0.003,     // 기름: 일반 적 처치 때 떨어질 확률
     SPORE_BLAST: { r: 55, dmg: 14, warn: 0.6 },   // 부푼 포자: 처치되면 warn초 예고 뒤 반경 r 폭발(플레이어 피해 dmg)
-    COOLDOWN_FLOOR: 0.4         // 쿨다운 배율의 하한(아무리 줄여도 무기 쿨다운은 기본의 40% 아래로 내려가지 않는다)
+    COOLDOWN_FLOOR: 0.4,        // 쿨다운 배율의 하한(아무리 줄여도 무기 쿨다운은 기본의 40% 아래로 내려가지 않는다)
+    KILL_BURST_PIECES: [6, 4, 2]    // 처치 때 튀는 조각 수, 화질 단계(HIGH, MID, LOW) 순
   };
   LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 

@@ -552,7 +552,7 @@
       const blast = LW.POLICY.SPORE_BLAST;
       LW.areas.add(LW.AREA.TELE, 0, enemy.x, enemy.y, blast.r, blast.dmg, blast.warn);
     }
-    const n = LW.quality.level === 0 ? 6 : (LW.quality.level === 1 ? 4 : 2);
+    const n = LW.POLICY.KILL_BURST_PIECES[LW.quality.level];
     LW.effects.burst(enemy.x, enemy.y, n, 2);
     // 처치 이펙트(F.4): 보스, 엘리트, 일반 적
     const ex = enemy.x, ey = enemy.y;
