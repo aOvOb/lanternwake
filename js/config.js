@@ -64,6 +64,8 @@ window.LW = window.LW || {};
     char: q.get('char') || '',
     // meta=mid|max|max-up|max-tree: 자동 검사에서 성장 프리셋을 주입한다(저장소를 읽거나 쓰지 않는다). 없으면 성장 0
     meta: q.get('meta') || '',
+    // relics=id,id: 자동 검사에서 그 유물을 낀 판으로 연다(최대 2개, 저장소와 가진 목록을 읽지 않는다). 순위 제외 판이라 cheat로 세지 않는다(DESIGN-160-RELICS.md 6.1)
+    relics: q.get('relics') || '',
     // noskill=1: 특수 스킬을 끈다(버튼도 없다, 밸런스 비교용). skillforce=1: 자동 검사에서 스킬이 준비되면 조건 없이 바로 쓴다(검사용)
     noskill: q.get('noskill') === '1',
     skillForce: q.get('skillforce') === '1',

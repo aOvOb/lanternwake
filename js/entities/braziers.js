@@ -95,7 +95,8 @@
       if (!old || o.life < old.life) old = o;
     }
     if (c >= B.maxLit && old) expire(old);
-    b.lit = true; b.fire = B.fire; b.life = B.life; b.prog = 1;
+    var rs = LW.relics.snap;
+    b.lit = true; b.fire = B.fire + rs.brazierFire; b.life = B.life + rs.brazierLife; b.prog = 1;
     LW.game.lanternStats.brazierLit++;
   }
 
@@ -111,7 +112,7 @@
     var P = LW.player, st = LW.game.lanternStats, killed = false, k;
     spawnT -= dt;
     if (spawnT <= 0) { spawnT += B.every; br.spawn(false); }
-    var lr2 = B.lightR * B.lightR, dr2 = B.drawR * B.drawR, far2 = B.far * B.far;
+    var rs = LW.relics.snap, lr2 = B.lightR * B.lightR, dr2 = B.drawR * B.drawR, far2 = B.far * B.far;
     for (k = 0; k < N; k++) {
       var b = items[k];
       if (!b.on) continue;
@@ -122,7 +123,7 @@
       if (!b.lit) {
         if (d2 > far2) { b.on = false; continue; }
         if (d2 <= lr2) {
-          b.prog += dt / B.lightTime;
+          b.prog += dt / rs.lightTime;
           b.seen = true;
           if (b.prog >= 1) { light(b); if (burst(b)) killed = true; }
         } else if (b.prog > 0) {

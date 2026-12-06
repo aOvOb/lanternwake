@@ -28,14 +28,14 @@
     if (!force && pk.n >= pk.size - 4) return;
     var it = pk.spawn();
     if (!it) { if (force) LW.player.heal(LW.meta.snap.oilHeal); return; }
-    it.kind = K.OIL; it.x = x; it.y = y; it.life = ITEM_LIFE;
+    it.kind = K.OIL; it.x = x; it.y = y; it.life = ITEM_LIFE + LW.relics.snap.itemLife;
   };
 
   // 불꽃: 불을 든 도둑을 잡으면 그 자리에 떨어진다. 훔쳐 간 만큼 불을 돌려준다. 풀이 가득 차면 바로 돌려준다.
   LW.dropFlame = function (x, y, val, src) {
     var it = pk.spawn();
     if (!it) { LW.player.heal(val); if (src === 0) LW.game.lanternStats.fireRecovered += val; return; }
-    it.kind = K.FLAME; it.x = x; it.y = y; it.life = LW.LANTERN.flame.life; it.val = val; it.src = src;
+    it.kind = K.FLAME; it.x = x; it.y = y; it.life = LW.LANTERN.flame.life + LW.relics.snap.flameLife; it.val = val; it.src = src;
   };
 
   pk.nCandle = 0;     // 지금 있는 촛대 수(투사체마다 풀 전체를 훑지 않으려고 따로 센다)
@@ -59,7 +59,7 @@
   function breakCandle(it) {
     var r = LW.rand();
     it.kind = r < 0.6 ? K.OIL : (r < 0.85 ? K.BELL : K.LIGHT);
-    it.life = ITEM_LIFE;
+    it.life = ITEM_LIFE + LW.relics.snap.itemLife;
     // 오늘의 도전: 무딘 손은 자석종 자리에 기름, 마른 등잔은 기름 자리에 아무것도 남기지 않는다(다음 갱신에서 사라진다)
     if (it.kind === K.BELL && LW.game.mod.noMagnetBell) it.kind = K.OIL;
     if (it.kind === K.OIL && LW.game.mod.noOil) it.life = 0.001;
@@ -133,8 +133,9 @@
         LW.effects.emit(LW.FX.ID.STAR_GOLD8, LW.player.x, LW.player.y, 0, 0);
         break;
       case K.FLAME:
-        LW.player.heal(it.val); if (it.src === 0) g.lanternStats.fireRecovered += it.val;
-        g.toast('불꽃  불 +' + Math.round(it.val));
+        var fv = it.val + LW.relics.snap.flameBonus;      // 유물 마른 불쏘시개: 주운 불꽃의 회복량에 더한다
+        LW.player.heal(fv); if (it.src === 0) g.lanternStats.fireRecovered += it.val;
+        g.toast('불꽃  불 +' + Math.round(fv));
         LW.effects.emit(LW.FX.ID.MOTE_RISE, LW.player.x, LW.player.y, 0, 0);
         LW.effects.ring(LW.player.x, LW.player.y, 8, 50, 0.45, LW.FX.SOFT);
         break;

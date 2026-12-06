@@ -16,7 +16,7 @@
 //           &bot=1(밸런스 점검용 휴리스틱 봇: 덜 붐비는 쪽과 보석 쪽으로 이동, 적 탄과 예고를 피하고, 레벨업 카드를 규칙으로 고름),
 //           &bot=naive(선택 캐릭터의 시작 무기만 유지하는 무강화 봇: 새 무기와 패시브 카드를 거절), &seed=N(난수 시드, 기본 12345).
 //           &noskill=1(특수 스킬 끄기), &skillside=left(스킬 버튼 왼쪽), &skillauto=1(스킬 자동 사용 설정 켜기), &skillforce=1(스킬이 준비되면 조건 없이 바로 사용, 검사용), &shake=0(화면 흔들림 끄기), &reducefx=1(강한 효과 줄이기 켜기). 스킬은 봇이면 LW.skill.shouldAuto() 조건에서 자동으로 쓴다.
-//           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0).
+//           &meta=mid|max|max-up|max-tree(성장 프리셋 주입, 저장소를 읽거나 쓰지 않음. 없으면 성장 0), &relics=id,id(유물 주입, 최대 2개, 저장소와 가진 목록을 읽지 않음. 없으면 유물 0).
 //           봇은 input.auto(이동 벡터)로만 움직이고 게임 규칙과 수치는 건드리지 않는다. 결과 JSON의 bot 항목에 사망 시각, 레벨, 처치 수, 진화 수, 분당 받은 피해가 들어간다.
 (function () {
   var N = LW.params.autotest;
@@ -971,6 +971,7 @@
         flow: flow.log, msg: Ac.msg, search: location.search, settings: { sound: LW.settings.sound, rev: LW.settings.rev }
       };
     }
+    if (LW.params.relics) res.relics = { ids: [LW.relics.snap.id0, LW.relics.snap.id1].filter(Boolean), on: LW.relics.snap.on, heartUsed: LW.relics.snap.heartUsed };      // &relics=가 있을 때만(일반 판의 결과 JSON은 그대로)
     if (g.daily) res.daily = { day: g.daily.day, seed: g.daily.seed, mod: g.daily.mod, char: LW.curChar().id };      // 도전 판일 때만(일반 판의 결과 JSON은 그대로)
     if (LW.params.codex) res.codex = { bits: LW.codex.bitsHex(), runNew: LW.codex.runNew(), toasts: LW.ui.codexToastLog, resultLine: LW.ui.res.codex };      // &codex=1일 때만(기존 프로필의 결과 JSON을 바꾸지 않는다)
     // 마지막에 한 번만: 난수 흐름의 위치를 보이려고 LW.rand 다음 값 3개를 뽑는다. 결과를 다 만든 뒤라 다른 필드에 영향이 없다.

@@ -118,6 +118,8 @@
     else if (LW.autotest.active) LW.meta.begin(LW.META.preset(LW.params.meta, LW.curChar().id) || LW.META.clean(null), false);
     else LW.meta.begin(null, !!LW.settings.pure);
     g.pureRun = daily ? true : !!LW.settings.pure;
+    // 유물 값도 판 시작에 한 번 정한다. meta.begin이 metaSnap을 처음으로 돌린 뒤에 더하므로 두 줄을 붙여 둔다. 자동 검사는 &relics=만 듣는다.
+    LW.relics.begin(g.pureRun, LW.meta.snap, LW.autotest.active ? LW.params.relics : null);
     var dn = daily ? 'normal' : (LW.autotest.active && LW.params.diff ? LW.params.diff : LW.settings.difficulty), dm = LW.DIFFICULTY[dn] || LW.DIFFICULTY.normal;
     g.diff = LW.DIFFICULTY[dn] ? dn : 'normal';
     g.hpMul = dm.hp; g.dmgMul = dm.dmg; g.spdMul = dm.spd;
@@ -150,6 +152,7 @@
     LW.view.menu = false;
     LW.platform.resize();
     LW.spawner.reset();
+    if (LW.relics.snap.startCandle) LW.spawnCandle(true);     // 유물 길잡이 초: 시작하면 가까이에 촛대 하나
     g.weapons = [LW.makeWeapon(LW.curChar().weapon, 0)];
     if (LW.meta.snap.has('a6')) g.weapons[0].lv = LW.META.TREE_BY_ID.a6.fx.startLv;     // 재주 "첫 불길": 시작 무기를 Lv2로
     LW.levelup.rerollsLeft = LW.meta.snap.rerolls; LW.levelup.rerollsUsed = 0;
