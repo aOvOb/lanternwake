@@ -9,7 +9,8 @@
   // shake는 화면 흔들림, reduceFx는 강한 효과 줄이기, fxInit는 첫 실행 때 시스템의 "동작 줄이기" 설정을 한 번 반영했는지다.
   // pure는 맨몸 도전(성장을 끄고 하는 판, 순위에 오른다)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다.
   // difficulty는 난이도('easy', 'normal', 'hard', 'hell')이다. 이 기기에만 저장하고(서버 설정 동기화 제외) 모르는 값은 normal로 읽는다.
-  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal' };
+  // relicEq는 장착한 유물 id(쉼표로 이음, 최대 2개)이다. 이 기기에만 저장하고 syncSig에 넣지 않는다(DESIGN-160-RELICS.md 3.5).
+  var DEF_SET = { sound: true, vibrate: true, dmgNumbers: true, quality: 'auto', rev: 0, char: 'oren', skillAuto: false, skillSide: 'right', shake: true, reduceFx: false, fxInit: false, pure: false, difficulty: 'normal', relicEq: '' };
   var KEY_META = 'lanternwake.v1.meta';
   var KEY_GUESTRUNS = 'lanternwake.v1.guestruns';
   var KEY_ACC = 'lanternwake.v1.account';
@@ -23,7 +24,9 @@
     uid: 0, nickname: '', nicknameSet: false, imported: false, importDone: false,
     records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
     // meta는 서버 성장 상태의 사본(coins, coinsTotal, xp, up, tree, treeRev, guestLeft), metaWant는 아직 못 올린 구매 상태(up, tree, treeRev, guest. 없으면 null).
-    meta: null, metaWant: null
+    meta: null, metaWant: null,
+    // relics는 서버 유물 장부의 사본 { have, dailyLeft }(없으면 null, 옛 서버나 기능 꺼짐)
+    relics: null
   };
 
   function load(key, def) {
