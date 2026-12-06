@@ -482,7 +482,7 @@
     thiefT -= 5;
     var te = LW.spawner.spawnThief();
     // snapcarry=1: 도둑을 플레이어 바로 곁에 놓아 곧바로 훔치고 화면 안에서 달아나게 한다(스냅샷용)
-    if (te && QS.get('snapcarry') === '1') { te.x = LW.player.x + 14; te.y = LW.player.y + 10; te.tgt = -1; }
+    if (te && QS.get('snapcarry') === '1') { te.x = LW.player.x + 14; te.y = LW.player.y + 10; te.targetBrazier = -1; }
   }
   function carryNote(run) {
     if (!LW.params.thief || autotest.carryLog.length >= 40) return;

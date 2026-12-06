@@ -154,7 +154,7 @@
       var b = bl[i];
       if (!b.on || !b.lit || b.fire <= 0) continue;
       var dx = b.x - player.x, dy = b.y - player.y, d2 = dx * dx + dy * dy;
-      if (d2 <= bd) { bd = d2; enemy.tgt = i; }
+      if (d2 <= bd) { bd = d2; enemy.targetBrazier = i; }
     }
     LW.game.lanternStats.thiefSpawned++;
     return enemy;

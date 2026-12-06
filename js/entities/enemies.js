@@ -8,7 +8,7 @@
       hp: 1, maxHp: 1, speed: 0, dmg: 0, xp: 0, elite: false, boss: false, special: false,
       summoned: false, kbRes: 0, kbX: 0, kbY: 0, slowT: 0, slowMul: 1, freezeT: 0, flashT: 0, skillCd: 0,
       aiState: 0, aiT: 0, aiT2: 0, ax: 0, ay: 0, hitCd: new Float32Array(6),
-      carry: 0, carryFrom: 0, tgt: -1       // 심지 도둑: 훔쳐 든 불의 양, 어디서 훔쳤나(0 플레이어, 1 봉화), 노리는 봉화 칸(-1이면 플레이어)
+      carry: 0, carryFrom: 0, targetBrazier: -1       // 심지 도둑: 훔쳐 든 불의 양, 어디서 훔쳤나(0 플레이어, 1 봉화), 노리는 봉화 칸(-1이면 플레이어)
     };
   }
   var pool = LW.enemies = LW.makePool(LW.POOL.enemies, make);
@@ -52,8 +52,8 @@
       if (enemy.aiT <= 0 || d > far) { enemy.active = false; LW.game.lanternStats.thiefEscaped++; }
       return;
     }
-    var tb = enemy.tgt >= 0 ? LW.braziers.items[enemy.tgt] : null;
-    if (tb && (!tb.on || !tb.lit || tb.fire <= 0)) { tb = null; enemy.tgt = -1; }      // 봉화가 꺼졌다: 플레이어로 바꾼다
+    var tb = enemy.targetBrazier >= 0 ? LW.braziers.items[enemy.targetBrazier] : null;
+    if (tb && (!tb.on || !tb.lit || tb.fire <= 0)) { tb = null; enemy.targetBrazier = -1; }      // 봉화가 꺼졌다: 플레이어로 바꾼다
     if (tb) {
       var bx = tb.x - enemy.x, by = tb.y - enemy.y, bd = Math.sqrt(bx * bx + by * by);
       chase(enemy, bx, by, bd, sp);
@@ -165,7 +165,7 @@
     enemy.kbRes = d.kbRes; enemy.kbX = 0; enemy.kbY = 0;
     enemy.slowT = 0; enemy.slowMul = 1; enemy.freezeT = 0; enemy.flashT = 0; enemy.skillCd = 0;
     enemy.aiState = 0; enemy.aiT = 0; enemy.aiT2 = 0; enemy.ax = 0; enemy.ay = 0;
-    enemy.carry = 0; enemy.carryFrom = 0; enemy.tgt = -1;
+    enemy.carry = 0; enemy.carryFrom = 0; enemy.targetBrazier = -1;
     // 첫 행동 시점을 흩어 놓는다
     if (d.ai === 'shoot') enemy.aiT = LW.rand() * 2.8;
     else if (d.ai === 'charge') enemy.aiT = 1 + LW.rand() * 3;
