@@ -18,8 +18,10 @@
     var cs = getComputedStyle(safeEl);
     var pt = parseFloat(cs.paddingTop) || 0;
     var pr = parseFloat(cs.paddingRight) || 0;
-    // 늘린 아래쪽은 기기에 따라 화면 밖으로 잘린다(1.2.9 아이폰에서 탭 이름이 안 보임). 아래 UI는 늘리기 전 높이 안에 둔다.
-    var pb = Math.max(parseFloat(cs.paddingBottom) || 0, v.extraB);
+    // 늘린 아래쪽이 fixed 캔버스에서는 잘렸다(1.2.9 아이폰에서 탭 이름이 안 보임). 1.6.1부터 그 경우 캔버스를 절대 위치로 두어
+    // 화면 끝까지 그리므로 아래는 홈 표시줄 높이(안전 영역)만 비운다. 안전 영역 값이 0으로 오는 기기는 늘린 만큼을 그대로 비운다.
+    var pbSafe = parseFloat(cs.paddingBottom) || 0;
+    var pb = v.extraB > 0 && pbSafe > 0 ? pbSafe : Math.max(pbSafe, v.extraB);
     var pl = parseFloat(cs.paddingLeft) || 0;
     // 레터박스로 이미 비워진 폭만큼은 빼고, 논리 단위로 바꾼다
     LW.safe.t = Math.max(0, pt - v.offY) / v.scale;
@@ -50,6 +52,9 @@
       var gap = screen.height - cssH;
       if (safeTop > 0 && screen.width === cssW && Math.abs(gap - safeTop) <= 2) { cssH = screen.height; v.extraB = gap; }
     }
+    // 이 증상에서는 position:fixed가 짧게 알려 준 높이에서 잘려 아래에 빈 띠가 남았다(1.5.x 아이폰, WebKit 버그 301994 계열).
+    // 문서 안의 절대 위치로 두면 페이지 높이(index.html의 min-height)까지 그려진다. 증상이 없으면 원래대로 fixed다.
+    canvas.style.position = v.extraB > 0 ? 'absolute' : '';
     // screen 크기로 높이를 늘리면 안 된다(1.1.2에서 시도): iOS 홈 화면 앱은 화면 아래 일부를 웹 화면에 주지 않아
     // 늘린 만큼 HUD 아래쪽이 잘렸다. innerHeight와 #safe가 실제로 보이는 높이다.
     var short = Math.min(cssW, cssH);
