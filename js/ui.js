@@ -371,9 +371,9 @@
     for (i = 0; i < run.weapons.length; i++) { if (run.dmgBySlot[i] > max) max = run.dmgBySlot[i]; res.total += run.dmgBySlot[i]; }
     if (showSk) { if (sd > max) max = sd; res.total += sd; }
     for (i = 0; i < run.weapons.length; i++) {
-      var w = run.weapons[i], d = Math.round(run.dmgBySlot[i]);
-      res.rows.push({ name: LW.weaponName(w) + ' Lv' + w.lv, color: LW.weaponColor(w), str: fmtNum(d), ratio: run.dmgBySlot[i] / max,
-        id: (w.evo || w.def).id, kind: w.evolved ? 'evo' : 'weapon' });
+      var weapon = run.weapons[i], d = Math.round(run.dmgBySlot[i]);
+      res.rows.push({ name: LW.weaponName(weapon) + ' Lv' + weapon.lv, color: LW.weaponColor(weapon), str: fmtNum(d), ratio: run.dmgBySlot[i] / max,
+        id: (weapon.evo || weapon.def).id, kind: weapon.evolved ? 'evo' : 'weapon' });
     }
     // 스킬 줄: 이름과 사용 횟수, 누적 피해
     if (showSk) res.rows.push({ name: sk.def.name + ' x' + sk.uses, color: UC.goldSoft, str: fmtNum(Math.round(sd)), ratio: sd / max, id: sk.icon, kind: 'skill' });
@@ -384,9 +384,9 @@
   function dbgCycleWeapon() {
     var run = LW.game;
     dbgW = (dbgW + 1) % (LW.WEAPONS.length * 2);
-    var w = LW.makeWeapon(LW.WEAPONS[dbgW >> 1].id, 0);
-    w.lv = (dbgW & 1) ? w.def.maxLv : 1;
-    run.weapons = [w];
+    var weapon = LW.makeWeapon(LW.WEAPONS[dbgW >> 1].id, 0);
+    weapon.lv = (dbgW & 1) ? weapon.def.maxLv : 1;
+    run.weapons = [weapon];
     LW.player.recomputeStats();
   }
 
@@ -573,11 +573,11 @@
   var slotC = { cv: document.createElement('canvas'), k: 0, portrait: null,
     wd: [null, null, null, null, null, null], wl: [0, 0, 0, 0, 0, 0], pd: [null, null, null, null, null, null], pl: [0, 0, 0, 0, 0, 0] };
   function slotsDirty(run, portrait, k) {
-    var d = slotC.k !== k || slotC.portrait !== portrait, i, w, p, wd, pd, wl, pl;
+    var d = slotC.k !== k || slotC.portrait !== portrait, i, weapon, p, wd, pd, wl, pl;
     for (i = 0; i < 6; i++) {
-      w = run.weapons[i]; p = run.passives[i];
-      wd = w ? (w.evo || w.def) : null; pd = p ? p.def : null;
-      wl = w ? w.lv : 0; pl = p ? p.lv : 0;
+      weapon = run.weapons[i]; p = run.passives[i];
+      wd = weapon ? (weapon.evo || weapon.def) : null; pd = p ? p.def : null;
+      wl = weapon ? weapon.lv : 0; pl = p ? p.lv : 0;
       if (slotC.wd[i] !== wd || slotC.wl[i] !== wl || slotC.pd[i] !== pd || slotC.pl[i] !== pl) {
         d = true;
         slotC.wd[i] = wd; slotC.wl[i] = wl; slotC.pd[i] = pd; slotC.pl[i] = pl;
@@ -845,10 +845,10 @@
     ];
     var run = LW.game, i;
     for (i = 0; i < run.weapons.length; i++) {
-      var w = run.weapons[i];
-      var L = LW.weaponLevel(w), txt = '';
+      var weapon = run.weapons[i];
+      var L = LW.weaponLevel(weapon), txt = '';
       for (var key in L) txt += ' ' + key + ' ' + (Math.round(L[key] * 100) / 100);
-      lines.push('슬롯' + i + ' ' + LW.weaponName(w) + ' Lv' + w.lv + ' 누적 ' + Math.round(run.dmgBySlot[i]));
+      lines.push('슬롯' + i + ' ' + LW.weaponName(weapon) + ' Lv' + weapon.lv + ' 누적 ' + Math.round(run.dmgBySlot[i]));
       lines.push('  ' + txt);
     }
     var passives = run.passives, ps = '';

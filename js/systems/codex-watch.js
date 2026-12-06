@@ -42,15 +42,15 @@
       const ws = run.weapons, ps = run.passives;
       let a, b;
       for (a = 0; a < ws.length; a++) {
-        const w = ws[a], id = w.def.id;
+        const weapon = ws[a], id = weapon.def.id;
         const wb = weaponBit[id];
         if (wb !== undefined) cx.mark(wb);
         const k = evoOf[id];
         if (k === undefined) continue;
-        if (w.evolved) {
+        if (weapon.evolved) {
           cx.mark(evoReveal[k]);
           cx.mark(evoDone[k]);
-        } else if (w.lv >= REVEAL_LV) {
+        } else if (weapon.lv >= REVEAL_LV) {
           cx.mark(evoReveal[k]);
         } else {
           for (b = 0; b < ps.length; b++) {

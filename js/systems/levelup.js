@@ -35,9 +35,9 @@
     var run = LW.game, list = run.weapons, i, j;
     pn = 0;
     for (i = 0; i < list.length; i++) {
-      var w = list[i];
-      if (w.lv >= w.def.maxLv || w.evolved) continue;
-      addCand(0, w.def, w.lv, 1.5);
+      var weapon = list[i];
+      if (weapon.lv >= weapon.def.maxLv || weapon.evolved) continue;
+      addCand(0, weapon.def, weapon.lv, 1.5);
     }
     if (list.length < run.mod.slots) {     // 오늘의 도전 한 자루는 slots가 1이다
       for (i = 0; i < LW.WEAPONS.length; i++) {
@@ -161,12 +161,12 @@
     var run = LW.game, list = run.weapons, i, j;
     out.length = 0;
     for (i = 0; i < list.length; i++) {
-      var w = list[i];
-      if (w.evolved || w.lv < LW.EVO_LV) continue;
-      var evo = LW.EVO_BY_WEAPON[w.def.id];
+      var weapon = list[i];
+      if (weapon.evolved || weapon.lv < LW.EVO_LV) continue;
+      var evo = LW.EVO_BY_WEAPON[weapon.def.id];
       if (!evo) continue;
       for (j = 0; j < run.passives.length; j++) {
-        if (run.passives[j].def.id === evo.passive && run.passives[j].lv >= 1) { out.push(w); break; }
+        if (run.passives[j].def.id === evo.passive && run.passives[j].lv >= 1) { out.push(weapon); break; }
       }
     }
     return out;
@@ -182,9 +182,9 @@
     var run = LW.game, player = LW.player, i;
     var evs = findEvolvable(evoBuf);
     if (evs.length > 0) {
-      var w = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[w.def.id];
-      var from = w.def.name;
-      w.evolved = true; w.evo = evo; w.cdT = 0.2; w.stT = 0.2; w.on = false; w.burstLeft = 0; w.volley = 0;
+      var weapon = evs[(LW.randCard() * evs.length) | 0], evo = LW.EVO_BY_WEAPON[weapon.def.id];
+      var from = weapon.def.name;
+      weapon.evolved = true; weapon.evo = evo; weapon.cdT = 0.2; weapon.stT = 0.2; weapon.on = false; weapon.burstLeft = 0; weapon.volley = 0;
       addResult('진화! ' + from + ' → ' + evo.name, evo.color, true, evo.id);
       chest.evoGot = true;
       return;

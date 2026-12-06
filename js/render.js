@@ -1377,27 +1377,27 @@
   function drawWeaponFx(ctx, run) {
     var player = LW.player, list = run.weapons;
     for (var i = 0; i < list.length; i++) {
-      var w = list[i], bh = w.def.behavior;
+      var weapon = list[i], bh = weapon.def.behavior;
       if (bh === 'halo') {
-        var hr = w.curR || 55, hot = w.pulse > 0.18;
+        var hr = weapon.curR || 55, hot = weapon.pulse > 0.18;
         circle(ctx, player.x, player.y, hr);
-        ctx.fillStyle = w.evolved ? 'rgba(255,233,168,0.10)' : 'rgba(185,169,154,0.09)'; ctx.fill();
+        ctx.fillStyle = weapon.evolved ? 'rgba(255,233,168,0.10)' : 'rgba(185,169,154,0.09)'; ctx.fill();
         ctx.lineWidth = hot ? 3 : 1.5;
-        ctx.strokeStyle = w.evolved ? 'rgba(255,233,168,0.7)' : 'rgba(200,186,172,' + (hot ? 0.85 : 0.4) + ')';
+        ctx.strokeStyle = weapon.evolved ? 'rgba(255,233,168,0.7)' : 'rgba(200,186,172,' + (hot ? 0.85 : 0.4) + ')';
         ctx.stroke();
         // 틱마다 안에서 밖으로 번지는 얇은 선 고리(w.pulse에서 계산, 풀 없음)
-        if (w.pulse > 0) {
-          var hp = 1 - w.pulse / 0.3;
+        if (weapon.pulse > 0) {
+          var hp = 1 - weapon.pulse / 0.3;
           circle(ctx, player.x, player.y, hr * (0.2 + 0.8 * hp));
           ctx.globalAlpha = (1 - hp) * 0.9;
           ctx.lineWidth = 1.4;
-          ctx.strokeStyle = w.evolved ? '#fff3c4' : '#e8ddd0';
+          ctx.strokeStyle = weapon.evolved ? '#fff3c4' : '#e8ddd0';
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
-      } else if (bh === 'orbit' && w.on) {
-        for (var k = 0; k < w.pn; k++) {
-          var x = w.px[k], y = w.py[k];
+      } else if (bh === 'orbit' && weapon.on) {
+        for (var k = 0; k < weapon.pn; k++) {
+          var x = weapon.px[k], y = weapon.py[k];
           ctx.fillStyle = '#34363e';
           roundRect(ctx, x - 4.5, y - 5.5, 9, 11, 2.2); ctx.fill();
           ctx.lineWidth = 1.3; ctx.strokeStyle = '#15161a'; ctx.stroke();
@@ -1472,17 +1472,17 @@
       }
     }
     for (i = 0; i < list.length; i++) {
-      var w = list[i], bh = w.def.behavior;
+      var weapon = list[i], bh = weapon.def.behavior;
       if (fxArea > capO) { if (bh === 'orbit' || bh === 'halo') LW.effects.stats.areaSkip++; continue; }
-      if (bh === 'orbit' && w.on) {
-        var cnt = w.pn, rr = w.curR, tn = q.trail > 0 ? (w.evolved ? q.trail + 1 : q.trail) : 0;
+      if (bh === 'orbit' && weapon.on) {
+        var cnt = weapon.pn, rr = weapon.curR, tn = q.trail > 0 ? (weapon.evolved ? q.trail + 1 : q.trail) : 0;
         for (k = 0; k < cnt; k++) {
           ctx.globalAlpha = 0.5;
           fxArea += 52 * 52;
-          ctx.drawImage(R.glow, w.px[k] - 26, w.py[k] - 26, 52, 52);
+          ctx.drawImage(R.glow, weapon.px[k] - 26, weapon.py[k] - 26, 52, 52);
           // 궤도를 따라 뒤로 이어지는 옅은 빛 호. 같은 그림을 겹쳐 찍지 않는다(폰에서 이상한 잔상처럼 보였다)
           if (tn > 0) {
-            var oa = w.ang + k * TAU / cnt, span = 0.22 * (tn + 1);
+            var oa = weapon.ang + k * TAU / cnt, span = 0.22 * (tn + 1);
             ctx.globalAlpha = 0.22; ctx.strokeStyle = '#ffcf6a'; ctx.lineWidth = 7; ctx.lineCap = 'round';
             ctx.beginPath(); ctx.arc(player.x, player.y, rr, oa - span, oa - 0.12); ctx.stroke();
             ctx.globalAlpha = 0.35; ctx.lineWidth = 2.5;
@@ -1491,14 +1491,14 @@
           }
         }
         // 꺼지지 않는 등불: 궤도 반경을 따라 옅은 빛 띠 한 장
-        if (w.evolved) {
+        if (weapon.evolved) {
           var bs = 128 * rr / 53;
           if (fxArea + bs * bs <= capO) drawArt(ctx, 'ring_soft', 0, player.x, player.y, bs, bs, 0, 0.25);
           else LW.effects.stats.areaSkip++;
         }
-      } else if (bh === 'halo' && w.evolved && q.fxLevel <= 1) {
+      } else if (bh === 'halo' && weapon.evolved && q.fxLevel <= 1) {
         // 성스러운 빛 고리: 반경 가장자리에 옅은 금빛 띠(HIGH, MID만)
-        var hs = w.curR * 2 * 64 / 60;
+        var hs = weapon.curR * 2 * 64 / 60;
         if (fxArea + hs * hs <= capO) drawArt(ctx, 'ring_soft', 0, player.x, player.y, hs, hs, 0, 0.38 + 0.1 * Math.sin(R.time * 4));
         else LW.effects.stats.areaSkip++;
       }

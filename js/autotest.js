@@ -314,15 +314,15 @@
   // 레벨업 카드 점수. 높은 쪽을 고르고, 0 이하는 거절한다(무강화 봇만 거절이 나온다).
   // 보유 무기 레벨업 > 진화 짝 패시브(새로 얻기) > 새 무기(슬롯 채우기) > 진화 짝 패시브 레벨업 > 빛나는 심장 > 그 밖의 새 패시브 > 그 밖의 패시브 레벨업
   function botCardScore(c) {
-    var run = LW.game, i, w = null, p = null;
+    var run = LW.game, i, weapon = null, p = null;
     if (c.type === 'heal') return 1;
     if (c.type === 'weapon') {
-      for (i = 0; i < run.weapons.length; i++) if (run.weapons[i].def.id === c.id) w = run.weapons[i];
+      for (i = 0; i < run.weapons.length; i++) if (run.weapons[i].def.id === c.id) weapon = run.weapons[i];
       if (NAIVE) return c.id === LW.curChar().weapon ? 100 : 0;
-      if (!w) return 60;
+      if (!weapon) return 60;
       var evo = LW.EVO_BY_WEAPON[c.id], partner = false;
       for (i = 0; evo && i < run.passives.length; i++) if (run.passives[i].def.id === evo.passive) partner = true;
-      return 100 + w.lv * 2 + (partner ? 6 : 0);
+      return 100 + weapon.lv * 2 + (partner ? 6 : 0);
     }
     if (NAIVE) return 0;
     for (i = 0; i < run.passives.length; i++) if (run.passives[i].def.id === c.id) p = run.passives[i];
@@ -402,7 +402,7 @@
       enemies: LW.enemies.n, projectiles: LW.projectiles.n, areas: LW.areas.n, ebullets: LW.ebullets.n,
       gems: LW.gems.n, pickups: LW.pickups.n, particles: LW.particles.n, glowParts: LW.glowParts.n, rings: LW.rings.n, dmgNums: LW.dmgNums.n,
       hp: LW.player.hp, maxHp: LW.player.maxHp, time: run.time, level: run.level, kills: run.kills, pending: run.pending,
-      skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: run.weapons.length, passives: run.passives.length, evolved: run.weapons.some(function (w) { return w.evolved; }),
+      skillCd: LW.skill.cdT, skillUses: LW.skill.uses, weapons: run.weapons.length, passives: run.passives.length, evolved: run.weapons.some(function (weapon) { return weapon.evolved; }),
       candles: LW.pickups.nCandle, boss: !!LW.enemies.boss, won: run.won, toast: run.toastT, mapItems: run.mapStats.candleSpawned,
       grow: LW.meta.snap.grow, surviveUsed: LW.player.surviveUsed, rerollsLeft: LW.levelup.rerollsLeft, rerollsUsed: LW.levelup.rerollsUsed, skillCdMax: LW.skill.def ? LW.skill.def.cd : 0
     });
@@ -438,9 +438,9 @@
     for (i = 0; i < buildCfg.w.length; i++) {
       id = buildCfg.w[i];
       if (!LW.WEAPON_BY_ID[id]) continue;
-      var w = LW.makeWeapon(id, run.weapons.length);
-      w.lv = Math.min(w.def.maxLv, 1 + boostW);
-      run.weapons.push(w);
+      var weapon = LW.makeWeapon(id, run.weapons.length);
+      weapon.lv = Math.min(weapon.def.maxLv, 1 + boostW);
+      run.weapons.push(weapon);
     }
     run.passives = [];
     for (i = 0; i < buildCfg.p.length; i++) {
@@ -523,8 +523,8 @@
     stepT -= 2;
     var list = run.weapons, n = list.length, k;
     for (k = 0; k < n; k++) {
-      var w = list[(stepRR + k) % n];
-      if (w.lv < w.def.maxLv && !w.evolved) { w.lv++; stepRR = (stepRR + k + 1) % n; break; }
+      var weapon = list[(stepRR + k) % n];
+      if (weapon.lv < weapon.def.maxLv && !weapon.evolved) { weapon.lv++; stepRR = (stepRR + k + 1) % n; break; }
     }
     LW.player.recomputeStats();
     if (LW.chest && LW.chest.hasEvolvable() && run.giveChest) run.giveChest(false);
@@ -930,8 +930,8 @@
       fx: { partsMax: LW.effects.stats.partsMax, glowMax: LW.effects.stats.glowMax, ringsMax: LW.effects.stats.ringsMax, dropped: LW.effects.stats.dropped, areaMax: round(LW.effects.stats.areaMax, 3), areaSkip: LW.effects.stats.areaSkip },
       state: run.state || '',
       start: START,
-      weapons: (run.weapons || []).map(function (w) {
-        return { id: w.def.id, level: w.lv, evolved: !!w.evolved };
+      weapons: (run.weapons || []).map(function (weapon) {
+        return { id: weapon.def.id, level: weapon.lv, evolved: !!weapon.evolved };
       }),
       skillUses: LW.skill ? LW.skill.uses : 0,
       skill: LW.skill && LW.skill.def ? LW.skill.def.id : '',
