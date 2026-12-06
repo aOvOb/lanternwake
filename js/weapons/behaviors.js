@@ -188,13 +188,13 @@
       if (!weapon.on) { weapon.pn = 0; return; }
       weapon.ang += base.spin * dt;
       var n = Math.min(8, row.n + stats.amount);
-      var R = (row.orbitR || base.orbitR) * stats.area, rad = base.r * stats.area;
+      var orbitRadius = (row.orbitR || base.orbitR) * stats.area, rad = base.r * stats.area;
       var gap = row.hitGap || base.hitGap, time = LW.game.time, dmg = row.dmg * stats.might;
       var buf = LW.qbuf, items = LW.enemies.items, grid = LW.grid;
-      weapon.pn = n; weapon.curR = R;
+      weapon.pn = n; weapon.curR = orbitRadius;
       for (var i = 0; i < n; i++) {
         var a = weapon.ang + i * TAU / n;
-        var x = player.x + Math.cos(a) * R, y = player.y + Math.sin(a) * R;
+        var x = player.x + Math.cos(a) * orbitRadius, y = player.y + Math.sin(a) * orbitRadius;
         weapon.px[i] = x; weapon.py[i] = y;
         LW.hitCandles(x, y, rad);
         var m = grid.queryRadius(x, y, rad + LW.MAX_ENEMY_R, buf);
@@ -216,14 +216,14 @@
   B.halo = {
     update: function (weapon, dt) {
       var row = LW.weaponLevel(weapon), stats = LW.player.stats, player = LW.player;
-      var R = row.r * stats.area;
-      weapon.curR = R;
+      var radius = row.r * stats.area;
+      weapon.curR = radius;
       if (weapon.pulse > 0) weapon.pulse -= dt;
       // 원 안을 떠도는 불씨(그리기 전용): 불빛 고리은 초당 4개, 성스러운 빛 고리은 위로 오르는 빛 초당 6개
       weapon.fxAcc += dt * (weapon.evolved ? 6 : 4);
       if (weapon.fxAcc >= 1) {
         weapon.fxAcc -= 1;
-        var fa = LW.fxRand() * TAU, fr = R * Math.sqrt(LW.fxRand());
+        var fa = LW.fxRand() * TAU, fr = radius * Math.sqrt(LW.fxRand());
         fxe.emit(weapon.evolved ? FXI.MOTE_SANCT : FXI.MOTE_ASH, player.x + Math.cos(fa) * fr, player.y + Math.sin(fa) * fr, 0, 0);
       }
       weapon.tickT -= dt;
@@ -231,13 +231,13 @@
         weapon.tickT += row.tick;
         weapon.pulse = 0.3;                                   // 틱마다 번지는 선 고리를 그리는 시간(render가 읽는다)
         if (weapon.evolved) fxe.emit(FXI.FLARE_SANCT, player.x, player.y, 0, 0);
-        LW.hitCandles(player.x, player.y, R);
+        LW.hitCandles(player.x, player.y, radius);
         var buf = LW.qbuf, items = LW.enemies.items, cnt = 0, dmg = row.dmg * stats.might;
-        var m = LW.grid.queryRadius(player.x, player.y, R + LW.MAX_ENEMY_R, buf);
+        var m = LW.grid.queryRadius(player.x, player.y, radius + LW.MAX_ENEMY_R, buf);
         for (var k = 0; k < m; k++) {
           var enemy = items[buf[k]];
           if (!enemy.active) continue;
-          var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = R + enemy.r;
+          var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = radius + enemy.r;
           var d2 = dx * dx + dy * dy;
           if (d2 > rr * rr) continue;
           var d = Math.sqrt(d2);
