@@ -57,7 +57,7 @@ function makeEnv(seed) {
       return reply(200, { user: { id: srv.uid || 7, nickname: '테스터', nicknameSet: true, createdAt: 1 },
         records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: 0, fullDawns: 0 },
         settings: { sound: true, vibrate: true, dmgNumbers: true }, settingsRev: 0, imported: srv.imported !== false,
-        meta: srv.metaOn ? metaJson() : undefined });
+        meta: srv.metaOn ? metaJson() : undefined, relics: srv.relics });
     }
     if (p === 'me/import') return reply(200, { records: { bestTimeMs: 0, bestKills: 0, bestLevel: 0, wins: 0, runs: body.records.runs, fullDawns: 0 } });
     if (p === 'runs/tickets' && body.daily) {
@@ -92,14 +92,16 @@ function makeEnv(seed) {
             ? { clientRunId: r.clientRunId, status: 'ranked', rank: { time: 3 }, daily: r.daily.day, bonus: 60 }
             : { clientRunId: r.clientRunId, status: 'unranked', reason: 'no_ticket' };
         } else if (r.grow > 0) res = { clientRunId: r.clientRunId, status: 'unranked', reason: 'grown' };
+        else if (r.relics && r.relics.length > 0) res = { clientRunId: r.clientRunId, status: 'unranked', reason: 'relic' };
         else res = { clientRunId: r.clientRunId, status: r.ticket ? 'ranked' : 'unranked', reason: r.ticket ? undefined : 'no_ticket', rank: { time: 3, kills: 2 } };
         if (srv.metaOn) {
           res.coins = M.coinsOf(r, r.grow > 0 && srv.m.tree.indexOf('c2') >= 0 ? 1.1 : 1); res.lux = M.luxOf(r);
           srv.m.coins += res.coins; srv.m.coinsTotal += res.coins; srv.m.xp += res.lux;
         }
+        if (srv.relicDrop && srv.relicDrop[r.clientRunId]) res.relic = srv.relicDrop[r.clientRunId];     // 서버가 이 판에 유물을 줬다
         return res;
       });
-      return reply(200, { results, records: { bestTimeMs: 1000, bestKills: 5, bestLevel: 2, wins: 0, runs: body.runs.length, fullDawns: 0 }, meta: srv.metaOn ? (srv.runMeta || metaJson()) : undefined });
+      return reply(200, { results, relics: srv.runRelics, records: { bestTimeMs: 1000, bestKills: 5, bestLevel: 2, wins: 0, runs: body.runs.length, fullDawns: 0 }, meta: srv.metaOn ? (srv.runMeta || metaJson()) : undefined });
     }
     if (p === 'me/meta') {
       if (!srv.metaOn) return reply(404, { error: 'not_found' });
@@ -126,7 +128,7 @@ function makeEnv(seed) {
     return reply(404, { error: 'not_found' });
   };
   vm.createContext(sandbox);
-  for (const f of ['js/config.js', 'js/util.js', 'js/storage.js', 'js/data/meta.js', 'js/meta.js', 'js/data/daily.js']) {
+  for (const f of ['js/config.js', 'js/util.js', 'js/storage.js', 'js/data/meta.js', 'js/data/relics.js', 'js/meta.js', 'js/data/daily.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, { filename: f });
   }
   sandbox.LW.game = { state: 'TITLE', daily: null, diff: 'normal' };
@@ -1050,6 +1052,132 @@ async function test(name, fn) {
     assert.strictEqual(srv.log.filter((l) => l.path === 'runs/tickets').length, 0, '시험 판은 표를 요청하지 않는다');
     const s = LW.account.buildSummary(fakeGame({ time: 100, kills: 1, level: 1, daily: LW.game.daily }));
     assert.strictEqual('daily' in s, false);
+  });
+
+  // ===== 유물(DESIGN-160-RELICS.md 5.7, 8.2의 10~15) =====
+  const arr = (a) => JSON.parse(JSON.stringify(a));
+
+  await test('유물 10: /api/me의 relics 가 저장되고 relicsHave()가 돌려준다. 키가 없으면 빈 목록이다', async () => {
+    const env = makeEnv();
+    env.srv.relics = { have: ['flint', 'zzz', 'ashwick', 'flint', 7], dailyLeft: 2 };
+    await env.LW.account.init(); await env.LW.net.health(); await env.LW.account.onOnline(); await settle();
+    const A = env.LW.account;
+    assert.deepStrictEqual(arr(A.relicsHave()), ['flint', 'ashwick'], '모르는 id, 겹침, 문자열이 아닌 값은 걸러진다');
+    assert.strictEqual(A.relicsHave(), A.relicsHave(), '바뀌지 않으면 같은 배열');
+    assert.strictEqual(A.relicsActive(), true);
+    assert.strictEqual(A.relicsDailyLeft(), 2);
+    assert.deepStrictEqual(JSON.parse(env.store['lanternwake.v1.account']).relics, { have: ['flint', 'ashwick'], dailyLeft: 2 });
+    // 키가 없는 서버(옛 서버, 기능 꺼짐)
+    const env2 = makeEnv();
+    await env2.LW.account.init(); await env2.LW.net.health(); await env2.LW.account.onOnline(); await settle();
+    assert.deepStrictEqual(arr(env2.LW.account.relicsHave()), []);
+    assert.strictEqual(env2.LW.account.relicsActive(), false);
+  });
+
+  await test('유물 11: 유물 판의 요약에 relics 가 있고 표가 붙지 않으며 미리 받은 표가 풀에 남는다', async () => {
+    const { LW, srv } = await loggedIn();
+    const A = LW.account;
+    const before = A.ticketCount();
+    srv.log.length = 0;
+    LW.relics = { snap: { n: 2, id0: 'flint', id1: 'hearthember' } };     // 판 시작 때 LW.relics.begin 이 정하는 값
+    A.onRunStart(); await settle();
+    assert.ok(srv.log.every((l) => l.path !== 'runs/tickets'), '새 표를 요청하지 않는다');
+    assert.strictEqual(A.ticketCount(), before, '미리 받은 표를 쓰지 않는다');
+    A.onRunEnd(fakeGame({ time: 100, kills: 3, level: 2 })); await settle();
+    const posted = srv.log.filter((l) => l.path === 'runs').pop().body.runs[0];
+    assert.deepStrictEqual(arr(posted.relics), ['flint', 'hearthember']);
+    assert.strictEqual(posted.ticket, null);
+    assert.strictEqual(A.ticketCount(), before);
+    assert.strictEqual(A.resultLine, '유물 판: 순위 제외');
+    // 유물 없는 판은 전과 같이 표를 붙이고 relics 는 빈 목록이다
+    LW.relics.snap.n = 0; LW.relics.snap.id0 = ''; LW.relics.snap.id1 = '';
+    A.onRunStart(); await settle();
+    A.onRunEnd(fakeGame({ time: 100, kills: 3, level: 2 })); await settle();
+    const bare = srv.log.filter((l) => l.path === 'runs').pop().body.runs[0];
+    assert.ok(bare.ticket, '유물 없는 판은 표가 붙는다');
+    assert.deepStrictEqual(arr(bare.relics), []);
+  });
+
+  await test('유물 12: 결과의 relic 이 방금 끝난 판이면 relicNew 가 서고, 아니면 안내 글이 선다', async () => {
+    const { LW, srv } = await loggedIn();
+    const A = LW.account;
+    let rebuilt = 0;
+    LW.ui = { buildResult() { rebuilt++; } };
+    // 결과 화면이 열려 있고 방금 끝난 판: relicNew
+    A.onRunStart(); await settle();
+    srv.up = false;                                          // 올리기 전에 결과를 받지 않도록 오프라인으로 끝낸다
+    A.onRunEnd(fakeGame({ time: 100, kills: 3, level: 2 })); await settle();
+    srv.relicDrop = { [A.lastRunId]: 'longcoal' }; srv.runRelics = { have: ['longcoal'], dailyLeft: 3 };
+    LW.game.state = 'RESULT';
+    srv.up = true; await LW.net.health(); await A.flushQueue(); await settle();
+    assert.strictEqual(A.relicNew, 'longcoal');
+    assert.strictEqual(rebuilt, 1, '결과 화면을 다시 만든다');
+    assert.deepStrictEqual(arr(A.relicsHave()), ['longcoal'], '최상위 relics 가 사본에 들어온다');
+    // 새 판을 시작하면 relicNew 를 비운다
+    A.onRunStart(); await settle();
+    assert.strictEqual(A.relicNew, '');
+    // 결과 화면을 떠난 뒤에 오면 안내 글
+    LW.game.state = 'PLAYING';
+    srv.up = false;
+    A.onRunEnd(fakeGame({ time: 100, kills: 3, level: 2 })); await settle();
+    srv.relicDrop = { [A.lastRunId]: 'rattle' }; srv.runRelics = { have: ['longcoal', 'rattle'], dailyLeft: 2 };
+    A.msg = '';
+    srv.up = true; await LW.net.health(); await A.flushQueue(); await settle();
+    assert.strictEqual(A.relicNew, '');
+    assert.strictEqual(A.msg, '새 유물: 도둑 방울');
+    // 여러 판이 한꺼번에 올라가 2개 이상이면 개수로 알린다
+    LW.game.state = 'TITLE';
+    srv.up = false;
+    A.onRunStart(); A.onRunEnd(fakeGame({ time: 100, kills: 1, level: 1 })); const ida = A.lastRunId;
+    A.onRunStart(); A.onRunEnd(fakeGame({ time: 100, kills: 1, level: 1 })); const idb = A.lastRunId;
+    await settle();
+    srv.relicDrop = { [ida]: 'flint', [idb]: 'oilkey' }; srv.runRelics = { have: ['longcoal', 'rattle', 'flint', 'oilkey'], dailyLeft: 1 };
+    A.msg = '';
+    srv.up = true; await LW.net.health(); await A.flushQueue(); await settle();
+    assert.strictEqual(A.msg, '새 유물 2개');
+    assert.strictEqual(A.relicsHave().length, 4);
+  });
+
+  await test('유물 13: 로그아웃과 401 뒤 relicsHave()가 빈 목록이고, 계정을 바꾸면 새 계정의 목록이다', async () => {
+    const env = makeEnv();
+    env.srv.relics = { have: ['flint'], dailyLeft: 3 };
+    await env.LW.account.init(); await env.LW.net.health(); await env.LW.account.onOnline(); await settle();
+    const { LW, srv } = env, A = LW.account;
+    assert.strictEqual(A.relicsHave().length, 1);
+    // 401: 판 올리기에서 세션 만료를 받는다
+    srv.session = false;
+    A.onRunStart(); A.onRunEnd(fakeGame({ time: 100, kills: 1, level: 1 })); await settle();
+    assert.strictEqual(A.loggedIn, false);
+    assert.deepStrictEqual(arr(A.relicsHave()), []);
+    assert.strictEqual(JSON.parse(env.store['lanternwake.v1.account']).relics, null);
+    // 다시 로그인하면 서버 목록, 계정이 바뀌면 새 계정의 목록
+    srv.session = true; srv.relics = { have: ['rattle', 'ashwick'], dailyLeft: 1 }; srv.uid = 9;
+    await A.onOnline(); await settle();
+    assert.strictEqual(A.uid, 9);
+    assert.deepStrictEqual(arr(A.relicsHave()), ['rattle', 'ashwick']);
+    srv.relics = { have: ['oilvial'], dailyLeft: 2 }; srv.uid = 11;
+    await A.onOnline(); await settle();
+    assert.strictEqual(A.uid, 11);
+    assert.deepStrictEqual(arr(A.relicsHave()), ['oilvial']);
+  });
+
+  await test('유물 14: 옛 저장본(relics 칸 없음)이 그대로 읽히고, 깨진 relics 는 모양을 맞춘다', async () => {
+    const old = { uid: 7, nickname: '테스터', nicknameSet: true, imported: true, importDone: true };
+    const env = makeEnv({ 'lanternwake.v1.account': JSON.stringify(old) });
+    assert.strictEqual(env.LW.account.loggedIn, true);
+    assert.deepStrictEqual(arr(env.LW.account.relicsHave()), []);
+    assert.strictEqual(env.LW.account.relicsActive(), false);
+    const env2 = makeEnv({ 'lanternwake.v1.account': JSON.stringify(Object.assign({}, old, { relics: { have: ['flint', 'zzz', 3], dailyLeft: 'x' } })) });
+    assert.deepStrictEqual(arr(env2.LW.account.relicsHave()), ['flint']);
+    assert.strictEqual(env2.LW.account.relicsDailyLeft(), 0);
+    const env3 = makeEnv({ 'lanternwake.v1.account': JSON.stringify(Object.assign({}, old, { relics: [1, 2] })) });
+    assert.deepStrictEqual(arr(env3.LW.account.relicsHave()), []);
+  });
+
+  await test('유물 15: 사유 relic 의 결과 문구', async () => {
+    const { LW } = makeEnv();
+    assert.strictEqual(LW.account.lineOf({ status: 'unranked', reason: 'relic' }), '유물 판: 순위 제외');
+    assert.strictEqual(LW.account.lineOf({ status: 'duplicate', first: 'unranked', reason: 'relic' }), '유물 판: 순위 제외');
   });
 
   console.log(passed + '개 통과');
