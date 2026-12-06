@@ -3,7 +3,7 @@ window.LW = window.LW || {};
 (function () {
   var q = new URLSearchParams(location.search);
 
-  LW.VERSION = '1.6.1';
+  LW.VERSION = '1.6.2';
   LW.DT = 1 / 60;
   LW.MAX_STEPS = 4;
   LW.WIN_TIME = 600;
