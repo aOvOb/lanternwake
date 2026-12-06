@@ -1098,41 +1098,68 @@
 
   // 서리 낫 휘두름: 낫 날이 플레이어 둘레를 호로 돈다. 날 뒤로 초승달 모양 잔상이 남고 휘두른 뒤 옅어진다.
   // 각도는 무기(behaviors.js)가 쓰는 LW.swingU, LW.swingAng를 그대로 써서 판정과 그림이 맞는다. 위치는 플레이어를 따라간다.
-  var SW_SEG = 8;
+  // 잔상은 바깥 호 하나와 안쪽 곡선 하나로 이은 경로 하나다. 겹마다 꼬리 시작점만 달라 안쪽 가장자리가 겹쳐 매끄럽다.
+  // 객체를 만들지 않고 경로만 쓴다. 겹 수는 fxLevel로 줄인다(0단계 3장, 1단계 2장, 그 밖 1장).
+  var SW_STEP = 14;
+  var SW_LAYER_F = [0, 0.35, 0.65];            // 겹별 꼬리 시작 위치(0 꼬리 끝, 1 날 끝)
+  var SW_LAYER_A = [0.2, 0.22, 0.3];           // 겹별 불투명도
+  var SW_LAYER_A2 = [0.34, 0.3, 0.3];          // 진화형(더 밝게)
+  // 초승달 한 겹: 꼬리 비율 f0부터 날 끝(1)까지. 두께는 날 쪽이 가장 두껍고 꼬리로 갈수록 가늘다.
+  function swCrescent(ctx, x, y, r, tail, head, ccw, f0, thick) {
+    var span = head - tail, k, f, ang, rr;
+    ctx.beginPath();
+    ctx.arc(x, y, r, tail + span * f0, head, ccw);
+    for (k = SW_STEP; k >= 0; k--) {
+      f = f0 + (1 - f0) * k / SW_STEP;
+      ang = tail + span * f;
+      rr = r - thick * Math.pow(f, 1.4);
+      ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
+    }
+    ctx.closePath();
+  }
+  // 굽은 낫 날: 자루 끝(ba 각도 뒤)에서 바깥으로 휘어 날 끝(head)에서 뾰족해진다.
+  function swBlade(ctx, x, y, r, head, d, ba, wid) {
+    var hb = head - d * ba, c = Math.cos, s = Math.sin, a1 = hb + d * ba * 0.35, a2 = head - d * ba * 0.3;
+    var ro = r * (1.1 + wid * 0.5), ri = r * (0.9 - wid * 0.2), rb = r * (0.7 - wid * 0.9);
+    ctx.beginPath();
+    ctx.moveTo(x + c(hb) * r * 0.7, y + s(hb) * r * 0.7);
+    ctx.quadraticCurveTo(x + c(a1) * ro, y + s(a1) * ro, x + c(head) * r * 1.02, y + s(head) * r * 1.02);
+    ctx.quadraticCurveTo(x + c(a2) * ri, y + s(a2) * ri, x + c(hb) * rb, y + s(hb) * rb);
+    ctx.closePath();
+  }
   function drawSwing(ctx, a) {
     var P = LW.player, el = a.maxLife - a.life, anim = a.sy, d = a.extra, span = a.sx, n = a.tick || 1, circle = a.flag === 1;
     var t = el >= anim ? 1 : el / anim, u = LW.swingU(t), fade = el > anim ? 1 - (el - anim) / (a.maxLife - anim) : 1;
     if (fade <= 0) return;
-    var r = a.r, arm = TAU / n, uTail = Math.max(0, u - 0.6), x = P.x, y = P.y, ccw = d < 0, i, sg;
-    var old = ctx.globalAlpha;
-    ctx.fillStyle = circle ? '#9fe0ff' : '#8fd8ff';
+    var r = a.r, arm = TAU / n, uTail = Math.max(0, u - 0.6), x = P.x, y = P.y, ccw = d < 0, i, k;
+    var fl = LW.quality.fxLevel, layers = fl === 0 ? 3 : fl === 1 ? 2 : 1, la = circle ? SW_LAYER_A2 : SW_LAYER_A;
+    var thick = r * (circle ? 0.5 : 0.4), ba = circle ? 0.42 : 0.38, old = ctx.globalAlpha;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (i = 0; i < n; i++) {
       var c = a.ang + i * arm, head = LW.swingAng(c, d, span, u), tail = LW.swingAng(c, d, span, uTail);
-      for (sg = 0; sg < SW_SEG; sg++) {
-        var f0 = sg / SW_SEG, f1 = (sg + 1) / SW_SEG, a0 = tail + (head - tail) * f0, a1 = tail + (head - tail) * f1;
-        var ri = r * (1 - (circle ? 0.55 : 0.42) * f1);       // 날 쪽으로 갈수록 두꺼운 초승달
-        ctx.globalAlpha = fade * (0.08 + 0.5 * f1 * f1);
-        ctx.beginPath();
-        ctx.arc(x, y, r, a0, a1, ccw);
-        ctx.arc(x, y, ri, a1, a0, !ccw);
-        ctx.closePath();
-        ctx.fill();
+      if (Math.abs(head - tail) > 0.02) {
+        ctx.fillStyle = circle ? '#b8ecff' : '#9fe0ff';
+        for (k = 0; k < layers; k++) {
+          ctx.globalAlpha = fade * la[layers === 1 ? 1 : k];
+          swCrescent(ctx, x, y, r, tail, head, ccw, SW_LAYER_F[layers === 1 ? 1 : k], thick);
+          ctx.fill();
+        }
+        // 바깥 가장자리: 날 쪽이 밝고 꼬리 쪽이 옅은 선 두 번
+        ctx.strokeStyle = '#e6f8ff'; ctx.lineWidth = circle ? 2.2 : 1.6;
+        ctx.globalAlpha = fade * 0.35;
+        ctx.beginPath(); ctx.arc(x, y, r, tail, head, ccw); ctx.stroke();
+        ctx.globalAlpha = fade * 0.75;
+        ctx.beginPath(); ctx.arc(x, y, r, tail + (head - tail) * 0.55, head, ccw); ctx.stroke();
       }
-      // 바깥 가장자리 선과 낫 자루, 낫 날
-      ctx.globalAlpha = fade * 0.85;
-      ctx.lineWidth = circle ? 2.5 : 2; ctx.strokeStyle = '#e6f8ff';
-      ctx.beginPath(); ctx.arc(x, y, r, tail, head, ccw); ctx.stroke();
+      // 짧고 반투명한 자루, 굽은 낫 날(밝은 테두리)
+      var hb = head - d * ba;
+      ctx.globalAlpha = fade * 0.4;
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#7f93aa';
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(hb) * 10, y + Math.sin(hb) * 10); ctx.lineTo(x + Math.cos(hb) * r * 0.72, y + Math.sin(hb) * r * 0.72); ctx.stroke();
       ctx.globalAlpha = fade;
-      ctx.lineWidth = 3; ctx.strokeStyle = '#7f93aa';
-      ctx.beginPath(); ctx.moveTo(x + Math.cos(head) * 10, y + Math.sin(head) * 10); ctx.lineTo(x + Math.cos(head) * r * 0.78, y + Math.sin(head) * r * 0.78); ctx.stroke();
-      var bt = head - d * 0.5;
-      ctx.fillStyle = '#e6f8ff';
-      ctx.beginPath();
-      ctx.arc(x, y, r * 1.02, bt, head, ccw);
-      ctx.arc(x, y, r * 0.62, head, bt, !ccw);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = circle ? '#9fe0ff' : '#8fd8ff';
+      swBlade(ctx, x, y, r, head, d, ba, circle ? 0.26 : 0.22);
+      ctx.fillStyle = circle ? '#d8f4ff' : '#cdeeff'; ctx.fill();
+      ctx.lineWidth = circle ? 2 : 1.6; ctx.strokeStyle = '#ffffff'; ctx.stroke();
     }
     ctx.globalAlpha = old;
   }
