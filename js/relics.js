@@ -16,8 +16,8 @@
   };
 
   function lightTimeBase() {
-    var L = LW.LANTERN;
-    return L && L.brazier && L.brazier.lightTime > 0 ? L.brazier.lightTime : 2;
+    var LANTERN = LW.LANTERN;
+    return LANTERN && LANTERN.brazier && LANTERN.brazier.lightTime > 0 ? LANTERN.brazier.lightTime : 2;
   }
 
   function clear() {

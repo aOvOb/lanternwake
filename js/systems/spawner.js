@@ -140,9 +140,9 @@
   // &nolantern=1이면 만들지 않고 난수도 쓰지 않는다.
   var thiefT = LW.LANTERN.thief.first;
   sp.spawnThief = function () {
-    var L = LW.LANTERN;
-    if (!L.on) return null;
-    var T = L.thief, items = LW.enemies.items, n = LW.enemies.n, alive = 0, i;
+    var LANTERN = LW.LANTERN;
+    if (!LANTERN.on) return null;
+    var T = LANTERN.thief, items = LW.enemies.items, n = LW.enemies.n, alive = 0, i;
     for (i = 0; i < n; i++) if (items[i].active && items[i].def.ai === 'thief') alive++;
     if (alive >= T.maxAlive) return null;
     borderPoint();

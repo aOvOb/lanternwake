@@ -2,7 +2,7 @@
 // 켜진 봉화는 곁에 선 플레이어에게 불을 나눠 준다. 풀(LW.pickups)을 쓰지 않는 고정 4칸 배열이라 갱신 중 할당이 없다.
 // LW.LANTERN.on이 false(&nolantern=1)이면 아무것도 하지 않고 난수도 쓰지 않는다.
 (function () {
-  var L = LW.LANTERN, B = L.brazier, TAU = Math.PI * 2;
+  var LANTERN = LW.LANTERN, B = LANTERN.brazier, TAU = Math.PI * 2;
   var N = 4;
   var items = [];
   for (var i = 0; i < N; i++) {
@@ -21,7 +21,7 @@
 
   // 꺼진 봉화를 만든다. near가 true면 가까이(자동 검사용), 아니면 플레이어에게서 distMin~distMax 떨어진 곳. 만들었으면 그 칸, 아니면 null.
   br.spawn = function (near) {
-    if (!L.on) return null;
+    if (!LANTERN.on) return null;
     count();
     if (br.nUnlit >= B.maxUnlit) return null;
     var b = null, k;
@@ -108,7 +108,7 @@
 
   // 갱신 한 스텝. 처치가 있었으면 true를 돌려준다(game.js가 LW.enemies.compact()를 한 번 더 부른다).
   br.update = function (dt) {
-    if (!L.on) return false;
+    if (!LANTERN.on) return false;
     var player = LW.player, st = LW.game.lanternStats, killed = false, k;
     spawnT -= dt;
     if (spawnT <= 0) { spawnT += B.every; br.spawn(false); }

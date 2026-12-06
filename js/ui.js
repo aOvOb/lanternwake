@@ -846,8 +846,8 @@
     var run = LW.game, i;
     for (i = 0; i < run.weapons.length; i++) {
       var weapon = run.weapons[i];
-      var L = LW.weaponLevel(weapon), txt = '';
-      for (var key in L) txt += ' ' + key + ' ' + (Math.round(L[key] * 100) / 100);
+      var row = LW.weaponLevel(weapon), txt = '';
+      for (var key in row) txt += ' ' + key + ' ' + (Math.round(row[key] * 100) / 100);
       lines.push('슬롯' + i + ' ' + LW.weaponName(weapon) + ' Lv' + weapon.lv + ' 누적 ' + Math.round(run.dmgBySlot[i]));
       lines.push('  ' + txt);
     }
