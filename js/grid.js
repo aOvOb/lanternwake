@@ -8,7 +8,7 @@
   const order = new Int32Array(LW.POOL.enemies);
   const radii = [120, 260, 520];
 
-  var grid = LW.grid = {
+  let grid = LW.grid = {
     cols: 1, rows: 1, ox: 0, oy: 0, start: start, order: order, src: null,
     // 시야가 정해질 때 셀 수를 계산한다
     resize: function () {

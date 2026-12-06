@@ -436,7 +436,7 @@
       const items = LW.enemies.items, en = LW.enemies.count, R2 = base.range * base.range;
       const n = row.n + stats.amount;
       for (let i = 0; i < n; i++) {
-        var cnt = 0, k, enemy, tx, ty;
+        let cnt = 0, k, enemy, tx, ty;
         for (k = 0; k < en; k++) {
           enemy = items[k];
           if (!enemy.active) continue;

@@ -8,7 +8,7 @@
       for (let k = 0; k < m; k++) {
         const enemy = items[buf[k]];
         if (!enemy.active) continue;
-        var dx = enemy.x - player.x, dy = enemy.y - player.y, rr = player.r + enemy.r;
+        let dx = enemy.x - player.x, dy = enemy.y - player.y, rr = player.r + enemy.r;
         if (dx * dx + dy * dy <= rr * rr && enemy.dmg > best) { best = enemy.dmg; bestE = enemy; }
       }
       if (best > 0 && player.invuln <= 0 && !run.god) {
@@ -33,7 +33,7 @@
         b.x += b.vx * dt; b.y += b.vy * dt;
         b.life -= dt;
         if (b.life <= 0) { bp.remove(i); continue; }
-        var bx = player.x - b.x, by = player.y - b.y, rr = player.r + b.r;
+        let bx = player.x - b.x, by = player.y - b.y, rr = player.r + b.r;
         if (bx * bx + by * by <= rr * rr) {
           if (player.invuln <= 0 && !run.god) player.hurt(b.dmg);
           bp.remove(i);   // 무적 중에 맞아도 탄은 사라진다

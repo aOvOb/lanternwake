@@ -516,8 +516,10 @@
     flushing = true;
     return net.post('runs', { runs: items.map(function (q) { return q.run; }) }, 10000).then(function (r) {
       flushing = false;
+      let k;
       if (r.ok && r.data && r.data.results) {
-        var done = {}, k, before;
+        const done = {};
+        let before;
         const relicsBefore = account.relicsHave();
         for (k = 0; k < r.data.results.length; k++) {
           const res = r.data.results[k];

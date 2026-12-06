@@ -12,7 +12,7 @@
   const FAST = 1;            // 짧은 판정 창(초)
   const RLIMIT = 5;          // 평균 render 시간 한계(ms)
   let winT = 0, winN = 0, winR = 0, over = 0;
-  var quality = LW.quality = {
+  let quality = LW.quality = {
     level: 0,
     dprCap: 2,
     dmgCap: 40,

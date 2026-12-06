@@ -57,9 +57,9 @@
     skill.icon = 'skill_' + LW.curChar().id;
     skill.cdLeft = 0; skill.request = false; skill.uses = 0;
     skill.dashUntil = 0; skill.featherT = 0; skill.fxKind = 0; skill.fxT = 0; skill.fIdx = 0;
-    for (var i = 0; i < FN; i++) skill.fL[i] = 0;
+    for (let i = 0; i < FN; i++) skill.fL[i] = 0;
     skill.dashOn = false; skill.oI = 0; skill.oT = 0; skill.trT = 0;
-    for (i = 0; i < 8; i++) skill.oL[i] = 0;
+    for (let i = 0; i < 8; i++) skill.oL[i] = 0;
   };
 
   function autoOn() { return LW.settings.skillAuto || !!LW.params.bot; }

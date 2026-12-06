@@ -235,7 +235,7 @@
         if (!bz.on) continue;
         dx = bz.x - player.x; dy = bz.y - player.y; d = Math.sqrt(dx * dx + dy * dy);
         if (d > 700 || d < 1) continue;
-        var bw2;
+        let bw2;
         if (!bz.lit) bw2 = (bz.prog > 0 && d > 40) ? 4 : ((hurt || nearN >= 12) ? 3 : 1.5);
         else if (player.hp < player.maxHp - 5 && bz.fire > 0) bw2 = d > 40 ? 3 : 0;
         else continue;
@@ -511,7 +511,7 @@
       return;
     }
   }
-  var carrySnaps = 0, carryLast = -9;
+  let carrySnaps = 0, carryLast = -9;
 
   let eliteT = 0, eliteRR = 0;
   // &elite=1: 15초마다 엘리트를 하나 만든다(엘리트, 상자 경로 검사용)
@@ -978,7 +978,7 @@
     if (BENCH) res.bench = benchStats(p);
     if (BOT) {
       let evoN = 0;
-      for (var q = 0; q < (run.weapons || []).length; q++) if (run.weapons[q].evolved) evoN++;
+      for (let q = 0; q < (run.weapons || []).length; q++) if (run.weapons[q].evolved) evoN++;
       res.bot = {
         mode: BOT, seed: LW.params.seed, char: LW.curChar().id,
         won: !!run.won,
@@ -991,7 +991,7 @@
       // 성장 주입 결과(DESIGN-META.md 9.1): 프리셋 이름, 적용된 성장 칸 수, 분당 처치 최댓값, 판 끝 불씨와 빛, 제출용 요약(grow 포함)
       const kp = run.runStat ? run.runStat.kpm : [];
       let kpk = 0, sm = null;
-      for (q = 0; q < kp.length; q++) if (kp[q] > kpk) kpk = kp[q];
+      for (let q = 0; q < kp.length; q++) if (kp[q] > kpk) kpk = kp[q];
       try { sm = LW.account.buildSummary(run); sm.grow = LW.meta.snap.grow; } catch (e3) { push('summary: ' + str(e3)); }
       res.bot.meta = LW.params.meta || '0'; res.bot.grow = LW.meta.snap.grow; res.bot.kpmPeak = kpk;
       res.bot.coins = sm ? LW.META.coinsOf(sm, LW.meta.coinMul()) : 0; res.bot.lux = sm ? LW.META.luxOf(sm) : 0;

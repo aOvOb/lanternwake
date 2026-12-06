@@ -72,7 +72,7 @@
         if (dx * dx + dy * dy > rr * rr) continue;
         if (p.kind === 1) {
           // 원반마다 자기 재타격 쿨다운을 가진다(hitIds와 hitT가 짝). 같은 무기의 다른 원반은 막지 않는다.
-          var hi = -1, free = -1, oldest = 0, hh;
+          let hi = -1, free = -1, oldest = 0, hh;
           for (hh = 0; hh < p.hitN; hh++) {
             if (p.hitIds[hh] === enemy.uid) { hi = hh; break; }
             if (free < 0 && p.hitT[hh] <= time) free = hh;
