@@ -153,7 +153,7 @@
   LW.platform.wakeLockOn = function () { return !!lock; };
 
   // ===== 서비스 워커와 설치 안내 =====
-  // 새 버전이 적용되면(controllerchange) TITLE에서는 바로 새로고침하고, 그 밖의 상태에서는 TITLE로 돌아올 때 새로고침한다.
+  // 새 버전이 적용되면(controllerchange) 홈, 등불지기, 순위 탭에서는 바로 새로고침하고, 그 밖의 상태에서는 메뉴 탭으로 옮길 때 새로고침한다.
   var pwa = LW.pwa = { deferred: null, reloadPending: false, reg: null };
   var ua = navigator.userAgent || '';
   pwa.ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -198,7 +198,8 @@
     var hadController = !!sw.controller;
     sw.addEventListener('controllerchange', function () {
       if (!hadController) { hadController = true; return; }
-      if (LW.game && LW.game.state === 'TITLE') location.reload();
+      var st = LW.game && LW.game.state;
+      if (st === 'TITLE' || st === 'SELECT' || st === 'RANKING') location.reload();
       else pwa.reloadPending = true;
     });
     window.addEventListener('load', function () {

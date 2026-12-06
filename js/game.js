@@ -69,8 +69,9 @@
     if (prev === 'PLAYING') { LW.input.releaseJoy(); LW.effects.flashOff(); LW.codex.flush(); }
     // 도전 판이 끝나고 홈, 순위 같은 화면으로 나가면 도전 상태를 지운다(정해진 등불지기 날의 고정 캐릭터가 홈에 남지 않게)
     if (g.daily && (s === 'TITLE' || (prev === 'RESULT' && s !== 'PLAYING'))) g.clearDaily();
-    // 새 버전이 대기 중이었다면 타이틀로 돌아올 때 새로고침한다
-    if (s === 'TITLE' && LW.pwa.reloadIfPending()) return;
+    // 새 버전이 대기 중이었다면 판 밖의 메뉴 탭(홈, 등불지기, 순위, 도감)으로 옮길 때 새로고침한다.
+    // 홈에만 걸면 다른 탭만 오가는 동안 옛 버전이 계속 떠 있었다(1.6.1 아이폰). 성장 화면을 막 나갈 때는 구매를 올리는 중이라 건너뛴다.
+    if (prev !== 'GROWTH' && (s === 'TITLE' || s === 'SELECT' || s === 'RANKING' || (s === 'CODEX' && LW.ui.codexFrom === 'TITLE')) && LW.pwa.reloadIfPending()) return;
     if (s === 'TITLE') LW.platform.setMenu(true);
     // 화면 꺼짐 방지는 진행 중인 상태(레벨업, 상자 포함)에서 유지한다
     LW.platform.wakeLock(s === 'PLAYING' || s === 'LEVELUP' || s === 'CHEST');
