@@ -519,7 +519,6 @@
       let k;
       if (r.ok && r.data && r.data.results) {
         const done = {};
-        let before;
         const relicsBefore = account.relicsHave();
         for (k = 0; k < r.data.results.length; k++) {
           const res = r.data.results[k];
@@ -529,7 +528,7 @@
         }
         // 서버는 보낸 판마다 결과를 주고, 형식 오류로 무시한 판은 결과에 없다. 결과에 없는 판도 다시 보내도 같으므로 지운다.
         for (k = 0; k < items.length; k++) done[items[k].run.clientRunId] = true;
-        before = queue.length;
+        const before = queue.length;
         queue = queue.filter(function (q) { return !(q.uid === uid && done[q.run.clientRunId]); });
         LW.storage.saveQueue(queue);
         if (r.data.records) { acc.records = recordsOf(r.data.records); LW.storage.saveAccount(acc); }
@@ -725,15 +724,14 @@
   function prepareTransfer() {
     if (!account.metaActive() || guestRuns.length || guestFlushing || metaFlushing || (acc.metaWant && acc.metaWant.guest)) return;
     const RULES = LW.META, g = LW.meta.guestState();
-    let v;
     const up = {};
-    let k, useG;
+    let k;
     if (!(g.coins > 0 || g.xp > 0 || RULES.growOf(g) > 0)) return;
     if (RULES.growOf(g) === 0) { LW.meta.clearGuest(); say('게스트 성장을 계정에 합쳤어요'); return; }
-    v = account.metaView();
+    const v = account.metaView();
     for (k in v.up) up[k] = v.up[k];
     for (k in g.up) if (g.up[k] > (up[k] || 0)) up[k] = g.up[k];
-    useG = g.tree.length > 0 && g.treeRev > v.treeRev;
+    const useG = g.tree.length > 0 && g.treeRev > v.treeRev;
     acc.metaWant = { up: up, tree: useG ? g.tree : v.tree, treeRev: useG ? g.treeRev : v.treeRev, guest: true, uid: account.uid };
     viewDirty = true;
     LW.storage.saveAccount(acc);

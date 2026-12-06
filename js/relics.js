@@ -31,9 +31,9 @@
   // 쉼표로 이은 id 문자열에서 아는 id만, 겹침 없이, 최대 max개 남긴다. 문자열이 아니면 빈 목록이다.
   function parseIds(s, max) {
     const out = [];
-    let parts, i, id;
+    let i, id;
     if (typeof s !== 'string' || !s) return out;
-    parts = s.split(',');
+    const parts = s.split(',');
     for (i = 0; i < parts.length && out.length < max; i++) {
       id = parts[i];
       if (R.BY_ID[id] && out.indexOf(id) < 0) out.push(id);
