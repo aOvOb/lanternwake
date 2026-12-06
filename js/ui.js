@@ -351,7 +351,8 @@
     // 방금 끝난 판에서 얻은 새 유물(서버 응답이 오면 account가 relicNew를 세우고 이 함수를 다시 부른다). 처음 나타날 때 금빛과 소리가 한 번 난다.
     var rn = LW.account.relicNew, rd = rn ? RLD.BY_ID[rn] : null;
     if (rd) {
-      res.relic = '상자 속에서 유물을 찾았다: ' + rd.name;
+      // 도전 판은 중간 난이도라 상자 드롭이 없으므로 g.daily 로 출처를 가른다(설계 5.4)
+      res.relic = (g.daily ? '오늘의 도전 보상: ' : '상자 속에서 유물을 찾았다: ') + rd.name;
       res.relicW = meas(res.relic, '600', 15);
       if (res.relicId !== rn) { res.relicId = rn; res.relicAt = performance.now(); LW.audio.chest(); }
     } else { res.relic = ''; res.relicId = ''; }
@@ -1478,11 +1479,18 @@
 
   // ===== 결과 =====
   // 자리: 세로 화면은 위에서 아래로 쌓고, 가로 화면은 왼쪽에 올빼미와 기록과 버튼, 오른쪽에 피해 목록을 둔다.
-  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, dayY: 0, dayH: 44 };
+  var rz = { cx: 0, owlY: 0, size: 0, headY: 0, subY: 0, cardX: 0, cardY: 0, cardW: 0, unlockY: 0, relicY: 0, codexY: 0, gainY: 0, lvY: 0, lineY: 0, noCodex: false, noDiff: false, diffY: 0, hdrY: 0, listX: 0, listY: 0, listW: 0, rowH: 34, dayY: 0, dayH: 44 };
   var RES_SCALE = [1, 0.8, 0.65, 0.5];
+  // 0.5배로도 넘치는 가로 화면(유물 줄이 더해진 지옥 완전한 새벽 승리 등)을 위한 마지막 단계들: 올빼미를 더 줄이고 줄 간격을 좁히고(tight),
+  // 덜 중요한 줄을 뺀다(도감 줄, 그다음 난이도 줄). 915x412 에서 위 줄이 모두 있어도 마지막 단계에서 버튼 위에 끝난다.
+  var RES_TAIL = [
+    { sc: 0.35, tight: true, noCodex: false, noDiff: false },
+    { sc: 0.35, tight: true, noCodex: true, noDiff: false },
+    { sc: 0.25, tight: true, noCodex: true, noDiff: true }
+  ];
   function layoutResult(MIN) {
     var v = LW.view, s = LW.safe, n = res.rows.length, y, bottom, retryY, hb = Math.max(MIN, 56), hg = Math.max(MIN, 48);
-    var line = LW.account.resultLine, L = 0, R = 0, leftW = 0, si, over;
+    var line = LW.account.resultLine, L = 0, R = 0, leftW = 0, si, over, st, sc, tight, noCodex, noDiff, k1, k2;
     rz.dayH = Math.max(MIN, 44);
     if (v.portrait) {
       rz.cx = v.w / 2;
@@ -1503,20 +1511,23 @@
     }
     rz.cardX = rz.cx - rz.cardW / 2;
     // 줄이 늘어도 겹치지 않게 올빼미를 줄여 가며 맞춘다(세로는 피해 목록이 28 줄 높이로 들어가는지, 가로는 왼쪽 줄이 버튼 위에 끝나는지)
-    for (si = 0; si < RES_SCALE.length; si++) {
-      rz.size = Math.min(v.w, v.h) * 0.2 * RES_SCALE[si];
+    for (si = 0; si < RES_SCALE.length + RES_TAIL.length; si++) {
+      st = si < RES_SCALE.length ? null : RES_TAIL[si - RES_SCALE.length];
+      sc = st ? st.sc : RES_SCALE[si]; tight = !!st && st.tight; noCodex = !!st && st.noCodex; noDiff = !!st && st.noDiff;
+      k1 = tight ? 30 : 36; k2 = tight ? 20 : 24;      // 유물과 새 등불지기 줄, 한 줄 문구의 높이
+      rz.size = Math.min(v.w, v.h) * 0.2 * sc;
       // 올빼미 그림은 중심에서 위로 0.85, 아래로 0.73(크기 배)까지 나온다
       rz.owlY = s.t + 10 + rz.size * 0.85;
       rz.headY = rz.owlY + rz.size * 0.73 + 24;
       rz.subY = rz.headY + 26;
       rz.cardY = (res.sub ? rz.subY : rz.headY) + 24;
       y = rz.cardY + 68 + 12;
-      if (res.unlock) { rz.unlockY = y + 14; y += 36; }
-      if (res.relic) { rz.relicY = y + 14; y += 36; }
-      if (res.codex) { rz.codexY = y + 8; y += 24; }
-      if (res.hasGain) { rz.gainY = y + 10; rz.lvY = y + 32; y += res.lvStr ? 50 : 28; }
-      if (LW.game.diff !== 'normal') { rz.diffY = y + 8; y += 24; }
-      if (line) { rz.lineY = y + 8; y += 24; }
+      if (res.unlock) { rz.unlockY = y + (tight ? 15 : 14); y += k1; }
+      if (res.relic) { rz.relicY = y + (tight ? 15 : 14); y += k1; }
+      if (res.codex && !noCodex) { rz.codexY = y + (tight ? 10 : 8); y += k2; }
+      if (res.hasGain) { rz.gainY = y + (tight ? 8 : 10); rz.lvY = y + (tight ? 28 : 32); y += res.lvStr ? (tight ? 44 : 50) : (tight ? 24 : 28); }
+      if (LW.game.diff !== 'normal' && !noDiff) { rz.diffY = y + (tight ? 10 : 8); y += k2; }
+      if (line) { rz.lineY = y + (tight ? 10 : 8); y += k2; }
       if (res.daily) { rz.dayY = y + 2; y += rz.dayH + 10; }
       if (v.portrait) {
         rz.listX = rz.cardX; rz.listW = rz.cardW;
@@ -1529,6 +1540,7 @@
       over = v.portrait ? rz.listY + n * 28 - bottom : y - (retryY - 8);
       if (over <= 0) break;
     }
+    rz.noCodex = noCodex; rz.noDiff = noDiff;
     rz.rowH = n > 0 ? Math.max(28, Math.min(34, (bottom - rz.listY) / n)) : 34;
     if (res.daily && LW.daily.available()) addBtn('dayrank', rz.cardX, rz.dayY, rz.cardW, rz.dayH, '', 11);
   }
@@ -1573,7 +1585,7 @@
       UIK.itemIcon(ctx, res.relicId, 'relic', rx0 + 14, rz.relicY, 28);
       text(ctx, res.relic, rx0 + 36, rz.relicY, 15, UC.gold, 'left', '600', rw - 36);
     }
-    if (res.codex) text(ctx, res.codex, rz.cx, rz.codexY, 13, UC.goldSoft, 'center', '600', rz.cardW);
+    if (res.codex && !rz.noCodex) text(ctx, res.codex, rz.cx, rz.codexY, 13, UC.goldSoft, 'center', '600', rz.cardW);
     if (res.hasGain) {
       var gx = rz.cx - res.gainW / 2;
       UIK.icon(ctx, 'ember', gx + 8, rz.gainY, 16, UC.gold);
@@ -1581,7 +1593,7 @@
       text(ctx, res.luxStr, gx + 20 + res.coinW + 20, rz.gainY, 15, UC.goldSoft, 'left', '600');
       if (res.lvStr) text(ctx, res.lvStr, rz.cx, rz.lvY, 13, UC.goldSoft, 'center', '600', rz.cardW);
     }
-    if (g.diff !== 'normal') text(ctx, '난이도: ' + LW.DIFFICULTY.names[g.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
+    if (g.diff !== 'normal' && !rz.noDiff) text(ctx, '난이도: ' + LW.DIFFICULTY.names[g.diff], rz.cx, rz.diffY, 13, UC.bone, 'center', '600', rz.cardW);
     if (LW.account.resultLine) text(ctx, LW.account.resultLine, rz.cx, rz.lineY, 13, UC.muted, 'center', 'normal', rz.cardW);
     // 무기와 스킬 누적 피해: 줄마다 원판 24, 이름, 값, 아래에 높이 3의 막대
     text(ctx, '무기와 스킬 누적 피해', rz.listX, rz.hdrY, 13, UC.muted, 'left', '600');
