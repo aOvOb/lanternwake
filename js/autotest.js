@@ -57,14 +57,16 @@
   // 성장 화면 스냅샷용 매개변수(config.js를 건드리지 않고 주소에서 직접 읽는다)
   var QS = new URLSearchParams(location.search);
   // snaprelics=1: 가진 유물 7개와 장착 2개를 심는다(화면 확인 전용, 서버를 쓰지 않는다). &noacct=1이면 계정 기능을 켜지 않아 구획이 2칸이다.
-  var SNAP_RELICS = QS.get('snaprelics') === '1', relicsSeeded = false;
+  var SNAP_RELICS = QS.get('snaprelics') === '1', SEED_RELICS = SNAP_RELICS || (LW.params.codexAll && N > 0), relicsSeeded = false;
   function seedRelics() {
     var A = LW.account, have = ['hearthember', 'flint', 'ashwick', 'oilvial', 'reedsandal', 'waxseal', 'bonedice'];
+    // codexall=1만 쓰면 도감의 유물 칸(비트 72~89)이 모두 열리도록 18개 전부를 가진 것으로 심는다(snaprelics=1이면 위의 7개를 쓴다)
+    if (LW.params.codexAll && !SNAP_RELICS) have = LW.RELICS.LIST.map(function (r) { return r.id; });
     if (!LW.params.noacct) A.enabled = true;
     A.relicsHave = function () { return have; };
     A.relicsActive = function () { return true; };
     A.relicsDailyLeft = function () { return 2; };
-    LW.settings.relicEq = 'hearthember,flint';
+    if (SNAP_RELICS) LW.settings.relicEq = 'hearthember,flint';     // codexall만 쓸 때는 장착하지 않아 판이 달라지지 않는다
     LW.settings.relicSeen = '';
   }
   var SNAP_META = QS.get('snapmeta') === '1', metaSeeded = false, resultSeeded = false, dailySeeded = false, dailyRunState = 0, titleAt0 = 0;
@@ -623,7 +625,7 @@
     }
     if (flow.active) { if (!flowTick(g, now)) at.finish(); return; }
     // snapmeta=1: 밝기 11, 불씨 1,240, 강화 몇 단계, 재주 4칸인 상태를 심는다(이 기기 저장소에 쓴다. 자동 검사 판은 성장을 읽지 않는다)
-    if (SNAP_RELICS && !relicsSeeded) { relicsSeeded = true; seedRelics(); }
+    if (SEED_RELICS && !relicsSeeded) { relicsSeeded = true; seedRelics(); }
     if (SNAP_META && !metaSeeded) {
       metaSeeded = true;
       LW.meta.setGuest({ coins: 1240, xp: 1500, up: { hp: 3, might: 2, cool: 1, magnet: 5 }, tree: ['a1', 'a2', 'b1', 'c1'], treeRev: 1 });
