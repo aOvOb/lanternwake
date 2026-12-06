@@ -70,7 +70,7 @@
       id = src[i];
       if (typeof id === 'string' && LW.RELICS.BY_ID[id] && have.indexOf(id) < 0) have.push(id);
     }
-    return { have: have, dailyLeft: r && r.dailyLeft > 0 ? Math.min(3, Math.floor(r.dailyLeft)) : 0 };
+    return { have: have, dailyLeft: r && r.dailyLeft > 0 ? Math.min(LW.RELICS.dailyEvery, Math.floor(r.dailyLeft)) : 0 };
   }
   var NO_RELICS = [];
   // 가진 유물 id 목록. 로그인 상태이고 이 계정의 사본일 때만 있고, 아니면 빈 목록이다. 바뀌지 않으면 같은 배열이다.
@@ -527,7 +527,7 @@
         LW.storage.saveQueue(queue);
         if (r.data.records) { acc.records = recordsOf(r.data.records); LW.storage.saveAccount(acc); }
         takeRelics(r.data, uid);
-        takeRelicResults(r.data.results, relicsBefore);
+        if (A.uid === uid) takeRelicResults(r.data.results, relicsBefore);
         if (r.data.meta && A.uid === uid) {
           // 구매 요청이 나가 있는 동안 온 응답은 더 오래된 상태일 수 있어 건너뛴다(구매 응답 뒤에 서버에서 다시 받는다)
           if (metaFlushing) metaSkipped = true; else takeMeta(r.data.meta);      // 서버가 계산한 불씨와 빛이 들어온다
@@ -690,7 +690,7 @@
         for (k = 0; k < r.data.results.length; k++) drop[r.data.results[k].clientRunId] = true;
         for (k = 0; k < items.length; k++) drop[items[k].clientRunId] = true;     // 결과에 없는 판(형식 오류로 무시됨)도 지운다
         takeRelics(r.data, uid);
-        takeRelicResults(r.data.results, relicsBefore);
+        if (A.uid === uid) takeRelicResults(r.data.results, relicsBefore);
         if (r.data.meta) takeMeta(r.data.meta);
         net.resetBackoff('guest');
       } else if (r.status === 401) { toGuest(true); say('다시 로그인해 주세요'); return; }
