@@ -1017,20 +1017,20 @@
     var rowH = 52, head = 56, cw = Math.min(view.w - 32, 400), bh = 48;
     var h = head + n * rowH + 12 + bh + 16, x = (view.w - cw) / 2, y = view.h / 2 - h / 2;
     if (y < s.t + 64) y = s.t + 64;
-    var now = performance.now(), et = (now - ch.openedAt) / 1000, R = LW.render, ccy = y - 22, i;
+    var now = performance.now(), et = (now - ch.openedAt) / 1000, renderState = LW.render, ccy = y - 22, i;
     // 창 위쪽 상자 그림 뒤에서 도는 빛살(일반 금색, 보스 보라). 창이 위에 그려져 아래쪽 절반은 가려진다
     ctx.globalCompositeOperation = 'lighter';
     var fan = Math.min(view.w + 60, 340);
-    R.drawArt(ctx, 'ray_fan', ch.boss ? 1 : 0, view.w / 2, ccy, fan, fan, LW.settings.reduceFx ? 0 : now / 1000 * 0.3, 0.7);
+    renderState.drawArt(ctx, 'ray_fan', ch.boss ? 1 : 0, view.w / 2, ccy, fan, fan, LW.settings.reduceFx ? 0 : now / 1000 * 0.3, 0.7);
     ctx.globalCompositeOperation = 'source-over';
     UIK.drawSurface(ctx, ch.boss ? 'chestBoss' : 'chest', x, y, cw, h, UIK.R.lg, false, false);
     // 상자 그림과 반짝임 12개(인덱스와 시간으로 위치를 계산, 풀 없음)
     var csz = Math.min(1, et / 0.2 + 0.4);
-    R.drawArt(ctx, 'chest', ch.boss ? 1 : 0, view.w / 2, ccy + 6, 28 * 2.3 * csz, 24 * 2.3 * csz, 0, 1);
+    renderState.drawArt(ctx, 'chest', ch.boss ? 1 : 0, view.w / 2, ccy + 6, 28 * 2.3 * csz, 24 * 2.3 * csz, 0, 1);
     ctx.globalCompositeOperation = 'lighter';
     for (i = 0; i < 12; i++) {
       var sa = i * TAU / 12 + et * 0.6, sr = 52 + 26 * Math.sin(et * 2.3 + i * 1.7), ss = 9 + 6 * Math.sin(et * 5 + i * 2.1);
-      R.drawArt(ctx, 'star', ch.boss ? (i & 1 ? 1 : 2) : (i & 1), view.w / 2 + Math.cos(sa) * sr * 1.5, ccy + 6 + Math.sin(sa) * sr * 0.7, ss, ss, et * 1.5 + i, 0.85);
+      renderState.drawArt(ctx, 'star', ch.boss ? (i & 1 ? 1 : 2) : (i & 1), view.w / 2 + Math.cos(sa) * sr * 1.5, ccy + 6 + Math.sin(sa) * sr * 0.7, ss, ss, et * 1.5 + i, 0.85);
     }
     ctx.globalCompositeOperation = 'source-over';
     text(ctx, ch.boss ? '보스 상자' : '상자', view.w / 2, y + 30, 22, ch.boss ? '#e6c8ff' : UC.goldSoft, 'center', '800');
@@ -1047,7 +1047,7 @@
         ctx.save();
         ctx.beginPath(); ctx.rect(x + 4, ry - rowH / 2 + 2, cw - 8, rowH - 4); ctx.clip();
         ctx.globalCompositeOperation = 'lighter';
-        R.drawArt(ctx, 'streak', 1, x - 90 + bs * (cw + 180), ry, 200, rowH * 0.9, 0, 0.85);
+        renderState.drawArt(ctx, 'streak', 1, x - 90 + bs * (cw + 180), ry, 200, rowH * 0.9, 0, 0.85);
         ctx.restore();
         curFont = '';
       }
@@ -1322,7 +1322,7 @@
   }
 
   function titleScene(ctx, run) {
-    var view = LW.view, s = LW.safe, R = LW.render, A = LW.account, i;
+    var view = LW.view, s = LW.safe, renderState = LW.render, A = LW.account, i;
     var t = performance.now() / 1000;
     refreshGrow();
     var dt = t - tl.lastT; tl.lastT = t;
@@ -1345,7 +1345,7 @@
     } else {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.7;
-      ctx.drawImage(R.glow, hm.ox - size * 1.3, hm.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
+      ctx.drawImage(renderState.glow, hm.ox - size * 1.3, hm.oy + size * 0.2 - size * 1.3, size * 2.6, size * 2.6);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       drawOwlBig(ctx, hm.ox, hm.oy, size, tl.flame, blink, bob);
