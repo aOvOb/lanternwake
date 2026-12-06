@@ -386,7 +386,7 @@
     cx.save();
     f.draw(cx, v);
     cx.restore();
-    renderState.fxFrameMs += performance.now() - t0;      // 이번 프레임에 새로 만든 스프라이트 시간(R.frame이 끝에서 모아 기록)
+    renderState.fxFrameMs += performance.now() - t0;      // 이번 프레임에 새로 만든 스프라이트 시간(renderState.frame이 끝에서 모아 기록)
     return (list[v] = { c: c, w: f.w, h: f.h, k: renderState.ppu });
   }
   function fxSprite(id, v) {
@@ -1385,7 +1385,7 @@
         ctx.lineWidth = hot ? 3 : 1.5;
         ctx.strokeStyle = weapon.evolved ? 'rgba(255,233,168,0.7)' : 'rgba(200,186,172,' + (hot ? 0.85 : 0.4) + ')';
         ctx.stroke();
-        // 틱마다 안에서 밖으로 번지는 얇은 선 고리(w.pulse에서 계산, 풀 없음)
+        // 틱마다 안에서 밖으로 번지는 얇은 선 고리(weapon.pulse에서 계산, 풀 없음)
         if (weapon.pulse > 0) {
           var hp = 1 - weapon.pulse / 0.3;
           circle(ctx, player.x, player.y, hr * (0.2 + 0.8 * hp));
@@ -1672,7 +1672,7 @@
   }
 
   // 그리는 층(아래에서 위로): 1 배경과 바닥 장판, 2 보석, 아이템, 적, 플레이어, 스킬, 무기, 투사체,
-  // 3 일반 파티클, 4 가산 묶음, 5 위험 표시(예고 원, 돌진 예고선, 적 탄), 6 데미지 숫자(이후 비네트, 플래시, UI는 R.frame)
+  // 3 일반 파티클, 4 가산 묶음, 5 위험 표시(예고 원, 돌진 예고선, 적 탄), 6 데미지 숫자(이후 비네트, 플래시, UI는 renderState.frame)
   // 측정 전용 층 끄기(?nofx=ground,bloom,...). 기본은 모두 켜짐이라 평소 비용은 변하지 않는다.
   var NOFXS = ',' + LW.params.nofx + ',';
   function off(name) { return NOFXS.indexOf(',' + name + ',') >= 0; }

@@ -287,7 +287,7 @@
       case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
       case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); break;
       case 'set_d_easy': case 'set_d_normal': case 'set_d_hard': case 'set_d_hell':
-        // 난이도는 설정에 저장만 한다. 진행 중인 판은 g.diff로 고정돼 있어 다음 판부터 바뀐다.
+        // 난이도는 설정에 저장만 한다. 진행 중인 판은 run.diff로 고정돼 있어 다음 판부터 바뀐다.
         if (cfg.difficulty !== id.slice(6)) { cfg.difficulty = id.slice(6); LW.saveSettings(); ui.refreshBest(); }
         break;
       case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
@@ -351,7 +351,7 @@
     // 방금 끝난 판에서 얻은 새 유물(서버 응답이 오면 account가 relicNew를 세우고 이 함수를 다시 부른다). 처음 나타날 때 금빛과 소리가 한 번 난다.
     var rn = LW.account.relicNew, rd = rn ? RLD.BY_ID[rn] : null;
     if (rd) {
-      // 도전 판은 중간 난이도라 상자 드롭이 없으므로 g.daily 로 출처를 가른다(설계 5.4)
+      // 도전 판은 중간 난이도라 상자 드롭이 없으므로 run.daily 로 출처를 가른다(설계 5.4)
       res.relic = (run.daily ? '오늘의 도전 보상: ' : '상자 속에서 유물을 찾았다: ') + rd.name;
       res.relicW = meas(res.relic, '600', 15);
       if (res.relicId !== rn) { res.relicId = rn; res.relicAt = performance.now(); LW.audio.chest(); }
@@ -708,8 +708,8 @@
     if (run.state === 'PLAYING') drawCodexToast(ctx, run);
   }
 
-  // 도감 알림(DESIGN-140-CODEX.md 4.1): 판 상태를 건드리지 않으려고 g.toast를 쓰지 않고 도감 모듈의 대기열에서 꺼낸다.
-  // 게임 안내(g.toastT)가 떠 있는 동안에는 꺼내지도 그리지도 않는다. 시간은 performance.now()로 재서 1.6초 보인다.
+  // 도감 알림(DESIGN-140-CODEX.md 4.1): 판 상태를 건드리지 않으려고 run.toast를 쓰지 않고 도감 모듈의 대기열에서 꺼낸다.
+  // 게임 안내(run.toastT)가 떠 있는 동안에는 꺼내지도 그리지도 않는다. 시간은 performance.now()로 재서 1.6초 보인다.
   var cxToast = { str: '', until: 0 };
   ui.codexToastLog = [];                       // 자동 검사(&codex=1)에서 보인 도감 알림의 [게임 초, 문구]
   function drawCodexToast(ctx, run) {
@@ -1160,7 +1160,7 @@
     }
   }
 
-  // 메뉴 버튼은 UIK.button이 글꼴을 직접 바꾸므로 부른 뒤 글꼴 기억을 지운다
+  // 메뉴 버튼은 kit.button이 글꼴을 직접 바꾸므로 부른 뒤 글꼴 기억을 지운다
   function mbtn(ctx, kind, x, y, w, h, label, id, icon) {
     kit.button(ctx, kind, x, y, w, h, label, { icon: icon, pressed: nPress > 0 && isPressed(id) });
     curFont = '';

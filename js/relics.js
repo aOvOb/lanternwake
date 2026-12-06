@@ -72,7 +72,7 @@
       return true;
     },
 
-    // 판 시작 때 snap을 채운다. g.newRun에서 LW.meta.begin 바로 다음에 부른다(meta.begin이 metaSnap을 처음으로 돌리므로 순서를 지킨다).
+    // 판 시작 때 snap을 채운다. run.newRun에서 LW.meta.begin 바로 다음에 부른다(meta.begin이 metaSnap을 처음으로 돌리므로 순서를 지킨다).
     // pure(맨몸 도전)이면 아무것도 켜지 않는다. forced가 문자열이면(자동 검사의 &relics=) 저장소와 가진 목록을 보지 않고 그 id를 쓴다.
     begin: function (pure, metaSnap, forced) {
       clear();

@@ -21,7 +21,7 @@
     relicLine: '',     // 이번 판에 낀 유물 문구("유물: 화로 불씨, 부싯돌", 없으면 빈 문자열). 판 시작 때 한 번 만들고 일시정지 시트가 그린다
     // 이번 판의 난이도(판 시작 때 정함. 판 중에 설정을 바꿔도 다음 판부터 적용). 배율은 LW.DIFFICULTY 표에서 가져온다.
     diff: 'normal', hpMul: 1, dmgMul: 1, spdMul: 1,
-    // 오늘의 도전(없으면 null, 있으면 { day, seed, mod, char }). 변형자 값은 g.mod의 고정 칸에 판 시작 때 채운다(DESIGN-132-BOARDS.md 3.4).
+    // 오늘의 도전(없으면 null, 있으면 { day, seed, mod, char }). 변형자 값은 run.mod의 고정 칸에 판 시작 때 채운다(DESIGN-132-BOARDS.md 3.4).
     // 배율 칸이 1이면 각 적용 지점이 계산을 건너뛰므로 일반 판은 예전과 같다.
     daily: null,
     mod: { hp: 1, spd: 1, dmg: 1, maxHp: 1, magnet: 1, eliteHp: 1, xpNeed: 1, slots: LW.WEAPON_SLOTS, noMagnetBell: false, noOil: false, fixedChar: false }
@@ -81,7 +81,7 @@
   };
 
   // 새 판 시작: 모든 풀과 상태를 처음으로 돌린다
-  // 오늘의 도전 변형자 값을 g.mod의 고정 칸에 채운다. 정의에 없는 칸은 기본값(배율 1, 무기 칸 최대, 꺼짐)이다. 새 객체를 만들지 않는다.
+  // 오늘의 도전 변형자 값을 run.mod의 고정 칸에 채운다. 정의에 없는 칸은 기본값(배율 1, 무기 칸 최대, 꺼짐)이다. 새 객체를 만들지 않는다.
   function fillMod(id) {
     var m = run.mod, d = (LW.DAILY.mods[id]) || {};
     m.hp = d.hp || 1; m.spd = d.spd || 1; m.dmg = d.dmg || 1; m.maxHp = d.maxHp || 1; m.magnet = d.magnet || 1;

@@ -100,7 +100,7 @@ window.LW = window.LW || {};
   var params = LW.params;
   params.cheat = !!(params.god || params.stress || params.debug || params.start > 0 || params.build || params.elite || params.candle || params.crowd || params.killLast || params.bench > 0 || params.burn > 0 || params.skillForce || params.noLantern || params.daily || params.brazier || params.thief || params.firePct > 0);
 
-  // 난이도 배율(판 시작 때 g.diff로 고정). normal은 모든 배율이 1이라 계산을 건너뛴다(결과가 예전과 같다).
+  // 난이도 배율(판 시작 때 run.diff로 고정). normal은 모든 배율이 1이라 계산을 건너뛴다(결과가 예전과 같다).
   // hp: 적 체력, dmg: 적이 주는 피해(접촉, 적 탄, 보스 패턴, 도둑), spd: 적 이동 속도. 적 수, 생성 주기, 경험치, 보상은 바꾸지 않는다.
   LW.DIFFICULTY = {
     order: ['easy', 'normal', 'hard', 'hell'],
@@ -160,7 +160,7 @@ window.LW = window.LW || {};
   LW.OVERLAY_LOCK = 0.4;
   LW.KB_SCALE = 30;
   LW.WEAPON_SLOTS = 6;
-  LW.SKILL_SLOT = LW.WEAPON_SLOTS;    // 스킬 피해는 g.dmgBySlot 의 마지막 칸(무기 칸 뒤)에 모은다
+  LW.SKILL_SLOT = LW.WEAPON_SLOTS;    // 스킬 피해는 run.dmgBySlot 의 마지막 칸(무기 칸 뒤)에 모은다
   LW.PASSIVE_SLOTS = 6;
   LW.FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 

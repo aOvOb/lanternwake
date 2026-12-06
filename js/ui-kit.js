@@ -391,7 +391,7 @@
   };
 
   // ===== 시트 =====
-  // 머리(제목, 보조), 항목 묶음, 닫기 칸 하나. 폭은 부르는 쪽이 정한다(min(v.w - 16, 520)).
+  // 머리(제목, 보조), 항목 묶음, 닫기 칸 하나. 폭은 부르는 쪽이 정한다(min(view.w - 16, 520)).
   // spec: { title, sub, items: [{ label, tone: 'accent'|'danger', pressed }], close: { label, primary, pressed } }
   // x, y는 왼쪽 위. 가로 화면의 가운데 창도 부르는 쪽이 x, y, w를 정한다. 전체 높이를 돌려준다.
   UI.SHEET_HEAD = 56;

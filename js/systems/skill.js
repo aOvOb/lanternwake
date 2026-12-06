@@ -1,6 +1,6 @@
 // 캐릭터별 특수 스킬(DESIGN-ART-CHARS.md B.3). 수치는 js/data/characters.js 의 skill 항목이다.
 // 버튼, Space, 자동 사용은 request 만 세우거나 update 안에서 use()를 부르고, 발동은 항상 고정 스텝(game.update 4.5단계) 안에서 한다.
-// 피해는 g.dmgBySlot 의 마지막 칸(LW.SKILL_SLOT)에 모인다. 갱신 중에는 객체, 배열, 클로저를 만들지 않는다.
+// 피해는 run.dmgBySlot 의 마지막 칸(LW.SKILL_SLOT)에 모인다. 갱신 중에는 객체, 배열, 클로저를 만들지 않는다.
 // dealDamage, killEnemy 안에서는 qbuf 질의를 부르지 않는다(여기서는 질의 결과를 도는 중에 dealDamage 만 부른다).
 (function () {
   var SN = 24, FN = 10;           // 눈송이 수, 질주 잔상 깃털 수(그리기 전용 상태)
@@ -61,7 +61,7 @@
 
   function autoOn() { return LW.settings.skillAuto || !!LW.params.bot; }
 
-  // 무적: 실제 무적(P.invuln)과 그리기용 표시(P.skillInv)를 함께 올린다
+  // 무적: 실제 무적(player.invuln)과 그리기용 표시(player.skillInv)를 함께 올린다
   function giveInv(t) {
     var player = LW.player;
     if (player.invuln < t) player.invuln = t;

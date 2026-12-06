@@ -32,7 +32,7 @@
     if (player.hp > player.maxHp) player.hp = player.maxHp;
   };
 
-  // 등불 불꽃의 월드 좌표를 P.lampX, P.lampY에 채운다(이펙트가 등불에서 나올 때 쓴다). 그림 배율은 render.js의 플레이어 그리기와 같다.
+  // 등불 불꽃의 월드 좌표를 player.lampX, player.lampY에 채운다(이펙트가 등불에서 나올 때 쓴다). 그림 배율은 render.js의 플레이어 그리기와 같다.
   player.lampX = 0; player.lampY = 0;
   player.lantern = function () {
     var lan = LW.owlLantern(player.facing >= 0 ? 1 : -1);

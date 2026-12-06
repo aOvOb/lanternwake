@@ -13,7 +13,7 @@
     resultLine: '',        // 결과 화면의 한 줄(기록 올리는 중, 순위 반영 등)
     promptNick: false,     // 로그인 직후 닉네임을 아직 안 정했으면 true(화면이 한 번 닉네임 입력을 연다)
     loginResult: '',       // 주소의 login 매개변수(ok 또는 fail)
-    boards: {},            // 보드 키(time, kills, time.easy ...)로 찾는다. A.boardKey 참고
+    boards: {},            // 보드 키(time, kills, time.easy ...)로 찾는다. account.boardKey 참고
     lastRunId: '', lastStatus: '',
     relicNew: ''           // 방금 끝난 판으로 새로 얻은 유물 id(결과 화면의 "새 유물" 줄, 새 판을 시작하면 비운다)
   };
@@ -25,7 +25,7 @@
   var guestRuns = LW.storage.loadGuestRuns();
   acc.relics = acc.relics ? relicsOf(acc.relics) : null;     // 저장본이 깨졌어도 모양을 맞춘다(없는 옛 저장본은 null)
   var flushing = false, refilling = false, runSeq = 0, settingsTimer = 0;
-  var reserved = null, fresh = null, dailyTicket = null;     // dailyTicket: A.requestDailyTicket가 받아 둔 도전 표(다음 onRunStart가 가져간다)
+  var reserved = null, fresh = null, dailyTicket = null;     // dailyTicket: account.requestDailyTicket가 받아 둔 도전 표(다음 onRunStart가 가져간다)
   var metaTimer = 0, metaFlushing = false, metaSkipped = false, guestFlushing = false, view = null, viewDirty = true;
 
   function nowSec() { return Math.floor(Date.now() / 1000); }
@@ -361,7 +361,7 @@
     for (i = 0; i < 16; i++) { h += (b[i] + 256).toString(16).slice(1); if (i === 3 || i === 5 || i === 7 || i === 9) h += '-'; }
     return h;
   }
-  // g.runStat 의 버퍼(Uint16Array, Uint8Array)를 서버 형식의 일반 배열로 바꾼다. 판이 끝난 뒤라 할당해도 된다.
+  // run.runStat 의 버퍼(Uint16Array, Uint8Array)를 서버 형식의 일반 배열로 바꾼다. 판이 끝난 뒤라 할당해도 된다.
   // 이번 판에 적용된 성장 칸 수(강화 단계 수와 재주 칸 수의 합). 맨몸 판과 맨몸 도전 판은 0이다.
   function growNow() { return LW.meta && LW.meta.snap ? LW.meta.snap.grow | 0 : 0; }
   // 이번 판에 낀 유물 수(맨몸 판과 맨몸 도전 판은 0)
@@ -374,7 +374,7 @@
   function relicNow() { return LW.relics && LW.relics.snap ? LW.relics.snap.n | 0 : 0; }
   function buildSummary(g) {
     var run = g.runStat, won = !!g.won;
-    // 승리 판의 timeMs 는 정확히 승리 시각(LW.WIN_TIME * 1000)이어야 한다(승리 프레임의 g.time 은 승리 시각을 조금 넘을 수 있다, 리뷰 B6)
+    // 승리 판의 timeMs 는 정확히 승리 시각(LW.WIN_TIME * 1000)이어야 한다(승리 프레임의 run.time 은 승리 시각을 조금 넘을 수 있다, 리뷰 B6)
     var timeMs = won ? LW.WIN_TIME * 1000 : Math.max(1, Math.min(LW.WIN_TIME * 1000 - 1, Math.round(g.time * 1000)));
     var len = Math.max(1, Math.min(15, Math.ceil(timeMs / 60000)));
     var kpm = [], lvm = [], i;

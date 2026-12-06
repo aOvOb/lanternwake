@@ -71,7 +71,7 @@
     }
   }
 
-  // 적 종류별 행동. e.vx, e.vy를 정한다.
+  // 적 종류별 행동. enemy.vx, enemy.vy를 정한다.
   function ai(enemy, dt, dx, dy, d) {
     var sp = enemy.speed * enemy.slowMul, ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 0, k;
     switch (enemy.def.ai) {
@@ -235,7 +235,7 @@
     var far = Math.max(view.w, view.h) / 2 + 400, far2 = far * far;
     var i;
 
-    // 1) 이동, 넉백, 타이머. 심지 도둑이 들고 있는 불의 합은 P.stolen(그리기용)에 둔다.
+    // 1) 이동, 넉백, 타이머. 심지 도둑이 들고 있는 불의 합은 player.stolen(그리기용)에 둔다.
     var stolen = 0;
     for (i = 0; i < n; i++) {
       var enemy = items[i];

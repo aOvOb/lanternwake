@@ -27,9 +27,9 @@
     const roadOil = cx.bitOf('road', 'oil', false), roadBell = cx.bitOf('road', 'bell', false);
     const roadLight = cx.bitOf('road', 'light', false), roadBrazier = cx.bitOf('road', 'brazier', false);
     const roadFlame = cx.bitOf('road', 'flamepick', false);
-    let seenN = 0;                                // g.bossesSeen에서 이미 본 칸 수
+    let seenN = 0;                                // run.bossesSeen에서 이미 본 칸 수
 
-    // 판 시작(g.newRun 끝). 기록하는 판이 아니면 도감을 읽지도 쓰지도 않는다.
+    // 판 시작(run.newRun 끝). 기록하는 판이 아니면 도감을 읽지도 쓰지도 않는다.
     function begin() {
       seenN = 0;
       if (!deps.enabled()) return;
@@ -77,7 +77,7 @@
       if (ls.fireRecovered > 0) cx.mark(roadFlame);
     }
 
-    // 판 끝(g.end). 마지막으로 한 번 훑고, 판 끝 보장과 수첩 평가와 저장을 한다.
+    // 판 끝(run.end). 마지막으로 한 번 훑고, 판 끝 보장과 수첩 평가와 저장을 한다.
     function finish(run) {
       if (!cx.recording()) return;
       poll(run);
