@@ -213,92 +213,115 @@
   };
 
   // ===== 입력 처리 =====
-  ui.act = function (id) {
-    const run = LW.game, cfg = LW.settings;
+  function actScreens(id, run) {
     switch (id) {
-      case 'pause': run.setState('PAUSED'); break;
-      case 'resume': run.setState('PLAYING'); break;
-      case 'retry': retryRun(); break;
+      case 'pause': run.setState('PAUSED'); return true;
+      case 'resume': run.setState('PLAYING'); return true;
+      case 'retry': retryRun(); return true;
       case 'title':
         if (run.state === 'PAUSED') {
           // 한 번 더 눌러야 나간다. 나가기 전에 진행 중인 기록을 저장한다.
-          if (!confirmTitle) { confirmTitle = true; break; }
+          if (!confirmTitle) { confirmTitle = true; return true; }
           LW.commitProgress(run);
           LW.account.onRunAbort();
           ui.refreshBest();
         }
         run.setState('TITLE');
-        break;
-      case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); break;
-      case 'start': if (run.state === 'TITLE') run.start(); break;
-      case 'daily': if (run.state === 'TITLE' && LW.daily.available()) run.setState('DAILY'); break;
-      case 'dstart': if (run.state === 'DAILY') dailyStart(); break;
-      case 'drank': if (run.state === 'DAILY' && LW.daily.available()) openRanking('today'); break;
-      case 'dayrank': if (run.state === 'RESULT' && LW.daily.available()) openRanking('today'); break;
+        return true;
+      case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); return true;
+      case 'start': if (run.state === 'TITLE') run.start(); return true;
+      case 'daily': if (run.state === 'TITLE' && LW.daily.available()) run.setState('DAILY'); return true;
+      case 'dstart': if (run.state === 'DAILY') dailyStart(); return true;
+      case 'drank': if (run.state === 'DAILY' && LW.daily.available()) openRanking('today'); return true;
+      case 'dayrank': if (run.state === 'RESULT' && LW.daily.available()) openRanking('today'); return true;
       case 'account':
         if (run.state === 'TITLE' || run.state === 'RANKING') { ui.acctFrom = run.state; run.setState('ACCOUNT'); }
-        break;
+        return true;
+      case 'settings': ui.settingsFrom = run.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; run.setState('SETTINGS'); return true;
+      case 'back':
+        if (run.state === 'ACCOUNT') run.setState(ui.acctFrom);
+        else if (run.state === 'CODEX') run.setState(ui.codexFrom);
+        else run.setState(run.state === 'RANKING' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'DAILY' ? 'TITLE' : ui.settingsFrom);
+        return true;
+    }
+    return false;
+  }
+
+  function actTabs(id, run, cfg) {
+    switch (id) {
       // 아래 탭 바. 탭 화면(홈, 등불지기, 성장, 순위)끼리 오간다.
-      case 'tab_home': if (run.state === 'SELECT' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('TITLE'); break;
-      case 'select': case 'pick': if (run.state === 'TITLE' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('SELECT'); break;
-      case 'growth': if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'RANKING' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('GROWTH'); break;
+      case 'tab_home': if (run.state === 'SELECT' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('TITLE'); return true;
+      case 'select': case 'pick': if (run.state === 'TITLE' || run.state === 'RANKING' || run.state === 'GROWTH' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('SELECT'); return true;
+      case 'growth': if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'RANKING' || (run.state === 'CODEX' && ui.codexFrom === 'TITLE')) run.setState('GROWTH'); return true;
       case 'codex':
         if (run.state === 'PAUSED') { ui.codexFrom = 'PAUSED'; run.setState('CODEX'); }
         else if (run.state === 'TITLE' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'RANKING') { ui.codexFrom = 'TITLE'; run.setState('CODEX'); }
-        break;
-      case 'g_up': case 'g_tree': case 'g_relic': growAct(id); break;
-      case 'pure': if (run.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } break;
-      case 'tree_learn': case 'tree_reset': growAct(id); break;
-      case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); break;
+        return true;
+      case 'g_up': case 'g_tree': case 'g_relic': growAct(id); return true;
+      case 'pure': if (run.state === 'GROWTH') { cfg.pure = !cfg.pure; LW.saveSettings(); } return true;
+      case 'tree_learn': case 'tree_reset': growAct(id); return true;
+      case 'ch0': case 'ch1': case 'ch2': case 'ch3': pickChar(id.charCodeAt(2) - 48); return true;
       case 'ranking':
-        if (run.state !== 'TITLE' && run.state !== 'SELECT' && run.state !== 'GROWTH' && !(run.state === 'CODEX' && ui.codexFrom === 'TITLE')) break;
+        if (run.state !== 'TITLE' && run.state !== 'SELECT' && run.state !== 'GROWTH' && !(run.state === 'CODEX' && ui.codexFrom === 'TITLE')) return true;
         openRanking('');
-        break;
+        return true;
+    }
+    return false;
+  }
+
+  function actRanking(id, run) {
+    switch (id) {
       case 'tab_time': case 'tab_kills':
-        if (rank.diff === 'today') break;
+        if (rank.diff === 'today') return true;
         rank.board = id === 'tab_time' ? 'time' : 'kills';
         setRankKey();
         rank.scroll = 0;
-        break;
+        return true;
       case 'rk_today': case 'rk_easy': case 'rk_normal': case 'rk_hard': case 'rk_hell':
-        if (run.state !== 'RANKING') break;
-        if (id === 'rk_today' && !LW.daily.available()) break;
+        if (run.state !== 'RANKING') return true;
+        if (id === 'rk_today' && !LW.daily.available()) return true;
         rank.diff = id.slice(3);
         setRankKey();
         rank.scroll = 0;
         fetchRank(false);
-        break;
-      case 'glogin': LW.account.login(); break;
-      case 'nick_edit': ui.openNick(); break;
-      case 'logout': LW.account.logout().then(function (ok) { if (ok) say('로그아웃했어요'); }); break;
+        return true;
+    }
+    return false;
+  }
+
+  function actAccount(id) {
+    switch (id) {
+      case 'glogin': LW.account.login(); return true;
+      case 'nick_edit': ui.openNick(); return true;
+      case 'logout': LW.account.logout().then(function (ok) { if (ok) say('로그아웃했어요'); }); return true;
       case 'delete':
         if (!confirmDelete) {
           confirmDelete = true;
           const un = LW.account.queueCount();
           delLabel = un > 0 ? '올리지 못한 기록 ' + un + '개도 지워져요. 한 번 더' : '정말 삭제할까요? 한 번 더';
-          break;
+          return true;
         }
         confirmDelete = false;
         LW.account.deleteAccount().then(function (ok) { if (ok) say('계정을 삭제했어요'); });
-        break;
-      case 'settings': ui.settingsFrom = run.state === 'PAUSED' ? 'PAUSED' : 'TITLE'; run.setState('SETTINGS'); break;
-      case 'back':
-        if (run.state === 'ACCOUNT') run.setState(ui.acctFrom);
-        else if (run.state === 'CODEX') run.setState(ui.codexFrom);
-        else run.setState(run.state === 'RANKING' || run.state === 'SELECT' || run.state === 'GROWTH' || run.state === 'DAILY' ? 'TITLE' : ui.settingsFrom);
-        break;
-      case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); break;
-      case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); break;
-      case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); break;
-      case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); break;
-      case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); break;
+        return true;
+    }
+    return false;
+  }
+
+  function actSettings(id, cfg) {
+    switch (id) {
+      case 'set_sound': cfg.sound = !cfg.sound; LW.saveSettings(); LW.audio.applySettings(); return true;
+      case 'set_vib': cfg.vibrate = !cfg.vibrate; LW.saveSettings(); LW.audio.vibrate(30); return true;
+      case 'set_dmg': cfg.dmgNumbers = !cfg.dmgNumbers; LW.saveSettings(); LW.quality.apply(LW.quality.level); return true;
+      case 'set_side': cfg.skillSide = cfg.skillSide === 'left' ? 'right' : 'left'; LW.saveSettings(); return true;
+      case 'set_side_left': case 'set_side_right': cfg.skillSide = id === 'set_side_left' ? 'left' : 'right'; LW.saveSettings(); return true;
       case 'set_d_easy': case 'set_d_normal': case 'set_d_hard': case 'set_d_hell':
         // 난이도는 설정에 저장만 한다. 진행 중인 판은 run.diff로 고정돼 있어 다음 판부터 바뀐다.
         if (cfg.difficulty !== id.slice(6)) { cfg.difficulty = id.slice(6); LW.saveSettings(); ui.refreshBest(); }
-        break;
-      case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); break;
-      case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); break;
-      case 'set_rfx': cfg.reduceFx = !cfg.reduceFx; LW.saveSettings(); LW.quality.fxApply(LW.quality.fxLevel); break;
+        return true;
+      case 'set_auto': cfg.skillAuto = !cfg.skillAuto; LW.saveSettings(); return true;
+      case 'set_shake': cfg.shake = !cfg.shake; LW.saveSettings(); return true;
+      case 'set_rfx': cfg.reduceFx = !cfg.reduceFx; LW.saveSettings(); LW.quality.fxApply(LW.quality.fxLevel); return true;
       case 'set_q_auto': case 'set_q_high': case 'set_q_low':
         if (cfg.quality !== id.slice(6)) {
           cfg.quality = id.slice(6);
@@ -306,26 +329,37 @@
           LW.quality.reset();
           LW.platform.resize();
         }
-        break;
+        return true;
       case 'set_q':
         cfg.quality = cfg.quality === 'auto' ? 'high' : (cfg.quality === 'high' ? 'low' : 'auto');
         LW.saveSettings();
         LW.quality.reset();
         LW.platform.resize();
-        break;
-      case 'reroll': LW.levelup.reroll(); break;     // 입력 잠금은 lu.reroll 안에서 다시 건다
-      case 'c0': LW.levelup.choose(0); break;
-      case 'c1': LW.levelup.choose(1); break;
-      case 'c2': LW.levelup.choose(2); break;
-      case 'chest_ok': LW.chest.close(); break;
-      case 'd_time': run.time += 60; break;
-      case 'd_lvl': run.addXp(run.xpNeed - run.xp); break;
-      case 'd_ovl': ui.dbgOverlay = !ui.dbgOverlay; break;
-      default:      // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc), 도감의 구획(cx_t)과 항목(cx_e)
-        if (run.state === 'GROWTH') growAct(id);
-        else if (run.state === 'CODEX') codexAct(id);
-        break;
+        return true;
     }
+    return false;
+  }
+
+  function actPlay(id, run) {
+    switch (id) {
+      case 'reroll': LW.levelup.reroll(); return true;     // 입력 잠금은 levelup.reroll 안에서 다시 건다
+      case 'c0': LW.levelup.choose(0); return true;
+      case 'c1': LW.levelup.choose(1); return true;
+      case 'c2': LW.levelup.choose(2); return true;
+      case 'chest_ok': LW.chest.close(); return true;
+      case 'd_time': run.time += 60; return true;
+      case 'd_lvl': run.addXp(run.xpNeed - run.xp); return true;
+      case 'd_ovl': ui.dbgOverlay = !ui.dbgOverlay; return true;
+    }
+    return false;
+  }
+
+  ui.act = function (id) {
+    const run = LW.game;
+    if (actScreens(id, run) || actTabs(id, run, LW.settings) || actRanking(id, run) || actAccount(id) || actSettings(id, LW.settings) || actPlay(id, run)) return;
+    // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc), 도감의 구획(cx_t)과 항목(cx_e)
+    if (run.state === 'GROWTH') growAct(id);
+    else if (run.state === 'CODEX') codexAct(id);
   };
 
   // 천 단위에 쉼표를 넣는다(기록 카드용, 문구를 만들 때만 부른다)
