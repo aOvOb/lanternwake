@@ -1,6 +1,6 @@
 // ESLint 설정(개발 도구. 배포 파일이 아니다). REFACTOR-ESM.md 4.1, 6장 R0.
 // R0 단계: 지금 코드(IIFE + window.LW, 일반 script)가 오류 0으로 통과하는 수준만 켠다.
-// 이후 단계에서 바꾼다: R2에 no-var, prefer-const를 켜고, R5c에 sourceType을 module로, 전역 LW를 지운다.
+// R2에서 no-var, prefer-const를 켰다. 이후 R5c에 sourceType을 module로 바꾸고 전역 LW를 지운다.
 'use strict';
 
 // 브라우저 전역: 외부 패키지(globals) 없이 코드가 쓰는 것만 적는다. 빠졌으면 no-undef가 알려 준다.
@@ -29,7 +29,14 @@ module.exports = [
     linterOptions: { reportUnusedDisableDirectives: 'off' },
     rules: {
       'no-undef': 'error',
+      'no-var': 'error',
+      'prefer-const': 'error',
       'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }]
     }
+  },
+  {
+    // spawner.js는 R1 이름 바꾸기 외에는 손대지 않기로 해서 var를 그대로 둔다(REFACTOR-ESM.md 8장). 이 파일만 no-var를 끈다.
+    files: ['js/systems/spawner.js'],
+    rules: { 'no-var': 'off' }
   }
 ];
