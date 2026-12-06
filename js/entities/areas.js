@@ -2,7 +2,7 @@
 (function () {
   // 종류: 독 장판, 폭발 연출, 낫 휘두름 연출, 낙뢰 연출, 날아가는 항아리, 씨앗, 적 예고 원, 연쇄 번개 선, 심은 등불(미루 스킬)
   // BEACON은 피해와 감속을 주는 판정용 장판이라 연출용 예약 칸(FX_RESERVE)의 목록에 넣지 않는다.
-  var K = LW.AREA = { POISON: 1, BLAST: 2, SWING: 3, BOLT: 4, FLASK: 5, SEED: 6, TELE: 7, CHAIN: 8, BEACON: 9 };
+  var AREA = LW.AREA = { POISON: 1, BLAST: 2, SWING: 3, BOLT: 4, FLASK: 5, SEED: 6, TELE: 7, CHAIN: 8, BEACON: 9 };
 
   function make() {
     return {
@@ -16,7 +16,7 @@
   // 연출용(폭발, 낙뢰, 연쇄, 낫)은 풀 끝 FX_RESERVE칸을 쓰지 않는다. 판정용(독, 항아리, 씨앗, 예고)이 자리를 못 얻는 일을 막는다.
   var FX_RESERVE = 24;
   pool.add = function (kind, slot, x, y, r, dmg, life) {
-    var fx = kind === K.BLAST || kind === K.BOLT || kind === K.CHAIN || kind === K.SWING;
+    var fx = kind === AREA.BLAST || kind === AREA.BOLT || kind === AREA.CHAIN || kind === AREA.SWING;
     var a = pool.spawn(fx ? pool.size - FX_RESERVE : undefined);
     if (!a) return null;
     a.kind = kind; a.slot = slot; a.x = x; a.y = y; a.r = r; a.dmg = dmg;
@@ -27,7 +27,7 @@
 
   // 폭발 연출. theme: 0 주황, 1 연두, 2 빨강
   pool.blast = function (x, y, r, theme) {
-    var a = pool.add(K.BLAST, 0, x, y, r, 0, 0.25);
+    var a = pool.add(AREA.BLAST, 0, x, y, r, 0, 0.25);
     if (a) a.flag = theme;
     return a;
   };
@@ -77,7 +77,7 @@
       var a = items[i];
       a.life -= dt;
       switch (a.kind) {
-        case K.FLASK:
+        case AREA.FLASK:
           // 날아가는 동안 늪 보라 알갱이를 2스텝에 1개 흘린다(tickT는 이 종류에서 그리기 전용 카운터)
           a.tickT += 1;
           if (a.tickT >= 2 && a.life > 0) {
@@ -86,7 +86,7 @@
             effects.emit(FX_ID.MOTE_FLASK, a.sx + (a.x - a.sx) * fp, a.sy + (a.y - a.sy) * fp - Math.sin(fp * Math.PI) * 50, 0, 0);
           }
           break;
-        case K.POISON:
+        case AREA.POISON:
           a.tickT -= dt;
           if (a.tickT <= 0 && a.life > 0) {
             a.tickT += 0.5;
@@ -109,7 +109,7 @@
             }
           }
           break;
-        case K.BEACON:
+        case AREA.BEACON:
           // 심은 등불: tick(초)마다 반경 안 적에게 피해와 감속(tick은 간격, extra는 감속 비율). 첫 틱은 심자마자 나간다.
           a.tickT -= dt;
           if (a.tickT <= 0 && a.life > 0) {
@@ -126,25 +126,25 @@
             }
           }
           break;
-        case K.SEED:
+        case AREA.SEED:
           a.tickT += dt;
           if (a.life > 0 && a.tickT >= 0.5 && LW.enemyNear(a.x, a.y, 24)) a.life = 0;
           break;
       }
       if (a.life > 0) continue;
       // 끝날 때의 처리
-      if (a.kind === K.FLASK) {
+      if (a.kind === AREA.FLASK) {
         // 깨질 때: 충격파, 물방울 8개(중력), 늪 안개 2덩이
         effects.ring(a.x, a.y, 6, a.r * 0.9, 0.3, 2);
         effects.emit(FX_ID.FLASK_DROP, a.x, a.y, 0, 0);
         effects.emit(FX_ID.PUFF_MIRE, a.x, a.y, 0, 0);
-        var p = pool.add(K.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
+        var p = pool.add(AREA.POISON, a.slot, a.x, a.y, a.r, a.dmg, a.extra);
         if (p) { p.flag = a.flag; p.tickT = 0.1; }
-      } else if (a.kind === K.BEACON) {
+      } else if (a.kind === AREA.BEACON) {
         effects.emit(FX_ID.PUFF_BEACON, a.x, a.y, 0, 0);               // 등불이 꺼질 때 연기 한 덩이
-      } else if (a.kind === K.SEED) {
+      } else if (a.kind === AREA.SEED) {
         explodeSeed(a);
-      } else if (a.kind === K.TELE) {
+      } else if (a.kind === AREA.TELE) {
         // 예고가 끝나면 터진다. 플레이어가 원 안에 있으면 피해
         var dx = player.x - a.x, dy = player.y - a.y, rr = a.r + player.r * 0.5;
         if (dx * dx + dy * dy <= rr * rr && player.invuln <= 0 && !LW.game.god) player.hurt(a.dmg);

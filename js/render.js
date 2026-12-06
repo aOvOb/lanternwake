@@ -1195,16 +1195,16 @@
 
   // danger가 false면 예고 원을 뺀 장판 전부(1번 층), true면 예고 원만(5번 층, 모든 아군 이펙트 위)
   function drawAreas(ctx, l, r, t, b, danger) {
-    var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
+    var items = LW.areas.items, n = LW.areas.n, AREA = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i];
-      if ((a.kind === K.TELE) !== danger) continue;
+      if ((a.kind === AREA.TELE) !== danger) continue;
       var ext = a.r + 20;
       if (a.x + ext < l || a.x - ext > r || a.y + ext < t || a.y - ext > b) continue;
       var p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
       if (p < 0) p = 0;
       switch (a.kind) {
-        case K.POISON:
+        case AREA.POISON:
           ctx.globalAlpha = Math.min(1, a.life / 0.4);
           var ps = fxSprite('pool', a.flag ? 1 : 0);         // flag가 있으면 삼키는 늪
           if (ps) {
@@ -1224,7 +1224,7 @@
           }
           ctx.globalAlpha = 1;
           break;
-        case K.BLAST:
+        case AREA.BLAST:
           var bls = fxSprite('blast', a.flag);              // 0 주황, 1 연두, 2 빨강(기존 BLAST_FILL 순서)
           if (bls) {
             var bsz = a.r * (0.4 + 0.6 * p) * 2 * 64 / 62;
@@ -1239,10 +1239,10 @@
           ctx.lineWidth = 2; ctx.strokeStyle = BLAST_STROKES[a.flag]; ctx.stroke();
           ctx.globalAlpha = 1;
           break;
-        case K.SWING:
+        case AREA.SWING:
           drawSwing(ctx, a);
           break;
-        case K.BOLT:
+        case AREA.BOLT:
           ctx.globalAlpha = Math.min(1, a.life / 0.12);
           circle(ctx, a.x, a.y, a.r);
           ctx.fillStyle = 'rgba(255,242,122,0.4)'; ctx.fill();
@@ -1256,9 +1256,9 @@
           ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
           ctx.globalAlpha = 1;
           break;
-        case K.CHAIN:
+        case AREA.CHAIN:
           break;                                               // 연쇄 선은 4번 층 가산 묶음에서 그린다
-        case K.FLASK:
+        case AREA.FLASK:
           circle(ctx, a.x, a.y, a.r);
           ctx.strokeStyle = 'rgba(185,140,240,0.35)'; ctx.lineWidth = 1; ctx.stroke();
           var fks = fxSprite('flask', 0), fkx = a.sx + (a.x - a.sx) * p, fky = a.sy + (a.y - a.sy) * p - Math.sin(p * Math.PI) * 50;
@@ -1268,7 +1268,7 @@
           ctx.fill();
           ctx.lineWidth = 1.2; ctx.strokeStyle = '#2a1640'; ctx.stroke();
           break;
-        case K.SEED:
+        case AREA.SEED:
           var armed = a.tickT >= 0.5, sds = fxSprite('seed', armed ? 1 : 0);       // 0 대기, 1 무장
           if (sds) drawFx(ctx, sds, a.x, a.y, 1);
           else {
@@ -1281,10 +1281,10 @@
             ctx.strokeStyle = '#b6e04a'; ctx.stroke(); ctx.globalAlpha = 1;
           }
           break;
-        case K.BEACON:
+        case AREA.BEACON:
           drawBeacon(ctx, a);
           break;
-        case K.TELE:
+        case AREA.TELE:
           circle(ctx, a.x, a.y, a.r);
           ctx.fillStyle = 'rgba(230,60,60,0.14)'; ctx.fill();
           ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.stroke();
@@ -1412,12 +1412,12 @@
   // ===== 가산 빛 번짐(DESIGN-110-TIME-FX.md F.1 층 2, 4) =====
   // 바닥 빛(적 밑): 무장한 씨앗, 삼키는 늪 중심. 합성 모드는 처음 쓸 때 한 번만 바꾼다.
   function drawGround(ctx, run, l, r, t, b) {
-    var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, on = false, i;
+    var items = LW.areas.items, n = LW.areas.n, AREA = LW.AREA, on = false, i;
     fxCount = true;
     for (i = 0; i < n; i++) {
       var a = items[i];
       if (a.x + a.r < l || a.x - a.r > r || a.y + a.r < t || a.y - a.r > b) continue;
-      var armed = a.kind === K.SEED && a.tickT >= 0.5, swamp = a.kind === K.POISON && a.flag === 1, bcn = a.kind === K.BEACON;
+      var armed = a.kind === AREA.SEED && a.tickT >= 0.5, swamp = a.kind === AREA.POISON && a.flag === 1, bcn = a.kind === AREA.BEACON;
       if (!armed && !swamp && !bcn) continue;
       if (swamp && fxArea > fxBudget * CAP_PART0) { LW.effects.stats.areaSkip++; continue; }
       if (!on) { ctx.globalCompositeOperation = 'lighter'; on = true; }
@@ -1510,23 +1510,23 @@
 
   // 4번 층 가산 묶음 안에서 그리는 월드 빛: 낙뢰, 연쇄 번개, 빙결된 적 위 반짝임
   function drawAddWorld(ctx, run, l, r, t, b) {
-    var items = LW.areas.items, n = LW.areas.n, K = LW.AREA, i;
+    var items = LW.areas.items, n = LW.areas.n, AREA = LW.AREA, i;
     for (i = 0; i < n; i++) {
       var a = items[i], p = a.maxLife > 0 ? 1 - a.life / a.maxLife : 1;
       if (p < 0) p = 0;
-      if (a.kind === K.BOLT) {
+      if (a.kind === AREA.BOLT) {
         if (a.x + 60 < l || a.x - 60 > r || a.y + 20 < t || a.y - 170 > b) continue;
         var ba = Math.min(1, a.life / 0.12);
         drawArt(ctx, 'bolt', 0, a.x, a.y - 80, 48, 160, 0, ba);                 // 그림의 아래 끝(0, 80)이 낙뢰 지점
         drawArt(ctx, 'spark', 0, a.x, a.y, 64, 64, 0, ba);
-      } else if (a.kind === K.BEACON && a.tick > 0) {
+      } else if (a.kind === AREA.BEACON && a.tick > 0) {
         // 틱마다 번지는 얇은 고리(tickT에서 계산)
         var bp = 1 - a.tickT / a.tick;
         if (bp > 0 && bp < 1) {
           ctx.beginPath(); ctx.arc(a.x, a.y, a.r * bp, 0, TAU);
           ctx.globalAlpha = (1 - bp) * 0.7; ctx.lineWidth = 1.3; ctx.strokeStyle = '#ffe9a8'; ctx.stroke();
         }
-      } else if (a.kind === K.CHAIN) {
+      } else if (a.kind === AREA.CHAIN) {
         // 굵은 옅은 선과 가는 흰 선, 두 번(가산)
         var ca = Math.min(1, a.life / 0.1), mx = (a.sx + a.x) / 2 + 6, my = (a.sy + a.y) / 2 - 6;
         ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(mx, my); ctx.lineTo(a.x, a.y);
