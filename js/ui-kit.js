@@ -3,9 +3,9 @@
 // 그라데이션과 그림자는 캐시를 만드는 함수 안에서만 쓴다. 프레임마다 색 문자열을 만들지 않는다.
 (function () {
   'use strict';
-  var TAU = Math.PI * 2;
+  const TAU = Math.PI * 2;
 
-  var UI = LW.UI = {
+  const UI = LW.UI = {
     // 색
     C: {
       bg: '#0c0809', elev: '#161012', elev2: '#201719', sheet: '#2c2023', segOn: '#3a2b2e',
@@ -37,7 +37,7 @@
     // 미리보기처럼 LW.render가 없는 곳에서 배율을 직접 정한다(0이면 쓰지 않는다)
     ppuOverride: 0
   };
-  var C = UI.C, F = UI.F, W = UI.W, H = UI.H;
+  const C = UI.C, F = UI.F, W = UI.W, H = UI.H;
 
   function ppu() { return UI.ppuOverride || (LW.render && LW.render.ppu) || 1; }
   UI.ppu = ppu;
@@ -45,14 +45,14 @@
   UI.markBuild = function () { if (LW.render) LW.render.building = true; };
 
   // 글꼴 문자열은 굵기, 크기, 글꼴 순서다. 같은 값은 한 번만 만든다.
-  var fontMemo = {};
+  const fontMemo = {};
   UI.font = function (wt, size) {
-    var k = wt + '|' + size;
+    const k = wt + '|' + size;
     return fontMemo[k] || (fontMemo[k] = wt + ' ' + size + 'px ' + UI.FONT);
   };
 
   function makeCanvas(w, h) {
-    var c = document.createElement('canvas');
+    const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w));
     c.height = Math.max(1, Math.ceil(h));
     return c;
@@ -73,12 +73,12 @@
 
   // ===== 표면 캐시 =====
   // 열쇠는 kind|w|h|r|ppu다. ppu가 바뀌면 통째로 버리고, 48장이 넘어도 전부 버린다.
-  var PAD = 16, MAX_SURF = 48;
-  var surfCache = {}, nSurf = 0, surfK = 0;
+  const PAD = 16, MAX_SURF = 48;
+  let surfCache = {}, nSurf = 0, surfK = 0;
 
   // 종류별 모양. fill은 'glass', 'primary', 색 문자열, null 중 하나.
   // stroke는 'hi'(위쪽 빛 선), 색 문자열, null 중 하나.
-  var KINDS = {
+  const KINDS = {
     glass:     { fill: 'glass', stroke: 'hi', sw: 1, shadow: true },
     primary:   { fill: 'primary', stroke: 'hi', sw: 1, shadow: true },
     ghost:     { fill: null, stroke: C.lineStrong, sw: 1, shadow: false },
@@ -107,10 +107,10 @@
   UI.KINDS = KINDS;
 
   function buildSurface(kind, w, h, r, k) {
-    var def = KINDS[kind];
-    var c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), cx = c.getContext('2d'), g;
+    const def = KINDS[kind];
+    let c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), cx = c.getContext('2d'), g;
     cx.scale(k, k);
-    var x = PAD, y = PAD;
+    const x = PAD, y = PAD;
     if (def.fill) {
       if (def.fill === 'glass' || def.fill === 'primary') {
         g = cx.createLinearGradient(0, y, 0, y + h);
@@ -128,7 +128,7 @@
       cx.shadowColor = 'transparent'; cx.shadowBlur = 0; cx.shadowOffsetY = 0;
     }
     if (def.stroke) {
-      var half = def.sw / 2;
+      const half = def.sw / 2;
       rrPath(cx, x + half, y + half, w - def.sw, h - def.sw, Math.max(0, r - half));
       if (def.stroke === 'hi') {
         g = cx.createLinearGradient(0, y, 0, y + h);
@@ -142,10 +142,10 @@
   }
   // 표면 캔버스를 돌려준다. 그릴 때는 (x - PAD, y - PAD)에 (w + 2 PAD, h + 2 PAD) 크기로 그린다.
   UI.surface = function (kind, w, h, r) {
-    var k = ppu();
+    const k = ppu();
     if (surfK !== k) { surfCache = {}; nSurf = 0; surfK = k; }
-    var key = kind + '|' + w + '|' + h + '|' + r + '|' + k;
-    var c = surfCache[key];
+    const key = kind + '|' + w + '|' + h + '|' + r + '|' + k;
+    let c = surfCache[key];
     if (c) return c;
     if (!KINDS[kind]) return null;
     if (nSurf >= MAX_SURF) { surfCache = {}; nSurf = 0; }
@@ -158,12 +158,12 @@
 
   // 표면을 그린다. pressed면 0.97배와 투명도 0.85, disabled면 투명도 0.45
   UI.drawSurface = function (ctx, kind, x, y, w, h, r, pressed, disabled) {
-    var c = UI.surface(kind, w, h, r);
+    const c = UI.surface(kind, w, h, r);
     if (!c) return;
-    var a = disabled ? UI.A.disabled : (pressed ? UI.A.pressed : 1);
+    const a = disabled ? UI.A.disabled : (pressed ? UI.A.pressed : 1);
     if (a !== 1) ctx.globalAlpha = a;
     if (pressed) {
-      var cx = x + w / 2, cy = y + h / 2, tw = (w + PAD * 2) * 0.97, th = (h + PAD * 2) * 0.97;
+      const cx = x + w / 2, cy = y + h / 2, tw = (w + PAD * 2) * 0.97, th = (h + PAD * 2) * 0.97;
       ctx.drawImage(c, cx - tw / 2, cy - th / 2, tw, th);
     } else ctx.drawImage(c, x - PAD, y - PAD, w + PAD * 2, h + PAD * 2);
     if (a !== 1) ctx.globalAlpha = 1;
@@ -171,26 +171,26 @@
 
   // ===== 선 아이콘 =====
   // LW.UI_ICONS(js/ui-icons.js)가 없거나 id가 없으면 조용히 아무것도 그리지 않는다.
-  var paths = {}, iconCache = {}, nIcon = 0, iconK = 0;
+  let paths = {}, iconCache = {}, nIcon = 0, iconK = 0;
   function pathOf(id) {
-    var p = paths[id];
+    const p = paths[id];
     if (p) return p;
-    var def = LW.UI_ICONS && LW.UI_ICONS[id];
+    const def = LW.UI_ICONS && LW.UI_ICONS[id];
     if (!def || !def.d || typeof Path2D === 'undefined') return null;
     return (paths[id] = new Path2D(def.d));
   }
   UI.hasIcon = function (id) { return !!pathOf(id); };
   // x, y는 아이콘 중심, size는 한 변(논리 단위)
   UI.icon = function (ctx, id, x, y, size, color) {
-    var p = pathOf(id);
+    const p = pathOf(id);
     if (!p) return;
-    var k = ppu();
+    const k = ppu();
     if (iconK !== k || nIcon > 160) { iconCache = {}; nIcon = 0; iconK = k; }
-    var key = id + '|' + size + '|' + color;
-    var c = iconCache[key];
+    const key = id + '|' + size + '|' + color;
+    let c = iconCache[key];
     if (!c) {
       c = makeCanvas(size * k, size * k);
-      var cx = c.getContext('2d');
+      const cx = c.getContext('2d');
       cx.scale(c.width / 24, c.height / 24);
       cx.lineWidth = W.icon;
       cx.lineCap = 'round'; cx.lineJoin = 'round';
@@ -204,7 +204,7 @@
 
   // 그림 캔버스 tc의 모양을 faint 색 실루엣(투명도 0.5)으로 바꿔 cx에 그린다. cx는 변환 없이 같은 픽셀 크기로 겹친다.
   function silhouette(cx, tc) {
-    var t = tc.getContext('2d');
+    const t = tc.getContext('2d');
     t.setTransform(1, 0, 0, 1, 0, 0);
     t.globalCompositeOperation = 'source-in';
     t.fillStyle = C.faint;
@@ -219,18 +219,18 @@
   // ===== 아이템 원판 =====
   // kind는 weapon(원), passive(둥근 사각형), evo(금색 두 줄 고리), skill(금색 고리), bare(원판 없음), relic(유물, 원판은 weapon과 같고 그림은 icons.r_<id>)
   // relic은 그림이 아직 없으면 색 원판에 이름 첫 글자를 그린다(DESIGN-160-RELICS.md 1.4). 잠기면 흐린 원판에 물음표다.
-  var RELIC_COLOR = ['#e08a7a', '#e6b35a', '#7ec8e3', '#9bd68f', '#f2d36b', '#d98fc4', '#8fa8e6', '#ffb14d'];
-  var itemCache = {}, nItem = 0, itemK = 0;
+  const RELIC_COLOR = ['#e08a7a', '#e6b35a', '#7ec8e3', '#9bd68f', '#f2d36b', '#d98fc4', '#8fa8e6', '#ffb14d'];
+  let itemCache = {}, nItem = 0, itemK = 0;
   // locked가 참이면 원판은 그대로 두고 그림만 실루엣(faint 색, 투명도 0.5)으로 그린다(도감의 잠긴 항목)
   UI.itemIcon = function (ctx, id, kind, x, y, size, locked) {
-    var k = ppu();
+    const k = ppu();
     if (itemK !== k || nItem > 120) { itemCache = {}; nItem = 0; itemK = k; }
-    var key = id + '|' + kind + '|' + size + (locked ? '|L' : '');
-    var c = itemCache[key];
+    const key = id + '|' + kind + '|' + size + (locked ? '|L' : '');
+    let c = itemCache[key];
     if (!c) {
-      var pad = 4;
+      const pad = 4;
       c = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k);
-      var cx = c.getContext('2d'), mid = size / 2 + pad;
+      const cx = c.getContext('2d'), mid = size / 2 + pad;
       cx.scale(k, k);
       if (kind !== 'bare') {
         cx.fillStyle = C.elev2;
@@ -256,9 +256,9 @@
           }
         }
       }
-      var rel = kind === 'relic', art = LW.ART && LW.ART.icons && LW.ART.icons[rel ? 'r_' + id : id];
+      const rel = kind === 'relic', art = LW.ART && LW.ART.icons && LW.ART.icons[rel ? 'r_' + id : id];
       if (rel && !art) {
-        var rd = LW.RELICS && LW.RELICS.BY_ID[id], ri = rd ? LW.RELICS.LIST.indexOf(rd) : 0;
+        const rd = LW.RELICS && LW.RELICS.BY_ID[id], ri = rd ? LW.RELICS.LIST.indexOf(rd) : 0;
         cx.fillStyle = locked ? C.line : RELIC_COLOR[ri % RELIC_COLOR.length];
         if (locked) cx.globalAlpha = 0.6;
         cx.beginPath(); cx.arc(mid, mid, size * 0.34, 0, TAU); cx.fill();
@@ -266,7 +266,7 @@
         UI.text(cx, locked ? '?' : (rd ? rd.name.charAt(0) : '?'), mid, mid + 1, size * 0.34, locked ? C.faint : '#2a1c10', UI.WT.b, 'center');
       }
       if (art) {
-        var s = kind === 'bare' ? size : size * 0.78, tc = null, tx = cx;
+        let s = kind === 'bare' ? size : size * 0.78, tc = null, tx = cx;
         if (locked) { tc = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k); tx = tc.getContext('2d'); tx.scale(k, k); }
         tx.save();
         tx.translate(mid - s / 2, mid - s / 2);
@@ -285,25 +285,25 @@
   // kind: weapon, passive, evo(원판이 있는 itemIcon), enemy(LW.ART.enemies를 칸에 맞춰 줄이거나 키움), fx(LW.ART.fx 이름).
   // enemy는 반경을 size * 0.42로 그려 칸에 맞춘다(보스는 줄고 일반 적은 커진다). 원판 없이 그림만 그리고, locked면 실루엣이다.
   // 캐시 열쇠는 id|kind|size|locked이고 ppu가 바뀌면 비운다. x, y는 그림 중심이다.
-  var entCache = {}, nEnt = 0, entK = 0;
+  let entCache = {}, nEnt = 0, entK = 0;
   UI.entryIcon = function (ctx, kind, id, x, y, size, locked) {
     if (kind === 'weapon' || kind === 'passive' || kind === 'evo') { UI.itemIcon(ctx, id, kind, x, y, size, locked); return; }
-    var k = ppu();
+    const k = ppu();
     if (entK !== k || nEnt > 80) { entCache = {}; nEnt = 0; entK = k; }
-    var key = id + '|' + kind + '|' + size + '|' + (locked ? 1 : 0);
-    var c = entCache[key], pad = 4;
+    const key = id + '|' + kind + '|' + size + '|' + (locked ? 1 : 0);
+    let c = entCache[key], pad = 4;
     if (!c) {
       c = makeCanvas((size + pad * 2) * k, (size + pad * 2) * k);
-      var cx = c.getContext('2d'), mid = size / 2 + pad, ok = false;
+      let cx = c.getContext('2d'), mid = size / 2 + pad, ok = false;
       cx.scale(k, k);
       cx.translate(mid, mid);
       if (kind === 'enemy') {
-        var ea = LW.ART && LW.ART.enemies && LW.ART.enemies[id];
+        const ea = LW.ART && LW.ART.enemies && LW.ART.enemies[id];
         if (ea) { cx.save(); ea(cx, size * 0.42, 0); cx.restore(); ok = true; }
       } else if (kind === 'fx') {
-        var fa = LW.ART && LW.ART.fx && LW.ART.fx[id];
+        const fa = LW.ART && LW.ART.fx && LW.ART.fx[id];
         if (fa && LW.render && LW.render.drawArt) {
-          var sc = size / Math.max(fa.w, fa.h);
+          const sc = size / Math.max(fa.w, fa.h);
           ok = LW.render.drawArt(cx, id, 0, 0, 0, fa.w * sc, fa.h * sc, 0, 1);
         }
       }
@@ -331,7 +331,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(str, x, y);
   };
-  var meas = null;
+  let meas = null;
   UI.measure = function (str, wt, size) {
     if (!meas) meas = makeCanvas(2, 2).getContext('2d');
     meas.font = UI.font(wt, size);
@@ -342,15 +342,15 @@
   // opt: icon(아이콘 id), danger(글자색 danger), pressed, disabled, selected(둥근 버튼의 아이콘을 진홍으로)
   UI.button = function (ctx, kind, x, y, w, h, label, opt) {
     opt = opt || {};
-    var pressed = !!opt.pressed, disabled = !!opt.disabled;
+    const pressed = !!opt.pressed, disabled = !!opt.disabled;
     UI.drawSurface(ctx, kind, x, y, w, h, h / 2, pressed, disabled);
-    var color = kind === 'primary' ? C.white : (opt.danger ? C.danger : C.text);
-    var a = disabled ? UI.A.disabled : (pressed ? UI.A.pressed : 1);
+    const color = kind === 'primary' ? C.white : (opt.danger ? C.danger : C.text);
+    const a = disabled ? UI.A.disabled : (pressed ? UI.A.pressed : 1);
     if (a !== 1) ctx.globalAlpha = a;
-    var cy = y + h / 2, isz = h >= 56 ? 24 : 22;
+    const cy = y + h / 2, isz = h >= 56 ? 24 : 22;
     if (label) {
-      var tw = UI.measure(label, UI.WT.m, UI.T.btn);
-      var total = tw + (opt.icon ? isz + 8 : 0), sx = x + w / 2 - total / 2;
+      const tw = UI.measure(label, UI.WT.m, UI.T.btn);
+      let total = tw + (opt.icon ? isz + 8 : 0), sx = x + w / 2 - total / 2;
       if (opt.icon) { UI.icon(ctx, opt.icon, sx + isz / 2, cy, isz, color); sx += isz + 8; }
       UI.text(ctx, label, sx, cy + 1, UI.T.btn, color, UI.WT.m, 'left');
     } else if (opt.icon) {
@@ -372,7 +372,7 @@
   // ===== 구획 선택 =====
   // 높이 36, 바탕 elev2 반경 9, 안쪽 여백 2. 고른 칸은 segOn 반경 7. 칸 폭은 모두 같다.
   UI.drawSegmented = function (ctx, x, y, w, labels, sel, disabled) {
-    var n = labels.length, cw = Math.floor((w - 4) / n), i;
+    let n = labels.length, cw = Math.floor((w - 4) / n), i;
     UI.drawSurface(ctx, 'seg', x, y, cw * n + 4, H.seg, 9, false, disabled);
     if (disabled) ctx.globalAlpha = UI.A.disabled;
     UI.drawSurface(ctx, 'segOn', x + 2 + sel * cw, y + 2, cw, H.seg - 4, 7, false, false);
@@ -384,7 +384,7 @@
 
   // 키보드 초점: 흰 고리 2.5, 대상 밖 2 단위(메뉴용, 경로를 그린다)
   UI.drawFocus = function (ctx, x, y, w, h, r) {
-    var o = 2 + W.focus / 2;
+    const o = 2 + W.focus / 2;
     rrPath(ctx, x - o, y - o, w + o * 2, h + o * 2, r + o);
     ctx.strokeStyle = C.white; ctx.lineWidth = W.focus;
     ctx.stroke();
@@ -396,12 +396,12 @@
   // x, y는 왼쪽 위. 가로 화면의 가운데 창도 부르는 쪽이 x, y, w를 정한다. 전체 높이를 돌려준다.
   UI.SHEET_HEAD = 56;
   UI.sheetHeight = function (spec) {
-    var n = spec.items ? spec.items.length : 0;
+    const n = spec.items ? spec.items.length : 0;
     return UI.SHEET_HEAD + n * H.sheetItem + (spec.close ? 8 + H.sheetItem : 0);
   };
   UI.drawSheet = function (ctx, x, y, w, spec) {
-    var items = spec.items || [], n = items.length, i, iy;
-    var gh = UI.SHEET_HEAD + n * H.sheetItem;
+    let items = spec.items || [], n = items.length, i, iy;
+    const gh = UI.SHEET_HEAD + n * H.sheetItem;
     UI.drawSurface(ctx, 'sheet', x, y, w, gh, UI.R.md);
     UI.text(ctx, spec.title || '', x + w / 2, y + 22, 14, C.text, UI.WT.m, 'center');
     if (spec.sub) UI.text(ctx, spec.sub, x + w / 2, y + 41, UI.T.sub, C.muted, UI.WT.r, 'center');
@@ -414,7 +414,7 @@
       if (i < n - 1) { ctx.fillStyle = C.line; ctx.fillRect(x, iy + H.sheetItem - 1, w, 1); }
     }
     if (spec.close) {
-      var cy = y + gh + 8, cl = spec.close;
+      const cy = y + gh + 8, cl = spec.close;
       UI.drawSurface(ctx, cl.primary ? 'primary' : 'sheet', x, cy, w, H.sheetItem, UI.R.md, !!cl.pressed, false);
       UI.text(ctx, cl.label, x + w / 2, cy + H.sheetItem / 2 + 1, UI.T.btn, cl.primary ? C.white : C.accent, UI.WT.m, 'center');
     }
@@ -423,7 +423,7 @@
   // 시트가 올라오는 거리 비율. 0이면 다 올라온 것, 1이면 아래 밖. t는 열린 뒤 경과 초. reduceFx면 항상 0
   UI.sheetSlide = function (t) {
     if (reduceFx() || t >= UI.M.sheet) return 0;
-    var u = 1 - t / UI.M.sheet;
+    const u = 1 - t / UI.M.sheet;
     return u * u * u;
   };
 
@@ -431,19 +431,19 @@
   // 글자가 바뀔 때만 표면과 글자를 한 장으로 다시 만든다. 화면에는 drawImage 한 번.
   // cx는 가운데 x, y는 위쪽, maxW는 최대 폭, reward가 참이면 글자를 goldSoft로 칠한다.
   // 토스트가 떠 있는 동안 매 프레임 열쇠 문자열을 만들지 않도록 마지막 글자, 보상 여부, 폭, 배율과 그 캐시를 기억한다.
-  var toastCache = {}, nToast = 0, toastK = 0, lastStr = null, lastReward = false, lastMaxW = 0, lastK = 0, lastT = null;
+  let toastCache = {}, nToast = 0, toastK = 0, lastStr = null, lastReward = false, lastMaxW = 0, lastK = 0, lastT = null;
   UI.drawToast = function (ctx, str, cx, y, maxW, alpha, reward) {
     if (!str || alpha <= 0) return;
-    var k = ppu(), rw = !!reward, t;
+    let k = ppu(), rw = !!reward, t;
     if (lastT && str === lastStr && rw === lastReward && maxW === lastMaxW && k === lastK) t = lastT;
     else {
     if (toastK !== k || nToast > 8) { toastCache = {}; nToast = 0; toastK = k; }
-    var key = str + '|' + (reward ? 1 : 0) + '|' + maxW;
+    const key = str + '|' + (reward ? 1 : 0) + '|' + maxW;
     t = toastCache[key];
     if (!t) {
       UI.markBuild();
-      var tw = UI.measure(str, UI.WT.m, 14), w = Math.min(maxW, Math.ceil(tw) + 32), h = H.toast;
-      var c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), g = c.getContext('2d');
+      const tw = UI.measure(str, UI.WT.m, 14), w = Math.min(maxW, Math.ceil(tw) + 32), h = H.toast;
+      const c = makeCanvas((w + PAD * 2) * k, (h + PAD * 2) * k), g = c.getContext('2d');
       g.drawImage(UI.surface('toast', w, h, 12), 0, 0);
       g.scale(k, k);
       g.font = UI.font(UI.WT.m, 14);

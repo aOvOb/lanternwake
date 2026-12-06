@@ -800,7 +800,7 @@ test('book 아이콘이 있고 도감 탭이 순위 탭 앞에 있다', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
   const a = ui.indexOf("id: 'codex', st: 'CODEX', icon: 'book'"), b = ui.indexOf("id: 'ranking', st: 'RANKING'");
   assert.ok(a > 0 && b > a);
-  assert.ok(ui.includes('var tabOn = [null, null, null, null, null]'));
+  assert.ok(/(var|let|const) tabOn = \[null, null, null, null, null\]/.test(ui));
 });
 test('CODEX 상태가 상태 목록(오버레이 열림, 메뉴 배경, 세로 끌기)에 들어 있다', () => {
   const game = fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8');
