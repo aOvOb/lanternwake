@@ -10,7 +10,7 @@
   LW.MAPS = {
     order: ['marsh', 'gloom'], def: 'marsh',
     marsh: {
-      name: '잿빛 습지', desc: '',
+      name: '잿빛 습지', desc: '안개 낀 늪가를 따라 봉화에서 봉화로 밤을 건너요.',
       // 바닥 그림 값은 render.js buildBg가 예전에 상수로 쓰던 값이다(색 #0b1418, 시드 777, 얼룩 6, 풀 16)
       bg: { seed: 777, base: '#0b1418', blob: { n: 6, c: '#0d1b20', rx: [8, 22], ry: [4, 10] }, grass: { n: 16, c: '#14272d' } },
       darkBase: 0.15

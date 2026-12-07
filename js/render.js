@@ -536,10 +536,8 @@
 
   // 배경 타일 128 단위. spec은 맵 표의 bg(js/data/maps.js, DESIGN-170-MAPS.md 3장)다. 기본 맵 값은 예전에 여기 있던 상수와 같고
   // 난수를 부르는 순서도 같아서 같은 그림이 나온다. 그믐 숲은 풀 대신 뿌리와 낙엽을 그린다. 한 번만 그리므로 프레임 비용은 같다.
-  function buildBg(spec) {
-    const T = 128, ppu = renderState.ppu;
-    const w = Math.round(T * ppu), c = makeCanvas(w, w), cx = c.getContext('2d');
-    cx.scale(w / T, w / T);
+  // 타일 한 장을 그린다(T 단위 정사각형, cx는 이미 배율이 걸려 있다). 맵 고르기 팝업의 미리보기도 같은 그림을 쓴다(renderState.paintBgTile).
+  function paintBgTile(cx, T, spec) {
     cx.fillStyle = spec.base;
     cx.fillRect(0, 0, T, T);
     const rnd = LW.mulberry32(spec.seed);
@@ -592,6 +590,14 @@
         }
       }
     }
+  }
+  renderState.paintBgTile = paintBgTile;
+
+  function buildBg(spec) {
+    const T = 128, ppu = renderState.ppu;
+    const w = Math.round(T * ppu), c = makeCanvas(w, w), cx = c.getContext('2d');
+    cx.scale(w / T, w / T);
+    paintBgTile(cx, T, spec);
     // 타일을 화면보다 한 타일 크게 미리 깔아 둔다. 프레임마다 정수 화소 오프셋으로 1:1 복사한다(drawBg)
     const bw = LW.canvas.width + w, bh = LW.canvas.height + w;
     const big = renderState.bgBig || document.createElement('canvas');
