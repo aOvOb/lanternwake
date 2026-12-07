@@ -162,11 +162,11 @@ test('저장소: 새 설정 키 map, mapSeen의 기본값과 syncSig 제외', ()
   assert.strictEqual(LW.settings.rev, before, 'map을 바꿔도 동기화 대상(rev)이 바뀌면 안 된다');
 });
 
-test('저장소: 그믐 숲 판은 최상위 기록만 올리고 byDiff를 건너뛰며 맵별 기록이 쌓인다', () => {
+test('저장소: 그믐 숲 판은 최상위 최고 시간과 처치를 올리지 않고 byDiff도 건너뛰며 맵별 기록이 쌓인다', () => {
   const { LW, store } = makeStoreEnv();
   LW.finishRun(fakeRun({ map: 'gloom' }), true, false);
   const r = LW.records;
-  assert.deepStrictEqual([r.bestTime, r.bestKills, r.bestLevel, r.runs, r.wins], [200, 150, 7, 1, 1]);
+  assert.deepStrictEqual([r.bestTime, r.bestKills, r.bestLevel, r.runs, r.wins], [0, 0, 7, 1, 1], '시간과 처치는 /api/me/import로 서버 기본 맵 기록에 섞이므로 올리지 않는다');
   assert.deepStrictEqual(plain(r.byDiff.normal), { bestTime: 0, bestKills: 0, bestLevel: 0 }, 'byDiff는 건너뛴다');
   const mr = LW.mapRecOf('gloom');
   assert.deepStrictEqual(plain(mr), { bestTime: 200, bestKills: 150, bestLevel: 7, wins: 1, runs: 1 });

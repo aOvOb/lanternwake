@@ -2825,8 +2825,8 @@
      }
     ],
     "records": {
-     "bestTime": 20,
-     "bestKills": 43,
+     "bestTime": 0,
+     "bestKills": 0,
      "bestLevel": 3,
      "wins": 0,
      "runs": 2,

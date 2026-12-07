@@ -201,8 +201,9 @@
     let ch = false;
     const gm = !!run.map && run.map !== LW.MAPS.def;      // 그믐 숲 같은 새 맵 판: 최상위 기록만 올리고 난이도별 최고는 건너뛴다(도전 판과 같다). 맵별 기록은 lw_maprec 칸에 쌓는다
     const bd = r.byDiff && !run.daily && !gm && r.byDiff[run.diff || 'normal'];     // 도전 판은 난이도별 최고를 올리지 않는다
-    if (t > r.bestTime) { r.bestTime = t; ch = true; }
-    if (run.kills > r.bestKills) { r.bestKills = run.kills; ch = true; }
+    // 새 맵 판은 최상위 최고 시간과 처치를 올리지 않는다. 이 값은 /api/me/import로 서버 기본 맵 기록에 합쳐지기 때문이다(서버의 map 판 처리와 같다)
+    if (!gm && t > r.bestTime) { r.bestTime = t; ch = true; }
+    if (!gm && run.kills > r.bestKills) { r.bestKills = run.kills; ch = true; }
     if (run.level > r.bestLevel) { r.bestLevel = run.level; ch = true; }
     if (bd) {     // 이번 판 난이도의 최고
       if (t > bd.bestTime) { bd.bestTime = t; ch = true; }
