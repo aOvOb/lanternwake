@@ -9,6 +9,7 @@
 //           &growtab=up|tree|relic, &growsel=재주칸id 또는 유물 id, &growch=캐릭터번호(GROWTH 스냅샷의 탭, 고른 칸, 캐릭터 가지), &snapmeta=1(스냅샷용 성장 상태를 심고 결과 화면에 불씨와 빛 획득 줄을 채움, &pure=1을 더하면 맨몸 도전 표시), &char=oren|hanui|sol|miru(시작 캐릭터 강제, 해금 건너뜀),
 //           &codex=1(도감 기록을 켬. 결과 JSON에 codex 항목이 생김. 없으면 도감을 읽지도 쓰지도 않아 결과가 같음), &codexall=1(도감 저장소에 모두 열린 값과 등불지기 4명이 열리는 기록을 심음, &codexfresh=1을 더하면 본 항목 없음),
 //           &codextab=0~5(CODEX 스냅샷의 구획. 2가 유물, &snaprelics=1을 더하면 가진 유물 7개), &codexsel=항목id(고른 항목), &codexscroll=px(목록 끌기 위치),
+//           &mappop=1(snapstate=TITLE와 함께: 길 고르기 팝업을 연 채로 스냅샷, 맵 줄이 없어도 연다),
 //           &codexpause=1(snapstate=PAUSED와 snap=T1,T2: 시트를 찍고 도감을 열어 찍고 닫은 뒤 판 시간과 처치 수가 같은지 확인),
 //           &crowd=1(적 풀을 가득 채움), &killlast=1(마지막 그림자 HP를 1로),
 //           &map=gloom(그 맵으로 판을 엶, 해금 건너뜀, 기본 맵이 아닐 때만 결과 JSON에 map, mapRule이 생김),
@@ -441,7 +442,7 @@
 
   // 연속 판 검사: 판이 시작된 직후의 풀 활성 수와 상태를 기록해 초기화가 됐는지 본다
   const ROUNDS = LW.params.rounds;
-  let roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
+  let roundNo = 1, roundT = 0, roundsDone = 0, resultAt = 0, titleAt = 0, mapPopAt = 0, sceneAt = 0, scene = 0, rankFaked = false;
   let toastSeen = 0;
   const cxPause = { stage: 0, time: 0, kills: 0 };      // codexpause=1: 일시정지 시트, 도감 열기, 닫기 뒤 판 시간과 처치 수 비교
   autotest.roundStarts = [];
@@ -684,6 +685,11 @@
     if (sst === STATE.TITLE && snapIdx < snaps.length) {
       if (!titleAt) titleAt = now;
       if (now - titleAt < 700) return true;
+      // mappop=1이면 길 고르기 팝업을 연 채로 찍는다(맵 줄이 없는 잠금 상태도 보이도록 강제로 연다). 열린 뒤 0.4초 기다려 나타나는 움직임이 끝나게 한다.
+      if (QS.get('mappop') === '1') {
+        if (!mapPopAt) { LW.ui.openMapPop(true); mapPopAt = now; return true; }
+        if (now - mapPopAt < 400) return true;
+      }
       checkBtns('home');
       takeSnap(snaps[snapIdx++]);
     }
