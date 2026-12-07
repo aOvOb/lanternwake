@@ -296,6 +296,66 @@
     polygon(ctx, p.flameCore, [1, 6, 2, 3.6, 2.8, 2.4, 3.6, 4.4, 3.8, 6]);
   });
 
+  // 잿빛 습지(맵 선택 카드): 둥근 밤하늘 창 안에 안개 낀 늪, 갈대 무더기, 물빛 반짝임, 그루터기에 앉은 작은 올빼미와 물가에 켜진 등불.
+  // 호출 수 상한 80을 지키려고 모양마다 경로 하나로 묶어 그린다.
+  register('marsh', 40, 40, 1, function (ctx) {
+    // 하늘 원판
+    circle(ctx, '#16303a', 0, 0, 18.5, 1.4);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, 17.6, 0, tau); ctx.clip();
+    // 먼 별 두 개
+    ctx.beginPath();
+    ctx.moveTo(-9, -12); ctx.arc(-10, -12, 0.8, 0, tau);
+    ctx.moveTo(10, -10); ctx.arc(9, -10, 0.8, 0, tau);
+    ctx.fillStyle = 'rgba(230,248,255,0.8)'; ctx.fill();
+    // 물: 어두운 청록 바닥과 그 위의 안개 띠
+    ctx.beginPath(); ctx.rect(-19, 5, 38, 14);
+    paint(ctx, '#0d1f25');
+    ctx.beginPath(); ctx.ellipse(0, 4.6, 22, 4.2, 0, 0, tau);
+    paint(ctx, 'rgba(143,216,255,0.17)');
+    // 물빛 반짝임
+    ctx.beginPath();
+    ctx.moveTo(-14, 12); ctx.lineTo(-9.4, 12);
+    ctx.moveTo(8, 15); ctx.lineTo(13, 15);
+    ctx.lineWidth = 0.9; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(230,248,255,0.5)'; ctx.stroke();
+    // 갈대: 왼쪽 두 포기, 오른쪽 두 포기
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#2f5240';
+    ctx.beginPath();
+    ctx.moveTo(-15, 9); ctx.quadraticCurveTo(-15.6, 2, -18, -3);
+    ctx.moveTo(-12.6, 9); ctx.quadraticCurveTo(-12, 0, -13.6, -6.4);
+    ctx.moveTo(14, 9); ctx.quadraticCurveTo(14.6, 1, 17.2, -4.4);
+    ctx.moveTo(11.6, 9); ctx.quadraticCurveTo(11.4, 3, 9.4, -0.4);
+    ctx.lineWidth = 1.2; ctx.stroke();
+    // 부들 이삭 두 개
+    ctx.beginPath();
+    ctx.ellipse(-13.8, -4.4, 1, 2.2, -0.1, 0, tau);
+    ctx.ellipse(16.6, -2.6, 0.9, 2, 0.3, 0, tau);
+    paint(ctx, p.brownDark);
+    // 등불 빛무리
+    const g = ctx.createRadialGradient(7, 6, 0, 7, 6, 8);
+    g.addColorStop(0, 'rgba(255,211,77,0.6)'); g.addColorStop(1, 'rgba(255,154,60,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(7, 6, 8, 0, tau); ctx.fill();
+    ctx.restore();
+    // 그루터기와 올빼미(몸, 귀깃, 눈)
+    ctx.beginPath(); ctx.rect(-6.8, 3.8, 5.8, 6);
+    paint(ctx, p.brownDark);
+    ctx.beginPath(); ctx.ellipse(-3.9, -0.8, 3.7, 4.6, 0, 0, tau);
+    paint(ctx, '#2b2431', 1.1);
+    ctx.beginPath();
+    ctx.moveTo(-7, -3.2); ctx.lineTo(-6.4, -7); ctx.lineTo(-4.8, -4.6);
+    ctx.moveTo(-0.8, -3.2); ctx.lineTo(-1.4, -7); ctx.lineTo(-3, -4.6);
+    paint(ctx, '#2b2431');
+    ctx.beginPath(); ctx.arc(-5.2, -1.8, 1, 0, tau); ctx.moveTo(-1.6, -1.8); ctx.arc(-2.6, -1.8, 1, 0, tau);
+    ctx.fillStyle = p.eye; ctx.fill();
+    // 작은 등불: 기둥, 틀, 불꽃
+    line(ctx, p.iron, 1.2, [7, 13, 7, 9]);
+    ctx.beginPath(); ctx.rect(4.8, 4.6, 4.4, 4.6);
+    paint(ctx, p.amber, 0.9);
+    ctx.beginPath(); ctx.rect(6.2, 5.8, 1.6, 2.4);
+    paint(ctx, p.flameCore);
+  });
+
   // 봉화 화로: 돌 받침과 무쇠 그릇. 불꽃은 게임이 그릇 위(0, -7 부근)에 따로 그린다. v0 식은 재, v1 숯불.
   register('brazier', 36, 48, 2, function (ctx, v) {
     const stone = '#77726c', stoneDark = '#47433f', stoneLight = '#a49d93';
