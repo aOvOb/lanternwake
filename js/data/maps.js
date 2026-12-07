@@ -18,8 +18,9 @@
     gloom: {
       name: '그믐 숲', desc: '켜진 봉화 곁을 벗어나면 어둠이 불을 갉아먹어요.',
       unlock: { wins: 1 },
-      bg: { seed: 913, base: '#0a1012', blob: { n: 7, c: '#0f1d18', rx: [10, 20], ry: [5, 9] },
-            root: { n: 5, c: '#1b2a24', w: 2 }, leaf: { n: 14, c: ['#2b2018', '#3a2a1a'] } },
+      // 잿빛 습지(청록 물빛)와 한눈에 갈리게 보랏빛 도는 검은 흙, 짙은 자줏빛 이끼 얼룩, 굵은 뿌리, 녹슨 주황 낙엽(1.7.1 아이폰: 배경이 그대로 같다)
+      bg: { seed: 913, base: '#150f18', blob: { n: 7, c: '#211828', rx: [10, 20], ry: [5, 9] },
+            root: { n: 6, c: '#33263a', w: 2.6 }, leaf: { n: 22, c: ['#5e3420', '#7a4a24', '#46281a'] } },
       darkBase: 0.25,
       lantern: { brazier: { first: 20, every: 30, distMin: 300, distMax: 460, fire: 30, life: 40 },
                  thief: { every0: 18, every1: 11 } },
