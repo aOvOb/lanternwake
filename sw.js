@@ -1,8 +1,8 @@
 // Service worker: 버전 이름이 붙은 캐시를 cache-first로 쓴다.
 // VERSION, BUILD, ASSETS는 tools/release.js가 고친다. 손으로 고치지 않는다.
 // BUILD는 배포 파일 내용의 해시다. 버전이 같아도 파일이 바뀌면 sw.js 바이트와 캐시 이름이 달라져 클라이언트가 갱신한다.
-const VERSION = '1.7.1';
-const BUILD = '348db638d195dbc488c2db9bde288111f5d340b3f7e033052723d5ca8dd3bc20';
+const VERSION = '1.7.2';
+const BUILD = 'ee80c1926892df9e5e26804058f5bd2238c816af97a994edb0faa11944cc722d';
 const CACHE = 'lanternwake-' + VERSION + '-' + BUILD.slice(0, 12);
 const ASSETS = [ /* @assets-start */
   './',
