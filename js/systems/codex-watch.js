@@ -27,6 +27,7 @@
     const roadOil = cx.bitOf('road', 'oil', false), roadBell = cx.bitOf('road', 'bell', false);
     const roadLight = cx.bitOf('road', 'light', false), roadBrazier = cx.bitOf('road', 'brazier', false);
     const roadFlame = cx.bitOf('road', 'flamepick', false);
+    const roadGloom = cx.bitOf('road', 'gloom', false), noteGloom = cx.bitOf('note', '11', false);
     let seenN = 0;                                // run.bossesSeen에서 이미 본 칸 수
 
     // 판 시작(run.newRun 끝). 기록하는 판이 아니면 도감을 읽지도 쓰지도 않는다.
@@ -75,12 +76,14 @@
       if (ms.light > 0) cx.mark(roadLight);
       if (ls.brazierLit > 0) cx.mark(roadBrazier);
       if (ls.fireRecovered > 0) cx.mark(roadFlame);
+      if (run.map === 'gloom') cx.mark(roadGloom);
     }
 
     // 판 끝(run.end). 마지막으로 한 번 훑고, 판 끝 보장과 수첩 평가와 저장을 한다.
     function finish(run) {
       if (!cx.recording()) return;
       poll(run);
+      if (run.won && run.map === 'gloom') cx.mark(noteGloom);      // 그믐 숲에서 새벽을 맞음
       cx.endRun(deps.charId(), !!run.won);
     }
 

@@ -3207,7 +3207,7 @@
     if (g === 'evo') cxEvoIcon(ctx, e, st, x, y, size);
     else if (g === 'weapon' || g === 'passive') kit.entryIcon(ctx, g, e.ref, x, y, size, st === 0);
     else if (g === 'enemy' || g === 'boss') kit.entryIcon(ctx, 'enemy', e.ref, x, y, size, st === 0);
-    else if (g === 'road') kit.entryIcon(ctx, 'fx', e.ref, x, y, size, st === 0);
+    else if (g === 'road') kit.entryIcon(ctx, 'fx', e.art || e.ref, x, y, size, st === 0);
     else if (g === 'relic') kit.itemIcon(ctx, e.ref, 'relic', x, y, size, st === 0);
     else if (g === 'char') {
       if (st === 0) ctx.globalAlpha = kit.A.locked;

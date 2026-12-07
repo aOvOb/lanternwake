@@ -42,17 +42,17 @@ const refs = (g) => byGroup(g).map((e) => e.ref);
 // ===== C1: 데이터 =====
 
 test('항목 79개, 구획 6개, 묶음별 수', () => {
-  assert.strictEqual(CX.ENTRIES.length, 79);
+  assert.strictEqual(CX.ENTRIES.length, 81);
   assert.strictEqual(CX.SECTIONS.length, 6);
   assert.deepStrictEqual(plain(CX.SECTIONS.map((x) => x.name)), ['조합', '장비', '유물', '그림자', '등불', '수첩']);
-  const want = { evo: 8, weapon: 8, passive: 10, relic: 18, enemy: 9, boss: 3, char: 4, road: 9, note: 10 };
+  const want = { evo: 8, weapon: 8, passive: 10, relic: 18, enemy: 9, boss: 3, char: 4, road: 10, note: 11 };
   for (const g of Object.keys(want)) assert.strictEqual(byGroup(g).length, want[g], g);
   assert.deepStrictEqual(plain(CX.GROUPS.map((g) => g.id)), Object.keys(want));
 });
-test('구획별 수: 조합 8, 장비 18, 유물 18, 그림자 12, 등불 13, 수첩 10', () => {
+test('구획별 수: 조합 8, 장비 18, 유물 18, 그림자 12, 등불 14, 수첩 11', () => {
   const n = [0, 0, 0, 0, 0, 0];
   for (const e of CX.ENTRIES) n[e.sec]++;
-  assert.deepStrictEqual(n, [8, 18, 18, 12, 13, 10]);
+  assert.deepStrictEqual(n, [8, 18, 18, 12, 14, 11]);
   for (const g of CX.GROUPS) for (const e of byGroup(g.id)) assert.strictEqual(e.sec, g.sec, e.id);
 });
 test('항목 id가 겹치지 않고 BY_ID가 모두 가리킨다', () => {
@@ -86,10 +86,12 @@ test('비트가 6.2 표와 같다', () => {
   put(43, 'boss', ['colossus', 'queen', 'last'], 'bit');
   put(46, 'boss', ['colossus', 'queen', 'last'], 'bit2');
   put(49, 'road', ['lantern', 'gem', 'chest', 'candle', 'oil', 'bell', 'light', 'brazier', 'flamepick'], 'bit');
+  put(90, 'road', ['gloom'], 'bit');
+  put(91, 'note', ['11'], 'bit');
   put(58, 'char', ['oren', 'hanui', 'sol', 'miru'], 'bit');
   put(62, 'note', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], 'bit');
   put(72, 'relic', LW.RELICS.LIST.map((r) => r.id), 'bit');
-  assert.strictEqual(table.length, 8 + 10 + 8 + 8 + 9 + 3 + 3 + 9 + 4 + 10 + 18);
+  assert.strictEqual(table.length, 8 + 10 + 8 + 8 + 9 + 3 + 3 + 9 + 4 + 10 + 18 + 2);
   for (const [bit, id, field] of table) {
     assert.ok(CX.BY_ID[id], '항목 없음 ' + id);
     assert.strictEqual(CX.BY_ID[id][field], bit, id + '.' + field);
@@ -102,6 +104,8 @@ test('비트가 6.2 표와 같다', () => {
   assert.strictEqual(CX.BY_ID.note_10.bit, 71);
   assert.strictEqual(CX.BY_ID.relic_ashwick.bit, 72);
   assert.strictEqual(CX.BY_ID.relic_emberheart.bit, 89);
+  assert.strictEqual(CX.BY_ID.road_gloom.bit, 90);
+  assert.strictEqual(CX.BY_ID.note_11.bit, 91);
 });
 test('유물 18개가 LW.RELICS와 같고 이름, 효과 줄, 이야기, 잠긴 조건을 데이터에서 읽는다', () => {
   assert.strictEqual(LW.RELICS.LIST.length, 18);
@@ -135,7 +139,7 @@ test('진화 항목의 순서가 LW.EVOLUTIONS와 같다(조합 공개 비트 �
 });
 test('등불과 길 그림 id가 js/art/fx.js에 등록되어 있다', () => {
   const src = fs.readFileSync(path.join(ROOT, 'js/art/fx.js'), 'utf8');
-  for (const r of refs('road')) assert.ok(new RegExp("register\\('" + r + "'").test(src), r);
+  for (const e of byGroup('road')) assert.ok(new RegExp("register\\('" + (e.art || e.ref) + "'").test(src), e.id);
 });
 test('문구가 비어 있지 않고 3문장, 120자 이하이며 가운뎃점과 긴 대시가 없다', () => {
   const TEXTS = ['text', 'text2', 'text2Lock', 'hint', 'effect', 'cond', 'title'];
@@ -169,7 +173,7 @@ test('잠긴 조건 문구: 등불지기 외 항목(진화 제외)에 cond, 수�
     assert.ok(e.cond, e.id + ' cond');
   }
   for (const e of byGroup('note')) assert.ok(e.title, e.id + ' title');
-  assert.deepStrictEqual(plain(byGroup('note').filter((e) => e.inRun).map((e) => e.ref)), ['2', '3', '4', '6', '7']);
+  assert.deepStrictEqual(plain(byGroup('note').filter((e) => e.inRun).map((e) => e.ref)), ['2', '3', '4', '6', '7', '11']);
 });
 
 // ===== C2: 상태 모듈 =====
@@ -684,6 +688,23 @@ test('poll: 상자, 촛대, 기름, 자석종, 정화의 빛, 봉화, 불꽃 집
   t.w.poll(g);
   for (const r of ROAD7) assert.ok(t.cx.has(B3('road', r)), r);
 });
+test('그믐 숲: 그 맵에서 판을 시작하면 road_gloom, 새벽을 맞으면 note_11이 열리고 기본 맵과 패배는 열지 않는다', () => {
+  const t = mkWatch();
+  t.w.begin();
+  t.w.poll(fakeG({ map: 'marsh' }));
+  t.w.finish(fakeG({ map: 'marsh', won: true }));
+  assert.ok(!t.cx.has(B3('road', 'gloom')) && !t.cx.has(B3('note', '11')));
+  const u = mkWatch();
+  u.w.begin();
+  u.w.poll(fakeG({ map: 'gloom' }));
+  assert.ok(u.cx.has(B3('road', 'gloom')));
+  u.w.finish(fakeG({ map: 'gloom', won: false }));
+  assert.ok(!u.cx.has(B3('note', '11')));
+  const v = mkWatch();
+  v.w.begin();
+  v.w.finish(fakeG({ map: 'gloom', won: true }));
+  assert.ok(v.cx.has(B3('road', 'gloom')) && v.cx.has(B3('note', '11')));
+});
 test('finish: 마지막으로 훑고 저장한다. 짝 패시브 없이 끝난 조합은 공개하지 않는다', () => {
   const t = mkWatch({ char: 'oren' });
   t.w.begin();
@@ -784,6 +805,7 @@ test('훅이 index.html과 게임 코드에 연결되어 있다', () => {
 
 test('등불과 길 항목에는 이름이 있고 설계의 이름과 같다', () => {
   const want = { lantern: '등불의 불', gem: '보석', chest: '보물 상자', candle: '촛대', oil: '등잔 기름', bell: '자석종', light: '정화의 빛', brazier: '봉화', flamepick: '불꽃' };
+  want.gloom = '그믐 숲';
   for (const e of byGroup('road')) assert.strictEqual(e.name, want[e.ref], e.ref);
   assert.strictEqual(byGroup('road').length, Object.keys(want).length);
 });
@@ -792,7 +814,7 @@ test('도감 그림이 모두 있다: 무기, 패시브, 진화(아이콘), 적�
   const art = env.LW.ART;
   for (const g of ['weapon', 'passive', 'evo']) for (const e of byGroup(g)) assert.strictEqual(typeof art.icons[e.ref], 'function', e.id);
   for (const g of ['enemy', 'boss']) for (const e of byGroup(g)) assert.strictEqual(typeof art.enemies[e.ref], 'function', e.id);
-  for (const e of byGroup('road')) assert.ok(art.fx[e.ref] && art.fx[e.ref].w > 0, e.id);
+  for (const e of byGroup('road')) assert.ok(art.fx[e.art || e.ref] && art.fx[e.art || e.ref].w > 0, e.id);
 });
 test('book 아이콘이 있고 도감 탭이 순위 탭 앞에 있다', () => {
   const env = makeEnv(['js/config.js', 'js/ui-icons.js']);

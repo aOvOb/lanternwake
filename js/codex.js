@@ -58,10 +58,10 @@
       toastText[evoReveal[i]] = '도감: ' + EVO[i].name + ' 조합을 알아냈다';
       toastText[evoDone[i]] = '도감: ' + EVO[i].name + eulReul(EVO[i].name) + ' 기록했다';
     }
-    const noteBit = [0];                   // 수첩 번호 1~10의 비트(0번 칸은 비움)
-    for (i = 1; i <= 10; i++) {
+    const noteBit = [0];                   // 수첩 번호 1~10의 비트(0번 칸은 비움). 11번(그믐밤)은 evalNotes가 아니라 codex-watch가 연다.
+    for (i = 1; i <= 11; i++) {
       const e = D.BY_ID['note_' + i];
-      noteBit.push(e.bit);
+      if (i <= 10) noteBit.push(e.bit);
       if (e.inRun) toastText[e.bit] = '도감: 수첩 "' + e.title + '"';
     }
 
