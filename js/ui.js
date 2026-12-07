@@ -584,28 +584,14 @@
   // ===== 그리기 =====
   // 판 중 HUD는 매 프레임 drawImage와 fillRect만 쓴다(DESIGN-UI-OWL.md 7절).
   // 그라데이션, 경로, 글자는 build로 시작하는 함수가 캐시를 만들 때만 쓰고, 캐시는 ppu가 바뀌면 다시 만든다.
-  const STRIP_H = 56, XP_H = 4, SLOT_SZ = 30, SLOT_GAP = 4, SLOT_LONG = SLOT_SZ * 6 + SLOT_GAP * 5, SLOT_SHORT = SLOT_SZ * 2 + SLOT_GAP;
+  const XP_H = 4, SLOT_SZ = 30, SLOT_GAP = 4, SLOT_LONG = SLOT_SZ * 6 + SLOT_GAP * 5, SLOT_SHORT = SLOT_SZ * 2 + SLOT_GAP;
   // 색 문자열은 상수로 둔다(프레임마다 만들지 않는다)
-  const K_STRIP = 'rgba(11,20,24,0.6)', K_STRIP0 = 'rgba(11,20,24,0)', K_BOSS_BG = 'rgba(12,8,9,0.7)';
+  const K_BOSS_BG = 'rgba(12,8,9,0.7)';
   const K_BANNER = 'rgba(158,31,39,0.86)', K_SECTOR = 'rgba(12,8,9,0.66)', K_SKILL_BG = 'rgba(22,16,18,0.82)';
   const K_JOY_FILL = 'rgba(234,215,191,0.08)', K_JOY_LINE = 'rgba(234,215,191,0.3)', K_OUTLINE = 'rgba(0,0,0,0.7)';
   const K_DIM70 = 'rgba(12,8,9,0.70)';
-  function mkCv(w, h) {
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
-    return c;
-  }
   function isPressed(id) { for (let i = 0; i < nPress; i++) if (pressBid[i] === id) return true; return false; }
   function fillDim(ctx, style) { const view = LW.view; ctx.fillStyle = style; ctx.fillRect(0, 0, view.w, view.h); }
-
-  // 위쪽 띠: 검정에서 투명으로 가는 1x56 그림 한 장을 늘려 그린다
-  const strip = { cv: null, k: 0 };
-  function buildStrip(k) {
-    const c = mkCv(1, STRIP_H * k), x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, c.height);
-    gr.addColorStop(0, K_STRIP); gr.addColorStop(1, K_STRIP0);
-    x.fillStyle = gr; x.fillRect(0, 0, 1, c.height);
-    strip.cv = c; strip.k = k;
-  }
 
   // 레벨 알약: 칩과 글자를 한 장으로 그린다. 레벨이 바뀔 때만 다시 만든다.
   const lvChip = { val: -1, k: 0, cv: document.createElement('canvas'), w: 0 };
@@ -693,10 +679,7 @@
 
   function drawHud(ctx, run) {
     const view = LW.view, s = LW.safe, k = LW.render.ppu;
-    // 위쪽 띠와 노치 영역
-    if (strip.k !== k) buildStrip(k);
-    // 노치 영역부터 띠 끝까지 한 번에 옅어지게 그린다(노치 칸을 반투명으로 따로 칠하면 경계가 생겨 뿌옇게 보였다)
-    ctx.drawImage(strip.cv, 0, 0, view.w, s.t + STRIP_H);
+    // 위쪽 어두운 띠는 그리지 않는다. 반투명 띠가 월드 위에 깔려 상단이 뿌옇게 보였다(1.7.1 아이폰). 글자는 테두리가 있어 띠 없이 읽힌다.
     // 경험치 바
     ctx.fillStyle = UF.track;
     ctx.fillRect(0, s.t, view.w, XP_H);
