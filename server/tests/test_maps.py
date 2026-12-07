@@ -178,6 +178,8 @@ class MapRunTest(unittest.TestCase):
     def test_too_short_map_run_is_too_short(self):
         res = self.p.submit_ok(make_run(20000, 10, map="gloom"))[0]
         self.assertEqual((res["status"], res["reason"]), ("unranked", "too_short"))
+        rec = self.records()
+        self.assertEqual((rec["bestTimeMs"], rec["bestKills"]), (0, 0))     # 30초 미만 맵 판도 기본 맵 최고를 올리지 않는다
 
     def test_map_run_with_grow_is_still_unranked_map(self):
         run, _ = self.ticket_run(map="gloom", grow=3)

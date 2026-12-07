@@ -1974,7 +1974,7 @@ def process_run(app, c, user_id, raw, now):
     if not r["guest"]:
         # old_version 판은 최고 시간과 처치를 올리지 않는다(판 수와 레벨만). 옛 기준의 값이 새 기준 기록을 덮지 않게 한다.
         # 새 맵 판(reason == "map")도 같다. 다른 맵의 기록이 기본 맵 기록을 덮지 않게 한다.
-        old_ver = reason in ("old_version", "map")
+        old_ver = reason == "old_version" or bool(r["map"])     # 맵 판은 30초 미만(too_short)이어도 기본 맵 최고를 올리지 않는다
         c.execute(
             "UPDATE records SET best_time_ms=MAX(best_time_ms,?), best_kills=MAX(best_kills,?),"
             " best_level=MAX(best_level,?), wins=wins+?, runs=runs+1, full_dawns=full_dawns+?, updated_at=?"
