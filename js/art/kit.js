@@ -50,7 +50,9 @@
       { id: 'pillar', w: 32, h: 128, n: 2 }, { id: 'wing_arc', w: 128, h: 96, n: 1 },
       { id: 'drop', w: 8, h: 10, n: 2 }, { id: 'slash', w: 48, h: 16, n: 2 },
       // 등불 규칙용(DESIGN-130-LANTERN.md 3.5)
-      { id: 'brazier', w: 36, h: 48, n: 2 }, { id: 'flamepick', w: 16, h: 20, n: 1 }
+      { id: 'brazier', w: 36, h: 48, n: 2 }, { id: 'flamepick', w: 16, h: 20, n: 1 },
+      // 맵(DESIGN-170-MAPS.md 8장): 도감 그믐 숲 항목
+      { id: 'gloom', w: 40, h: 40, n: 1 }
     ]
   };
 })();

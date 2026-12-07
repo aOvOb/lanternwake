@@ -257,6 +257,45 @@
     polygon(ctx, p.flameCore, [-3.2, -6.7, -0.8, -7.3, 1.4, -6.5, 0.8, -3.3, -2, -4.7, -3, -2.2]);
   });
 
+  // 그믐 숲(도감 맵 항목): 둥근 밤하늘 창 안에 가는 그믐달, 이끼 언덕, 죽은 나무 두 그루, 아래쪽 땅에 켜진 봉화 하나와 그 둘레의 금빛 고리.
+  register('gloom', 40, 40, 1, function (ctx) {
+    // 하늘 원판
+    circle(ctx, '#1a2c30', 0, 0, 18.5, 1.4);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, 17.6, 0, tau); ctx.clip();
+    // 그믐달: 밝은 원 위에 하늘색 원을 어긋나게 덮어 가는 초승 모양만 남긴다
+    circle(ctx, p.cream, -5, -8, 6);
+    circle(ctx, '#1a2c30', -2.4, -9.6, 5.6);
+    // 땅: 이끼 낀 언덕
+    ctx.beginPath();
+    ctx.moveTo(-19, 9); ctx.quadraticCurveTo(-6, 4.5, 4, 8); ctx.quadraticCurveTo(12, 10.5, 19, 7); ctx.lineTo(19, 19); ctx.lineTo(-19, 19); ctx.closePath();
+    paint(ctx, '#0f1d18');
+    // 죽은 나무 두 그루: 줄기 한 경로, 가지 한 경로
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = p.ink;
+    ctx.beginPath();
+    ctx.moveTo(-11, 9); ctx.lineTo(-10.4, 1); ctx.lineTo(-11.6, -4);
+    ctx.moveTo(12, 8); ctx.lineTo(12.4, 1.6); ctx.lineTo(11.6, -2);
+    ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-10.6, 2); ctx.lineTo(-6.8, -1.6); ctx.lineTo(-5.6, -4.4);
+    ctx.moveTo(-6.8, -1.6); ctx.lineTo(-4.4, -1.2);
+    ctx.moveTo(-11.2, -1.4); ctx.lineTo(-14.6, -4.2);
+    ctx.moveTo(12.3, 3); ctx.lineTo(15.2, 0.2);
+    ctx.moveTo(12, 0.4); ctx.lineTo(9.4, -1.8);
+    ctx.lineWidth = 1.2; ctx.stroke();
+    // 봉화 둘레 금빛 고리(게임의 안전 반경 원)
+    ctx.beginPath(); ctx.ellipse(2, 11.6, 8.6, 2.6, 0, 0, tau);
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,211,77,0.75)'; ctx.stroke();
+    ctx.restore();
+    // 작은 봉화: 받침, 그릇, 불꽃
+    polygon(ctx, '#77726c', [-1.6, 13, 5.6, 13, 4.6, 9.4, -0.6, 9.4], 1);
+    ctx.beginPath();
+    ctx.moveTo(-2.6, 6.4); ctx.bezierCurveTo(-2.6, 9, 0, 10, 2, 10); ctx.bezierCurveTo(4, 10, 6.6, 9, 6.6, 6.4); ctx.closePath();
+    paint(ctx, p.iron, 1);
+    polygon(ctx, p.amber, [-0.6, 6.2, 0.6, 2.2, 2, 4, 2.8, 0, 4.4, 3.6, 4.8, 6.2], 0.9);
+    polygon(ctx, p.flameCore, [1, 6, 2, 3.6, 2.8, 2.4, 3.6, 4.4, 3.8, 6]);
+  });
+
   // 봉화 화로: 돌 받침과 무쇠 그릇. 불꽃은 게임이 그릇 위(0, -7 부근)에 따로 그린다. v0 식은 재, v1 숯불.
   register('brazier', 36, 48, 2, function (ctx, v) {
     const stone = '#77726c', stoneDark = '#47433f', stoneLight = '#a49d93';
