@@ -267,7 +267,10 @@ ALTER TABLE runs ADD COLUMN relics TEXT NOT NULL DEFAULT '';
 CREATE INDEX relics_run ON relics(run_id) WHERE run_id IS NOT NULL;
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
+# 맵(DESIGN-170-MAPS.md 7장). 열만 더한다. 빈 값이 기본 맵(잿빛 습지)이다. 옛 코드로 되돌려도 새 열은 무시된다(기본값 '').
+SCHEMA_V8 = "ALTER TABLE runs ADD COLUMN map TEXT NOT NULL DEFAULT '';"
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]   # 인덱스 i는 user_version i -> i+1로 올리는 스크립트
 
 
 class Db:
@@ -1586,6 +1589,16 @@ def parse_run(raw):
             r["daily"] = {"day": dl["day"], "seed": dl["seed"], "mod": dl["mod"]}
         else:
             r["bad"] = "range"
+    # 맵(DESIGN-170-MAPS.md 7장). 없으면 ''(기본 맵). 새 맵 id는 MOD_RE에 맞는 16자 이하여야 하고, 도전 판과 함께 오면 형식 오류다.
+    # 어느 맵이 있는지는 서버가 따지지 않는다(모르는 id도 같은 "map" 판으로 순위에서 빠진다).
+    mp = raw.get("map", "")
+    if mp == "":
+        r["map"] = ""
+    elif isinstance(mp, str) and MOD_RE.fullmatch(mp) and dl is None:
+        r["map"] = mp
+    else:
+        r["map"] = ""
+        r["bad"] = "range"
     # 낀 유물(DESIGN-160-RELICS.md 3.6). 없으면 빈 목록이다. 목록이 아니거나 4개를 넘거나 id 형식이 틀리거나 겹치면 형식 오류다.
     # 개수 상한(equipMax)과 가진 유물인지는 bounds와 장부를 아는 process_run이 본다.
     r["relics"] = []
@@ -1915,6 +1928,9 @@ def process_run(app, c, user_id, raw, now):
         status, reason = "unranked", "old_version"
     elif r["time_ms"] < MIN_RANKED_MS:
         status, reason = "unranked", "too_short"
+    elif r["map"]:
+        # 새 맵 판은 첫 버전에서 순위에 올리지 않는다(DESIGN-170-MAPS.md 7장). 표를 쓰지 않으므로 표는 그대로 남는다. 맵별 순위는 다음 단계다.
+        status, reason = "unranked", "map"
     elif r["grow"] > 0:
         # 성장 판은 순위에 올리지 않는다(DESIGN-META.md 6.1). 표를 쓰지 않으므로 표는 그대로 남는다.
         status, reason = "unranked", "grown"
@@ -1945,19 +1961,20 @@ def process_run(app, c, user_id, raw, now):
     detail = json.dumps({"kpm": clean_list(r["kpm"]), "lvm": clean_list(r["lvm"])}, separators=(",", ":"))
     cur = c.execute(
         "INSERT INTO runs(user_id, client_run_id, ticket_id, ticket_age_s, ver, time_ms, kills, level, won,"
-        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff, daily, relics)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)",
+        " full_dawn, elites, bosses, detail, status, reason, hidden, submitted_at, char, grow, diff, daily, relics, map)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?)",
         (user_id, cid, r["ticket"], ticket_age, r["ver"][:32] if isinstance(r["ver"], str) else "", clamp_int(r["time_ms"]),
          clamp_int(r["kills"]), clamp_int(r["level"]), int(r["won"] is True), int(r["full_dawn"] is True),
          clamp_int(r["elites"]), clamp_int(r["bosses"]), detail, status, reason, now,
          r["char"] if isinstance(r["char"], str) and r["char"] in b.chars else "", r["grow"], r["diff"],
-         run_daily, ",".join(equipped)))
+         run_daily, ",".join(equipped), r["map"]))
     run_id = cur.lastrowid
     if status == "rejected":
         return run_result(cid, status, reason)
     if not r["guest"]:
         # old_version 판은 최고 시간과 처치를 올리지 않는다(판 수와 레벨만). 옛 기준의 값이 새 기준 기록을 덮지 않게 한다.
-        old_ver = reason == "old_version"
+        # 새 맵 판(reason == "map")도 같다. 다른 맵의 기록이 기본 맵 기록을 덮지 않게 한다.
+        old_ver = reason in ("old_version", "map")
         c.execute(
             "UPDATE records SET best_time_ms=MAX(best_time_ms,?), best_kills=MAX(best_kills,?),"
             " best_level=MAX(best_level,?), wins=wins+?, runs=runs+1, full_dawns=full_dawns+?, updated_at=?"

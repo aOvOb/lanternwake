@@ -48,7 +48,7 @@ class MigrationV7Test(unittest.TestCase):
         build_v6_db(self.path).close()
         db = game_api.Db(self.path)
         try:
-            self.assertEqual(db.version, 7)
+            self.assertEqual(db.version, 8)
             self.assertEqual([tuple(r) for r in db.conn.execute("SELECT id, relics, daily FROM runs")], [(1, "", "")])
             self.assertEqual(db.conn.execute("SELECT COUNT(*) FROM relics").fetchone()[0], 0)
         finally:
@@ -77,12 +77,12 @@ class MigrationV7Test(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_fresh_db_is_v7_and_reopen_keeps_it(self):
+    def test_fresh_db_is_latest_and_reopen_keeps_it(self):
         path = os.path.join(self.tmp.name, "new.db")
         for _ in range(2):
             db = game_api.Db(path)
             try:
-                self.assertEqual(db.version, 7)
+                self.assertEqual(db.version, 8)
                 self.assertEqual(db.version, len(game_api.MIGRATIONS))
             finally:
                 db.close()

@@ -2598,7 +2598,8 @@
       "char": "oren",
       "grow": 0,
       "diff": "normal",
-      "relics": []
+      "relics": [],
+      "map": "gloom"
      }
     },
     "stateHash": "221fa31d",
@@ -2838,9 +2839,9 @@
        "bestLevel": 0
       },
       "normal": {
-       "bestTime": 20,
-       "bestKills": 43,
-       "bestLevel": 3
+       "bestTime": 0,
+       "bestKills": 0,
+       "bestLevel": 0
       },
       "hard": {
        "bestTime": 0,

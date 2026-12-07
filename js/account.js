@@ -392,6 +392,8 @@
     };
     // 오늘의 도전 판(서버가 정한 날짜, 시드, 변형자). 자동 검사의 시험 도전 판(day가 test)은 넣지 않는다.
     if (g.daily && g.daily.day !== 'test') out.daily = { day: g.daily.day, seed: g.daily.seed, mod: g.daily.mod };
+    // 기본 맵이 아닌 판만 map을 넣는다(기본 맵 요약은 예전과 같다). 서버는 이 판을 순위에서 뺀다.
+    if (g.map && g.map !== LW.MAPS.def) out.map = g.map;
     return out;
   }
   account.buildSummary = buildSummary;
@@ -426,7 +428,7 @@
     let t = fresh || reserved;
     if (fresh && reserved) pool(reserved);       // 새 표가 도착했으면 그것을 쓰고 미리 받은 표는 돌려놓는다
     // 30초 미만 판은 서버가 표를 쓰지 않고, 성장 판과 유물 판은 순위에 오르지 않으므로 표를 붙이지 않고 돌려놓는다
-    if (s.timeMs < 30000 || s.grow > 0 || s.relics.length > 0) { pool(t); t = null; }
+    if (s.timeMs < 30000 || s.grow > 0 || s.relics.length > 0 || s.map) { pool(t); t = null; }
     s.ticket = t ? t.id : null;
     reserved = null; fresh = null;
     queue.push({ uid: account.uid, run: s });
@@ -445,7 +447,8 @@
     ticket_expired: '순위 제외: 시작 표가 만료됐어요',
     too_short: '순위 제외: 30초 미만',
     grown: '성장 판: 순위 제외',
-    relic: '유물 판: 순위 제외'
+    relic: '유물 판: 순위 제외',
+    map: '그믐 숲: 순위 제외'
   };
   function lineOf(res) {
     const st = res.status === 'duplicate' ? res.first : res.status;
