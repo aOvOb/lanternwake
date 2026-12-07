@@ -111,7 +111,7 @@
   ui.acctFrom = STATE.TITLE;                  // 계정 화면을 연 곳(TITLE 또는 RANKING)
   ui.rec = { has: false, time: '', kills: '', lvl: '' };   // 홈의 기록 카드 문구
   ui.onState = function (s) {
-    confirmTitle = false; confirmDelete = false;
+    confirmTitle = false; confirmDelete = false; mapPop.open = false;
     if (s === STATE.PAUSED) ui.pausedAt = performance.now();
     if (s === STATE.RANKING) rank.scroll = 0;
     // 도감: 나가면 보던 구획의 새 표시를 지운다. 들어오면 조합 구획부터 보인다.
@@ -163,6 +163,7 @@
       }
     } else if (st === STATE.TITLE) {
       layoutHome(MIN);
+      if (mapPop.open) { nBtn = 0; layoutMapPop(MIN); }      // 팝업이 열려 있으면 홈 버튼은 모두 버리고 팝업 버튼만 둔다
     } else if (st === STATE.SELECT) {
       layoutSelect(MIN);
     } else if (st === STATE.ACCOUNT) {
@@ -231,7 +232,7 @@
         return true;
       case 'install': if (LW.pwa.canInstall()) LW.pwa.install(); else LW.installGuide.open(); return true;
       case 'start': if (run.state === STATE.TITLE) run.start(); return true;
-      case 'map': if (run.state === STATE.TITLE) cycleMap(); return true;
+      case 'map': if (run.state === STATE.TITLE) ui.openMapPop(false); return true;
       case 'daily': if (run.state === STATE.TITLE && LW.daily.available()) run.setState(STATE.DAILY); return true;
       case 'dstart': if (run.state === STATE.DAILY) dailyStart(); return true;
       case 'drank': if (run.state === STATE.DAILY && LW.daily.available()) openRanking('today'); return true;
@@ -358,6 +359,7 @@
 
   ui.act = function (id) {
     const run = LW.game;
+    if (mapPop.open) { actMapPop(id); return; }      // 길 고르기 팝업이 열려 있으면 팝업 버튼만 반응한다
     if (actScreens(id, run) || actTabs(id, run, LW.settings) || actRanking(id, run) || actAccount(id) || actSettings(id, LW.settings) || actPlay(id, run)) return;
     // 강화 구매(up_), 재주 칸(tn_), 캐릭터 가지(gc), 도감의 구획(cx_t)과 항목(cx_e)
     if (run.state === STATE.GROWTH) growAct(id);
@@ -510,7 +512,9 @@
       LW.settings.sound = !LW.settings.sound; LW.saveSettings(); LW.audio.applySettings();
       return;
     }
-    if (st === STATE.TITLE) {
+    if (st === STATE.TITLE && mapPop.open) {
+      keyMapPop(code);
+    } else if (st === STATE.TITLE) {
       if (code === 'Enter' || code === 'Space') run.start();
     } else if (st === STATE.SELECT) {
       keySelect(code);
@@ -1245,7 +1249,7 @@
     daily: false, dailyY: 0, dsFor: null, dsName: '', dsNameW: 0, dsChip: false, dsChipStr: '', map: false, mapY: 0, mapH: 44 };
 
   // 홈의 맵 줄(DESIGN-170-MAPS.md 5장): 기본 맵 말고 열린 맵이 있을 때만 시작 버튼 아래에 생긴다. 열리기 전에는 줄이 없어 홈 화면은 예전과 같다.
-  // 탭하면 열린 맵을 차례로 돈다. 아직 본 적 없는 새 맵이 있으면 점을 보인다. 문구는 값이 바뀔 때만 다시 만든다.
+  // 탭하면 길 고르기 팝업이 열린다. 아직 본 적 없는 새 맵이 있으면 점을 보인다. 문구는 값이 바뀔 때만 다시 만든다.
   const mapRow = { wins: -1, cur: '', seen: null, open: 0, dot: false, str: '' };
   function mapState() {
     const wins = LW.maps.wins(), cur = LW.maps.chosen(), seen = LW.settings.mapSeen || '';
@@ -1260,24 +1264,177 @@
       if (id !== MAPS.def && !hasId(seen, id)) dot = true;
     }
     mapRow.open = open; mapRow.dot = dot;
-    mapRow.str = '길: ' + MAPS[cur].name + '  >';
+    mapRow.str = '길: ' + MAPS[cur].name;
   }
-  // 열린 맵을 차례로 고른다. 고른 맵은 설정에 저장하고(이 기기에만), 홈 배경을 바로 그 맵으로 바꾼다. 열린 맵은 모두 본 것으로 친다.
-  function cycleMap() {
-    const MAPS = LW.MAPS, wins = LW.maps.wins(), cur = LW.maps.chosen();
-    const i = MAPS.order.indexOf(cur);
-    let n, id, seen = '';
-    for (n = 0; n < MAPS.order.length; n++) {
-      id = MAPS.order[n];
-      if (LW.maps.unlocked(id, wins)) seen += (seen ? ',' : '') + id;
+  // ===== 길 고르기 팝업 =====
+  // 홈의 맵 줄을 누르면 홈 위에 뜬다. 맵마다 카드 한 장(위쪽 그림: 그 맵의 바닥 무늬와 문장, 아래: 이름, 설명, 기록)이고, 잠긴 맵도 회색으로 보인다.
+  // 열려 있는 동안에는 이 팝업의 버튼만 있어 홈 버튼이 반응하지 않는다. 판 중에는 열 수 없다(홈에서만 act('map')이 부른다).
+  // 열: 가로 화면은 맵 수(최대 4), 세로 화면은 2장까지 한 줄, 3장부터 두 줄. 높이가 모자라면 그림 높이를 줄인다(최소 48).
+  const MP_IDS = ['mp0', 'mp1', 'mp2', 'mp3', 'mp4', 'mp5'], MP_DESC = ['mpd0', 'mpd1', 'mpd2', 'mpd3', 'mpd4', 'mpd5'], MP_NEED = ['mpn0', 'mpn1', 'mpn2', 'mpn3', 'mpn4', 'mpn5'];
+  const mapPop = { open: false, at: 0, focus: 0, n: 0, x: 0, y: 0, w: 0, h: 0, cardW: 0, cardH: 0, illH: 0, lines: 1, closeX: 0, closeY: 0, closeS: 44,
+    cx: [0, 0, 0, 0, 0, 0], cy: [0, 0, 0, 0, 0, 0], lock: [false, false, false, false, false, false],
+    rec: ['', '', '', '', '', ''], text: ['', '', '', '', '', ''] };
+  ui.mapPopOpen = function () { return mapPop.open; };
+
+  function koTime(sec) {
+    const m = Math.floor(sec / 60), r = Math.floor(sec % 60);
+    return m > 0 ? m + '분' + (r ? ' ' + r + '초' : '') : r + '초';
+  }
+  // 맵 기록 한 줄. 기본 맵은 기기의 기본 기록(승리 수에서 다른 맵의 승리를 뺀다), 다른 맵은 맵별 기록(LW.mapRecOf)이다.
+  function mapRecStr(id) {
+    const MAPS = LW.MAPS;
+    let t, w, i;
+    if (id === MAPS.def) {
+      t = LW.records.bestTime; w = LW.records.wins;
+      for (i = 0; i < MAPS.order.length; i++) if (MAPS.order[i] !== id) w -= LW.mapRecOf(MAPS.order[i]).wins;
+    } else { const m = LW.mapRecOf(id); t = m.bestTime; w = m.wins; }
+    if (!(t > 0) && !(w > 0)) return '아직 기록 없음';
+    return (t > 0 ? '최고 ' + koTime(t) : '') + (w > 0 ? (t > 0 ? ', ' : '') + '완주 ' + w + '회' : '');
+  }
+
+  // force가 참이면 맵 줄이 없어도 연다(자동 검사 스냅샷 전용)
+  ui.openMapPop = function (force) {
+    const MAPS = LW.MAPS, wins = LW.maps.wins(), P = mapPop;
+    let i, id, seen = '';
+    if (LW.game.state !== STATE.TITLE || (!force && mapRow.open < 2)) return;
+    P.n = Math.min(MAPS.order.length, MP_IDS.length);
+    for (i = 0; i < P.n; i++) {
+      id = MAPS.order[i];
+      P.lock[i] = !LW.maps.unlocked(id, wins);
+      P.rec[i] = P.lock[i] ? '' : mapRecStr(id);
+      P.text[i] = P.lock[i] ? '새벽을 ' + MAPS[id].unlock.wins + '번 맞이하면 열려요' : MAPS[id].desc;
+      if (!P.lock[i]) seen += (seen ? ',' : '') + id;
     }
-    for (n = 1; n <= MAPS.order.length; n++) {
-      id = MAPS.order[(i + n) % MAPS.order.length];
-      if (LW.maps.unlocked(id, wins)) break;
-    }
-    LW.settings.map = id; LW.settings.mapSeen = seen;
+    P.focus = Math.max(0, MAPS.order.indexOf(LW.maps.chosen()));
+    // 열린 맵은 팝업에서 본 것으로 친다(홈 줄의 새 맵 점이 꺼진다)
+    if (!force && LW.settings.mapSeen !== seen) { LW.settings.mapSeen = seen; LW.saveSettings(); }
+    P.open = true; P.at = performance.now();
+    ui.clearPress();
+  };
+  // 열린 맵을 고른다. 고른 맵은 설정에 저장하고(이 기기에만) 홈 배경을 바로 그 맵으로 바꾸고 팝업을 닫는다. 잠긴 맵은 아무 일도 없다.
+  function pickMap(i) {
+    const id = LW.MAPS.order[i];
+    if (!id || i >= mapPop.n || mapPop.lock[i]) return;
+    LW.settings.map = id;
     LW.saveSettings();
     LW.render.setMap(id);
+    mapPop.open = false;
+  }
+  function actMapPop(id) {
+    if (id === 'mp_bg' || id === 'mp_close' || id === 'back') { mapPop.open = false; return; }
+    pickMap(MP_IDS.indexOf(id));
+  }
+  function keyMapPop(code) {
+    const P = mapPop;
+    if (code === 'Escape' || code === 'Backspace') P.open = false;
+    else if (code === 'ArrowLeft' || code === 'ArrowUp') P.focus = (P.focus + P.n - 1) % P.n;
+    else if (code === 'ArrowRight' || code === 'ArrowDown') P.focus = (P.focus + 1) % P.n;
+    else if (code === 'Enter' || code === 'Space') pickMap(P.focus);
+  }
+
+  function layoutMapPop(MIN) {
+    const view = LW.view, s = LW.safe, P = mapPop, n = P.n, portrait = view.portrait;
+    const availW = view.w - s.l - s.r, availH = view.h - s.t - s.b, padX = 16, gap = 12, hdr = 56;
+    const cols = portrait ? (n <= 2 ? 1 : 2) : Math.min(n, 4), rows = Math.ceil(n / cols);
+    const pw = Math.min(availW - 24, portrait ? 440 : Math.min(860, 32 + cols * 300 + (cols - 1) * gap));
+    const cw = (pw - padX * 2 - gap * (cols - 1)) / cols, tw = cw - 32;
+    let lines = 1, i, l, illH;
+    for (i = 0; i < n; i++) {
+      l = wrap(P.lock[i] ? MP_NEED[i] : MP_DESC[i], P.text[i], 13, tw).length;
+      if (l > lines) lines = l;
+    }
+    lines = Math.min(lines, 4);
+    const bodyH = 78 + lines * 18;
+    illH = Math.round(Math.min(110, cw * 0.42));
+    const total = hdr + 12 + rows * (illH + bodyH) + (rows - 1) * gap + 16, maxH = availH - 24;
+    if (total > maxH) illH = Math.max(48, illH - Math.ceil((total - maxH) / rows));
+    const ch = illH + bodyH;
+    const ph = hdr + 12 + rows * ch + (rows - 1) * gap + 16;
+    P.w = pw; P.h = ph; P.x = s.l + (availW - pw) / 2; P.y = Math.max(s.t + 4, s.t + (availH - ph) / 2);
+    P.cardW = cw; P.cardH = ch; P.illH = illH; P.lines = lines;
+    addBtn('mp_bg', 0, 0, view.w, view.h, '', 5);
+    addBtn('mp_panel', P.x, P.y, pw, ph, '', 5);
+    for (i = 0; i < n; i++) {
+      P.cx[i] = P.x + padX + (i % cols) * (cw + gap);
+      P.cy[i] = P.y + hdr + 12 + ((i / cols) | 0) * (ch + gap);
+      addBtn(MP_IDS[i], P.cx[i], P.cy[i], cw, ch, '', 4);
+    }
+    P.closeS = Math.max(MIN, 44);
+    P.closeX = P.x + pw - 8 - P.closeS; P.closeY = P.y + (hdr - P.closeS) / 2;
+    addBtn('mp_close', P.closeX, P.closeY, P.closeS, P.closeS, '', 11);
+  }
+
+  // 카드 위쪽 그림: 맵 바닥 무늬(render.js paintBgTile) 위에 가운데 옅은 빛을 깔고 가장자리를 어둡게 한다. 맵과 크기마다 한 번만 만든다.
+  let mpPrev = {}, mpPrevK = 0;
+  function mapPreview(id, w, h) {
+    const k = LW.render.ppu, key = id + '|' + Math.round(w) + '|' + Math.round(h);
+    if (mpPrevK !== k) { mpPrev = {}; mpPrevK = k; }
+    let c = mpPrev[key];
+    if (c) return c;
+    kit.markBuild();
+    const Z = 1.25, tp = Math.round(128 * Z * k);
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = tp;
+    const tx = tile.getContext('2d');
+    tx.scale(tp / 128, tp / 128);
+    LW.render.paintBgTile(tx, 128, LW.MAPS[id].bg);
+    c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w * k)); c.height = Math.max(1, Math.ceil(h * k));
+    const cx = c.getContext('2d');
+    let ix, iy, g;
+    for (iy = 0; iy < c.height; iy += tp) for (ix = 0; ix < c.width; ix += tp) cx.drawImage(tile, ix, iy);
+    g = cx.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, c.width * 0.3);
+    g.addColorStop(0, 'rgba(255,233,168,0.12)'); g.addColorStop(1, 'rgba(255,233,168,0)');
+    cx.fillStyle = g; cx.fillRect(0, 0, c.width, c.height);
+    g = cx.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.5, c.width / 2, c.height / 2, c.width * 0.62);
+    g.addColorStop(0, 'rgba(12,8,9,0)'); g.addColorStop(1, 'rgba(12,8,9,0.55)');
+    cx.fillStyle = g; cx.fillRect(0, 0, c.width, c.height);
+    mpPrev[key] = c;
+    return c;
+  }
+
+  function drawMapPop(ctx) {
+    const P = mapPop, MAPS = LW.MAPS, cur = LW.maps.chosen(), n = P.n;
+    const t = (performance.now() - P.at) / 1000, a = kit.reduceFx() || t >= kit.M.pop ? 1 : Math.max(0, t / kit.M.pop);
+    const cw = P.cardW, ch = P.cardH, ih = P.illH, es = Math.min(64, ih - 14), R = kit.R;
+    let i, j, x, y, id, lock, sel, li;
+    curFont = '';
+    if (a < 1) ctx.globalAlpha = a;
+    fillDim(ctx, UF.dim);
+    kit.drawSurface(ctx, 'sheet', P.x, P.y, P.w, P.h, R.lg, false, false);
+    text(ctx, '길 고르기', P.x + 20, P.y + 28, 17, UC.text, 'left', '800');
+    kit.drawSurface(ctx, 'roundFlat', P.closeX + (P.closeS - 40) / 2, P.closeY + (P.closeS - 40) / 2, 40, 40, 20, nPress > 0 && isPressed('mp_close'), false);
+    kit.icon(ctx, 'close', P.closeX + P.closeS / 2, P.closeY + P.closeS / 2, 20, UC.text);
+    ctx.fillStyle = UC.line; ctx.fillRect(P.x, P.y + 55, P.w, 1);
+    for (i = 0; i < n; i++) {
+      id = MAPS.order[i]; x = P.cx[i]; y = P.cy[i]; lock = P.lock[i]; sel = !lock && id === cur;
+      kit.drawSurface(ctx, sel ? 'cardSel' : 'card', x, y, cw, ch, R.md, !lock && nPress > 0 && isPressed(MP_IDS[i]), false);
+      // 그림 칸: 카드 모서리로 자른다
+      ctx.save();
+      rrect(ctx, x + 1, y + 1, cw - 2, ch - 2, R.md - 1);
+      ctx.clip();
+      ctx.drawImage(mapPreview(id, cw, ih), x, y, cw, ih);
+      if (lock) { ctx.fillStyle = 'rgba(12,8,9,0.62)'; ctx.fillRect(x, y, cw, ih); }
+      ctx.restore();
+      if (lock) ctx.globalAlpha = 0.4 * a;      // 잠긴 맵의 문장은 어둡게 흐려 보인다
+      kit.entryIcon(ctx, 'fx', id, x + cw / 2, y + ih / 2, es, false);
+      if (lock) ctx.globalAlpha = a;
+      ctx.fillStyle = UC.line; ctx.fillRect(x + 1, y + ih, cw - 2, 1);
+      // 오른쪽 위 칩: 고른 맵은 체크, 잠긴 맵은 자물쇠
+      if (sel || lock) {
+        ctx.fillStyle = sel ? UC.accent : 'rgba(12,8,9,0.72)';
+        ctx.beginPath(); ctx.arc(x + cw - 20, y + 20, 13, 0, TAU); ctx.fill();
+        kit.icon(ctx, sel ? 'check' : 'lock', x + cw - 20, y + 20, 16, sel ? UC.white : UC.muted);
+      }
+      // 이름, 설명(잠긴 맵은 여는 조건), 기록
+      text(ctx, MAPS[id].name, x + 16, y + ih + 25, 17, lock ? UC.muted : UC.text, 'left', '800', cw - 32);
+      li = wrap(lock ? MP_NEED[i] : MP_DESC[i], P.text[i], 13, cw - 32);
+      for (j = 0; j < li.length && j < P.lines; j++) text(ctx, li[j], x + 16, y + ih + 51 + j * 18, 13, lock ? UC.goldSoft : UC.muted, 'left', 'normal');
+      if (!lock) text(ctx, P.rec[i], x + 16, y + ch - 22, 12, UC.bone, 'left', '600', cw - 32);
+      if (kbMode && P.focus === i) kit.drawFocus(ctx, x, y, cw, ch, R.md);
+    }
+    if (a < 1) ctx.globalAlpha = 1;
+    curFont = '';
   }
 
   // 홈 대표 그림(img/hero.jpg, tools/render-appicons.js 가 만든다). 한 번만 불러오고, 불러오기 전이나 실패하면 만화 올빼미를 그린다.
@@ -1472,7 +1629,8 @@
     mbtn(ctx, 'primary', homeLayout.cx - 120, homeLayout.startY, 240, homeLayout.startH, '시작', 'start', 'play');
     if (homeLayout.map) {
       mbtn(ctx, 'ghost', homeLayout.cx - 120, homeLayout.mapY, 240, homeLayout.mapH, mapRow.str, 'map', null);
-      if (mapRow.dot) { ctx.fillStyle = UC.gold; ctx.beginPath(); ctx.arc(homeLayout.cx + 120 - 12, homeLayout.mapY + 12, 4, 0, TAU); ctx.fill(); }
+      kit.icon(ctx, 'chevron', homeLayout.cx + 120 - 24, homeLayout.mapY + homeLayout.mapH / 2, 18, UC.muted);
+      if (mapRow.dot) { ctx.fillStyle = UC.gold; ctx.beginPath(); ctx.arc(homeLayout.cx + 120 - 10, homeLayout.mapY + 10, 4, 0, TAU); ctx.fill(); }
     }
     if (homeLayout.hasRow) {
       const c = LW.curChar(), w = LW.WEAPON_BY_ID[c.weapon], rcy = homeLayout.rowY + 26;
@@ -1510,7 +1668,7 @@
     curFont = '';
     ui.layout();
     const st = run.state;
-    if (st === STATE.TITLE) return titleScene(ctx, run);
+    if (st === STATE.TITLE) { titleScene(ctx, run); if (mapPop.open) drawMapPop(ctx); return; }
     if (st === STATE.SELECT) return drawSelect(ctx, run);
     if (st === STATE.RANKING) return drawRanking(ctx, run);
     if (st === STATE.GROWTH) return drawGrowth(ctx, run);
